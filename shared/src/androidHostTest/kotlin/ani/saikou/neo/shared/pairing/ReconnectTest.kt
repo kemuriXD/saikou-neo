@@ -56,10 +56,11 @@ class ReconnectTest {
      */
     private fun CoroutineScope.tv(
         identity: IdentitySigner = tvIdentity,
+        handshakeTimeoutMillis: Long = 500,
         onPhone: suspend (ReachedPhone) -> Unit = { echoOnce(it.channel) },
     ): ReconnectListener {
         val server = ServerSocket(0, 50, loopback).also { servers += it }
-        val listener = ReconnectListener(TV_ID, identity, phones, server, handshakeTimeoutMillis = 500)
+        val listener = ReconnectListener(TV_ID, identity, phones, server, handshakeTimeoutMillis)
         launch {
             try {
                 listener.serve {
@@ -189,6 +190,21 @@ class ReconnectTest {
             }
 
             assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
+            listener.close()
+        }
+
+    @Test
+    fun silentConnectionsFromOneAddressCantKeepAPhoneOut() =
+        reconnecting {
+            // Long enough that the silent ones would still hold every slot.
+            val listener = tv(handshakeTimeoutMillis = 5_000)
+            val silent = withContext(Dispatchers.IO) { List(6) { Socket(loopback, listener.port) } }
+
+            val channel = phone(listener)
+
+            assertEquals(listOf(PHONE_ID), reached.map { it.id })
+            channel.close()
+            silent.forEach(Socket::close)
             listener.close()
         }
 

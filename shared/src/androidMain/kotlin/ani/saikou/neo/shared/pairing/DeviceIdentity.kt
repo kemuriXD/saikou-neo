@@ -78,11 +78,17 @@ internal object KeystoreIdentityKey : IdentityKeySource, IdentitySigner {
         return IdentityKey(encodePoint((key as ECPublicKey).w))
     }
 
+    // Loaded once: the TV signs for every phone that tries to reach it.
+    private var privateKey: PrivateKey? = null
+
     @Synchronized
     override fun sign(data: ByteArray): ByteArray {
-        publicKey()
-        val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        val private = store.getKey(ALIAS, null) as PrivateKey
+        val private =
+            privateKey ?: run {
+                publicKey()
+                val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
+                (store.getKey(ALIAS, null) as PrivateKey).also { privateKey = it }
+            }
         return Signature.getInstance("SHA256withECDSA").run {
             initSign(private)
             update(data)

@@ -31,6 +31,7 @@ private const val TAG = "Pairing"
  *
  * 1. Phone sends `0x02` (reconnect, version 1), a new 65-byte P-256 public key `Ep`, a new 32-byte nonce `Np`, then its
  *    phone ID in UTF-8 (1 to 64 bytes).
+ *    The ID travels unencrypted; it identifies a device on the local network but grants nothing on its own.
  * 2. TV picks a new key `Et` and nonce `Nt`, and sends: a status byte, `Et`, `Nt`, then its signature of
  *    `"saikou-neo/reconnect/v1/tv" || T || status`. The status is 0 when the phone ID is in its paired phones, and 1
  *    when it isn't; after 1 it closes the connection.
@@ -47,8 +48,8 @@ private const val TAG = "Pairing"
  *
  * From there it's a [PairingCipher] made from `Ep`, `Et`, both nonces and `T` as the session ID, and messages travel as
  * in pairing. There's no check code: the keys were confirmed when the two paired. The TV gives each attempt
- * [ReconnectListener]'s handshake timeout and 2 seconds for the first frame, handles up to 4 attempts at once and 2 from
- * one address. The link carries only typed messages that each feature defines, and the TV checks every one (ADR 0042).
+ * [ReconnectListener]'s handshake timeout and 1 second for the first frame, and handles up to 4 attempts at once. A
+ * third attempt from one address replaces the oldest from that address. The link carries only typed messages that each feature defines, and the TV checks every one (ADR 0042).
  */
 internal object ReconnectProtocol {
     const val VERSION: Byte = 2
@@ -88,7 +89,8 @@ internal object ReconnectProtocol {
 
     fun phoneSigned(transcript: ByteArray): ByteArray = PHONE_LABEL + transcript
 
-    fun validId(id: String): Boolean = id.encodeToByteArray().size in 1..MAX_ID
+    // Characters, as in PairingMessages. 64 of them are at most 192 bytes of UTF-8, so the length fits in a byte.
+    fun validId(id: String): Boolean = id.length in 1..MAX_ID
 }
 
 /** The TV doesn't have this phone in its paired phones any more, and said so with its own key. Pair again to reach it. */
@@ -216,7 +218,7 @@ internal class ReconnectListener(
     private val server: ServerSocket,
     private val handshakeTimeoutMillis: Long = 3_000,
 ) : Closeable {
-    private val perAddress = HashMap<InetAddress, Int>()
+    private val perAddress = HashMap<InetAddress, ArrayDeque<Socket>>()
     private var running = 0
     private val acceptErrors = RepeatFilter()
     private val handshakeErrors = RepeatFilter()
@@ -237,7 +239,7 @@ internal class ReconnectListener(
                 ensureActive()
                 val socket = nextSocket() ?: continue
                 acceptErrors.reset()
-                if (!admit(socket.inetAddress)) {
+                if (!admit(socket)) {
                     socket.close()
                     continue
                 }
@@ -246,7 +248,7 @@ internal class ReconnectListener(
                         try {
                             attempt(socket)
                         } finally {
-                            release(socket.inetAddress)
+                            release(socket)
                         }
                     if (reached != null) {
                         handshakeErrors.reset()
@@ -260,6 +262,9 @@ internal class ReconnectListener(
                             reached.channel.close()
                         }
                     }
+                }.invokeOnCompletion { failure ->
+                    // Stopped before the attempt began: close its socket all the same.
+                    if (failure != null) socket.close()
                 }
             }
         }
@@ -276,25 +281,36 @@ internal class ReconnectListener(
             null
         }
 
-    private fun admit(address: InetAddress): Boolean =
-        synchronized(perAddress) {
-            if (running >= MAX_ATTEMPTS || (perAddress[address] ?: 0) >= MAX_PER_ADDRESS) return false
-            running++
-            perAddress[address] = (perAddress[address] ?: 0) + 1
-            true
-        }
+    /**
+     * Whether to take [socket]. A third attempt from one address closes the oldest from it, so one device can't hold
+     * the slots; a new address waits for a free one.
+     */
+    private fun admit(socket: Socket): Boolean {
+        val oldest =
+            synchronized(perAddress) {
+                val sockets = perAddress[socket.inetAddress]
+                val full = sockets != null && sockets.size >= MAX_PER_ADDRESS
+                if (!full && running >= MAX_ATTEMPTS) return false
+                running++
+                perAddress.getOrPut(socket.inetAddress) { ArrayDeque() }.addLast(socket)
+                if (full) sockets.removeFirst() else null
+            }
+        oldest?.close()
+        return true
+    }
 
-    private fun release(address: InetAddress) =
+    private fun release(socket: Socket) =
         synchronized(perAddress) {
             running--
-            val left = (perAddress[address] ?: 1) - 1
-            if (left == 0) perAddress.remove(address) else perAddress[address] = left
+            val sockets = perAddress[socket.inetAddress] ?: return@synchronized
+            sockets.remove(socket)
+            if (sockets.isEmpty()) perAddress.remove(socket.inetAddress)
         }
 
     /** One attempt: the phone, or null after closing the socket if it didn't get through. */
     private suspend fun attempt(socket: Socket): ReachedPhone? =
         try {
-            socket.within(handshakeTimeoutMillis) { handshake(socket) }.also { if (it == null) socket.close() }
+            socket.within(handshakeTimeoutMillis) { handshake(socket) }
         } catch (e: CancellationException) {
             socket.close()
             throw e
@@ -304,7 +320,7 @@ internal class ReconnectListener(
             null
         }
 
-    private fun handshake(socket: Socket): ReachedPhone? {
+    private fun handshake(socket: Socket): ReachedPhone {
         socket.soTimeout = FIRST_FRAME_MILLIS
         val hello = socket.readFrame()
         socket.soTimeout = 0
@@ -322,10 +338,8 @@ internal class ReconnectListener(
         val status = if (phone == null) ReconnectProtocol.NOT_PAIRED else ReconnectProtocol.ACCEPTED
         val signature = identity.sign(ReconnectProtocol.tvSigned(transcript, status))
         socket.writeFrame(byteArrayOf(status) + own.publicKey + nonce + signature)
-        if (phone == null) {
-            AppLog.i(TAG, "A phone that isn't paired with this TV tried to reach it")
-            return null
-        }
+        // Logged once by attempt(), however often it happens.
+        if (phone == null) throw PairingException("A phone that isn't paired with this TV tried to reach it")
         if (!verifyIdentitySignature(phone.key, ReconnectProtocol.phoneSigned(transcript), socket.readFrame())) {
             throw PairingException("The phone doesn't hold the key this TV saved for it")
         }
@@ -339,7 +353,7 @@ internal class ReconnectListener(
     private companion object {
         const val MAX_ATTEMPTS = 4
         const val MAX_PER_ADDRESS = 2
-        const val FIRST_FRAME_MILLIS = 2_000
+        const val FIRST_FRAME_MILLIS = 1_000
         const val ACCEPT_POLL_MILLIS = 250
     }
 }
