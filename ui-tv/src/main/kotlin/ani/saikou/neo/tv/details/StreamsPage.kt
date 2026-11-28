@@ -64,13 +64,16 @@ import ani.saikou.neo.shared.playback.SourceAnswer
 import ani.saikou.neo.shared.playback.SourceServers
 import ani.saikou.neo.shared.playback.StreamsOutcome
 import ani.saikou.neo.shared.playback.shownServerName
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.SourceLogo
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import ani.saikou.neo.tv.ui.remembersFocus
@@ -326,9 +329,13 @@ private fun Trouble(
                 style = NeoTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                 color = colors.paper.copy(alpha = 0.8f),
             )
-            Row(Modifier.padding(top = 6.dp)) {
+        }
+        NeoButtonRow(Modifier.padding(top = 6.dp)) {
+            if (canRetry) {
                 NeoButton(stringResource(R.string.streams_retry), onRetry, Modifier.focusRequester(first).testTag(STREAMS_RETRY_TAG))
             }
+            // Without Retry, Right from the source comes here.
+            ReportThisButton(ReportCategory.SOURCE, if (canRetry) Modifier else Modifier.focusRequester(first))
         }
     }
 }

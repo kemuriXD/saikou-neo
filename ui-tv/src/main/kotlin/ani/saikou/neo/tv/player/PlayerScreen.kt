@@ -55,6 +55,7 @@ import ani.saikou.neo.shared.playback.SegmentKind
 import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.shared.playback.shownServerName
 import ani.saikou.neo.shared.playback.upNextAtMs
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.details.editionName
 import ani.saikou.neo.tv.details.failReasonText
@@ -67,6 +68,7 @@ import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NoticeActions
+import ani.saikou.neo.tv.ui.ReportThisButton
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -520,6 +522,7 @@ private fun BoxScope.Stopped(
                 (if (next == null && !again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_CHOOSE_TAG),
             )
             if (!again) tryAgain()
+            ReportThisButton(ReportCategory.PLAYBACK, dialog = true)
         }
         val serverName = shownServerName(server.server.name, server.source.name)
         val code = phase.httpCode

@@ -70,6 +70,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AirType
 import ani.saikou.neo.shared.catalogue.LoadProblem
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.schedule.Countdown
 import ani.saikou.neo.shared.schedule.ScheduleDay
 import ani.saikou.neo.shared.schedule.ScheduleEvent
@@ -86,6 +87,7 @@ import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.RememberFocus
+import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
@@ -208,6 +210,7 @@ fun ScheduleScreen(
                         LaunchedEffect(Unit) { retry.requestFocus() }
                         NeoButton(stringResource(R.string.schedule_try_again), actions.onRetry, Modifier.focusRequester(retry))
                         HomeButton(actions.onHome)
+                        ReportThisButton(ReportCategory.OTHER)
                     }
                 }
 

@@ -70,6 +70,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.SearchFilter
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.search.SearchGenre
 import ani.saikou.neo.shared.search.SearchResults
 import ani.saikou.neo.shared.search.SearchState
@@ -82,7 +83,9 @@ import ani.saikou.neo.tv.home.posterTag
 import ani.saikou.neo.tv.theme.KeylineScrolling
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.ReportThisButton
 import coil3.compose.AsyncImage
 
 internal const val SUGGESTION_TAG = "suggestion"
@@ -298,7 +301,10 @@ fun SearchScreen(
                                 LoadProblem.OTHER -> R.string.anilist_no_answer
                             }
                         Text(stringResource(hint), style = Hint, color = colors.textMuted)
-                        NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.padding(top = AfterHint))
+                        NeoButtonRow(Modifier.padding(top = AfterHint)) {
+                            NeoButton(stringResource(R.string.try_again), onClick = onRetry)
+                            ReportThisButton(ReportCategory.OTHER)
+                        }
                     }
 
                     // The filter left nothing, so the query needs no fixing.

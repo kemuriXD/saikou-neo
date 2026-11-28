@@ -929,6 +929,11 @@
     <string name="report_past_clear_title">Clear past reports?</string>
     <string name="report_past_clear_body">This clears the list on this TV. The reports stay with us until they expire.</string>
     <string name="report_past_keep">Keep them</string>
+    <!-- Report this on an error screen (#559) -->
+    <string name="report_this">Report this</string>
+    <string name="report_from_error_intro">Filled in from the error. Change it if it’s wrong.</string>
+    <string name="report_screenshot_error">Screenshot · Error</string>
+    <string name="report_screenshot_label">A screenshot of the error screen</string>
     <string name="report_screen_sources">Sources</string>
     <string name="report_screen_see_more">See more</string>
     <string name="report_screen_genre">Genre</string>

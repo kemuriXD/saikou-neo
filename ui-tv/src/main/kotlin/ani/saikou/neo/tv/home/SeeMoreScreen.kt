@@ -49,11 +49,14 @@ import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.More
 import ani.saikou.neo.shared.home.SeeMoreState
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.KeylineScrolling
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.PreloadLogo
+import ani.saikou.neo.tv.ui.ReportThisButton
 
 internal const val POSTER_SKELETON_TAG = "poster-skeleton"
 
@@ -283,7 +286,10 @@ private fun LoadFailed(
                 LoadProblem.OTHER, null -> R.string.anilist_no_answer
             }
         Text(stringResource(hint), style = NeoTheme.typography.bodyLarge, color = NeoTheme.colors.textMuted)
-        NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.padding(top = 10.dp).focusRequester(retry))
+        NeoButtonRow(Modifier.padding(top = 10.dp)) {
+            NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
+            ReportThisButton(ReportCategory.OTHER)
+        }
     }
 }
 

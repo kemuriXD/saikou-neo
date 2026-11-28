@@ -95,6 +95,7 @@ import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.home.WatchProgress
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.home.formatName
@@ -105,6 +106,7 @@ import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.RememberFocus
+import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.ShowTitle
 import ani.saikou.neo.tv.ui.YourListPanel
 import ani.saikou.neo.tv.ui.logoRequest
@@ -481,12 +483,14 @@ private fun DetailsPage(
             }
 
             DetailsState.Failed -> {
-                Text(
-                    text = stringResource(R.string.details_failed),
-                    style = NeoTheme.typography.bodyLarge,
-                    color = NeoTheme.colors.paper,
-                    modifier = margin.onTheTabs(),
-                )
+                Column(margin.onTheTabs(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.details_failed),
+                        style = NeoTheme.typography.bodyLarge,
+                        color = NeoTheme.colors.paper,
+                    )
+                    ReportThisButton(ReportCategory.OTHER)
+                }
             }
         }
         // Over the page rather than instead of it, so the page keeps its place underneath.

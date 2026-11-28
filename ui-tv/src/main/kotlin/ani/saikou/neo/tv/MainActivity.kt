@@ -2,6 +2,7 @@ package ani.saikou.neo.tv
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -10,6 +11,7 @@ import android.provider.Settings
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -33,6 +36,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
 import ani.saikou.neo.shared.account.AniListAccountClient
@@ -75,6 +80,7 @@ import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.PastReportsViewModel
 import ani.saikou.neo.shared.report.ReportBugViewModel
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
@@ -117,6 +123,7 @@ import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.FromPhone
 import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
+import ani.saikou.neo.tv.settings.ReportFromError
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
@@ -129,14 +136,40 @@ import ani.saikou.neo.tv.ui.ClosedUnexpectedlyDialog
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeOverScreens
+import ani.saikou.neo.tv.ui.ReportThis
+import ani.saikou.neo.tv.ui.ReportThisHost
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
+import ani.saikou.neo.tv.ui.captureWindow
+import ani.saikou.neo.tv.ui.reportJpeg
+import ani.saikou.neo.tv.ui.scaledForReport
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
 
-class MainActivity : ComponentActivity() {
+class MainActivity :
+    ComponentActivity(),
+    ReportThisHost {
     private val app get() = application as NeoApp
+
+    // Report this on an error screen (#559), in builds that can send reports: the screen as it is, then Report a bug
+    // on its own over it.
+    private val fromError by viewModels<ReportFromErrorHost> { viewModelFactory { initializer { ReportFromErrorHost() } } }
+    override val reportThis by lazy {
+        if (!app.bugReports.canSend) {
+            null
+        } else {
+            ReportThis { category, back ->
+                val context = CrashContext.snapshot()
+                captureWindow(this) { screen ->
+                    val shot = screen?.let { full -> full.scaledForReport().also { if (it !== full) full.recycle() } }
+                    fromError.show(FromError(category, shot, context, back))
+                }
+            }
+        }
+    }
 
     // Asked on every request, so lists follow the setting from the next one on.
     private val client by lazy {
@@ -631,6 +664,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
+                    ReportOverError(fromError)
                     // After a crash or freeze, the first screen offers a report (#546).
                     val closed =
                         viewModel {
@@ -798,6 +832,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Report a bug over the error screen [host] has open, if any. Closing it puts focus back on Report this. */
+    @Composable
+    private fun ReportOverError(host: ReportFromErrorHost) {
+        var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
+        LaunchedEffect(returnTo) {
+            returnTo?.let { runCatching { it.requestFocus() } }
+            returnTo = null
+        }
+        val open = host.open ?: return
+        val reports = app.bugReports
+        val report =
+            viewModel(viewModelStoreOwner = host, key = "report-from-error-${open.id}") {
+                ReportBugViewModel(open.context, preview = reports::preview, picked = open.category) { category, context ->
+                    val jpeg = open.shot?.let { withContext(Dispatchers.Default) { reportJpeg(it) } }
+                    reports.send(category, "", screenshot = jpeg, context = context)
+                }
+            }
+        val state by report.state.collectAsStateWithLifecycle()
+        val image = remember(open) { open.shot?.asImageBitmap() }
+        ReportFromError(
+            ReportBug(state, onPick = report::pick, onSend = report::send),
+            screenshot = image,
+            onClose = {
+                host.close()
+                returnTo = open.back
+            },
+        )
+    }
+
     /** True while the TV has a network that reaches the internet, so AniList calls without one fail at once. */
     private fun isOnline(): Boolean {
         val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -856,6 +919,38 @@ class MainActivity : ComponentActivity() {
     // Today on this TV, to tell the episodes out from those still to air.
     private fun today() =
         Calendar.getInstance().let { AirDate(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH)) }
+}
+
+/** Report this pressed on an error with [category], [shot] the screen then and [context] what the app knew there. */
+private class FromError(
+    val category: ReportCategory,
+    val shot: Bitmap?,
+    val context: Map<String, String>,
+    val back: FocusRequester,
+) {
+    val id = System.nanoTime()
+}
+
+/** The Report a bug open over an error screen, if any, and where its ViewModel lives until it closes. */
+private class ReportFromErrorHost :
+    androidx.lifecycle.ViewModel(),
+    androidx.lifecycle.ViewModelStoreOwner {
+    override val viewModelStore = androidx.lifecycle.ViewModelStore()
+
+    var open by mutableStateOf<FromError?>(null)
+        private set
+
+    fun show(error: FromError) {
+        close()
+        open = error
+    }
+
+    fun close() {
+        open = null
+        viewModelStore.clear()
+    }
+
+    override fun onCleared() = viewModelStore.clear()
 }
 
 /**

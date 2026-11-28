@@ -30,12 +30,14 @@ import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.ServersState
 import ani.saikou.neo.shared.playback.SourceAnswer
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.ReportThisButton
 
 internal const val STREAMS_TRY_AGAIN_TAG = "streams-try-again"
 internal const val STREAMS_BACK_TAG = "streams-back"
@@ -137,6 +139,7 @@ internal fun NothingPlays(
                 Modifier.focusRequester(retry).testTag(STREAMS_TRY_AGAIN_TAG),
             )
             NeoButton(stringResource(R.string.streams_back), actions.onBack, Modifier.testTag(STREAMS_BACK_TAG))
+            ReportThisButton(ReportCategory.PLAYBACK)
         }
     }
 }
@@ -166,6 +169,8 @@ internal fun MissingEdition(
         )
         NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
             NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(back).testTag(STREAMS_BACK_TAG))
+            // The sources may have the episode after all, under another title.
+            ReportThisButton(ReportCategory.MATCHING)
         }
     }
 }
