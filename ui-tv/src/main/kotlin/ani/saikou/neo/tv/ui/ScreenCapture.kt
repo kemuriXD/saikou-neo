@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.view.drawToBitmap
 import ani.saikou.neo.shared.report.BugReportLimits
@@ -45,7 +46,7 @@ fun captureWindow(
     val view = activity.window.decorView
     if (view.width == 0 || view.height == 0) return done(null)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(view.width, view.height)
         val copied = { result: Int -> done(bitmap.takeIf { result == PixelCopy.SUCCESS }) }
         runCatching { PixelCopy.request(activity.window, bitmap, copied, Handler(Looper.getMainLooper())) }
             .onFailure { done(null) }
