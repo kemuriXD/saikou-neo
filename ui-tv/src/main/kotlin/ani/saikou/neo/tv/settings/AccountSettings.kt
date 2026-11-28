@@ -191,16 +191,42 @@ internal fun BoxScope.SignOutDialog(
     onStay: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val stay = remember { FocusRequester() }
-    LaunchedEffect(Unit) { stay.requestFocus() }
+    ConfirmDialog(
+        title = stringResource(R.string.settings_account_sign_out_title),
+        body = stringResource(R.string.settings_account_sign_out_body),
+        stay = stringResource(R.string.settings_account_stay),
+        go = stringResource(R.string.settings_account_sign_out),
+        active = active,
+        onStay = onStay,
+        onGo = onSignOut,
+        tag = SIGN_OUT_DIALOG_TAG,
+    )
+}
+
+/**
+ * A question in the middle of the dimmed screen, [title] then [body], with [stay] focused first and [go] under it. Focus
+ * stays in it, and Back is [stay], while it's [active].
+ */
+@Composable
+internal fun BoxScope.ConfirmDialog(
+    title: String,
+    body: String,
+    stay: String,
+    go: String,
+    active: Boolean,
+    onStay: () -> Unit,
+    onGo: () -> Unit,
+    tag: String,
+) {
+    val stayFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { stayFocus.requestFocus() }
     BackHandler(enabled = active, onBack = onStay)
     val colors = NeoTheme.colors
-    val title = stringResource(R.string.settings_account_sign_out_title)
     Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = DIALOG_SCRIM_ALPHA)))
     Column(
         Modifier
             .align(Alignment.Center)
-            .testTag(SIGN_OUT_DIALOG_TAG)
+            .testTag(tag)
             .width(DialogWidth)
             .background(colors.surface, RoundedCornerShape(20.dp))
             .padding(24.dp)
@@ -210,10 +236,10 @@ internal fun BoxScope.SignOutDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(title, style = PaneTitle, color = colors.paper)
-        Text(stringResource(R.string.settings_account_sign_out_body), style = Body, color = colors.textMuted)
+        Text(body, style = Body, color = colors.textMuted)
         NeoDialogButtons(Modifier.padding(top = 6.dp)) {
-            NeoDialogButton(stringResource(R.string.settings_account_stay), onClick = onStay, modifier = Modifier.focusRequester(stay))
-            NeoDialogButton(stringResource(R.string.settings_account_sign_out), onClick = onSignOut)
+            NeoDialogButton(stay, onClick = onStay, modifier = Modifier.focusRequester(stayFocus))
+            NeoDialogButton(go, onClick = onGo)
         }
     }
 }

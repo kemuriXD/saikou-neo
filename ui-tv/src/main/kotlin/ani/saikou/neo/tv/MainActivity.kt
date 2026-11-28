@@ -73,6 +73,7 @@ import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.PastReportsViewModel
 import ani.saikou.neo.shared.report.ReportBugViewModel
 import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
@@ -114,6 +115,7 @@ import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.FromPhone
+import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
@@ -708,6 +710,19 @@ class MainActivity : ComponentActivity() {
                 null
             }
         val report = reportScreen?.state?.collectAsStateWithLifecycle()?.value
+        // Past reports (#558), the reports sent from this TV.
+        val pastScreen =
+            if (reports.canSend) {
+                viewModel {
+                    PastReportsViewModel(
+                        app.pastReports,
+                        clock = System::currentTimeMillis,
+                    )
+                }
+            } else {
+                null
+            }
+        val past = pastScreen?.state?.collectAsStateWithLifecycle()?.value
         val closeFromPhone = {
             fromPhoneBoard?.cancel()
             fromPhoneHost.close()
@@ -759,6 +774,16 @@ class MainActivity : ComponentActivity() {
                         onPick = { reportScreen?.pick(it) },
                         onSend = { reportScreen?.send() },
                         onDone = { reportScreen?.done() },
+                        past = past,
+                        pastActions =
+                            PastActions(
+                                onOpen = { pastScreen?.open() },
+                                onClose = { pastScreen?.close() },
+                                onDelete = { pastScreen?.delete(it) },
+                                onAskClear = { pastScreen?.askToClear() },
+                                onClear = { pastScreen?.clear() },
+                                onKeep = { pastScreen?.keep() },
+                            ),
                     ),
                 fromPhone =
                     FromPhone(

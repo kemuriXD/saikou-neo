@@ -28,6 +28,7 @@ import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.BugReports
 import ani.saikou.neo.shared.report.ClosedRunLog
 import ani.saikou.neo.shared.report.NoBugReportSender
+import ani.saikou.neo.shared.report.PastReportsStore
 import ani.saikou.neo.shared.report.ReportAccount
 import ani.saikou.neo.shared.report.ReportsOwner
 import ani.saikou.neo.shared.report.UnexpectedCloses
@@ -141,7 +142,13 @@ open class NeoApp :
                     )
             },
             account = { KeystoreAccountStore(this).readAccount()?.profile?.let { ReportAccount(it.id.toString(), it.name) } },
+            past = pastReports,
         )
+    }
+
+    /** The bug reports sent from this device, for Past reports. */
+    val pastReports by lazy {
+        PastReportsStore.at(File(filesDir, "past_reports.preferences_pb").absolutePath, scope, clock = System::currentTimeMillis)
     }
 
     override val settingsStore by lazy { SettingsStore.at(File(filesDir, "settings.preferences_pb").absolutePath, scope) }
