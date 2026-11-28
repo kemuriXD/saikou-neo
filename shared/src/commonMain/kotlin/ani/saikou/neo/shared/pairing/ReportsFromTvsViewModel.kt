@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,12 +28,16 @@ public class ReportsFromTvsViewModel(
         reload()
     }
 
-    /** Asks Your TVs for reports, then shows the list. Call it when the app comes to the front. */
+    private var refreshing: Job? = null
+
+    /** Asks Your TVs for reports, then shows the list. Call it when the app comes to the front. Once at a time. */
     public fun refresh() {
-        viewModelScope.launch {
-            collect()
-            read()
-        }
+        if (refreshing?.isActive == true) return
+        refreshing =
+            viewModelScope.launch {
+                collect()
+                read()
+            }
     }
 
     /** Shows the list again, such as after a report was finished. */

@@ -66,13 +66,15 @@ import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.pairing.PairedTv
+import ani.saikou.neo.shared.pairing.ReportFromTv
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
  * 2.1 Home with no TVs yet: Pair your first TV, with Scan the TV code and Type the code instead, and an empty Your
- * TVs. Once a TV is paired, 2.2: Your TVs lists each one, and Pair a TV opens the scanner.
+ * TVs. Once a TV is paired, 2.2: Your TVs lists each one, and Pair a TV opens the scanner. Reports sent from a TV
+ * show above as Waiting for you, to finish here or dismiss (#255).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +86,9 @@ internal fun HomeScreen(
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
     onSendSource: (PairedTv) -> Unit = {},
+    waiting: List<ReportFromTv> = emptyList(),
+    onFinishReport: (ReportFromTv) -> Unit = {},
+    onDismissReport: (ReportFromTv) -> Unit = {},
 ) {
     // 2.3 the options sheet and 2.4 the confirm dialog, by TV ID; 2.5 the snackbar once one is removed.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -168,6 +173,7 @@ internal fun HomeScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
+                if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
                 YourTvs(tvs) { optionsFor = it.id }
             }
@@ -246,6 +252,56 @@ private fun Step(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun WaitingForYou(
+    reports: List<ReportFromTv>,
+    onFinish: (ReportFromTv) -> Unit,
+    onDismiss: (ReportFromTv) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(R.string.home_waiting),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        reports.forEach { report ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(PhoneColors.surface, RoundedCornerShape(16.dp))
+                    .border(1.dp, PhoneColors.pink, RoundedCornerShape(16.dp))
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(R.drawable.icon_bug_report),
+                        contentDescription = null,
+                        Modifier.size(24.dp),
+                        tint = PhoneColors.pink,
+                    )
+                    Text(
+                        stringResource(R.string.home_waiting_title, report.code, report.tvName),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                Text(
+                    stringResource(R.string.home_waiting_body, ago(report.sentAtEpochSeconds)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = { onDismiss(report) }) { Text(stringResource(R.string.home_waiting_dismiss)) }
+                    Button(
+                        onClick = { onFinish(report) },
+                        colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
+                    ) { Text(stringResource(R.string.home_waiting_finish)) }
+                }
+            }
+        }
     }
 }
 

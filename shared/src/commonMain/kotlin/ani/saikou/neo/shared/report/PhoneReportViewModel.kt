@@ -106,6 +106,12 @@ public class PhoneReportViewModel(
         shown.update { if (it.canAddScreenshot) it.copy(screenshots = it.screenshots + ReportScreenshot(nextId++, bytes)) else it }
     }
 
+    /** Adds a picture the user picked once [load] has read and shrunk it. One that can't be read is left out. */
+    public fun addScreenshot(load: suspend () -> ByteArray?) {
+        if (!shown.value.canAddScreenshot) return
+        viewModelScope.launch { load()?.let(::addScreenshot) }
+    }
+
     public fun removeScreenshot(id: Int) {
         shown.update { if (it.editable) it.copy(screenshots = it.screenshots.filterNot { shot -> shot.id == id }) else it }
     }

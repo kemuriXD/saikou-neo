@@ -62,6 +62,23 @@ class ReportsFromTvsViewModelTest {
         }
 
     @Test
+    fun refreshingAgainWhileItsStillAskingAsksOnce() =
+        runTest(main) {
+            var asked = 0
+            val model =
+                ReportsFromTvsViewModel(Inbox(), collect = {
+                    asked++
+                    kotlinx.coroutines.delay(1_000)
+                }, io = main)
+
+            model.refresh()
+            model.refresh()
+            advanceUntilIdle()
+
+            assertEquals(1, asked)
+        }
+
+    @Test
     fun dismissTakesOneOffTheListForGood() =
         runTest(main) {
             val inbox = Inbox(listOf(report("SN-22222"), report("SN-33333")))

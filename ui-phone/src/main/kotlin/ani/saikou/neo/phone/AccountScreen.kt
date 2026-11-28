@@ -59,6 +59,7 @@ internal fun AccountScreen(
     onSignOut: () -> Unit = {},
     crashReports: Boolean = true,
     onCrashReports: (Boolean) -> Unit = {},
+    onReportBug: (() -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking) SignOutDialog(onDismiss = { asking = false }, onSignOut = onSignOut)
@@ -85,7 +86,7 @@ internal fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Profile(profile)
-                About(profile, version, onOpen, crashReports, onCrashReports)
+                About(profile, version, onOpen, crashReports, onCrashReports, onReportBug)
                 OutlinedButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
                     Spacer(Modifier.size(8.dp))
@@ -125,6 +126,7 @@ private fun About(
     onOpen: (url: String) -> Unit,
     crashReports: Boolean,
     onCrashReports: (Boolean) -> Unit,
+    onReportBug: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -141,6 +143,17 @@ private fun About(
                     modifier = Modifier.clickable { onOpen(url) },
                     trailing = {
                         Icon(painterResource(R.drawable.icon_open_external), contentDescription = null, Modifier.size(24.dp))
+                    },
+                )
+            }
+            // Only in builds that can send reports.
+            onReportBug?.let { report ->
+                AboutRow(
+                    label = stringResource(R.string.account_report_bug),
+                    body = stringResource(R.string.account_report_bug_body),
+                    modifier = Modifier.clickable(onClick = report),
+                    trailing = {
+                        Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
                     },
                 )
             }

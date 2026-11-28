@@ -16,7 +16,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,17 +33,20 @@ import ani.saikou.neo.shared.pairing.PairCodeViewModel
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PairingRequest
+import ani.saikou.neo.shared.pairing.ReportsFromTvsViewModel
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesState
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
+import kotlinx.coroutines.launch
 
 /**
  * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
- * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel].
+ * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
+ * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV.
  */
-internal enum class PhoneScreen { Home, Account, Scan, Type, Pair, SendScan, SendType, Send }
+internal enum class PhoneScreen { Home, Account, Scan, Type, Pair, SendScan, SendType, Send, Report, Finish }
 
 /** The screen's name in crash reports: the account [state]'s screen, or the [top] one once signed in. */
 internal fun reportName(
@@ -68,6 +74,8 @@ internal fun PhoneApp(
     closed: ClosedUnexpectedlyViewModel,
     version: String,
     openInBrowser: (url: String) -> Unit,
+    waiting: ReportsFromTvsViewModel,
+    reports: PhoneReports,
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts) { accounts.browser.collect(openInBrowser) }
@@ -107,9 +115,16 @@ internal fun PhoneApp(
                         screens = listOf(PhoneScreen.Home)
                         accounts.signOut()
                     }
-                    SignedIn(current, pairing, sources, settings, screens.last(), version, openInBrowser, open, back, signOut) {
-                        screens = it
-                    }
+                    SignedIn(
+                        current,
+                        PhoneModels(pairing, sources, settings, waiting, reports),
+                        screens.last(),
+                        version,
+                        openInBrowser,
+                        open,
+                        back,
+                        signOut,
+                    ) { screens = it }
                 }
 
                 is AccountState.SignedOut -> {
@@ -160,12 +175,19 @@ private fun screenOf(state: AccountState): Any =
         else -> state
     }
 
+/** The models the signed-in screens follow. */
+private class PhoneModels(
+    val pairing: PairTvViewModel,
+    val sources: SendSourcesViewModel,
+    val settings: SettingsViewModel,
+    val waiting: ReportsFromTvsViewModel,
+    val reports: PhoneReports,
+)
+
 @Composable
 private fun SignedIn(
     account: AccountState.SignedIn,
-    pairing: PairTvViewModel,
-    sources: SendSourcesViewModel,
-    settings: SettingsViewModel,
+    models: PhoneModels,
     screen: PhoneScreen,
     version: String,
     openInBrowser: (url: String) -> Unit,
@@ -174,8 +196,28 @@ private fun SignedIn(
     signOut: () -> Unit,
     replace: (List<PhoneScreen>) -> Unit,
 ) {
+    val pairing = models.pairing
+    val sources = models.sources
+    val settings = models.settings
+    val reports = models.reports
     val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }
     val tvs by pairing.tvs.collectAsStateWithLifecycle()
+    val waiting by models.waiting.reports.collectAsStateWithLifecycle()
+    // Each report gets a model of its own, so a new one starts empty. Finish names the TV report by its code.
+    var reportRun by rememberSaveable { mutableIntStateOf(0) }
+    var finishing by rememberSaveable { mutableStateOf("") }
+    var opening by remember { mutableStateOf<OpeningReport?>(null) }
+    val scope = rememberCoroutineScope()
+    val reportBug = {
+        // The screen on show is taken before Report a bug covers it.
+        scope.launch {
+            val context = CrashContext.snapshot()
+            opening = OpeningReport(reports.capture(), context)
+            reportRun++
+            open(PhoneScreen.Report)
+        }
+        Unit
+    }
     // Scanning or typing gives way to pairing, so Back from any pairing screen goes Home.
     val pair = { request: PairingRequest ->
         pairing.start(request)
@@ -212,7 +254,38 @@ private fun SignedIn(
                     sendTo = it.name
                     open(PhoneScreen.SendScan)
                 },
+                waiting = if (reports.canSend) waiting else emptyList(),
+                onFinishReport = {
+                    finishing = it.code
+                    reportRun++
+                    open(PhoneScreen.Finish)
+                },
+                onDismissReport = { models.waiting.dismiss(it.code) },
             )
+        }
+
+        PhoneScreen.Report -> {
+            val model =
+                viewModel(key = "report-$reportRun") {
+                    opening.let {
+                        reports.newReport(
+                            it?.shot,
+                            it?.context ?: CrashContext.snapshot(),
+                        )
+                    }
+                }
+            ReportRoute(model, reports, version, opening?.context?.get("screen"), openInBrowser, leave = back)
+        }
+
+        PhoneScreen.Finish -> {
+            val report = waiting.find { it.code == finishing }
+            val model = report?.let { viewModel(key = "finish-$reportRun") { reports.finish(it) } }
+            if (model == null) {
+                // Dismissed, or already finished: there's nothing to show here.
+                LaunchedEffect(Unit) { back() }
+            } else {
+                ReportRoute(model, reports, version, screen = null, openInBrowser, leave = back)
+            }
         }
 
         PhoneScreen.Account -> {
@@ -225,6 +298,7 @@ private fun SignedIn(
                 onSignOut = signOut,
                 crashReports = saved?.crashReports ?: true,
                 onCrashReports = { settings.choose(Setting.CRASH_REPORTS, it) },
+                onReportBug = reportBug.takeIf { reports.canSend },
             )
         }
 

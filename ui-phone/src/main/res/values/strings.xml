@@ -209,4 +209,72 @@
     <string name="phone_closed_unexpectedly_not_sent_title">The report didn’t send</string>
     <string name="phone_closed_unexpectedly_not_sent_body">The phone couldn’t reach the internet. Check its connection, then try again.</string>
     <string name="phone_closed_unexpectedly_try_again">Try again</string>
+
+    <!-- 6.1 Account: Report a bug (#255). -->
+    <string name="account_report_bug">Report a bug</string>
+    <string name="account_report_bug_body">Tell us what went wrong</string>
+
+    <!-- 2.2 Home: a report from a TV waiting to be finished (#255). -->
+    <string name="home_waiting">Waiting for you</string>
+    <string name="home_waiting_title">Report %1$s from %2$s</string>
+    <string name="home_waiting_body">Sent %1$s. Add what happened or screenshots.</string>
+    <string name="home_waiting_dismiss">Dismiss</string>
+    <string name="home_waiting_finish">Finish report</string>
+
+    <!-- 5.1 to 5.6 Report a bug and Finish report (#255). -->
+    <string name="report_title">Report a bug</string>
+    <string name="report_finish_title">Finish report</string>
+    <string name="report_back">Back</string>
+    <string name="report_close">Close</string>
+    <string name="report_nothing_leaves">Nothing leaves your phone until you send</string>
+    <string name="report_what_went_wrong">What went wrong?</string>
+    <string name="report_playback">Won’t play or keeps stopping</string>
+    <string name="report_playback_help">Loading, buffering or a server error</string>
+    <string name="report_matching">Wrong show or episode</string>
+    <string name="report_matching_help">Plays or shows something else</string>
+    <string name="report_sync">AniList didn’t update</string>
+    <string name="report_sync_help">Progress or list status is off</string>
+    <string name="report_source">A source isn’t working</string>
+    <string name="report_source_help">Won’t install, check or update</string>
+    <string name="report_display">Something looks wrong</string>
+    <string name="report_display_help">Text, pictures or layout</string>
+    <string name="report_other">Something else</string>
+    <string name="report_other_help">Anything that isn’t above</string>
+    <string name="report_what_happened_optional">What happened? (optional)</string>
+    <string name="report_what_happened">What happened?</string>
+    <string name="report_also_on_github">Also goes in the GitHub issue if you open one.</string>
+    <string name="report_screenshots">Screenshots</string>
+    <string name="report_this_screen">This screen</string>
+    <string name="report_from_gallery">From gallery</string>
+    <string name="report_add_screenshot">Add</string>
+    <string name="report_remove_screenshot">Remove screenshot</string>
+    <string name="report_screenshots_help">Up to 3. Add videos on GitHub after you send.</string>
+    <string name="report_finish_screenshots_help">Up to 3. Videos go on GitHub.</string>
+    <string name="report_included">What’s included</string>
+    <string name="report_included_app">App</string>
+    <string name="report_included_app_body">%1$s · Saikou Neo on the phone</string>
+    <string name="report_included_device">Device</string>
+    <string name="report_included_screen">Screen</string>
+    <string name="report_included_anilist">AniList</string>
+    <string name="report_included_no_anilist">No AniList account</string>
+    <string name="report_included_log">App log</string>
+    <string name="report_included_log_body">The last few minutes, with tokens and links removed</string>
+    <string name="report_scroll_hint">Scroll down to see what’s sent or to add more.</string>
+    <string name="report_sending_as">Sending as: %1$s</string>
+    <string name="report_send">Send report</string>
+    <string name="report_send_details">Send details</string>
+    <string name="report_sending">Sending…</string>
+    <string name="report_finish_from">%1$s · from %2$s · %3$s</string>
+    <string name="report_adds_to">Adds to %1$s. Nothing else is sent.</string>
+    <string name="report_sent_title">Report sent</string>
+    <string name="report_details_title">Details added</string>
+    <string name="report_sent_body">Quote this code if you contact us about it.</string>
+    <string name="report_details_body">What you added is now with this report.</string>
+    <string name="report_github_body">Open on GitHub to talk about it in public. The issue holds only what you wrote and this code, never the logs. GitHub issues are public.</string>
+    <string name="report_open_github">Open on GitHub</string>
+    <string name="report_done">Done</string>
+    <string name="report_not_sent_offline">Couldn’t send. Check your connection.</string>
+    <string name="report_not_sent_daily">You’ve sent 10 reports today. Try again tomorrow.</string>
+    <string name="report_not_sent_minute">Wait a minute before sending another.</string>
+    <string name="report_try_again">Try again</string>
 </resources>

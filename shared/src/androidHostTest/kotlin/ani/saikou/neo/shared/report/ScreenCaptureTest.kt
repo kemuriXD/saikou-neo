@@ -39,7 +39,11 @@ class ScreenCaptureTest {
         val random = Random(9)
         val noise = IntArray(4000 * 3000) { random.nextInt() or 0xFF000000.toInt() }
         val photo = Bitmap.createBitmap(noise, 4000, 3000, Bitmap.Config.ARGB_8888)
-        val png = java.io.ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val png =
+            java.io
+                .ByteArrayOutputStream()
+                .also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                .toByteArray()
 
         val read = readPicture { png.inputStream() }!!
         val jpeg = reportJpeg(read, BugReportLimits.PHOTO_BYTES)!!

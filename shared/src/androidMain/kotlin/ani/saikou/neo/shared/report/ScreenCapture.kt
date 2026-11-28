@@ -50,7 +50,8 @@ public fun captureWindow(
         runCatching { PixelCopy.request(activity.window, bitmap, copied, Handler(Looper.getMainLooper())) }
             .onFailure { done(null) }
     } else {
-        done(runCatching { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) } }.getOrNull())
+        val drawn = runCatching { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) } }
+        done(drawn.getOrNull())
     }
 }
 

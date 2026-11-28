@@ -82,6 +82,22 @@ class PhoneReportViewModelTest {
         }
 
     @Test
+    fun aPickedPictureIsAddedOnceReadAndOneThatCantBeReadIsLeftOut() =
+        runTest(main) {
+            val model = viewModel()
+
+            model.addScreenshot { byteArrayOf(4) }
+            model.addScreenshot { null }
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(4.toByte()),
+                model.state.value.screenshots
+                    .map { it.bytes.single() },
+            )
+        }
+
+    @Test
     fun aScreenshotCanBeRemovedIncludingThisScreen() =
         runTest(main) {
             val model = viewModel(thisScreen = byteArrayOf(1))
