@@ -64,6 +64,7 @@ import ani.saikou.neo.shared.home.ContinueWatchingViewModel
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
+import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.shared.pairing.TvSignInViewModel
@@ -522,7 +523,8 @@ class MainActivity :
                                             open = { code -> openTvPairing(applicationContext, code) },
                                             viewer = AniListAccountClient()::viewer,
                                             store = KeystoreAccountStore(applicationContext),
-                                            tv = thisTv(applicationContext),
+                                            tv = { thisTv(applicationContext) },
+                                            phones = PrefsPairedPhoneStore(applicationContext),
                                         )
                                     }
                                 val state by signIn.state.collectAsStateWithLifecycle()

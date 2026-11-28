@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Keeps Your TVs in the app's private storage. Names and dates only; nothing secret. */
+/** Keeps Your TVs in the app's private storage. Names, dates and public keys only; nothing secret. */
 public class PrefsPairedTvStore(
     context: Context,
 ) : PairedTvStore {
@@ -17,7 +17,8 @@ public class PrefsPairedTvStore(
             val array = JSONArray(saved)
             List(array.length()) { index ->
                 val tv = array.getJSONObject(index)
-                PairedTv(tv.getString("id"), tv.getString("name"), tv.getLong("pairedAt"))
+                // A TV paired before identity keys has none (ADR 0044).
+                PairedTv(tv.getString("id"), tv.getString("name"), tv.getLong("pairedAt"), tv.optString("key").let(::readKey))
             }
         } catch (_: JSONException) {
             emptyList()
@@ -26,7 +27,11 @@ public class PrefsPairedTvStore(
 
     override fun saveTvs(tvs: List<PairedTv>) {
         val array = JSONArray()
-        tvs.forEach { array.put(JSONObject().put("id", it.id).put("name", it.name).put("pairedAt", it.pairedAtEpochSeconds)) }
+        tvs.forEach { tv ->
+            val json = JSONObject().put("id", tv.id).put("name", tv.name).put("pairedAt", tv.pairedAtEpochSeconds)
+            tv.key?.let { json.put("key", encodeKey(it)) }
+            array.put(json)
+        }
         preferences.edit().putString(TVS, array.toString()).commit()
     }
 

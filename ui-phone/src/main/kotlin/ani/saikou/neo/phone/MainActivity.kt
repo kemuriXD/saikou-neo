@@ -26,6 +26,7 @@ import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.pairing.thisPhone
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.ReportsOwner
 import ani.saikou.neo.shared.report.closedRunReportLog
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     account = { withContext(Dispatchers.IO) { accountStore.readAccount()?.token } },
+                    identity = { thisPhone(applicationContext) },
                     store = PrefsPairedTvStore(applicationContext),
                 )
             }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
+import kotlin.time.Clock
 
 private const val TAG = "Pairing"
 
@@ -69,7 +70,7 @@ public interface PhoneLink {
      * stops pairing, or when the TV stops waiting (after telling the phone), and [PairingException] if the connection
      * drops. Either way the phone counts as turned away.
      */
-    public suspend fun receiveAccount(): AniListToken
+    public suspend fun receiveAccount(): PhoneAccount
 
     /** Tells the phone this TV is signed in. */
     public suspend fun replySignedIn(reply: PairedTvReply)
@@ -148,16 +149,19 @@ public enum class TvPairingNote {
  * Signs the TV in to AniList from a phone (#116, ADR 0004). It makes a code, opens a pairing session under it at once
  * (so a phone can find the TV by typing the code, #381), shows the code for [TV_CODE_SECONDS], and once a phone connects shows the check code. If
  * that phone leaves without signing the TV in, the TV goes back to the same code (#410) and says why (#414). The account the phone sends
- * is checked with [viewer], saved in [store], and the phone hears back with [tv], this TV's stable ID and name. If AniList refuses it, the
+ * is checked with [viewer], saved in [store], and the phone hears back with [tv], this TV's stable ID, name and identity key. The phone's
+ * own identity, when it sends one, goes in [phones] (ADR 0044). If AniList refuses it, the
  * phone hears that instead, and it counts against the phone like any other attempt that didn't finish.
  */
 public class TvSignInViewModel(
     private val open: suspend (code: String) -> TvPairingSession,
     private val viewer: suspend (AniListToken) -> AniListResult<AniListProfile>,
     private val store: AccountStore,
-    private val tv: PairedTvReply,
+    private val tv: () -> PairedTvReply,
+    private val phones: PairedPhoneStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val makeCode: () -> String = { newTvCode() },
+    private val now: () -> Long = { Clock.System.now().epochSeconds },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<TvSignInState>(TvSignInState.Starting)
     public val state: StateFlow<TvSignInState> = mutableState.asStateFlow()
@@ -234,10 +238,10 @@ public class TvSignInViewModel(
                         }
 
                         is Heard.Account -> {
-                            when (val checked = check(heard.token)) {
+                            when (val checked = check(heard.account.token)) {
                                 is AniListResult.Success -> {
                                     closeListener(opened, countdown)
-                                    mutableState.value = signIn(link, heard.token, checked.value)
+                                    mutableState.value = signIn(link, heard.account, checked.value)
                                     return
                                 }
 
@@ -294,7 +298,7 @@ public class TvSignInViewModel(
     /** What the phone at the check code did: sent an account, or left. */
     private sealed interface Heard {
         data class Account(
-            val token: AniListToken,
+            val account: PhoneAccount,
         ) : Heard
 
         data class Left(
@@ -371,13 +375,18 @@ public class TvSignInViewModel(
 
     private suspend fun signIn(
         link: PhoneLink,
-        token: AniListToken,
+        account: PhoneAccount,
         profile: AniListProfile,
     ): TvSignInState =
         try {
-            withContext(io) { store.saveAccount(SignedInAccount(profile, token)) }
+            val reply =
+                withContext(io) {
+                    store.saveAccount(SignedInAccount(profile, account.token))
+                    account.phone?.let(::savePhone)
+                    tv()
+                }
             try {
-                link.replySignedIn(tv)
+                link.replySignedIn(reply)
             } catch (e: PairingException) {
                 AppLog.w(TAG, "Couldn't tell the phone it signed in", e)
                 // Signed in once saved. The phone not hearing back only means it shows Couldn't reach the TV.
@@ -394,6 +403,19 @@ public class TvSignInViewModel(
             link.close()
             if (phone === link) phone = null
         }
+
+    /**
+     * Adds [phone] to the paired phones, replacing it if it paired before (ADR 0044). The TV is already signed in, so a
+     * failure here only means that phone has to pair again later.
+     */
+    private fun savePhone(phone: DeviceIdentity) {
+        try {
+            val kept = phones.readPhones().filterNot { it.id == phone.id }
+            phones.savePhones(kept + PairedPhone(phone.id, phone.name, phone.key, now()))
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Couldn't save the paired phone", e)
+        }
+    }
 
     private fun stop() {
         job?.cancel()

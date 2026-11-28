@@ -25,6 +25,7 @@ class ChannelTvLinkTest {
     private val session = newPairingSessionId()
     private val listener = PairingListener(tvKeys, session, ServerSocket(0, 50, loopback), handshakeTimeoutMillis = 2_000)
     private val token = AniListToken("the-token", 9_000)
+    private val thisPhone = DeviceIdentity("phone-1", "Pixel 9", IdentityKey(PairingKeyPair.generate().publicKey))
 
     @AfterTest
     fun closeListener() = listener.close()
@@ -45,19 +46,21 @@ class ChannelTvLinkTest {
     ): PhoneLink = ChannelPhoneLink(listener, channel, accountTimeoutMillis)
 
     @Test
-    fun theTvGetsTheAccountAndThePhoneHearsItIsSignedIn() =
+    fun theTvGetsTheAccountAndIdentityAndThePhoneHearsItIsSignedIn() =
         pairing {
             val (phone, tv) = connect()
             assertEquals(tv.checkCode, phone.checkCode)
 
             val answer = async { phone.answer() }
-            phone.sendAccount(token)
+            phone.sendAccount(token, thisPhone)
             val received = tvSide(tv).receiveAccount()
-            assertEquals("the-token", received.accessToken)
-            assertEquals(9_000L, received.expiresAtEpochSeconds)
+            assertEquals("the-token", received.token.accessToken)
+            assertEquals(9_000L, received.token.expiresAtEpochSeconds)
+            assertEquals(thisPhone, received.phone)
 
-            tvSide(tv).replySignedIn(PairedTvReply("tv-1", "Living room TV"))
-            assertEquals(TvAnswer.SignedIn(PairedTvReply("tv-1", "Living room TV")), answer.await())
+            val reply = PairedTvReply("tv-1", "Living room TV", IdentityKey(PairingKeyPair.generate().publicKey))
+            tvSide(tv).replySignedIn(reply)
+            assertEquals(TvAnswer.SignedIn(reply), answer.await())
             phone.close()
             tv.close()
         }
@@ -153,7 +156,7 @@ class ChannelTvLinkTest {
     @Test
     fun anAccountMessageReadsBack() {
         val read = PairingMessages.readAccount(PairingMessages.account(token))
-        assertEquals("the-token", read?.accessToken)
+        assertEquals("the-token", read?.token?.accessToken)
         assertNull(PairingMessages.readAccount("""{"v":1,"type":"account","token":"","expires":1}""".encodeToByteArray()))
     }
 }

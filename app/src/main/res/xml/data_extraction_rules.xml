@@ -12,6 +12,9 @@
             path="paired_tvs.xml" />
         <exclude
             domain="sharedpref"
+            path="paired_phones.xml" />
+        <exclude
+            domain="sharedpref"
             path="tv_identity.xml" />
         <exclude
             domain="file"
@@ -27,6 +30,9 @@
         <exclude
             domain="sharedpref"
             path="paired_tvs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="paired_phones.xml" />
         <exclude
             domain="sharedpref"
             path="tv_identity.xml" />
