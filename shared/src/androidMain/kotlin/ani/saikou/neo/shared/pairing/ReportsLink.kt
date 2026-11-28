@@ -111,7 +111,11 @@ internal suspend fun collectReports(
             val reports = ReportMessages.readReports(it.receive(REQUEST_MILLIS)) ?: throw PairingException("Unexpected answer from the TV")
             if (reports.isNotEmpty()) {
                 save(reports)
-                it.send(ReportMessages.gotReports(reports.map(CollectedReport::code)))
+                try {
+                    it.send(ReportMessages.gotReports(reports.map(CollectedReport::code)))
+                } catch (_: PairingException) {
+                    // Saved all the same. The TV sends them again next time, and the phone keeps each code once.
+                }
             }
             reports
         }

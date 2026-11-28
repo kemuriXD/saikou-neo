@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.report
 
+import kotlinx.coroutines.CancellationException
+
 /** What a sent report offers for finishing it on a phone (#560). */
 public sealed interface PhoneHandOff {
     /** No paired phone: Pair a phone. */
@@ -36,6 +38,12 @@ public object NoPhones : PhoneHandOffs {
 /** What a report just sent as [code] offers. */
 internal suspend fun PhoneHandOffs.offerFor(code: String): PhoneHandOff = if (anyPhone()) PhoneHandOff.Ready else PhoneHandOff.NoPhone
 
-/** The offer once Add details on my phone handed off [code]. */
+/** The offer once Add details on my phone handed off [code]. If keeping it failed, it's offered again. */
 internal suspend fun PhoneHandOffs.handedOff(code: String): PhoneHandOff =
-    handOff(code).takeIf { it.isNotEmpty() }?.let { PhoneHandOff.OnPhone(it) } ?: PhoneHandOff.NoPhone
+    try {
+        handOff(code).takeIf { it.isNotEmpty() }?.let { PhoneHandOff.OnPhone(it) } ?: PhoneHandOff.NoPhone
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        PhoneHandOff.Ready
+    }

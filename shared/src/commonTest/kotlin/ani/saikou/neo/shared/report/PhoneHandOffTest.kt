@@ -29,10 +29,12 @@ class PhoneHandOffTest {
         var names: List<String>,
     ) : PhoneHandOffs {
         val handedOff = mutableListOf<String>()
+        var fails = false
 
         override suspend fun anyPhone() = names.isNotEmpty()
 
         override suspend fun handOff(code: String): List<String> {
+            if (fails) error("Storage full")
             if (names.isNotEmpty()) handedOff += code
             return names
         }
@@ -93,6 +95,18 @@ class PhoneHandOffTest {
 
             assertTrue(phones.handedOff.isEmpty())
             assertEquals(ReportStep.Sent(CODE, PhoneHandOff.NoPhone), model.state.value.step)
+        }
+
+    @Test
+    fun ifTheCodeCouldNotBeKeptItIsOfferedAgain() =
+        runTest(main) {
+            val model = sentReport()
+            phones.fails = true
+
+            model.addOnPhone()
+            advanceUntilIdle()
+
+            assertEquals(ReportStep.Sent(CODE, PhoneHandOff.Ready), model.state.value.step)
         }
 
     @Test

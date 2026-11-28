@@ -124,6 +124,35 @@ class ReportsLinkTest {
         }
 
     @Test
+    fun aTvThatFailsInAnyWayIsSkippedAndTheNextStillCollected() =
+        linked {
+            reports.keep(CODE)
+            val listener = tv()
+            val inbox = MemoryInbox()
+            val key = tvIdentity.publicKey()
+            val tvs =
+                listOf(
+                    PairedTv("broken", "Bedroom", 1, key),
+                    PairedTv("no-network", "Kitchen", 1, key),
+                    PairedTv(TV_ID, "Living room", 1, key),
+                    PairedTv("old", "Old TV", 1, null),
+                )
+
+            val got =
+                collectFrom(tvs, inbox) { tv ->
+                    when (tv.id) {
+                        "broken" -> throw java.security.ProviderException("Keystore failed")
+                        "no-network" -> throw IllegalArgumentException("Discovery failed")
+                        else -> phone(listener)
+                    }
+                }
+
+            assertEquals(listOf(ReportFromTv(CODE, 1_000_000L, TV_ID, "Living room")), got)
+            assertEquals(got, inbox.read())
+            listener.close()
+        }
+
+    @Test
     fun reportsWithABadCodeAreLeftOut() {
         val reports = """{"code":"SN-4K7QX","sentAt":5},{"code":"<b>","sentAt":5},{"code":"SN-4K7Q0","sentAt":5}"""
         val text = """{"v":1,"type":"reports","reports":[$reports]}"""
@@ -168,6 +197,16 @@ class ReportsLinkTest {
 
         override fun updatePhones(change: (List<PairedPhone>) -> List<PairedPhone>) {
             phones = change(phones)
+        }
+    }
+
+    private class MemoryInbox : ReportsFromTvsStore {
+        private var reports: List<ReportFromTv> = emptyList()
+
+        override fun read() = reports
+
+        override fun add(reports: List<ReportFromTv>) {
+            this.reports = this.reports.withAdded(reports)
         }
     }
 

@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
 import android.content.Context
+import ani.saikou.neo.shared.log.AppLog
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -31,7 +32,8 @@ public class PrefsWaitingReportStore(
         reports.forEach {
             array.put(JSONObject().put("code", it.code).put("sentAt", it.sentAtEpochSeconds).put("phones", JSONArray(it.phoneIds.toList())))
         }
-        preferences.edit().putString(REPORTS, array.toString()).commit()
+        // Not saved, so Finish it on your phone isn't shown for a code that isn't waiting.
+        check(preferences.edit().putString(REPORTS, array.toString()).commit()) { "Couldn't save the waiting reports" }
     }
 
     private companion object {
@@ -86,7 +88,10 @@ private fun <T> readArray(
     return try {
         val array = JSONArray(saved)
         List(array.length()) { item(array.getJSONObject(it)) }
-    } catch (_: JSONException) {
+    } catch (e: JSONException) {
+        AppLog.w(TAG, "Unreadable saved reports, starting again", e)
         emptyList()
     }
 }
+
+private const val TAG = "Pairing"
