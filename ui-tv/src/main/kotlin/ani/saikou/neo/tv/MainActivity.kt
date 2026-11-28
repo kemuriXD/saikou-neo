@@ -10,6 +10,8 @@ import android.provider.Settings
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -66,6 +70,8 @@ import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.playback.PlayerViewModel
 import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
+import ani.saikou.neo.shared.report.ClosedPrompt
+import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
 import ani.saikou.neo.shared.schedule.ScheduleEvent
@@ -113,6 +119,7 @@ import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
 import ani.saikou.neo.tv.signin.SignInScreen
 import ani.saikou.neo.tv.sources.sourceThreads
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.ClosedUnexpectedlyDialog
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeOverScreens
@@ -173,6 +180,8 @@ class MainActivity : ComponentActivity() {
             val noticeActions = remember { NoticeActions(app.notices::undo, app.notices::undoFocused) }
             val players = remember { PlayersOnScreen(app.notices::playing) }
             val noticeKeys = remember { NoticeKeys() }
+            val screens = remember { FocusRequester() }
+            val homeFocus = remember { FocusRequester() }
             NeoTheme(light = settings.slowTv) {
                 // Every key passes through HeldKeys before it can move focus, and tells the run of episodes someone's
                 // there (ADR 0055). While the AniList notice's Undo shows focused, its keys come first (ADR 0056). Test
@@ -187,423 +196,448 @@ class MainActivity : ComponentActivity() {
                                 noticeKeys.onKey(it) || heldKeys.drop(it.nativeKeyEvent)
                             },
                 ) {
-                    NeoNavigation(
-                        home = { openDetails, openSeeMore ->
-                            // Showing unaired anime or not changes the rows, so Home loads them again.
-                            val home =
-                                viewModel(key = "home-${settings.showUnairedAnime}") {
-                                    HomeViewModel(client, library, season(), year(), app.history, app.yourList)
-                                }
-                            // Continue watching adds your AniList list, so signing in or out reads it again.
-                            LaunchedEffect(profile?.id) { home.signedInAs(profile?.id) }
-                            val state by home.state.collectAsStateWithLifecycle()
-                            // A list button for each featured show, read once, so it's ready as the spotlight moves on.
-                            val lists =
-                                state.spotlight?.shows.orEmpty().associate { card ->
-                                    card.id to listButton(card.id, profile?.id, settings.privateMode)
-                                }
-                            val listStates = lists.mapValues { (_, list) -> list.state.collectAsStateWithLifecycle().value }
-                            HomeScreen(
-                                state = state,
-                                onOpen = openDetails,
-                                onPick = home::pick,
-                                onSpotlightInView = home::watchSpotlight,
-                                onSeeMore = openSeeMore,
-                                onRest = home::rest,
-                                onRetry = home::retry,
-                                onNetworkSettings = ::openNetworkSettings,
-                                onOfflineInView = home::watchOffline,
-                                list = { listStates[it] ?: ListButtonState.Hidden },
-                                onListChange = { animeId, status -> lists[animeId]?.change(status) },
-                                privateMode = settings.privateMode && profile != null,
-                            )
-                        },
-                        seeMore = { row, openDetails ->
-                            // Continue watching comes from this TV's history and your AniList list, the other rows from AniList.
-                            if (row == HomeRow.CONTINUE_WATCHING) {
-                                val watching = viewModel { ContinueWatchingViewModel(client, library, app.history, app.yourList) }
-                                val state by watching.state.collectAsStateWithLifecycle()
-                                SeeMoreScreen(
-                                    row,
-                                    state,
+                    // The screens, which take focus back when the closed-unexpectedly prompt closes.
+                    Box(Modifier.focusRequester(screens).focusGroup()) {
+                        NeoNavigation(
+                            home = { openDetails, openSeeMore ->
+                                // Showing unaired anime or not changes the rows, so Home loads them again.
+                                val home =
+                                    viewModel(key = "home-${settings.showUnairedAnime}") {
+                                        HomeViewModel(client, library, season(), year(), app.history, app.yourList)
+                                    }
+                                // Continue watching adds your AniList list, so signing in or out reads it again.
+                                LaunchedEffect(profile?.id) { home.signedInAs(profile?.id) }
+                                val state by home.state.collectAsStateWithLifecycle()
+                                // A list button for each featured show, read once, so it's ready as the spotlight moves on.
+                                val lists =
+                                    state.spotlight?.shows.orEmpty().associate { card ->
+                                        card.id to listButton(card.id, profile?.id, settings.privateMode)
+                                    }
+                                val listStates = lists.mapValues { (_, list) -> list.state.collectAsStateWithLifecycle().value }
+                                HomeScreen(
+                                    state = state,
                                     onOpen = openDetails,
-                                    onLoadMore = {},
-                                    onRetry = watching::retry,
-                                    onRest = watching::rest,
+                                    onPick = home::pick,
+                                    onSpotlightInView = home::watchSpotlight,
+                                    onSeeMore = openSeeMore,
+                                    onRest = home::rest,
+                                    onRetry = home::retry,
+                                    onNetworkSettings = ::openNetworkSettings,
+                                    onOfflineInView = home::watchOffline,
+                                    list = { listStates[it] ?: ListButtonState.Hidden },
+                                    onListChange = { animeId, status -> lists[animeId]?.change(status) },
+                                    privateMode = settings.privateMode && profile != null,
                                 )
-                            } else {
-                                val seeMore = viewModel { SeeMoreViewModel(client, library, row, season(), year()) }
-                                val state by seeMore.state.collectAsStateWithLifecycle()
-                                SeeMoreScreen(
-                                    row,
-                                    state,
-                                    onOpen = openDetails,
-                                    onLoadMore = seeMore::loadMore,
-                                    onRetry = seeMore::retry,
-                                    onRest = seeMore::rest,
-                                )
-                            }
-                        },
-                        details = { animeId, openDetails, openRecommendations, openSources, openPlayer ->
-                            // Private mode changes what Details may send, so turning it on or off reads the show again.
-                            val details =
-                                viewModel(key = "details-$animeId-${settings.privateMode}") {
-                                    DetailsViewModel(
-                                        client,
-                                        library,
-                                        aniZip,
-                                        raters,
-                                        animeId,
-                                        today(),
-                                        settings.showUpcomingEpisodes,
-                                        progress = app.history.shows.map { it[animeId] },
-                                        listed = { app.yourList.shows().firstOrNull { it.animeId == animeId } },
-                                        sides = app.pickUpSides,
-                                        marks = app.sync,
-                                        zoneOffsetSeconds = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000,
-                                        warmSources = app.sourceWarmUp::warm,
-                                        asksWhereToPickUp = !settings.privateMode,
-                                        lastServer = app.history.lastServers.map { it[animeId] },
-                                        installed = app.sources.installed,
+                            },
+                            seeMore = { row, openDetails ->
+                                // Continue watching comes from this TV's history and your AniList list, the other rows from AniList.
+                                if (row == HomeRow.CONTINUE_WATCHING) {
+                                    val watching = viewModel { ContinueWatchingViewModel(client, library, app.history, app.yourList) }
+                                    val state by watching.state.collectAsStateWithLifecycle()
+                                    SeeMoreScreen(
+                                        row,
+                                        state,
+                                        onOpen = openDetails,
+                                        onLoadMore = {},
+                                        onRetry = watching::retry,
+                                        onRest = watching::rest,
+                                    )
+                                } else {
+                                    val seeMore = viewModel { SeeMoreViewModel(client, library, row, season(), year()) }
+                                    val state by seeMore.state.collectAsStateWithLifecycle()
+                                    SeeMoreScreen(
+                                        row,
+                                        state,
+                                        onOpen = openDetails,
+                                        onLoadMore = seeMore::loadMore,
+                                        onRetry = seeMore::retry,
+                                        onRest = seeMore::rest,
                                     )
                                 }
-                            val state by details.state.collectAsStateWithLifecycle()
-                            val list = listButton(animeId, profile?.id, settings.privateMode)
-                            val listState by list.state.collectAsStateWithLifecycle()
-                            DetailsScreen(
-                                state,
-                                onOpen = openDetails,
-                                onRecommendations = { openRecommendations(animeId) },
-                                streams = { episode, back, modifier ->
-                                    val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
-                                    // Asks the sources installed when the episode is picked, with the setting then.
-                                    val servers =
-                                        viewModel(key = "servers-$animeId-$episode") {
-                                            ServersViewModel(
-                                                app.serverFinder,
-                                                app.sources.installed,
-                                                show,
-                                                episode,
-                                                settings.subOrDub,
-                                                siteChecking = app.sourceHost.siteChecking,
-                                            )
+                            },
+                            details = { animeId, openDetails, openRecommendations, openSources, openPlayer ->
+                                // Private mode changes what Details may send, so turning it on or off reads the show again.
+                                val details =
+                                    viewModel(key = "details-$animeId-${settings.privateMode}") {
+                                        DetailsViewModel(
+                                            client,
+                                            library,
+                                            aniZip,
+                                            raters,
+                                            animeId,
+                                            today(),
+                                            settings.showUpcomingEpisodes,
+                                            progress = app.history.shows.map { it[animeId] },
+                                            listed = { app.yourList.shows().firstOrNull { it.animeId == animeId } },
+                                            sides = app.pickUpSides,
+                                            marks = app.sync,
+                                            zoneOffsetSeconds = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000,
+                                            warmSources = app.sourceWarmUp::warm,
+                                            asksWhereToPickUp = !settings.privateMode,
+                                            lastServer = app.history.lastServers.map { it[animeId] },
+                                            installed = app.sources.installed,
+                                        )
+                                    }
+                                val state by details.state.collectAsStateWithLifecycle()
+                                val list = listButton(animeId, profile?.id, settings.privateMode)
+                                val listState by list.state.collectAsStateWithLifecycle()
+                                DetailsScreen(
+                                    state,
+                                    onOpen = openDetails,
+                                    onRecommendations = { openRecommendations(animeId) },
+                                    streams = { episode, back, modifier ->
+                                        val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
+                                        // Asks the sources installed when the episode is picked, with the setting then.
+                                        val servers =
+                                            viewModel(key = "servers-$animeId-$episode") {
+                                                ServersViewModel(
+                                                    app.serverFinder,
+                                                    app.sources.installed,
+                                                    show,
+                                                    episode,
+                                                    settings.subOrDub,
+                                                    siteChecking = app.sourceHost.siteChecking,
+                                                )
+                                            }
+                                        val serversState by servers.state.collectAsStateWithLifecycle()
+                                        val episodeTitle =
+                                            (state as? DetailsState.Loaded)
+                                                ?.episodes
+                                                ?.episodes
+                                                ?.firstOrNull { it.number == episode }
+                                                ?.title
+                                        StreamsPage(
+                                            serversState,
+                                            episode,
+                                            show.card.displayTitle(),
+                                            onPick = { source, server ->
+                                                openPlayer(
+                                                    serversState
+                                                        .playRequest(
+                                                            source,
+                                                            server,
+                                                            show,
+                                                            episode,
+                                                            episodeTitle,
+                                                            (state as? DetailsState.Loaded)?.backdrop,
+                                                        ).copy(
+                                                            episodes = (state as? DetailsState.Loaded)?.episodes,
+                                                            progress = (state as? DetailsState.Loaded)?.place,
+                                                        ),
+                                                )
+                                            },
+                                            onEdition = servers::showEdition,
+                                            onRetry = servers::retry,
+                                            actions =
+                                                StreamsActions(
+                                                    onRetry = servers::retry,
+                                                    onBack = back,
+                                                    onAddSource = openSources,
+                                                    // The answers outlive the page, so reopening it gives a failed source another chance.
+                                                    onOpen = servers::retry,
+                                                ),
+                                            modifier = modifier,
+                                            played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
+                                        )
+                                    },
+                                    // The episode plays on the show's last server, or its servers open (#499).
+                                    onPlay = {
+                                        when (val play = details.play()) {
+                                            is NextPlay.Play -> {
+                                                openPlayer(play.request)
+                                            }
+
+                                            is NextPlay.Choose -> {
+                                                episodeFromPlayer = play.episode
+                                            }
+
+                                            null -> {}
                                         }
-                                    val serversState by servers.state.collectAsStateWithLifecycle()
-                                    val episodeTitle =
-                                        (state as? DetailsState.Loaded)
-                                            ?.episodes
-                                            ?.episodes
-                                            ?.firstOrNull { it.number == episode }
-                                            ?.title
-                                    StreamsPage(
-                                        serversState,
-                                        episode,
-                                        show.card.displayTitle(),
-                                        onPick = { source, server ->
-                                            openPlayer(
-                                                serversState
-                                                    .playRequest(
-                                                        source,
-                                                        server,
-                                                        show,
-                                                        episode,
-                                                        episodeTitle,
-                                                        (state as? DetailsState.Loaded)?.backdrop,
-                                                    ).copy(
-                                                        episodes = (state as? DetailsState.Loaded)?.episodes,
-                                                        progress = (state as? DetailsState.Loaded)?.place,
-                                                    ),
-                                            )
-                                        },
-                                        onEdition = servers::showEdition,
-                                        onRetry = servers::retry,
-                                        actions =
-                                            StreamsActions(
-                                                onRetry = servers::retry,
-                                                onBack = back,
-                                                onAddSource = openSources,
-                                                // The answers outlive the page, so reopening it gives a failed source another chance.
-                                                onOpen = servers::retry,
-                                            ),
-                                        modifier = modifier,
-                                        played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
-                                    )
-                                },
-                                // The episode plays on the show's last server, or its servers open (#499).
-                                onPlay = {
-                                    when (val play = details.play()) {
+                                    },
+                                    openStreams = episodeFromPlayer,
+                                    onStreamsOpened = { episodeFromPlayer = null },
+                                    onKeepAniList = details::keepAniList,
+                                    onKeepThisTv = details::keepThisTv,
+                                    list = listState,
+                                    onListChange = list::change,
+                                    onMark = { episode, watched ->
+                                        if (watched) details.markWatched(episode) else details.markUnwatched(episode)
+                                    },
+                                )
+                            },
+                            recommendations = { animeId, openDetails ->
+                                val recommendations = viewModel { SeeMoreViewModel.recommendations(client, library, animeId) }
+                                val state by recommendations.state.collectAsStateWithLifecycle()
+                                SeeMoreScreen(
+                                    title = stringResource(R.string.details_recommendations),
+                                    state = state,
+                                    onOpen = openDetails,
+                                    onLoadMore = recommendations::loadMore,
+                                    onRetry = recommendations::retry,
+                                    onRest = recommendations::rest,
+                                    eyebrow = state.show?.displayTitle(),
+                                )
+                            },
+                            search = { openDetails, openGenre ->
+                                val search = viewModel { SearchViewModel(client, KitsuClient(), app.recentSearches) }
+                                val state by search.state.collectAsStateWithLifecycle()
+                                SearchScreen(
+                                    state,
+                                    onType = search::type,
+                                    onDelete = search::delete,
+                                    onClear = search::clear,
+                                    onRetry = search::retry,
+                                    onOpen = {
+                                        search.openedResult()
+                                        openDetails(it)
+                                    },
+                                    onGenre = openGenre,
+                                    onFilter = search::filter,
+                                    onRecent = search::searchAgain,
+                                )
+                            },
+                            genre = { genre, openDetails ->
+                                val popular = viewModel { SeeMoreViewModel.genre(client, library, genre) }
+                                val state by popular.state.collectAsStateWithLifecycle()
+                                SeeMoreScreen(
+                                    title = stringResource(genreLabels.getValue(genre)),
+                                    state = state,
+                                    onOpen = openDetails,
+                                    onLoadMore = popular::loadMore,
+                                    onRetry = popular::retry,
+                                    onRest = popular::rest,
+                                )
+                            },
+                            discover = { openDetails ->
+                                val discover = viewModel { DiscoverViewModel(client, season(), year()) }
+                                val state by discover.state.collectAsStateWithLifecycle()
+                                DiscoverScreen(
+                                    state,
+                                    onOpen = openDetails,
+                                    onRetry = discover::retry,
+                                    onNetworkSettings = ::openNetworkSettings,
+                                    onOfflineInView = discover::watchOffline,
+                                )
+                            },
+                            schedule = { openDetails, goHome ->
+                                val schedule =
+                                    viewModel {
+                                        ScheduleViewModel(
+                                            app.schedule,
+                                            KeystoreAccountStore(applicationContext),
+                                            PrefsScheduleFilterStore(applicationContext),
+                                            app.settingsStore.settings,
+                                            DeviceScheduleZone(),
+                                        )
+                                    }
+                                val state by schedule.state.collectAsStateWithLifecycle()
+                                var cantOpen by remember { mutableStateOf<ScheduleEvent.CantOpen?>(null) }
+                                LaunchedEffect(schedule) {
+                                    schedule.events.collect { event ->
+                                        when (event) {
+                                            is ScheduleEvent.OpenDetails -> openDetails(event.aniListId)
+                                            is ScheduleEvent.CantOpen -> cantOpen = event
+                                        }
+                                    }
+                                }
+                                ScheduleScreen(
+                                    state,
+                                    actions =
+                                        ScheduleActions(
+                                            onSelectDay = schedule::selectDay,
+                                            onFilter = schedule::showFilter,
+                                            onOpen = schedule::open,
+                                            onRetry = schedule::retry,
+                                            onHome = goHome,
+                                            onCantOpenShown = { cantOpen = null },
+                                        ),
+                                    cantOpen = cantOpen,
+                                )
+                            },
+                            section = { section, openSignIn ->
+                                if (section ==
+                                    Section.SETTINGS
+                                ) {
+                                    SettingsSection(SettingsCategory.BROWSING, openSignIn, profile, account::signOut, sourceUpdates)
+                                } else {
+                                    SectionPlaceholder(section)
+                                }
+                            },
+                            sources = { openSignIn ->
+                                SettingsSection(SettingsCategory.SOURCES, openSignIn, profile, account::signOut, sourceUpdates)
+                            },
+                            signedIn = { profile != null },
+                            profile = profile,
+                            signedOutProfile = { openSignIn, back -> ProfileSignedOutScreen(onSignIn = openSignIn, onHome = back) },
+                            signIn = { leave, goHome ->
+                                val signIn =
+                                    viewModel {
+                                        TvSignInViewModel(
+                                            open = { code -> openTvPairing(applicationContext, code) },
+                                            viewer = AniListAccountClient()::viewer,
+                                            store = KeystoreAccountStore(applicationContext),
+                                            tv = thisTv(applicationContext),
+                                        )
+                                    }
+                                val state by signIn.state.collectAsStateWithLifecycle()
+                                LaunchedEffect(state is TvSignInState.SignedIn) { if (state is TvSignInState.SignedIn) account.refresh() }
+                                // No pairing in the background: a phone can't finish signing in while nobody's watching.
+                                LifecycleEventEffect(Lifecycle.Event.ON_STOP) { signIn.cancel() }
+                                // Leaving clears the ViewModel, which closes the listener and any phone without signing in.
+                                SignInScreen(state, onNewCode = signIn::newCode, onLeave = leave, onHome = goHome)
+                            },
+                            player = { request, back, playNext ->
+                                val player =
+                                    viewModel {
+                                        PlayerViewModel(
+                                            app.streamFinder,
+                                            request,
+                                            history = app.history,
+                                            updates = app.sync,
+                                            servers = app.serverFinder,
+                                            run = app.watchingRun,
+                                            lastServers = app.history,
+                                        )
+                                    }
+                                val state by player.state.collectAsStateWithLifecycle()
+                                // A notice from watching waits while the video is full screen, for Up next or the way out.
+                                OnScreen(players, fullScreen = state.upNext == null)
+                                // On to the next episode, or its servers page when the same server or audio isn't there (ADR 0054).
+                                LaunchedEffect(state.going) {
+                                    when (val going = state.going) {
                                         is NextPlay.Play -> {
-                                            openPlayer(play.request)
+                                            playNext(going.request)
                                         }
 
                                         is NextPlay.Choose -> {
-                                            episodeFromPlayer = play.episode
+                                            episodeFromPlayer = going.episode
+                                            back()
                                         }
 
                                         null -> {}
                                     }
-                                },
-                                openStreams = episodeFromPlayer,
-                                onStreamsOpened = { episodeFromPlayer = null },
-                                onKeepAniList = details::keepAniList,
-                                onKeepThisTv = details::keepThisTv,
-                                list = listState,
-                                onListChange = list::change,
-                                onMark = { episode, watched ->
-                                    if (watched) details.markWatched(episode) else details.markUnwatched(episode)
-                                },
-                            )
-                        },
-                        recommendations = { animeId, openDetails ->
-                            val recommendations = viewModel { SeeMoreViewModel.recommendations(client, library, animeId) }
-                            val state by recommendations.state.collectAsStateWithLifecycle()
-                            SeeMoreScreen(
-                                title = stringResource(R.string.details_recommendations),
-                                state = state,
-                                onOpen = openDetails,
-                                onLoadMore = recommendations::loadMore,
-                                onRetry = recommendations::retry,
-                                onRest = recommendations::rest,
-                                eyebrow = state.show?.displayTitle(),
-                            )
-                        },
-                        search = { openDetails, openGenre ->
-                            val search = viewModel { SearchViewModel(client, KitsuClient(), app.recentSearches) }
-                            val state by search.state.collectAsStateWithLifecycle()
-                            SearchScreen(
-                                state,
-                                onType = search::type,
-                                onDelete = search::delete,
-                                onClear = search::clear,
-                                onRetry = search::retry,
-                                onOpen = {
-                                    search.openedResult()
-                                    openDetails(it)
-                                },
-                                onGenre = openGenre,
-                                onFilter = search::filter,
-                                onRecent = search::searchAgain,
-                            )
-                        },
-                        genre = { genre, openDetails ->
-                            val popular = viewModel { SeeMoreViewModel.genre(client, library, genre) }
-                            val state by popular.state.collectAsStateWithLifecycle()
-                            SeeMoreScreen(
-                                title = stringResource(genreLabels.getValue(genre)),
-                                state = state,
-                                onOpen = openDetails,
-                                onLoadMore = popular::loadMore,
-                                onRetry = popular::retry,
-                                onRest = popular::rest,
-                            )
-                        },
-                        discover = { openDetails ->
-                            val discover = viewModel { DiscoverViewModel(client, season(), year()) }
-                            val state by discover.state.collectAsStateWithLifecycle()
-                            DiscoverScreen(
-                                state,
-                                onOpen = openDetails,
-                                onRetry = discover::retry,
-                                onNetworkSettings = ::openNetworkSettings,
-                                onOfflineInView = discover::watchOffline,
-                            )
-                        },
-                        schedule = { openDetails, goHome ->
-                            val schedule =
-                                viewModel {
-                                    ScheduleViewModel(
-                                        app.schedule,
-                                        KeystoreAccountStore(applicationContext),
-                                        PrefsScheduleFilterStore(applicationContext),
-                                        app.settingsStore.settings,
-                                        DeviceScheduleZone(),
-                                    )
                                 }
-                            val state by schedule.state.collectAsStateWithLifecycle()
-                            var cantOpen by remember { mutableStateOf<ScheduleEvent.CantOpen?>(null) }
-                            LaunchedEffect(schedule) {
-                                schedule.events.collect { event ->
-                                    when (event) {
-                                        is ScheduleEvent.OpenDetails -> openDetails(event.aniListId)
-                                        is ScheduleEvent.CantOpen -> cantOpen = event
+                                // Where to go once "Update AniList as you watch?" is answered (ADR 0053).
+                                var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+                                val leaveThen = { go: () -> Unit -> if (player.leave()) leaving = go else go() }
+                                val playback = rememberExoPlayback()
+                                val subtitles =
+                                    viewModel {
+                                        PlayerSubtitlesViewModel(
+                                            app.settingsStore.subtitles,
+                                            app.settingsStore::updateSubtitles,
+                                            request.show.card.id,
+                                            request.show.card.displayTitle(),
+                                        )
                                     }
-                                }
-                            }
-                            ScheduleScreen(
-                                state,
-                                actions =
-                                    ScheduleActions(
-                                        onSelectDay = schedule::selectDay,
-                                        onFilter = schedule::showFilter,
-                                        onOpen = schedule::open,
-                                        onRetry = schedule::retry,
-                                        onHome = goHome,
-                                        onCantOpenShown = { cantOpen = null },
-                                    ),
-                                cantOpen = cantOpen,
-                            )
-                        },
-                        section = { section, openSignIn ->
-                            if (section ==
-                                Section.SETTINGS
-                            ) {
-                                SettingsSection(SettingsCategory.BROWSING, openSignIn, profile, account::signOut, sourceUpdates)
-                            } else {
-                                SectionPlaceholder(section)
-                            }
-                        },
-                        sources = { openSignIn ->
-                            SettingsSection(SettingsCategory.SOURCES, openSignIn, profile, account::signOut, sourceUpdates)
-                        },
-                        signedIn = { profile != null },
-                        profile = profile,
-                        signedOutProfile = { openSignIn, back -> ProfileSignedOutScreen(onSignIn = openSignIn, onHome = back) },
-                        signIn = { leave, goHome ->
-                            val signIn =
-                                viewModel {
-                                    TvSignInViewModel(
-                                        open = { code -> openTvPairing(applicationContext, code) },
-                                        viewer = AniListAccountClient()::viewer,
-                                        store = KeystoreAccountStore(applicationContext),
-                                        tv = thisTv(applicationContext),
-                                    )
-                                }
-                            val state by signIn.state.collectAsStateWithLifecycle()
-                            LaunchedEffect(state is TvSignInState.SignedIn) { if (state is TvSignInState.SignedIn) account.refresh() }
-                            // No pairing in the background: a phone can't finish signing in while nobody's watching.
-                            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { signIn.cancel() }
-                            // Leaving clears the ViewModel, which closes the listener and any phone without signing in.
-                            SignInScreen(state, onNewCode = signIn::newCode, onLeave = leave, onHome = goHome)
-                        },
-                        player = { request, back, playNext ->
-                            val player =
-                                viewModel {
-                                    PlayerViewModel(
-                                        app.streamFinder,
-                                        request,
-                                        history = app.history,
-                                        updates = app.sync,
-                                        servers = app.serverFinder,
-                                        run = app.watchingRun,
-                                        lastServers = app.history,
-                                    )
-                                }
-                            val state by player.state.collectAsStateWithLifecycle()
-                            // A notice from watching waits while the video is full screen, for Up next or the way out.
-                            OnScreen(players, fullScreen = state.upNext == null)
-                            // On to the next episode, or its servers page when the same server or audio isn't there (ADR 0054).
-                            LaunchedEffect(state.going) {
-                                when (val going = state.going) {
-                                    is NextPlay.Play -> {
-                                        playNext(going.request)
-                                    }
-
-                                    is NextPlay.Choose -> {
-                                        episodeFromPlayer = going.episode
-                                        back()
-                                    }
-
-                                    null -> {}
-                                }
-                            }
-                            // Where to go once "Update AniList as you watch?" is answered (ADR 0053).
-                            var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
-                            val leaveThen = { go: () -> Unit -> if (player.leave()) leaving = go else go() }
-                            val playback = rememberExoPlayback()
-                            val subtitles =
-                                viewModel {
-                                    PlayerSubtitlesViewModel(
-                                        app.settingsStore.subtitles,
-                                        app.settingsStore::updateSubtitles,
-                                        request.show.card.id,
-                                        request.show.card.displayTitle(),
-                                    )
-                                }
-                            val looks by subtitles.state.collectAsStateWithLifecycle()
-                            val controls = viewModel { ControlsViewModel() }
-                            val shown by controls.state.collectAsStateWithLifecycle()
-                            val track = playback.subtitles.firstOrNull { it.selected }?.let { it.label ?: "${it.group}:${it.track}" }
-                            LaunchedEffect(track, playback.subtitleStyled) { subtitles.onTrack(track, playback.subtitleStyled) }
-                            val sample =
-                                Sample(stringResource(R.string.player_look_sample), stringResource(R.string.player_look_sample_label))
-                            PlayerScreen(
-                                state,
-                                request,
-                                PlayerActions(
-                                    onResume = player::resume,
-                                    onStartOver = player::startOver,
-                                    onStarted = player::started,
-                                    onFailed = player::failed,
-                                    onTryNext = player::tryNext,
-                                    onTryAgain = player::tryAgain,
-                                    // The servers page for the episode playing, which after Next isn't the one Details opened.
-                                    onChooseAnother = {
-                                        episodeFromPlayer = request.episode
-                                        back()
-                                    },
-                                    onQuality = player::changeQuality,
-                                    onAudio = player::changeAudio,
-                                    onServer = player::changeServer,
-                                    onEpisode = { episode ->
-                                        player.movingOn(episode)
-                                        leaveThen {
-                                            episodeFromPlayer = episode
-                                            back()
-                                        }
-                                    },
-                                    // Back to the servers of the episode playing, which after Up next or Next isn't the one
-                                    // Details opened, with the server playing focused.
-                                    onLeave = {
-                                        leaveThen {
+                                val looks by subtitles.state.collectAsStateWithLifecycle()
+                                val controls = viewModel { ControlsViewModel() }
+                                val shown by controls.state.collectAsStateWithLifecycle()
+                                val track = playback.subtitles.firstOrNull { it.selected }?.let { it.label ?: "${it.group}:${it.track}" }
+                                LaunchedEffect(track, playback.subtitleStyled) { subtitles.onTrack(track, playback.subtitleStyled) }
+                                val sample =
+                                    Sample(stringResource(R.string.player_look_sample), stringResource(R.string.player_look_sample_label))
+                                PlayerScreen(
+                                    state,
+                                    request,
+                                    PlayerActions(
+                                        onResume = player::resume,
+                                        onStartOver = player::startOver,
+                                        onStarted = player::started,
+                                        onFailed = player::failed,
+                                        onTryNext = player::tryNext,
+                                        onTryAgain = player::tryAgain,
+                                        // The servers page for the episode playing, which after Next isn't the one Details opened.
+                                        onChooseAnother = {
                                             episodeFromPlayer = request.episode
-                                            played = Triple(request.show.card.id, request.episode, state.server)
                                             back()
-                                        }
-                                    },
-                                    onAnswer = { update ->
-                                        if (update == null) player.noAnswer() else player.answer(update)
-                                        leaving?.invoke()
-                                        leaving = null
-                                    },
-                                    onNext = player::playNext,
-                                    onUpNext = player::reachedUpNext,
-                                    onWatchCredits = player::watchCredits,
-                                ),
-                                playback,
-                                controls,
-                                video = { subtitlesAbove ->
-                                    StreamVideo(
-                                        state,
-                                        state.server.server.edition,
-                                        playback,
-                                        player::started,
-                                        player::failed,
-                                        app.sourceHost.client,
-                                        looks.drawing,
-                                        onPlayed = player::played,
-                                        onEnded = { if (player.ended()) leaveThen(back) },
-                                        sample = sample.takeIf { shown.looks },
-                                        subtitlesAbove = subtitlesAbove,
-                                        online = ::isOnline,
-                                    )
-                                },
-                                looks =
-                                    Looks(
-                                        looks,
-                                        LookActions(
-                                            subtitles::preview,
-                                            subtitles::keep,
-                                            subtitles::changeSize,
-                                            subtitles::changePosition,
-                                            subtitles::useMyLook,
-                                        ),
+                                        },
+                                        onQuality = player::changeQuality,
+                                        onAudio = player::changeAudio,
+                                        onServer = player::changeServer,
+                                        onEpisode = { episode ->
+                                            player.movingOn(episode)
+                                            leaveThen {
+                                                episodeFromPlayer = episode
+                                                back()
+                                            }
+                                        },
+                                        // Back to the servers of the episode playing, which after Up next or Next isn't the one
+                                        // Details opened, with the server playing focused.
+                                        onLeave = {
+                                            leaveThen {
+                                                episodeFromPlayer = request.episode
+                                                played = Triple(request.show.card.id, request.episode, state.server)
+                                                back()
+                                            }
+                                        },
+                                        onAnswer = { update ->
+                                            if (update == null) player.noAnswer() else player.answer(update)
+                                            leaving?.invoke()
+                                            leaving = null
+                                        },
+                                        onNext = player::playNext,
+                                        onUpNext = player::reachedUpNext,
+                                        onWatchCredits = player::watchCredits,
                                     ),
-                                notice = notice,
-                                noticeActions = noticeActions,
-                            )
-                        },
-                    )
+                                    playback,
+                                    controls,
+                                    video = { subtitlesAbove ->
+                                        StreamVideo(
+                                            state,
+                                            state.server.server.edition,
+                                            playback,
+                                            player::started,
+                                            player::failed,
+                                            app.sourceHost.client,
+                                            looks.drawing,
+                                            onPlayed = player::played,
+                                            onEnded = { if (player.ended()) leaveThen(back) },
+                                            sample = sample.takeIf { shown.looks },
+                                            subtitlesAbove = subtitlesAbove,
+                                            online = ::isOnline,
+                                        )
+                                    },
+                                    looks =
+                                        Looks(
+                                            looks,
+                                            LookActions(
+                                                subtitles::preview,
+                                                subtitles::keep,
+                                                subtitles::changeSize,
+                                                subtitles::changePosition,
+                                                subtitles::useMyLook,
+                                            ),
+                                        ),
+                                    notice = notice,
+                                    noticeActions = noticeActions,
+                                )
+                            },
+                            homeFocus = homeFocus,
+                        )
+                    }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
+                    // After a crash or freeze, the first screen offers a report (#546).
+                    val closed =
+                        viewModel {
+                            ClosedUnexpectedlyViewModel(app.unexpectedCloses, app.bugReports.canSend) { category, description ->
+                                app.bugReports.send(category, description, screenshot = null)
+                            }
+                        }
+                    val prompt by closed.state.collectAsStateWithLifecycle()
+                    ClosedUnexpectedlyDialog(prompt, onSend = closed::send, onClose = closed::close)
+                    // Once it closes, focus goes back into the screen under it, such as to Home's Play.
+                    var prompted by remember { mutableStateOf(false) }
+                    LaunchedEffect(prompt == ClosedPrompt.Hidden) {
+                        if (prompt != ClosedPrompt.Hidden) {
+                            prompted = true
+                        } else if (prompted) {
+                            prompted = false
+                            // Home's own requester skips the rail; any other screen is entered as usual.
+                            val home = runCatching { homeFocus.requestFocus() }.getOrDefault(false)
+                            if (!home) runCatching { screens.requestFocus() }
+                        }
+                    }
                 }
             }
         }

@@ -178,13 +178,14 @@ fun NeoNavigation(
     profile: AniListProfile? = null,
     signedOutProfile: @Composable (openSignIn: () -> Unit, back: () -> Unit) -> Unit = { _, _ -> },
     player: @Composable (request: PlayRequest, back: () -> Unit, playNext: (PlayRequest) -> Unit) -> Unit = { _, _, _ -> },
+    // Takes focus back to what last had it on Home, or Home's first button. Given by the caller to bring focus back after
+    // something over the screens closes.
+    homeFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
     // Crash reports say which screen was on show.
     val onShow = backStack.lastOrNull()?.reportName()
     LaunchedEffect(onShow) { onShow?.let(CrashContext::screen) }
-    // Takes focus back from the rail to what last had it on Home.
-    val homeFocus = remember { FocusRequester() }
     // One crossfade each way. The default Back preview shrinks the screen as for a phone's back swipe, which a remote doesn't have.
     val dimensions = NeoTheme.dimensions
     val fade = tween<Float>(dimensions.durationBackdropMillis, easing = dimensions.easeStandard)

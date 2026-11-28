@@ -20,12 +20,16 @@ import ani.saikou.neo.shared.crash.networkTypes
 import ani.saikou.neo.shared.home.AniListYourList
 import ani.saikou.neo.shared.home.SyncedSides
 import ani.saikou.neo.shared.home.WatchHistoryStore
+import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.installAppLog
 import ani.saikou.neo.shared.playback.WatchingRun
 import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.BugReports
 import ani.saikou.neo.shared.report.NoBugReportSender
 import ani.saikou.neo.shared.report.ReportAccount
+import ani.saikou.neo.shared.report.ReportsOwner
+import ani.saikou.neo.shared.report.UnexpectedCloses
+import ani.saikou.neo.shared.report.startRunTracking
 import ani.saikou.neo.shared.schedule.AnimeScheduleSource
 import ani.saikou.neo.shared.search.RecentSearchesStore
 import ani.saikou.neo.shared.settings.Settings
@@ -56,7 +60,8 @@ import java.util.Calendar
  */
 open class NeoApp :
     Application(),
-    SettingsStoreOwner {
+    SettingsStoreOwner,
+    ReportsOwner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Where crash reports go, set once the app is created. */
@@ -92,10 +97,28 @@ open class NeoApp :
                 )
             }
         installAppLog(this, packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown")
+        findUnexpectedClose()
+    }
+
+    /** Set at start when the last run crashed or froze, for the first screen to offer a report (#546). */
+    override val unexpectedCloses = UnexpectedCloses()
+
+    /**
+     * Gives this run an ID, which its crash reports carry as the `run` key and a report about it names, and finds out
+     * whether the last run closed unexpectedly. Before any screen starts, so a run that dies on screen is noticed.
+     */
+    private fun findUnexpectedClose() {
+        val start = startRunTracking(this)
+        runCatching { crashReporter.setKey(RUN_KEY, start.run) }
+        AppLog.i(TAG, "Run ${start.run}")
+        start.closed?.let {
+            AppLog.i(TAG, "The last run closed unexpectedly: ${it.kind.name.lowercase()}")
+            unexpectedCloses.found(it)
+        }
     }
 
     /** Sends the bug reports the user asks to send, with the same details and cleaned log a crash report has. */
-    val bugReports by lazy {
+    override val bugReports by lazy {
         BugReports(
             sender = bugReportSender(),
             scrubber = crashReports.scrubber,
@@ -186,5 +209,10 @@ open class NeoApp :
     val schedule by lazy {
         val client = AnimeScheduleClient(BuildConfig.ANIMESCHEDULE_TOKEN.ifBlank { null })
         AnimeScheduleSource(client, ShowMatcher(client, PrefsShowMatchStore(this)), AniListAccountClient())
+    }
+
+    private companion object {
+        const val TAG = "App"
+        const val RUN_KEY = "run"
     }
 }

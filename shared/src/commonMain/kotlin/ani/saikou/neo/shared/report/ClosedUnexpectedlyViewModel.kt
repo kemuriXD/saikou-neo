@@ -1,0 +1,95 @@
+package ani.saikou.neo.shared.report
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** What the "closed unexpectedly" prompt shows. */
+public sealed interface ClosedPrompt {
+    public data object Hidden : ClosedPrompt
+
+    public data object Asking : ClosedPrompt
+
+    public data object Sending : ClosedPrompt
+
+    /** Stored as [code], which the user can quote. */
+    public data class Sent(
+        val code: String,
+    ) : ClosedPrompt
+
+    /** Not sent. Send tries again. */
+    public data object NotSent : ClosedPrompt
+}
+
+/**
+ * Asks, over the first screen, whether to send a report after the app closed unexpectedly. Send sends it as a crash
+ * with no category step; [send] adds the previous run's log. The description names the closed run's ID, which its
+ * crash report carries, so the two can be matched. Not now, Done or a sent report clears [closes], so it isn't asked
+ * about again. Builds that [canSend] nothing never ask.
+ */
+public class ClosedUnexpectedlyViewModel(
+    private val closes: UnexpectedCloses,
+    private val canSend: Boolean,
+    private val send: suspend (category: String, description: String) -> SendResult,
+) : ViewModel() {
+    private val shown = MutableStateFlow<ClosedPrompt>(ClosedPrompt.Hidden)
+    public val state: StateFlow<ClosedPrompt> = shown.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            closes.pending.collect { close ->
+                if (close != null && canSend && shown.value == ClosedPrompt.Hidden) shown.value = ClosedPrompt.Asking
+            }
+        }
+    }
+
+    /** Send report, or Try again. */
+    public fun send() {
+        val close = closes.pending.value ?: return
+        val now = shown.value
+        if (now != ClosedPrompt.Asking && now != ClosedPrompt.NotSent) return
+        shown.value = ClosedPrompt.Sending
+        viewModelScope.launch {
+            shown.value =
+                when (val result = send(CATEGORY, describe(close))) {
+                    is SendResult.Sent -> {
+                        closes.clear()
+                        ClosedPrompt.Sent(result.code)
+                    }
+
+                    SendResult.Failed -> {
+                        ClosedPrompt.NotSent
+                    }
+
+                    SendResult.Unavailable -> {
+                        closes.clear()
+                        ClosedPrompt.Hidden
+                    }
+                }
+        }
+    }
+
+    /** Not now, Done or Back. */
+    public fun close() {
+        if (shown.value == ClosedPrompt.Sending) return
+        closes.clear()
+        shown.value = ClosedPrompt.Hidden
+    }
+
+    private companion object {
+        const val CATEGORY = "crash"
+    }
+}
+
+/** For example "Closed unexpectedly: crash. Run R2D2X7KM." */
+internal fun describe(close: UnexpectedClose): String {
+    val run = close.run?.let { " Run $it." } ?: ""
+    return when (close.kind) {
+        CloseKind.Crash -> "Closed unexpectedly: crash.$run"
+        CloseKind.Freeze -> "Closed unexpectedly: freeze.$run"
+        CloseKind.Unknown -> "Closed unexpectedly: unknown reason.$run"
+    }
+}
