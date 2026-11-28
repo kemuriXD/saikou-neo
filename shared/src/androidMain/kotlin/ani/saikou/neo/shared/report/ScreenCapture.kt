@@ -73,16 +73,34 @@ public fun reportJpeg(
     return null
 }
 
+// About 16 MB as a bitmap.
+private const val MAX_PICTURE_PIXELS = 4_000_000L
+
 /**
- * A picture the user picked, such as from the gallery, read from [open] at no less than twice the width a report keeps,
- * so a camera photo doesn't fill the memory. Null if it isn't a picture or can't be read. [open] is called twice.
+ * A picture the user picked, such as from the gallery, read from [open] at no less than the width a report keeps and
+ * under [MAX_PICTURE_PIXELS], so a camera photo or a long screenshot doesn't fill the memory. Null if it isn't a
+ * picture or can't be read. [open] is called twice.
  */
 public fun readPicture(open: () -> InputStream?): Bitmap? =
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= SHOT_WIDTH) sample *= 2
+        val sample = pictureSample(bounds.outWidth, bounds.outHeight)
         open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
     }.getOrNull()
+
+/**
+ * How much a [width] by [height] picture is shrunk as it's read: halved while it stays as wide as a report keeps, and
+ * always until it's under [MAX_PICTURE_PIXELS], so a long strip can't fill the memory either.
+ */
+internal fun pictureSample(
+    width: Int,
+    height: Int,
+): Int {
+    var sample = 1
+    while (width / (sample * 2) >= SHOT_WIDTH || (width.toLong() / sample) * (height.toLong() / sample) > MAX_PICTURE_PIXELS) {
+        sample *= 2
+    }
+    return sample
+}

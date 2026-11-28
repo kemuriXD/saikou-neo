@@ -57,4 +57,18 @@ class ScreenCaptureTest {
     fun aPictureThatCantBeOpenedReadsAsNothing() {
         assertEquals(null, readPicture { null })
     }
+
+    @Test
+    fun aPictureIsReadAtLeastAsWideAsAReportKeeps() {
+        assertEquals(4, pictureSample(4000, 3000))
+        assertEquals(1, pictureSample(1080, 2400))
+        assertEquals(1, pictureSample(500, 500))
+    }
+
+    @Test
+    fun aVeryTallPictureIsReadUnderThePixelBudget() {
+        val sample = pictureSample(900, 60_000)
+
+        assertTrue("$sample", (900L / sample) * (60_000L / sample) <= 4_000_000)
+    }
 }
