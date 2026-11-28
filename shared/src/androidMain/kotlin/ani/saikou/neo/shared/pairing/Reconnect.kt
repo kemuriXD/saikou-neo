@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
@@ -49,7 +50,8 @@ private const val TAG = "Pairing"
  * From there it's a [PairingCipher] made from `Ep`, `Et`, both nonces and `T` as the session ID, and messages travel as
  * in pairing. There's no check code: the keys were confirmed when the two paired. The TV gives each attempt
  * [ReconnectListener]'s handshake timeout and 1 second for the first frame, and handles up to 4 attempts at once. A
- * third attempt from one address replaces the oldest from that address. The link carries only typed messages that each feature defines, and the TV checks every one (ADR 0042).
+ * third attempt from one address replaces the oldest from that address. Once through, at most 4 phones stay connected
+ * at once, a phone that connects again replaces its old connection, and each connection closes after 10 seconds. The link carries only typed messages that each feature defines, and the TV checks every one (ADR 0042).
  */
 internal object ReconnectProtocol {
     const val VERSION: Byte = 2
@@ -217,8 +219,10 @@ internal class ReconnectListener(
     private val phones: PairedPhoneStore,
     private val server: ServerSocket,
     private val handshakeTimeoutMillis: Long = 3_000,
+    private val sessionMillis: Long = 10_000,
 ) : Closeable {
     private val perAddress = HashMap<InetAddress, ArrayDeque<Socket>>()
+    private val connected = HashMap<String, PairingChannel>()
     private var running = 0
     private val acceptErrors = RepeatFilter()
     private val handshakeErrors = RepeatFilter()
@@ -230,8 +234,9 @@ internal class ReconnectListener(
     val port: Int get() = server.localPort
 
     /**
-     * Hands each phone that gets through to [onPhone], and closes its connection when [onPhone] returns. Runs until it's
-     * cancelled, or [close] is called and it throws [PairingException].
+     * Hands each phone that gets through to [onPhone], and closes its connection when [onPhone] returns or after
+     * [sessionMillis], whichever comes first. Runs until it's cancelled, or [close] is called and it throws
+     * [PairingException].
      */
     suspend fun serve(onPhone: suspend (ReachedPhone) -> Unit): Unit =
         withContext(Dispatchers.IO) {
@@ -250,16 +255,19 @@ internal class ReconnectListener(
                         } finally {
                             release(socket)
                         }
-                    if (reached != null) {
+                    if (reached != null && connect(reached)) {
                         handshakeErrors.reset()
+                        // Closing the channel is what ends a blocking read, so the deadline closes it as well.
+                        val deadline = launch { delay(sessionMillis).also { reached.channel.close() } }
                         try {
-                            onPhone(reached)
+                            withTimeoutOrNull(sessionMillis) { onPhone(reached) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             AppLog.w(TAG, "A paired phone's connection failed", e)
                         } finally {
-                            reached.channel.close()
+                            deadline.cancel()
+                            disconnect(reached)
                         }
                     }
                 }.invokeOnCompletion { failure ->
@@ -297,6 +305,36 @@ internal class ReconnectListener(
             }
         oldest?.close()
         return true
+    }
+
+    /**
+     * Whether [reached] may stay. A phone that connects again replaces its old connection, and at most [MAX_CONNECTED]
+     * phones are connected at once. One that may not stay is closed.
+     */
+    private fun connect(reached: ReachedPhone): Boolean {
+        var replaced: PairingChannel? = null
+        val admitted =
+            synchronized(connected) {
+                val old = connected[reached.phone.id]
+                if (old == null && connected.size >= MAX_CONNECTED) {
+                    false
+                } else {
+                    replaced = old
+                    connected[reached.phone.id] = reached.channel
+                    true
+                }
+            }
+        replaced?.close()
+        if (!admitted) {
+            AppLog.w(TAG, "Too many phones are connected to this TV")
+            reached.channel.close()
+        }
+        return admitted
+    }
+
+    private fun disconnect(reached: ReachedPhone) {
+        reached.channel.close()
+        synchronized(connected) { if (connected[reached.phone.id] === reached.channel) connected.remove(reached.phone.id) }
     }
 
     private fun release(socket: Socket) =
@@ -352,6 +390,7 @@ internal class ReconnectListener(
 
     private companion object {
         const val MAX_ATTEMPTS = 4
+        const val MAX_CONNECTED = 4
         const val MAX_PER_ADDRESS = 2
         const val FIRST_FRAME_MILLIS = 1_000
         const val ACCEPT_POLL_MILLIS = 250

@@ -57,10 +57,11 @@ class ReconnectTest {
     private fun CoroutineScope.tv(
         identity: IdentitySigner = tvIdentity,
         handshakeTimeoutMillis: Long = 500,
+        sessionMillis: Long = 10_000,
         onPhone: suspend (ReachedPhone) -> Unit = { echoOnce(it.channel) },
     ): ReconnectListener {
         val server = ServerSocket(0, 50, loopback).also { servers += it }
-        val listener = ReconnectListener(TV_ID, identity, phones, server, handshakeTimeoutMillis)
+        val listener = ReconnectListener(TV_ID, identity, phones, server, handshakeTimeoutMillis, sessionMillis)
         launch {
             try {
                 listener.serve {
@@ -74,7 +75,10 @@ class ReconnectTest {
         return listener
     }
 
-    private suspend fun echoOnce(channel: PairingChannel) = withContext(Dispatchers.IO) { channel.send(channel.receive(1_000)) }
+    private suspend fun echoOnce(
+        channel: PairingChannel,
+        waitMillis: Int = 1_000,
+    ) = withContext(Dispatchers.IO) { channel.send(channel.receive(waitMillis)) }
 
     private suspend fun phone(
         listener: ReconnectListener,
@@ -201,6 +205,11 @@ class ReconnectTest {
             val silent = withContext(Dispatchers.IO) { List(6) { Socket(loopback, listener.port) } }
 
             val channel = phone(listener)
+            // A round trip, so the TV has handed the phone on before checking.
+            withContext(Dispatchers.IO) {
+                channel.send("hi".encodeToByteArray())
+                channel.receive(1_000)
+            }
 
             assertEquals(listOf(PHONE_ID), reached.map { it.id })
             channel.close()
@@ -233,6 +242,73 @@ class ReconnectTest {
                 reconnectToTv(loopback.hostAddress!!, listener.port, "another-tv", tvIdentity.publicKey(), PHONE_ID, phoneIdentity, 2_000)
             }
             assertTrue(reached.isEmpty())
+            listener.close()
+        }
+
+    /** Waits for the phone's next message for up to [millis], so the phone stays connected. */
+    private suspend fun hold(
+        channel: PairingChannel,
+        millis: Int = 5_000,
+    ) = withContext(Dispatchers.IO) { runCatching { channel.receive(millis) } }
+
+    /** Whether [channel] was closed by the TV: a read fails well before its timeout. */
+    private suspend fun closedByTv(channel: PairingChannel): Boolean =
+        withContext(Dispatchers.IO) {
+            val started = System.nanoTime()
+            runCatching { channel.receive(4_000) }.isFailure && (System.nanoTime() - started) / 1_000_000 < 3_000
+        }
+
+    @Test
+    fun aPhoneThatStaysTooLongIsClosed() =
+        reconnecting {
+            val listener = tv(sessionMillis = 300, onPhone = { hold(it.channel) })
+
+            val channel = phone(listener)
+
+            assertTrue(closedByTv(channel))
+            channel.close()
+            listener.close()
+        }
+
+    @Test
+    fun aPhoneReconnectingReplacesItsOldConnection() =
+        reconnecting {
+            val listener = tv(onPhone = { echoOnce(it.channel, waitMillis = 5_000) })
+
+            val first = phone(listener)
+            val second = phone(listener)
+
+            assertTrue(closedByTv(first))
+            val echoed =
+                withContext(Dispatchers.IO) {
+                    second.send("hi".encodeToByteArray())
+                    second.receive(1_000)
+                }
+            assertContentEquals("hi".encodeToByteArray(), echoed)
+            second.close()
+            listener.close()
+        }
+
+    @Test
+    fun aFifthPhoneAtOnceIsTurnedAway() =
+        reconnecting {
+            val others = List(5) { SoftwareSigner() }
+            phones.phones = others.mapIndexed { i, signer -> PairedPhone("phone-$i", "Phone $i", signer.publicKey(), 100) }
+            val listener = tv(onPhone = { echoOnce(it.channel, waitMillis = 5_000) })
+
+            val connected =
+                others.mapIndexed { i, signer ->
+                    reconnectToTv(loopback.hostAddress!!, listener.port, TV_ID, tvIdentity.publicKey(), "phone-$i", signer, 2_000)
+                }
+
+            assertTrue(closedByTv(connected[4]))
+            val echoed =
+                withContext(Dispatchers.IO) {
+                    connected[0].send("hi".encodeToByteArray())
+                    connected[0].receive(1_000)
+                }
+            assertContentEquals("hi".encodeToByteArray(), echoed)
+            connected.forEach(PairingChannel::close)
             listener.close()
         }
 
