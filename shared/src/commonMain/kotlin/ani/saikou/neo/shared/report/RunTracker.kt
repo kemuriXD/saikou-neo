@@ -17,19 +17,23 @@ public data class UnexpectedClose(
 /** Why a past run of the app's main process ended, from the system's exit records. */
 public enum class ExitReason { Crash, Freeze, Other }
 
-/** One of the system's exit records. [at] is when the process ended, in milliseconds. */
+/** One of the system's exit records: the process [pid] ended at [at] milliseconds, for [reason]. */
 public data class PastExit(
+    val pid: Int,
     val at: Long,
     val reason: ExitReason,
 )
 
 /** What the app keeps between runs to tell how the last one ended. Writes must be kept even if the app dies next. */
 public interface RunStore {
-    /** The time of the newest exit record already looked at. */
-    public var lastExitAt: Long
+    /** The process ID of the run that's going, or the last one. 0 for none. */
+    public var lastPid: Int
 
     /** True while the app is on screen. Without exit records, a run that died on screen leaves it set. */
     public var inForeground: Boolean
+
+    /** Which start of the device [inForeground] was set in. */
+    public var bootCount: Int
 
     /** The ID of the run that's going, or the last one. */
     public var runId: String?
@@ -43,13 +47,17 @@ public data class RunStart(
 
 /**
  * Tells, once per run, whether the run before closed unexpectedly. On Android 11 and later [exits] reads the system's
- * exit records and the newest one not seen before decides. Older systems have no records, so [exits] is null and a run
- * that was still on screen when it ended counts as closed unexpectedly: going to the background clears the flag, so a
- * process the system stops later counts as a normal close. Either way a close is reported once.
+ * exit records, and the one for the last run's process ID decides. That's kept apart from the clock, which TVs often
+ * have wrong. Older systems have no records, so [exits] is null and a run that was still on screen when it ended counts
+ * as closed unexpectedly: going to the background clears the flag, so a process the system stops later is a normal
+ * close, and a flag from before the device restarted, as when a TV loses power, doesn't count. [pid] is this process's
+ * and [bootCount] says which start of the device this is. Either way a close is reported once.
  */
 public class RunTracker(
     private val store: RunStore,
     private val exits: (() -> List<PastExit>)?,
+    private val pid: Int,
+    private val bootCount: Int,
     private val newRunId: () -> String = ::newRunId,
 ) {
     /** Call once, as the app starts and before it comes to the front. */
@@ -67,17 +75,19 @@ public class RunTracker(
     }
 
     private fun flaggedClose(): CloseKind? {
-        if (!store.inForeground) return null
+        val closed = store.inForeground && store.bootCount == bootCount
         store.inForeground = false
-        return CloseKind.Unknown
+        store.bootCount = bootCount
+        return if (closed) CloseKind.Unknown else null
     }
 
     private fun recordedClose(exits: () -> List<PastExit>): CloseKind? {
+        val lastPid = store.lastPid
+        store.lastPid = pid
+        if (lastPid == 0) return null
         // Reading the records can be refused. Nothing is reported then.
-        val newest = runCatching(exits).getOrNull()?.maxByOrNull { it.at } ?: return null
-        if (newest.at <= store.lastExitAt) return null
-        store.lastExitAt = newest.at
-        return when (newest.reason) {
+        val record = runCatching(exits).getOrNull()?.filter { it.pid == lastPid }?.maxByOrNull { it.at } ?: return null
+        return when (record.reason) {
             ExitReason.Crash -> CloseKind.Crash
             ExitReason.Freeze -> CloseKind.Freeze
             ExitReason.Other -> null

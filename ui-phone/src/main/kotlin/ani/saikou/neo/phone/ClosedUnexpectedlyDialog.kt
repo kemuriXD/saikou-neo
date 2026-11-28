@@ -20,7 +20,7 @@ internal const val CLOSED_UNEXPECTEDLY_TAG = "closed-unexpectedly"
 
 /**
  * 5.7: after the app closed unexpectedly, asks whether to send a report. Once sent it shows the code and Done; the
- * 5.3 page with Open on GitHub comes with the phone's Report a bug (#255).
+ * 5.3 page with Open on GitHub comes with the phone's Report a bug (#255). Not now while sending only hides it.
  */
 @Composable
 internal fun ClosedUnexpectedlyDialog(
@@ -37,33 +37,33 @@ internal fun ClosedUnexpectedlyDialog(
         title = {
             val title =
                 when (prompt) {
-                    is ClosedPrompt.Sent -> R.string.closed_unexpectedly_sent_title
-                    ClosedPrompt.NotSent -> R.string.closed_unexpectedly_not_sent_title
-                    else -> R.string.closed_unexpectedly_title
+                    is ClosedPrompt.Sent -> R.string.phone_closed_unexpectedly_sent_title
+                    ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_not_sent_title
+                    else -> R.string.phone_closed_unexpectedly_title
                 }
             Text(stringResource(title), textAlign = TextAlign.Center)
         },
         text = {
             Text(
                 when (prompt) {
-                    is ClosedPrompt.Sent -> stringResource(R.string.closed_unexpectedly_sent_body, prompt.code)
-                    ClosedPrompt.NotSent -> stringResource(R.string.closed_unexpectedly_not_sent_body)
-                    else -> stringResource(R.string.closed_unexpectedly_body)
+                    is ClosedPrompt.Sent -> stringResource(R.string.phone_closed_unexpectedly_sent_body, prompt.code)
+                    ClosedPrompt.NotSent -> stringResource(R.string.phone_closed_unexpectedly_not_sent_body)
+                    else -> stringResource(R.string.phone_closed_unexpectedly_body)
                 },
             )
         },
         dismissButton = {
             if (prompt !is ClosedPrompt.Sent) {
-                TextButton(onClick = onClose, enabled = !sending) { Text(stringResource(R.string.closed_unexpectedly_not_now)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.phone_closed_unexpectedly_not_now)) }
             }
         },
         confirmButton = {
             val (label, onClick) =
                 when (prompt) {
-                    is ClosedPrompt.Sent -> R.string.closed_unexpectedly_done to onClose
-                    ClosedPrompt.NotSent -> R.string.closed_unexpectedly_try_again to onSend
-                    ClosedPrompt.Sending -> R.string.closed_unexpectedly_sending to onSend
-                    else -> R.string.closed_unexpectedly_send to onSend
+                    is ClosedPrompt.Sent -> R.string.phone_closed_unexpectedly_done to onClose
+                    ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_try_again to onSend
+                    ClosedPrompt.Sending -> R.string.phone_closed_unexpectedly_sending to onSend
+                    else -> R.string.phone_closed_unexpectedly_send to onSend
                 }
             TextButton(
                 onClick = onClick,

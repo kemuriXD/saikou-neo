@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.provider.Settings
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -24,13 +25,15 @@ class RunsTest {
     @Test
     fun theStoreKeepsWhatItIsGiven() {
         val store = PrefsRunStore(app)
-        store.lastExitAt = 42
+        store.lastPid = 42
         store.inForeground = true
+        store.bootCount = 3
         store.runId = "R2D2X7KM"
 
         val again = PrefsRunStore(app)
-        assertEquals(42, again.lastExitAt)
+        assertEquals(42, again.lastPid)
         assertTrue(again.inForeground)
+        assertEquals(3, again.bootCount)
         assertEquals("R2D2X7KM", again.runId)
     }
 
@@ -38,7 +41,7 @@ class RunsTest {
     fun aNewStoreIsEmpty() {
         val store = PrefsRunStore(app)
 
-        assertEquals(0, store.lastExitAt)
+        assertEquals(0, store.lastPid)
         assertFalse(store.inForeground)
         assertNull(store.runId)
     }
@@ -56,10 +59,10 @@ class RunsTest {
     @Config(sdk = [30])
     fun onlyTheMainProcessExitsAreRead() {
         val manager = shadowOf(app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager) as ShadowActivityManager
-        manager.addApplicationExitInfo(exit(app.packageName, 100, ApplicationExitInfo.REASON_CRASH))
-        manager.addApplicationExitInfo(exit("${app.packageName}:other", 200, ApplicationExitInfo.REASON_ANR))
+        manager.addApplicationExitInfo(exit(app.packageName, 41, 100, ApplicationExitInfo.REASON_CRASH))
+        manager.addApplicationExitInfo(exit("${app.packageName}:other", 52, 200, ApplicationExitInfo.REASON_ANR))
 
-        assertEquals(listOf(PastExit(100, ExitReason.Crash)), pastExits(app))
+        assertEquals(listOf(PastExit(41, 100, ExitReason.Crash)), pastExits(app))
     }
 
     @Test
@@ -75,13 +78,36 @@ class RunsTest {
     }
 
     @Test
+    fun aScreenCountsFromWhenItIsMade() {
+        val changes = mutableListOf<Boolean>()
+
+        OnScreen { changes += it }.onActivityCreated(Activity(), null)
+
+        assertEquals(listOf(true), changes)
+    }
+
+    @Test
+    fun aScreenThatClosesBeforeItStartsLeavesNothingOnScreen() {
+        val changes = mutableListOf<Boolean>()
+        val screens = OnScreen { changes += it }
+        val entry = Activity()
+
+        screens.onActivityCreated(entry, null)
+        screens.onActivityDestroyed(entry)
+
+        assertEquals(listOf(true, false), changes)
+    }
+
+    @Test
     fun theAppIsOnScreenFromTheFirstStartToTheLastStop() {
         val changes = mutableListOf<Boolean>()
         val screens = OnScreen { changes += it }
         val entry = Activity()
         val main = Activity()
 
+        screens.onActivityCreated(entry, null)
         screens.onActivityStarted(entry)
+        screens.onActivityCreated(main, null)
         screens.onActivityStarted(main)
         screens.onActivityStopped(entry)
         screens.onActivityStopped(main)
@@ -92,22 +118,37 @@ class RunsTest {
     @Test
     @Config(sdk = [28])
     fun aRunThatDiedOnScreenIsFoundNextTime() {
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 5)
         val store = PrefsRunStore(app)
         store.inForeground = true
+        store.bootCount = 5
         store.runId = "OLD"
 
         assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), startRunTracking(app).closed)
         assertNull(startRunTracking(app).closed)
     }
 
+    @Test
+    @Config(sdk = [28])
+    fun aRunLeftOnScreenWhenTheTvRestartedDoesNotAsk() {
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 6)
+        val store = PrefsRunStore(app)
+        store.inForeground = true
+        store.bootCount = 5
+
+        assertNull(startRunTracking(app).closed)
+    }
+
     private fun exit(
         process: String,
+        pid: Int,
         at: Long,
         reason: Int,
     ): ApplicationExitInfo =
         ShadowActivityManager.ApplicationExitInfoBuilder
             .newBuilder()
             .setProcessName(process)
+            .setPid(pid)
             .setTimestamp(at)
             .setReason(reason)
             .build()

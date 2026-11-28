@@ -27,8 +27,8 @@ public sealed interface ClosedPrompt {
 /**
  * Asks, over the first screen, whether to send a report after the app closed unexpectedly. Send sends it as a crash
  * with no category step; [send] adds the previous run's log. The description names the closed run's ID, which its
- * crash report carries, so the two can be matched. Not now, Done or a sent report clears [closes], so it isn't asked
- * about again. Builds that [canSend] nothing never ask.
+ * crash report carries, so the two can be matched. Not now, Done, Back or a sent report clears [closes], so it isn't
+ * asked about again. Builds that [canSend] nothing never ask.
  */
 public class ClosedUnexpectedlyViewModel(
     private val closes: UnexpectedCloses,
@@ -53,7 +53,7 @@ public class ClosedUnexpectedlyViewModel(
         if (now != ClosedPrompt.Asking && now != ClosedPrompt.NotSent) return
         shown.value = ClosedPrompt.Sending
         viewModelScope.launch {
-            shown.value =
+            val next =
                 when (val result = send(CATEGORY, describe(close))) {
                     is SendResult.Sent -> {
                         closes.clear()
@@ -69,12 +69,13 @@ public class ClosedUnexpectedlyViewModel(
                         ClosedPrompt.Hidden
                     }
                 }
+            // Closed while it was sending: the report still went, but nothing shows.
+            if (shown.value == ClosedPrompt.Sending) shown.value = next
         }
     }
 
-    /** Not now, Done or Back. */
+    /** Not now, Done or Back. While sending, it only hides the prompt: the report carries on. */
     public fun close() {
-        if (shown.value == ClosedPrompt.Sending) return
         closes.clear()
         shown.value = ClosedPrompt.Hidden
     }

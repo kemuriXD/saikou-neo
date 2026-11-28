@@ -101,6 +101,17 @@ class ClosedUnexpectedlyDialogTest {
     }
 
     @Test
+    fun sendingCanBeLeft() {
+        show(ClosedPrompt.Sending)
+
+        compose.onNodeWithText("Sending…").assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        assertEquals(1, closes)
+    }
+
+    @Test
     fun sendingThenSentMovesFocusToDone() {
         var prompt by mutableStateOf<ClosedPrompt>(ClosedPrompt.Asking)
         compose.setContent { NeoTheme { ClosedUnexpectedlyDialog(prompt, onSend = {}, onClose = {}) } }

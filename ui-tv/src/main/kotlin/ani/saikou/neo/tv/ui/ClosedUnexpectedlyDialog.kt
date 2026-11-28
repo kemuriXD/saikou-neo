@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -55,8 +54,6 @@ fun ClosedUnexpectedlyDialog(
     BackHandler(onBack = onClose)
     val colors = NeoTheme.colors
     val first = remember { FocusRequester() }
-    // Whether it has had focus yet, so it only takes focus back once it had it.
-    val held = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Each step starts on its first button: Send report, Done or Try again.
     val step = prompt::class
@@ -77,15 +74,10 @@ fun ClosedUnexpectedlyDialog(
                 .background(colors.surface, RoundedCornerShape(20.dp))
                 .padding(24.dp)
                 .semantics { paneTitle = title }
-                // A screen under it that takes focus as it loads, such as Home, gives it straight back.
-                .onFocusChanged {
-                    if (it.hasFocus) {
-                        held.value = true
-                    } else if (held.value) {
-                        // Later, not inside the focus change, as the step's next button may not be in place yet.
-                        scope.launch { runCatching { first.requestFocus() } }
-                    }
-                }.focusProperties { onExit = { cancelFocusChange() } }
+                // Without focus, as when a screen under it takes focus as it loads, it takes focus back. Later, not
+                // inside the focus change, as the step's next button may not be in place yet.
+                .onFocusChanged { if (!it.hasFocus) scope.launch { runCatching { first.requestFocus() } } }
+                .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

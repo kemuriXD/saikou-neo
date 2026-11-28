@@ -173,4 +173,23 @@ class ClosedUnexpectedlyViewModelTest {
 
             assertEquals(ClosedPrompt.Hidden, model.state.value)
         }
+
+    @Test
+    fun closingWhileSendingHidesItAndTheSendCarriesOn() =
+        runTest(main) {
+            val answer = CompletableDeferred<SendResult>()
+            val closes = UnexpectedCloses(crash)
+            val model = viewModel(closes) { answer.await() }
+
+            model.send()
+            advanceUntilIdle()
+            model.close()
+            advanceUntilIdle()
+            assertEquals(ClosedPrompt.Hidden, model.state.value)
+
+            answer.complete(SendResult.Sent("SN-4K7M"))
+            advanceUntilIdle()
+            assertEquals(ClosedPrompt.Hidden, model.state.value)
+            assertNull(closes.pending.value)
+        }
 }

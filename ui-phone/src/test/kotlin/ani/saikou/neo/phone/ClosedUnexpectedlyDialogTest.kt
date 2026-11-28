@@ -47,11 +47,20 @@ class ClosedUnexpectedlyDialogTest {
     }
 
     @Test
-    fun sendingCannotBePressedAgain() {
+    fun sendingCannotBePressedAgainButCanBeLeft() {
         show(ClosedPrompt.Sending)
 
         compose.onNodeWithText("Sending…").assertIsNotEnabled()
-        compose.onNodeWithText("Not now").assertIsNotEnabled()
+        compose.onNodeWithText("Not now").performClick()
+
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun aFailedSendSaysThePhoneNotTheTv() {
+        show(ClosedPrompt.NotSent)
+
+        compose.onNodeWithText("The phone couldn’t reach the internet. Check its connection, then try again.").assertExists()
     }
 
     @Test
