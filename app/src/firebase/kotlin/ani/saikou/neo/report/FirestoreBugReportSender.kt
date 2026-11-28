@@ -27,8 +27,8 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Stores reports in Firestore as `reports/<code>`, signed in anonymously. The install's count in `installs/<uid>` moves
- * on in the same transaction, which needs the server, so a report is never queued to go later. `firebase/firestore.rules`
- * checks both.
+ * on and the code is kept in `codes/<code>` in the same transaction, which needs the server, so a report is never queued
+ * to go later. `firebase/firestore.rules` checks all three.
  */
 internal class FirestoreBugReportSender : BugReportSender {
     override val canSend: Boolean = true
@@ -44,7 +44,7 @@ internal class FirestoreBugReportSender : BugReportSender {
         // Only signing in is timed out. Once a transaction is under way it may still be stored after any timeout, so the
         // user isn't told it failed when it went through.
         val user = withTimeoutOrNull(SIGN_IN_TIMEOUT_MS) { signIn() } ?: return SendResult.Failed
-        // A code already taken makes the rules refuse the write, so another is tried.
+        // A code used before, even by a deleted report, makes the rules refuse the write, so another is tried.
         repeat(TRIES) {
             val code = newReportCode()
             try {
@@ -111,6 +111,8 @@ internal class FirestoreBugReportSender : BugReportSender {
                     ),
                 )
                 tx.set(db.collection(REPORTS).document(code), fields(user.uid, report, now))
+                // Kept for good and empty, so the code is never given out again once the report is deleted.
+                tx.set(db.collection(CODES).document(code), emptyMap<String, Any>())
                 null
             }.await()
 
@@ -137,6 +139,7 @@ internal class FirestoreBugReportSender : BugReportSender {
         const val TAG = "Report"
         const val REPORTS = "reports"
         const val INSTALLS = "installs"
+        const val CODES = "codes"
         const val COUNT = "count"
         const val SINCE = "since"
         const val LAST = "last"

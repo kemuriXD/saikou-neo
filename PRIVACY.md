@@ -65,7 +65,8 @@ when, for two days after its last report. Crashlytics also collects its own
 install ID and device data. Google handles all of this under the
 [Firebase privacy terms](https://firebase.google.com/support/privacy).
 
-Reports are deleted after 90 days.
+Reports are deleted after 90 days. The report code alone is kept, with nothing
+else attached, so it's never given to another report.
 
 If a bug report becomes a GitHub issue, the issue holds only your description
 and a report code. Logs and device details are never posted there.
