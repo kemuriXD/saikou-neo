@@ -36,6 +36,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
 import ani.saikou.neo.shared.account.AniListAccountClient
@@ -154,7 +156,7 @@ class MainActivity :
 
     // Report this on an error screen (#559), in builds that can send reports: the screen as it is, then Report a bug
     // on its own over it.
-    private val fromError by viewModels<ReportFromErrorHost>()
+    private val fromError by viewModels<ReportFromErrorHost> { viewModelFactory { initializer { ReportFromErrorHost() } } }
     override val reportThis by lazy {
         if (!app.bugReports.canSend) {
             null
