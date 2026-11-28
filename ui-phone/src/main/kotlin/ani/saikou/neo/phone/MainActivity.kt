@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -14,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
@@ -23,15 +24,24 @@ import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
+import ani.saikou.neo.shared.pairing.PrefsReportsFromTvsStore
+import ani.saikou.neo.shared.pairing.ReportFromTv
+import ani.saikou.neo.shared.pairing.ReportsFromTvsViewModel
 import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
 import ani.saikou.neo.shared.pairing.thisPhone
+import ani.saikou.neo.shared.report.BugReportLimits
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.PhoneReportViewModel
 import ani.saikou.neo.shared.report.ReportsOwner
+import ani.saikou.neo.shared.report.SendResult
+import ani.saikou.neo.shared.report.captureWindow
 import ani.saikou.neo.shared.report.closedRunReportLog
+import ani.saikou.neo.shared.report.readPicture
+import ani.saikou.neo.shared.report.reportJpeg
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
@@ -39,9 +49,9 @@ import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceDownloads
 import ani.saikou.neo.shared.sources.readLinkForTv
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 class MainActivity : ComponentActivity() {
     private val accounts: PhoneAccountViewModel by viewModels {
@@ -112,7 +122,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var collecting: Job? = null
+    // Reports sent from a TV wait there until this phone collects them (ADR 0063), then show on Home (#255).
+    private val waiting: ReportsFromTvsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                ReportsFromTvsViewModel(
+                    PrefsReportsFromTvsStore(applicationContext),
+                    { collectReportsFromTvs(applicationContext) },
+                    Dispatchers.IO,
+                )
+            }
+        }
+    }
+
+    private val reports: PhoneReports by lazy {
+        val bugReports = (applicationContext as ReportsOwner).bugReports
+        PhoneReports(
+            canSend = bugReports.canSend,
+            capture = ::captureThisScreen,
+            readPicture = ::readPictureForReport,
+            newReport = { shot, context ->
+                PhoneReportViewModel(null, shot, preview = bugReports::preview) { draft ->
+                    val category = draft.category ?: return@PhoneReportViewModel SendResult.Failed
+                    bugReports.send(category, draft.description, screenshot = null, context = context, screenshots = draft.screenshots)
+                }
+            },
+            finish = { report: ReportFromTv ->
+                PhoneReportViewModel(report, null, preview = bugReports::preview, finished = waiting::dismiss) { draft ->
+                    bugReports.sendDetails(report.code, draft.description, draft.screenshots)
+                }
+            },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone is always on ink, so the system bars keep light icons even when the phone is in light mode.
@@ -126,13 +167,13 @@ class MainActivity : ComponentActivity() {
         }
         takeCallback(intent)
         val version = versionName()
-        setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser) } }
+        setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser, waiting, reports) } }
     }
 
     override fun onStart() {
         super.onStart()
         // Reports sent from a TV wait there until this phone collects them (ADR 0063).
-        if (collecting?.isActive != true) collecting = lifecycleScope.launch { collectReportsFromTvs(applicationContext) }
+        waiting.refresh()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -156,6 +197,18 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show()
         }
     }
+
+    /** What the window shows now, as a report screenshot, or null if it couldn't be taken. */
+    private suspend fun captureThisScreen(): ByteArray? {
+        val screen = suspendCancellableCoroutine<Bitmap?> { done -> captureWindow(this) { done.resume(it) } } ?: return null
+        return withContext(Dispatchers.Default) { reportJpeg(screen, BugReportLimits.PHOTO_BYTES) }
+    }
+
+    /** A picture the user picked, shrunk to a report screenshot, or null if it can't be read. */
+    private suspend fun readPictureForReport(uri: Uri): ByteArray? =
+        withContext(Dispatchers.IO) {
+            readPicture { contentResolver.openInputStream(uri) }?.let { reportJpeg(it, BugReportLimits.PHOTO_BYTES) }
+        }
 
     private fun versionName(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

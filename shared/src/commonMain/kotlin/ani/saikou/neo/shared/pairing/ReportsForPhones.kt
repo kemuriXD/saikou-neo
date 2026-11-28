@@ -77,6 +77,9 @@ public interface ReportsFromTvsStore {
 
     /** Adds [reports], replacing any with the same code, and keeps the newest [MAX_REPORTS_FROM_TVS]. */
     public fun add(reports: List<ReportFromTv>)
+
+    /** Takes the report with [code] off the list, once finished or dismissed. */
+    public fun remove(code: String)
 }
 
 /** The most reports from TVs the phone keeps. */

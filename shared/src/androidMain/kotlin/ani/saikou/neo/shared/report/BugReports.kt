@@ -38,6 +38,7 @@ public class BugReports(
         description: String,
         screenshot: ByteArray?,
         context: Map<String, String>? = null,
+        screenshots: List<ByteArray> = emptyList(),
         log: suspend () -> String? = { null },
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
@@ -53,20 +54,37 @@ public class BugReports(
                     log() ?: usualLog(),
                     screenshot,
                     scrubber,
+                    screenshots,
                 )
             }
-        val result =
-            try {
-                sender.send(report)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Bug report not sent", e)
-                SendResult.Failed
-            }
+        val result = sending("Bug report not sent") { sender.send(report) }
         if (result is SendResult.Sent) remember(result.code, report)
         return result
     }
+
+    /** Adds [description] and [screenshots] to the report sent as [code], such as one sent from a TV (#255). */
+    public suspend fun sendDetails(
+        code: String,
+        description: String,
+        screenshots: List<ByteArray>,
+    ): SendResult {
+        if (!sender.canSend) return SendResult.Unavailable
+        val details = buildReportDetails(code, description, screenshots)
+        return sending("Report details not sent") { sender.sendDetails(details) }
+    }
+
+    private suspend fun sending(
+        failed: String,
+        send: suspend () -> SendResult,
+    ): SendResult =
+        try {
+            send()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, failed, e)
+            SendResult.Failed
+        }
 
     // The report went, so a list that can't be written only loses its entry.
     private suspend fun remember(
@@ -99,7 +117,8 @@ private val lineShape = Regex("""(\S+ [IWE] )([A-Za-z]+): (.*)""")
 
 /**
  * Builds a report within [BugReportLimits]. Log lines are cleaned by [scrubber], as for crash reports, and gzipped.
- * When the log is too big its oldest lines go. A screenshot over the cap is left out, and other text is cut short.
+ * When the log is too big its oldest lines go. A screenshot over the cap is left out, and other text is cut short. A
+ * report takes the app's [screenshot] or the user's [screenshots] from the phone, not both.
  */
 public fun buildBugReport(
     category: String,
@@ -110,8 +129,10 @@ public fun buildBugReport(
     log: String,
     screenshot: ByteArray?,
     scrubber: CrashLogScrubber,
+    screenshots: List<ByteArray> = emptyList(),
 ): BugReport {
     require(BugReportLimits.CATEGORY.matches(category)) { "Not a report category: $category" }
+    require(screenshot == null || screenshots.isEmpty()) { "A report takes one kind of screenshot" }
     val lines =
         log
             .lineSequence()
@@ -126,6 +147,7 @@ public fun buildBugReport(
         account = account?.let { ReportAccount(it.id.take(BugReportLimits.VALUE_CHARS), it.name.take(BugReportLimits.VALUE_CHARS)) },
         log = compress(lines),
         screenshot = screenshot?.takeIf { it.size <= BugReportLimits.SCREENSHOT_BYTES },
+        screenshots = screenshots.photos(),
     )
 }
 

@@ -56,21 +56,24 @@ public class PrefsReportsFromTvsStore(
             }
         }
 
-    override fun add(reports: List<ReportFromTv>): Unit =
-        synchronized(LOCK) {
-            val array = JSONArray()
-            read().withAdded(reports).forEach {
-                array.put(
-                    JSONObject()
-                        .put("code", it.code)
-                        .put("sentAt", it.sentAtEpochSeconds)
-                        .put("tvId", it.tvId)
-                        .put("tvName", it.tvName),
-                )
-            }
-            // commit, not apply: the TV is told these were saved straight after.
-            check(preferences.edit().putString(REPORTS, array.toString()).commit()) { "Couldn't save reports from the TV" }
+    override fun add(reports: List<ReportFromTv>): Unit = synchronized(LOCK) { write(read().withAdded(reports)) }
+
+    override fun remove(code: String): Unit = synchronized(LOCK) { write(read().filterNot { it.code == code }) }
+
+    private fun write(reports: List<ReportFromTv>) {
+        val array = JSONArray()
+        reports.forEach {
+            array.put(
+                JSONObject()
+                    .put("code", it.code)
+                    .put("sentAt", it.sentAtEpochSeconds)
+                    .put("tvId", it.tvId)
+                    .put("tvName", it.tvName),
+            )
         }
+        // commit, not apply: the TV is told these were saved straight after.
+        check(preferences.edit().putString(REPORTS, array.toString()).commit()) { "Couldn't save reports from the TV" }
+    }
 
     private companion object {
         const val FILE = "reports_from_tvs"

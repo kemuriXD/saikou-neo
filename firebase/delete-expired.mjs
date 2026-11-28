@@ -4,7 +4,7 @@
 import { createSign } from 'node:crypto';
 
 // Never codes: they're kept for good so a code is never given out again.
-const COLLECTIONS = ['reports', 'installs'];
+const COLLECTIONS = ['reports', 'details', 'installs'];
 const PAGE = 400;
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -59,12 +59,15 @@ for (const collection of COLLECTIONS) {
         from: [{ collectionId: collection }],
         where: { fieldFilter: { field: { fieldPath: 'expireAt' }, op: 'LESS_THAN', value: { timestampValue: cutoff } } },
         select: { fields: [{ fieldPath: '__name__' }] },
-        limit: PAGE,
+        // A report deletes its details too, and a batch takes at most 500 writes.
+        limit: collection === 'reports' ? PAGE / 2 : PAGE,
       },
     });
     const names = rows.flatMap((row) => (row.document ? [row.document.name] : []));
     if (names.length === 0) break;
-    const result = await call('batchWrite', { writes: names.map((name) => ({ delete: name })) });
+    // A report's details go with it, even if they were added later and would expire after it.
+    const gone = collection === 'reports' ? names.flatMap((name) => [name, name.replace('/documents/reports/', '/documents/details/')]) : names;
+    const result = await call('batchWrite', { writes: gone.map((name) => ({ delete: name })) });
     const failed = (result.status ?? []).filter((status) => (status.code ?? 0) !== 0);
     // Stops rather than asking for the same documents again.
     if (failed.length > 0) throw new Error(`${failed.length} ${collection} not deleted: ${failed[0].message}`);

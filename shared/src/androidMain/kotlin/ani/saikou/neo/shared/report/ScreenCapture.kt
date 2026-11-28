@@ -1,16 +1,15 @@
-package ani.saikou.neo.tv.ui
+package ani.saikou.neo.shared.report
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
-import androidx.core.view.drawToBitmap
-import ani.saikou.neo.shared.report.BugReportLimits
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 // Half a 1080p screen, plenty to see what went wrong and small enough to send.
 private const val SHOT_WIDTH = 960
@@ -30,28 +29,29 @@ internal fun reportShotSize(
     }
 
 /** This screenshot at the size a report keeps, or itself if it's no bigger. */
-fun Bitmap.scaledForReport(): Bitmap {
+public fun Bitmap.scaledForReport(): Bitmap {
     val (shotWidth, shotHeight) = reportShotSize(width, height)
-    return if (shotWidth == width) this else scale(shotWidth, shotHeight)
+    return if (shotWidth == width) this else Bitmap.createScaledBitmap(this, shotWidth, shotHeight, true)
 }
 
 /**
  * Takes what [activity]'s window shows now and calls [done] with it on the main thread, or with null if it couldn't.
  * From Android 8 the window is copied as drawn, pictures and all. Before that, drawing the views again is all there is.
  */
-fun captureWindow(
+public fun captureWindow(
     activity: Activity,
     done: (Bitmap?) -> Unit,
 ) {
     val view = activity.window.decorView
     if (view.width == 0 || view.height == 0) return done(null)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val bitmap = createBitmap(view.width, view.height)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         val copied = { result: Int -> done(bitmap.takeIf { result == PixelCopy.SUCCESS }) }
         runCatching { PixelCopy.request(activity.window, bitmap, copied, Handler(Looper.getMainLooper())) }
             .onFailure { done(null) }
     } else {
-        done(runCatching { view.drawToBitmap() }.getOrNull())
+        val drawn = runCatching { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) } }
+        done(drawn.getOrNull())
     }
 }
 
@@ -59,7 +59,7 @@ fun captureWindow(
  * [screen] as a JPEG for a bug report, scaled by [reportShotSize] and under [maxBytes]: the quality drops until it fits.
  * Null if even the lowest doesn't, as a report leaves out a screenshot over the cap anyway.
  */
-fun reportJpeg(
+public fun reportJpeg(
     screen: Bitmap,
     maxBytes: Int = BugReportLimits.SCREENSHOT_BYTES,
 ): ByteArray? {
@@ -71,4 +71,36 @@ fun reportJpeg(
         quality -= QUALITY_STEP
     }
     return null
+}
+
+// About 16 MB as a bitmap.
+private const val MAX_PICTURE_PIXELS = 4_000_000L
+
+/**
+ * A picture the user picked, such as from the gallery, read from [open] at no less than the width a report keeps and
+ * under [MAX_PICTURE_PIXELS], so a camera photo or a long screenshot doesn't fill the memory. Null if it isn't a
+ * picture or can't be read. [open] is called twice.
+ */
+public fun readPicture(open: () -> InputStream?): Bitmap? =
+    runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val sample = pictureSample(bounds.outWidth, bounds.outHeight)
+        open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+    }.getOrNull()
+
+/**
+ * How much a [width] by [height] picture is shrunk as it's read: halved while it stays as wide as a report keeps, and
+ * always until it's under [MAX_PICTURE_PIXELS], so a long strip can't fill the memory either.
+ */
+internal fun pictureSample(
+    width: Int,
+    height: Int,
+): Int {
+    var sample = 1
+    while (width / (sample * 2) >= SHOT_WIDTH || (width.toLong() / sample) * (height.toLong() / sample) > MAX_PICTURE_PIXELS) {
+        sample *= 2
+    }
+    return sample
 }

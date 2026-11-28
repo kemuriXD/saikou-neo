@@ -20,10 +20,16 @@ class BugReportsTest {
         override val canSend: Boolean = true,
     ) : BugReportSender {
         var sent: BugReport? = null
+        var details: ReportDetails? = null
 
         override suspend fun send(report: BugReport): SendResult {
             sent = report
             return SendResult.Sent("SN-2345")
+        }
+
+        override suspend fun sendDetails(details: ReportDetails): SendResult {
+            this.details = details
+            return SendResult.Sent(details.code)
         }
     }
 
@@ -46,6 +52,36 @@ class BugReportsTest {
 
             assertFalse(reports.canSend)
             assertEquals(SendResult.Unavailable, reports.send("playback", "", null))
+        }
+
+    @Test
+    fun aBuildWithoutFirebaseCantAddDetails() =
+        runTest {
+            assertEquals(SendResult.Unavailable, reports(NoBugReportSender).sendDetails("SN-4K7QX", "Froze", emptyList()))
+        }
+
+    @Test
+    fun detailsGoWithTheReportCodeAndNothingElse() =
+        runTest {
+            val sender = Recording()
+
+            val result = reports(sender).sendDetails("SN-4K7QX", "Froze after the opening", listOf(byteArrayOf(5)))
+
+            assertEquals(SendResult.Sent("SN-4K7QX"), result)
+            val details = sender.details!!
+            assertEquals("SN-4K7QX", details.code)
+            assertEquals("Froze after the opening", details.description)
+            assertTrue(byteArrayOf(5).contentEquals(details.screenshots.single()))
+        }
+
+    @Test
+    fun aPhoneReportCarriesItsScreenshots() =
+        runTest {
+            val sender = Recording()
+
+            reports(sender).send("display", "Text cut off", screenshot = null, screenshots = listOf(byteArrayOf(1), byteArrayOf(2)))
+
+            assertEquals(listOf(1.toByte(), 2.toByte()), sender.sent!!.screenshots.map { it.single() })
         }
 
     @Test

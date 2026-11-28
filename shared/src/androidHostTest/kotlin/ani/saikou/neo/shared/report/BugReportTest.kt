@@ -21,7 +21,8 @@ class BugReportTest {
         device: Map<String, String> = emptyMap(),
         context: Map<String, String> = emptyMap(),
         account: ReportAccount? = null,
-    ) = buildBugReport(category, description, device, context, account, log, screenshot, scrubber)
+        screenshots: List<ByteArray> = emptyList(),
+    ) = buildBugReport(category, description, device, context, account, log, screenshot, scrubber, screenshots)
 
     private fun ByteArray.unzipped(): String = GZIPInputStream(inputStream()).bufferedReader().readText()
 
@@ -132,6 +133,56 @@ class BugReportTest {
             )
 
         assertTrue(report.sizeBytes() <= BugReportLimits.REPORT_BYTES, "${report.sizeBytes()}")
+    }
+
+    @Test
+    fun aPhoneReportKeepsThreeScreenshotsUnderTheCap() {
+        val shots = List(5) { ByteArray(10 + it) } + ByteArray(BugReportLimits.PHOTO_BYTES + 1)
+
+        val report = build(screenshots = shots.reversed())
+
+        assertEquals(listOf(14, 13, 12), report.screenshots.map { it.size })
+    }
+
+    @Test
+    fun aPhoneReportWithThreeScreenshotsFitsInOneDocument() {
+        val random = Random(4)
+        val log = (1..40_000).joinToString("\n") { "2026-11-24T10:00:00Z I App: ${random.words()}" }
+        val long = "x".repeat(5_000)
+        val report =
+            build(
+                log = log,
+                description = long,
+                device = BugReportLimits.DEVICE_KEYS.associateWith { long },
+                context = BugReportLimits.CONTEXT_KEYS.associateWith { long },
+                account = ReportAccount(long, long),
+                screenshots = List(3) { ByteArray(BugReportLimits.PHOTO_BYTES) },
+            )
+
+        assertEquals(3, report.screenshots.size)
+        assertTrue(report.sizeBytes() <= BugReportLimits.REPORT_BYTES, "${report.sizeBytes()}")
+    }
+
+    @Test
+    fun aReportTakesTheAppScreenshotOrPhoneScreenshotsNotBoth() {
+        assertFailsWith<IllegalArgumentException> { build(screenshot = byteArrayOf(1), screenshots = listOf(byteArrayOf(2))) }
+    }
+
+    @Test
+    fun detailsAreCutToTheirLimits() {
+        val shots = List(4) { ByteArray(20) } + ByteArray(BugReportLimits.PHOTO_BYTES + 1)
+
+        val details = buildReportDetails("SN-4K7QX", "y".repeat(5_000), shots)
+
+        assertEquals("SN-4K7QX", details.code)
+        assertEquals(BugReportLimits.DESCRIPTION_CHARS, details.description.length)
+        assertEquals(3, details.screenshots.size)
+    }
+
+    @Test
+    fun detailsNeedAReportCode() {
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("SN-0000", "", emptyList()) }
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("reports/SN-4K7QX", "", emptyList()) }
     }
 
     @Test

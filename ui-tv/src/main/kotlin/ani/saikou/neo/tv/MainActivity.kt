@@ -84,7 +84,10 @@ import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.PastReportsViewModel
 import ani.saikou.neo.shared.report.ReportBugViewModel
 import ani.saikou.neo.shared.report.ReportCategory
+import ani.saikou.neo.shared.report.captureWindow
 import ani.saikou.neo.shared.report.closedRunReportLog
+import ani.saikou.neo.shared.report.reportJpeg
+import ani.saikou.neo.shared.report.scaledForReport
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
 import ani.saikou.neo.shared.schedule.ScheduleEvent
@@ -143,9 +146,6 @@ import ani.saikou.neo.tv.ui.ReportThis
 import ani.saikou.neo.tv.ui.ReportThisHost
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
-import ani.saikou.neo.tv.ui.captureWindow
-import ani.saikou.neo.tv.ui.reportJpeg
-import ani.saikou.neo.tv.ui.scaledForReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
