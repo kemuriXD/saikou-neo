@@ -68,8 +68,8 @@ class EntryActivityTest {
     @Test
     fun aPhoneNeverMakesTheTvsStores() {
         // Extensions, the player's servers and the catalogue's stores all hang off NeoApp, and are only made when
-        // something asks for them. Opening the phone screens must not. The settings and the bug report sender are the
-        // ones both share: the phone sends reports too.
+        // something asks for them. Opening the phone screens must not. The settings, the bug report sender and the list
+        // of sent reports are the ones both share: the phone sends reports too.
         launch()
         Robolectric.buildActivity(PhoneActivity::class.java).setup()
 
@@ -77,7 +77,7 @@ class EntryActivityTest {
         val stores =
             NeoApp::class.java.declaredFields.filter {
                 Lazy::class.java.isAssignableFrom(it.type) &&
-                    it.name !in setOf("settingsStore\$delegate", "bugReports\$delegate")
+                    it.name !in setOf("settingsStore\$delegate", "bugReports\$delegate", "pastReports\$delegate")
             }
         assertTrue(stores.size >= 8)
         stores.forEach { field ->
