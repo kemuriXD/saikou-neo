@@ -5,9 +5,11 @@ import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.BugReport
 import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.ReportCount
+import ani.saikou.neo.shared.report.ReportWait
 import ani.saikou.neo.shared.report.SendResult
 import ani.saikou.neo.shared.report.newReportCode
 import ani.saikou.neo.shared.report.nextReportCount
+import ani.saikou.neo.shared.report.waitReason
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -46,7 +48,7 @@ internal class FirestoreBugReportSender : BugReportSender {
         repeat(TRIES) {
             val code = newReportCode()
             try {
-                return if (store(user, code, report)) SendResult.Sent(code) else SendResult.Failed
+                return store(user, code, report)?.let { SendResult.Wait(it) } ?: SendResult.Sent(code)
             } catch (e: FirebaseFirestoreException) {
                 if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
                 AppLog.w(TAG, "Report refused, trying another code")
@@ -74,12 +76,12 @@ internal class FirestoreBugReportSender : BugReportSender {
         fun serverNow(): Long = serverMillis + (SystemClock.elapsedRealtime() - atElapsed)
     }
 
-    /** False when the install has to wait before sending another. */
+    /** Null once stored, or what the install has to wait for before sending another. */
     private suspend fun store(
         user: SignedIn,
         code: String,
         report: BugReport,
-    ): Boolean =
+    ): ReportWait? =
         db
             .runTransaction { tx ->
                 val installRef = db.collection(INSTALLS).document(user.uid)
@@ -95,7 +97,7 @@ internal class FirestoreBugReportSender : BugReportSender {
                         null
                     }
                 val now = user.serverNow()
-                val next = nextReportCount(last, now) ?: return@runTransaction false
+                val next = nextReportCount(last, now) ?: return@runTransaction waitReason(last, now) ?: ReportWait.MINUTE
                 val since: Any = install.getTimestamp(SINCE)?.takeIf { next.count > 1 } ?: FieldValue.serverTimestamp()
                 tx.set(
                     installRef,
@@ -109,7 +111,7 @@ internal class FirestoreBugReportSender : BugReportSender {
                     ),
                 )
                 tx.set(db.collection(REPORTS).document(code), fields(user.uid, report, now))
-                true
+                null
             }.await()
 
     private fun fields(

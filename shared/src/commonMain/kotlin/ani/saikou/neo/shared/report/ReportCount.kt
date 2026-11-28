@@ -28,3 +28,23 @@ public fun nextReportCount(
 
 /** The most reports an install can send in a day. */
 public const val MAX_REPORTS_A_DAY: Int = 10
+
+/** Why an install has to wait before sending another report. */
+public enum class ReportWait {
+    /** One a minute. */
+    MINUTE,
+
+    /** [MAX_REPORTS_A_DAY] already sent today. */
+    DAY,
+}
+
+/** What [nextReportCount] waits for at [now], or null when a report can go. The daily limit comes first, as it lasts longer. */
+public fun waitReason(
+    last: ReportCount?,
+    now: Long,
+): ReportWait? =
+    when {
+        last == null || nextReportCount(last, now) != null -> null
+        last.count >= MAX_REPORTS_A_DAY && now <= last.since + DAY_MS -> ReportWait.DAY
+        else -> ReportWait.MINUTE
+    }

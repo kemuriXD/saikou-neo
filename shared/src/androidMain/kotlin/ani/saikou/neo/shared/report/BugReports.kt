@@ -28,12 +28,14 @@ public class BugReports(
     /**
      * [category] is a lower-case word such as `playback`. [screenshot] is an image of the app, if there is one. [log]
      * gives other logs in place of the usual ones, as for a run that closed before the last one, or null for the usual.
+     * [context] is what [CrashContext] knew on an earlier screen, such as the one before Settings, or null for now.
      */
     public suspend fun send(
         category: String,
         description: String,
         screenshot: ByteArray?,
         log: suspend () -> String? = { null },
+        context: Map<String, String>? = null,
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
         val usualLog = this.log
@@ -43,7 +45,7 @@ public class BugReports(
                     category,
                     description,
                     device(),
-                    CrashContext.snapshot(),
+                    context ?: CrashContext.snapshot(),
                     account(),
                     log() ?: usualLog(),
                     screenshot,
@@ -59,6 +61,9 @@ public class BugReports(
             SendResult.Failed
         }
     }
+
+    /** The device details and account a report would take now, for the user to see before sending. */
+    public suspend fun preview(): ReportPreview = withContext(Dispatchers.IO) { ReportPreview(device(), account()) }
 
     private companion object {
         const val TAG = "Report"
