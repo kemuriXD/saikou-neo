@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -102,6 +103,9 @@ class NeoNavigationTest {
 
     private val restoration = StateRestorationTester(compose)
 
+    // What was on show each time Settings was about to open.
+    private val beforeSettings = mutableListOf<Boolean>()
+
     private fun show(
         seeMoreState: SeeMoreState = SeeMoreState(List(24) { card(it) }, More.Done),
         searchState: SearchState = SearchState(),
@@ -164,6 +168,7 @@ class NeoNavigationTest {
                     LaunchedEffect(Unit) { signIn.requestFocus() }
                     Button(onClick = openSignIn, modifier = Modifier.focusRequester(signIn)) { Text("Sign in with AniList") }
                 },
+                beforeSettings = { beforeSettings += compose.onAllNodesWithTag(RAIL_TAG).fetchSemanticsNodes().isNotEmpty() },
             )
         }
     }
@@ -450,6 +455,17 @@ class NeoNavigationTest {
         compose.onNodeWithTag(RAIL_TAG).assertDoesNotExist()
     }
 
+    // Report a bug names the screen Settings opened over, so it's read while that screen is still on show.
+    @Test
+    fun theScreenBeforeSettingsIsKeptAsSettingsOpens() {
+        show()
+
+        assertEquals(emptyList<Boolean>(), beforeSettings)
+        openSection(Section.SETTINGS)
+
+        assertEquals(listOf(true), beforeSettings)
+    }
+
     // Schedule opens a show's Details, and its Back to Home goes Home.
     @Test
     fun scheduleOpensDetailsAndGoesHome() {
@@ -538,6 +554,8 @@ class NeoNavigationTest {
         compose.onNodeWithTag("open-sources").assertIsFocused()
         press(Key.DirectionCenter)
         compose.onNodeWithTag(settingsCategoryTag(SettingsCategory.SOURCES)).assertIsFocused().assertIsSelected()
+        // Settings opened from Details keeps Details for Report a bug too.
+        assertEquals(1, beforeSettings.size)
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag(settingsCategoryTag(SettingsCategory.SOURCES)).assertIsSelected()
         back()

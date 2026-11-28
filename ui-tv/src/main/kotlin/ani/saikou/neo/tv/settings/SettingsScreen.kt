@@ -153,6 +153,9 @@ enum class SettingsCategory(
         R.string.settings_account_intro,
         listOf(Setting.UPDATE_ANILIST, Setting.PRIVATE_MODE, Setting.CRASH_REPORTS),
     ),
+
+    // Sends a bug report (#99). Hidden in builds that can't send one.
+    REPORT(R.string.settings_report, R.string.report_intro, emptyList()),
 }
 
 // From the design, less the rail: the title sits on the safe area and both panes start 80 dp down. Categories are
@@ -221,6 +224,7 @@ fun SettingsScreen(
     subtitleActions: SubtitleActions = SubtitleActions(),
     account: AccountSettings = AccountSettings(),
     fromPhone: FromPhone = FromPhone(),
+    report: ReportBug = ReportBug(),
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
@@ -231,7 +235,21 @@ fun SettingsScreen(
             subtitlesOpen = false
         }
     } else {
-        SettingsPage(settings, focus, onChoose, onTick, sources, sourceActions, shown, checks, updates, subtitles, account, fromPhone) {
+        SettingsPage(
+            settings,
+            focus,
+            onChoose,
+            onTick,
+            sources,
+            sourceActions,
+            shown,
+            checks,
+            updates,
+            subtitles,
+            account,
+            fromPhone,
+            report,
+        ) {
             subtitlesOpen = true
         }
     }
@@ -251,6 +269,7 @@ private fun SettingsPage(
     subtitles: SubtitleSettings,
     account: AccountSettings,
     fromPhone: FromPhone,
+    report: ReportBug,
     openSubtitles: () -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -267,6 +286,7 @@ private fun SettingsPage(
     val sourcesUi = remember { SourcesUi() }
     val subtitlesEntry = remember { FocusRequester() }
     val accountUi = remember { AccountUi() }
+    val reportUi = remember { ReportUi() }
     LaunchedEffect(Unit) { focus.restoreOr { categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -293,7 +313,7 @@ private fun SettingsPage(
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(CategoryGap),
         ) {
-            SettingsCategory.entries.forEach { category ->
+            SettingsCategory.entries.filter { it != SettingsCategory.REPORT || report.state != null }.forEach { category ->
                 Category(
                     category,
                     count = if (category == SettingsCategory.SOURCES) updates.updates else 0,
@@ -312,6 +332,10 @@ private fun SettingsPage(
 
                                         SettingsCategory.ACCOUNT -> {
                                             accountUi.signIn
+                                        }
+
+                                        SettingsCategory.REPORT -> {
+                                            reportUi.entry(report.state)
                                         }
 
                                         else -> {
@@ -343,6 +367,10 @@ private fun SettingsPage(
             },
             label = "category",
         ) { category ->
+            if (category == SettingsCategory.REPORT) {
+                ReportPane(report, reportUi, categories.getValue(category))
+                return@AnimatedContent
+            }
             if (category == SettingsCategory.SOURCES) {
                 SourcesPane(sources, sourcesUi, categories.getValue(category), checks, sourceActions, updates)
                 return@AnimatedContent
@@ -550,7 +578,7 @@ internal val PaneTitle
     @Composable get() = NeoTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
 
 // The whole line, so the settings under the intro start where the design has them.
-private val Intro
+internal val Intro
     @Composable get() = NeoTheme.typography.caption.copy(fontSize = 14.sp, lineHeight = 20.sp, lineHeightStyle = FullLine)
 
 private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -558,7 +586,7 @@ private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHei
 private val Name
     @Composable get() = NeoTheme.typography.label.copy(fontWeight = FontWeight.SemiBold)
 
-private val Help
+internal val Help
     @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
 /** A category: a soft fill when it's the one shown, paper when focused. A [count] above 0 shows in a pink badge. */
@@ -729,7 +757,7 @@ private fun BoxScope.ChoicesPanel(
 
 /** One choice: a radio, filled when it's the current value, and its name. */
 @Composable
-private fun Choice(
+internal fun Choice(
     label: String,
     detail: String?,
     selected: Boolean,

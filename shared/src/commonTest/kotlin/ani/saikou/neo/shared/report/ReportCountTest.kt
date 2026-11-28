@@ -36,4 +36,25 @@ class ReportCountTest {
 
         assertEquals(ReportCount(1, since = now, last = now), nextReportCount(ReportCount(10, since = 0, last = 0), now))
     }
+
+    @Test
+    fun aReportThatCanGoHasNothingToWaitFor() {
+        assertNull(waitReason(ReportCount(3, since = 0, last = 0), now = 2 * minute))
+        assertNull(waitReason(null, now = 5))
+    }
+
+    @Test
+    fun withinAMinuteItWaitsAMinute() {
+        assertEquals(ReportWait.MINUTE, waitReason(ReportCount(1, since = 0, last = 0), now = minute))
+    }
+
+    @Test
+    fun afterTenInADayItWaitsForTomorrow() {
+        assertEquals(ReportWait.DAY, waitReason(ReportCount(10, since = 0, last = 0), now = 2 * minute))
+    }
+
+    @Test
+    fun theDailyLimitIsSaidEvenWithinAMinute() {
+        assertEquals(ReportWait.DAY, waitReason(ReportCount(10, since = 0, last = 0), now = minute))
+    }
 }

@@ -60,7 +60,7 @@ public class ClosedUnexpectedlyViewModel(
                         ClosedPrompt.Sent(result.code)
                     }
 
-                    SendResult.Failed -> {
+                    SendResult.Failed, is SendResult.Wait -> {
                         ClosedPrompt.NotSent
                     }
 

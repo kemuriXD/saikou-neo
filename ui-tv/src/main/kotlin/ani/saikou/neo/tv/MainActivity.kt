@@ -50,6 +50,7 @@ import ani.saikou.neo.shared.catalogue.KitsuClient
 import ani.saikou.neo.shared.catalogue.MalClient
 import ani.saikou.neo.shared.catalogue.OmdbClient
 import ani.saikou.neo.shared.catalogue.TmdbClient
+import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.DetailsViewModel
 import ani.saikou.neo.shared.details.Raters
@@ -72,6 +73,7 @@ import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.ReportBugViewModel
 import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
@@ -112,6 +114,7 @@ import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.FromPhone
+import ani.saikou.neo.tv.settings.ReportBug
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
@@ -149,6 +152,13 @@ class MainActivity : ComponentActivity() {
         )
 
     private val absence = LongAbsence()
+
+    // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
+    private var beforeSettings: Map<String, String>? = null
+
+    private fun keepScreenBeforeSettings() {
+        beforeSettings = CrashContext.snapshot()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Opened again after a long time away, the app starts on Home rather than where it was left.
@@ -615,6 +625,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             homeFocus = homeFocus,
+                            beforeSettings = ::keepScreenBeforeSettings,
                         )
                     }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
@@ -682,6 +693,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         val fromPhoneState = fromPhoneBoard?.state?.collectAsStateWithLifecycle()?.value
+        // Report a bug (#99), in builds that can send reports. Each visit to Settings starts a new report.
+        val reports = app.bugReports
+        val reportScreen =
+            if (reports.canSend) {
+                // The TV can't take a screenshot of the screen before Settings, so the report goes without one.
+                val context = beforeSettings ?: CrashContext.snapshot()
+                viewModel {
+                    ReportBugViewModel(context, preview = reports::preview) { category, screen ->
+                        reports.send(category, "", screenshot = null, context = screen)
+                    }
+                }
+            } else {
+                null
+            }
+        val report = reportScreen?.state?.collectAsStateWithLifecycle()?.value
         val closeFromPhone = {
             fromPhoneBoard?.cancel()
             fromPhoneHost.close()
@@ -727,6 +753,13 @@ class MainActivity : ComponentActivity() {
                         subtitlesScreen::resetAll,
                     ),
                 account = AccountSettings(profile, openSignIn, onSignOut),
+                report =
+                    ReportBug(
+                        report,
+                        onPick = { reportScreen?.pick(it) },
+                        onSend = { reportScreen?.send() },
+                        onDone = { reportScreen?.done() },
+                    ),
                 fromPhone =
                     FromPhone(
                         fromPhoneState,

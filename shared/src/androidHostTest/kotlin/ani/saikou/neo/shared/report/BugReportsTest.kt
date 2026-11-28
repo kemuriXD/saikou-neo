@@ -86,4 +86,25 @@ class BugReportsTest {
             val log = GZIPInputStream(sender.sent!!.log.inputStream()).bufferedReader().readText()
             assertEquals("2026-11-24T09:00:00Z E App: Crashed\n", log)
         }
+
+    @Test
+    fun aReportCanCarryTheContextOfAnEarlierScreen() =
+        runTest {
+            CrashContext.install(RecordingReporter(), CrashLogScrubber())
+            CrashContext.screen("settings")
+            val sender = Recording()
+
+            reports(sender).send("display", "", null, context = mapOf("screen" to "home"))
+
+            assertEquals(mapOf("screen" to "home"), sender.sent?.context)
+        }
+
+    @Test
+    fun thePreviewShowsTheDeviceAndAccountAReportWouldTake() =
+        runTest {
+            val preview = reports(Recording()).preview()
+
+            assertEquals(mapOf("model" to "AFTMM"), preview.device)
+            assertEquals(ReportAccount("7", "kemuri"), preview.account)
+        }
 }

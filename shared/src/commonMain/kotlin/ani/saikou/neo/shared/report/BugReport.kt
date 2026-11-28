@@ -65,11 +65,22 @@ public object BugReportLimits {
     public val CATEGORY: Regex = Regex("[a-z_]{1,32}")
 }
 
+/** What a report would hold besides the log and what the user picks, shown before it's sent. */
+public data class ReportPreview(
+    val device: Map<String, String>,
+    val account: ReportAccount?,
+)
+
 /** What sending a report came to. */
 public sealed interface SendResult {
     /** Stored. [code] is what the user can quote, such as `SN-4K7Q`. */
     public data class Sent(
         val code: String,
+    ) : SendResult
+
+    /** Turned down because this install has to wait, as [wait] says. Trying again now won't help. */
+    public data class Wait(
+        val wait: ReportWait,
     ) : SendResult
 
     /** This build has nowhere to send reports. */

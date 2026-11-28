@@ -181,6 +181,8 @@ fun NeoNavigation(
     // Takes focus back to what last had it on Home, or Home's first button. Given by the caller to bring focus back after
     // something over the screens closes.
     homeFocus: FocusRequester = remember { FocusRequester() },
+    // Called as Settings opens, while the screen before it is still the one on show, so Report a bug can name that screen.
+    beforeSettings: () -> Unit = {},
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
     // Crash reports say which screen was on show.
@@ -230,6 +232,7 @@ fun NeoNavigation(
                             }
                             NeoRail(
                                 onSelect = { section ->
+                                    if (section == Section.SETTINGS) beforeSettings()
                                     backStack.add(
                                         if (section == Section.PROFILE &&
                                             !signedIn()
@@ -264,7 +267,10 @@ fun NeoNavigation(
                             it.animeId,
                             openDetails,
                             { animeId -> backStack.add(Screen.Recommendations(animeId, nextVisit(backStack))) },
-                            { backStack.add(Screen.Sources) },
+                            {
+                                beforeSettings()
+                                backStack.add(Screen.Sources)
+                            },
                             { request -> backStack.add(Screen.Player(request)) },
                         )
                     }
