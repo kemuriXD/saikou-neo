@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
 import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.report.REPORT_CODE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -24,7 +25,7 @@ public data class CollectedReport(
 internal object ReportMessages {
     private const val MAX_REPORTS = 10
     private const val MAX_MESSAGE = 4_096
-    private val CODE = Regex("SN-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{5}")
+    private val CODE = REPORT_CODE
 
     fun getReports(): ByteArray = PairingMessages.message("get-reports").toString().encodeToByteArray()
 

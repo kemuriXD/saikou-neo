@@ -208,6 +208,10 @@ class ReportsLinkTest {
         override fun add(reports: List<ReportFromTv>) {
             this.reports = this.reports.withAdded(reports)
         }
+
+        override fun remove(code: String) {
+            reports = reports.filterNot { it.code == code }
+        }
     }
 
     private class MemoryWaiting : WaitingReportStore {

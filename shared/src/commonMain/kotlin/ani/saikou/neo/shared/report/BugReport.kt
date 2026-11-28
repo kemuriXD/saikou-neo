@@ -10,7 +10,7 @@ public data class ReportAccount(
 
 /**
  * A bug report ready to send, already cleaned and cut to [BugReportLimits]. [log] is the gzipped log and [screenshot]
- * an image of the app, if there's one under the cap.
+ * an image of the app, if there's one under the cap. A report from the phone carries the user's [screenshots] instead.
  */
 public class BugReport(
     public val category: String,
@@ -20,6 +20,7 @@ public class BugReport(
     public val account: ReportAccount?,
     public val log: ByteArray,
     public val screenshot: ByteArray?,
+    public val screenshots: List<ByteArray> = emptyList(),
 ) {
     /** Roughly what the report takes up stored, counted the way Firestore counts a document, plus some room. */
     public fun sizeBytes(): Int {
@@ -27,7 +28,8 @@ public class BugReport(
 
         fun map(values: Map<String, String>) = values.entries.sumOf { text(it.key) + text(it.value) }
         return OVERHEAD + text(category) + text(description) + map(device) + map(context) +
-            (account?.let { text(it.id) + text(it.name) } ?: 0) + log.size + (screenshot?.size ?: 0)
+            (account?.let { text(it.id) + text(it.name) } ?: 0) + log.size + (screenshot?.size ?: 0) +
+            screenshots.sumOf { it.size }
     }
 
     private companion object {
@@ -42,6 +44,10 @@ public object BugReportLimits {
     public const val REPORT_BYTES: Int = 1_000_000
     public const val LOG_BYTES: Int = 256 * 1024
     public const val SCREENSHOT_BYTES: Int = 600 * 1024
+
+    /** Screenshots the user adds on the phone: at most [SCREENSHOTS], each under [PHOTO_BYTES], so three and the log fit. */
+    public const val SCREENSHOTS: Int = 3
+    public const val PHOTO_BYTES: Int = 220 * 1024
     public const val DESCRIPTION_CHARS: Int = 2_000
     public const val VALUE_CHARS: Int = 100
 
@@ -64,6 +70,32 @@ public object BugReportLimits {
 
     public val CATEGORY: Regex = Regex("[a-z_]{1,32}")
 }
+
+/** A report's code is `SN-` and five letters and digits without 0, 1, I, L, O and U. */
+public val REPORT_CODE: Regex = Regex("SN-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{5}")
+
+/**
+ * What the user adds on the phone to a report sent from the TV (#255): what happened and their screenshots, stored with
+ * the report's [code]. Nothing else goes with it.
+ */
+public class ReportDetails(
+    public val code: String,
+    public val description: String,
+    public val screenshots: List<ByteArray>,
+)
+
+/** [ReportDetails] cut to [BugReportLimits]: the description to its length, and screenshots over the cap left out. */
+public fun buildReportDetails(
+    code: String,
+    description: String,
+    screenshots: List<ByteArray>,
+): ReportDetails {
+    require(REPORT_CODE.matches(code)) { "Not a report code" }
+    return ReportDetails(code, description.take(BugReportLimits.DESCRIPTION_CHARS), screenshots.photos())
+}
+
+/** The first [BugReportLimits.SCREENSHOTS] screenshots under [BugReportLimits.PHOTO_BYTES]. */
+internal fun List<ByteArray>.photos(): List<ByteArray> = filter { it.size <= BugReportLimits.PHOTO_BYTES }.take(BugReportLimits.SCREENSHOTS)
 
 /** What a report would hold besides the log and what the user picks, shown before it's sent. */
 public data class ReportPreview(
@@ -96,6 +128,9 @@ public interface BugReportSender {
     public val canSend: Boolean
 
     public suspend fun send(report: BugReport): SendResult
+
+    /** Stores [details] with the report they're for. A build that can't send reports can't add them either. */
+    public suspend fun sendDetails(details: ReportDetails): SendResult = SendResult.Unavailable
 }
 
 /** A build without Firebase: reports can't be sent. */
