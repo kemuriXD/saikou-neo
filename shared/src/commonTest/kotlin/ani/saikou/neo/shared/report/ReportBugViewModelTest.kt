@@ -71,6 +71,22 @@ class ReportBugViewModelTest {
         }
 
     @Test
+    fun fromAnErrorItStartsWithTheErrorsCategoryPickedSoSendGoesAtOnce() =
+        runTest(main) {
+            val model =
+                ReportBugViewModel(context, preview = { preview }, picked = ReportCategory.PLAYBACK) { category, context ->
+                    sent += category to context
+                    SendResult.Sent("SN-4K7M")
+                }
+            advanceUntilIdle()
+
+            assertEquals(ReportCategory.PLAYBACK, model.state.value.picked)
+            model.send()
+            advanceUntilIdle()
+            assertEquals("playback" to mapOf("screen" to "home"), sent.single())
+        }
+
+    @Test
     fun theCategoriesSendTheDesignsIds() {
         assertEquals(
             listOf("playback", "matching", "sync", "source", "display", "other"),

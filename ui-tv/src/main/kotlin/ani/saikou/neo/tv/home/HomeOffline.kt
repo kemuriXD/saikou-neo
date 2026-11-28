@@ -20,11 +20,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.ReportThisButton
 
 // From the design: the message starts 160 dp in and 140 dp down, 520 dp wide.
 private val MessageStart = 160.dp
@@ -70,6 +72,7 @@ internal fun HomeOffline(
             NeoButtonRow(Modifier.padding(top = 10.dp)) {
                 NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
                 NeoButton(stringResource(R.string.home_offline_settings), onClick = onNetworkSettings)
+                ReportThisButton(ReportCategory.OTHER)
             }
             Text(
                 text = stringResource(R.string.home_offline_retrying),

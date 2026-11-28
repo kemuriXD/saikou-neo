@@ -1,30 +1,41 @@
 package ani.saikou.neo.tv.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.NotSentReason
@@ -38,6 +49,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.remembersFocus
+import kotlinx.coroutines.launch
 
 /**
  * Settings > Report a bug (#99): its [state], or null in builds that can't send reports, which hide it. Picking a
@@ -51,7 +63,10 @@ class ReportBug(
     val onDone: () -> Unit = {},
     val past: PastReportsState? = null,
     val pastActions: PastActions = PastActions(),
-)
+) {
+    /** The same, but with [onDone] instead. */
+    fun copyWith(onDone: () -> Unit) = ReportBug(state, onPick, onSend, onDone, past, pastActions)
+}
 
 internal fun reportChoiceTag(category: ReportCategory) = "report-${category.id}"
 
@@ -98,21 +113,31 @@ internal class ReportUi {
     }
 }
 
-private val ChoiceWidth = 312.dp
-private val CardWidth = 260.dp
-private val ShotWidth = 228.dp
-private val ShotHeight = 128.dp
+/** How big Report a bug is: inside Settings, or on its own from an error (#559), with a bigger screenshot. */
+internal enum class ReportLayout(
+    val choiceWidth: Dp,
+    val cardWidth: Dp,
+    val shotWidth: Dp,
+    val shotHeight: Dp,
+) {
+    SETTINGS(312.dp, 260.dp, 228.dp, 128.dp),
+    FROM_ERROR(420.dp, 400.dp, 368.dp, 150.dp),
+}
+
 private val ResultWidth = 560.dp
 
 /**
  * The categories on the left and what's included on the right, with Send report under it. Picking one moves focus to
  * Send report, which can't be chosen until something is picked. Once sent, or not, the result takes the pane's place.
+ * From an error, [layout] is bigger and [screenshot] is the error screen.
  */
 @Composable
 internal fun ReportPane(
     report: ReportBug,
     ui: ReportUi,
     category: FocusRequester,
+    layout: ReportLayout = ReportLayout.SETTINGS,
+    screenshot: ImageBitmap? = null,
 ) {
     val state = report.state ?: return
     if (report.past?.open == true) {
@@ -150,8 +175,9 @@ internal fun ReportPane(
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.width(ChoiceWidth).focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.report_intro), style = Intro, color = colors.textMuted)
+        Column(Modifier.width(layout.choiceWidth).focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val intro = if (layout == ReportLayout.FROM_ERROR) R.string.report_from_error_intro else R.string.report_intro
+            Text(stringResource(intro), style = Intro, color = colors.textMuted)
             ReportCategory.entries.forEach { choice ->
                 val text = choice.text()
                 Choice(
@@ -172,8 +198,8 @@ internal fun ReportPane(
                 )
             }
         }
-        Column(Modifier.width(CardWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Included(state)
+        Column(Modifier.width(layout.cardWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Included(state, layout, screenshot)
             Text(stringResource(R.string.report_nothing_leaves), style = Help, color = colors.textMuted)
             val sending = state.step == ReportStep.Sending
             NeoButton(
@@ -201,16 +227,20 @@ internal fun ReportPane(
     }
 }
 
-/** What goes with the report: no screenshot, the app and device, the AniList name, and the rest in a line. */
+/** What goes with the report: the screenshot or that there's none, the app and device, the AniList name, and the rest. */
 @Composable
-private fun Included(state: ReportBugState) {
+private fun Included(
+    state: ReportBugState,
+    layout: ReportLayout,
+    screenshot: ImageBitmap?,
+) {
     val colors = NeoTheme.colors
     Column(
-        Modifier.width(CardWidth).background(colors.surfaceRaised, RoundedCornerShape(12.dp)).padding(16.dp),
+        Modifier.width(layout.cardWidth).background(colors.surfaceRaised, RoundedCornerShape(12.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.report_included).uppercase(), style = Overline, color = colors.textMuted)
-        Screenshot()
+        Screenshot(layout, screenshot)
         val device = state.preview?.device.orEmpty()
         val line: @Composable (String) -> Unit = { Text(it, style = Help, color = colors.paper) }
         if (device.isNotEmpty()) {
@@ -232,18 +262,92 @@ private fun Included(state: ReportBugState) {
     }
 }
 
-/** Where the screenshot would be. The TV can't take one of the screen it was on, so it says so. */
+/**
+ * The error screen from Report this, tagged as such. From Settings the TV can't take one of the screen it was on, so it
+ * says so.
+ */
 @Composable
-private fun Screenshot() {
+private fun Screenshot(
+    layout: ReportLayout,
+    screenshot: ImageBitmap?,
+) {
     val colors = NeoTheme.colors
+    val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier
-            .size(ShotWidth, ShotHeight)
-            .background(colors.ink, RoundedCornerShape(8.dp))
+            .size(layout.shotWidth, layout.shotHeight)
+            .clip(shape)
+            .background(colors.ink, shape)
             .testTag(REPORT_SCREENSHOT_TAG),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.report_no_screenshot), style = Help, color = colors.textMuted)
+        if (screenshot == null) {
+            Text(stringResource(R.string.report_no_screenshot), style = Help, color = colors.textMuted)
+        } else {
+            Image(
+                screenshot,
+                contentDescription = stringResource(R.string.report_screenshot_label),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            Text(
+                stringResource(R.string.report_screenshot_error),
+                style = Help,
+                color = colors.paper,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(colors.ink.copy(alpha = TAG_FILL), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Report a bug on its own over an error screen (#559): the error's category is picked and Send report has focus, so
+ * reporting takes Report this, then Send report. Focus can't leave it for the screen under it. Back, or Done once sent,
+ * calls [onClose] to go back to the error.
+ */
+@Composable
+internal fun ReportFromError(
+    report: ReportBug,
+    screenshot: ImageBitmap?,
+    onClose: () -> Unit,
+) {
+    BackHandler(onBack = onClose)
+    val ui = remember { ReportUi().apply { toSend = true } }
+    val title = stringResource(R.string.settings_report)
+    val scope = rememberCoroutineScope()
+    val step = report.state?.step
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(NeoTheme.colors.ink)
+            .semantics { paneTitle = title }
+            // Without focus, as when the error screen under it takes focus as it loads, it takes focus back. Later, not
+            // inside the focus change.
+            .onFocusChanged {
+                if (!it.hasFocus) {
+                    scope.launch {
+                        val again = if (step is ReportStep.Sent || step is ReportStep.NotSent) ui.result else ui.send
+                        runCatching { again.requestFocus() }
+                    }
+                }
+            }.focusGroup()
+            .focusProperties { onExit = { cancelFocusChange() } },
+    ) {
+        Column(Modifier.padding(start = 58.dp, top = 27.dp), verticalArrangement = Arrangement.spacedBy(21.dp)) {
+            Text(title, style = ScreenTitle, color = NeoTheme.colors.paper)
+            ReportPane(
+                report.copyWith(onDone = onClose),
+                ui,
+                category = FocusRequester.Cancel,
+                layout = ReportLayout.FROM_ERROR,
+                screenshot = screenshot,
+            )
+        }
     }
 }
 
@@ -334,3 +438,4 @@ private fun ReportCategory.text(): Pair<Int, Int> =
     }
 
 private const val DIMMED = 0.5f
+private const val TAG_FILL = 0.7f

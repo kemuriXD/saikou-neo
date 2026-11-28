@@ -49,14 +49,15 @@ public data class ReportBugState(
  * Report a bug (#99): pick what went wrong, see what's included, then send. Nothing is sent until [send]. The TV can't
  * take a screenshot of the screen it was on, so a report from here goes without one. It carries [context], what the app
  * knew on the screen before Report a bug opened. A report that didn't reach the server can be sent again; one turned
- * down for a limit can't until later.
+ * down for a limit can't until later. Opened from an error (#559), it starts with the error's category [picked].
  */
 public class ReportBugViewModel(
     private val context: Map<String, String>,
     preview: suspend () -> ReportPreview,
+    picked: ReportCategory? = null,
     private val send: suspend (category: String, context: Map<String, String>) -> SendResult,
 ) : ViewModel() {
-    private val shown = MutableStateFlow(ReportBugState())
+    private val shown = MutableStateFlow(ReportBugState(picked = picked))
     public val state: StateFlow<ReportBugState> = shown.asStateFlow()
 
     init {
