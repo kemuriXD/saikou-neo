@@ -157,4 +157,12 @@ class ReportBugTest {
         compose.onNodeWithText("You’ve sent 10 reports today. Try again tomorrow.").assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsDisplayed()
     }
+
+    @Test
+    fun aVersionThatNamesItsChannelDoesntSayItTwice() {
+        show(state.value.copy(preview = ReportPreview(mapOf("version" to "0.1.0-alpha", "channel" to "alpha", "model" to "AFTMM"), null)))
+
+        compose.onNodeWithText("Saikou Neo 0.1.0-alpha · AFTMM").assertIsDisplayed()
+        compose.onNodeWithText("No AniList account").assertIsDisplayed()
+    }
 }

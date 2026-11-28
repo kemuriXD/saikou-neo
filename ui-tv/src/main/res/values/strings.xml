@@ -898,8 +898,8 @@
     <string name="report_screenshot_home">Screenshot · Home</string>
     <string name="report_screenshot_details">Screenshot · Details</string>
     <string name="report_no_screenshot">No screenshot</string>
-    <!-- App version, channel, then the device's make and model, such as "Saikou Neo 0.1.0 alpha · Amazon AFTMM". -->
-    <string name="report_app_device">Saikou Neo %1$s %2$s · %3$s</string>
+    <!-- App version and channel, then the device's make and model, such as "Saikou Neo 0.1.0 alpha · Amazon AFTMM". -->
+    <string name="report_app_device">Saikou Neo %1$s · %2$s</string>
     <string name="report_anilist">AniList: %1$s</string>
     <string name="report_no_anilist">No AniList account</string>
     <string name="report_rest">Device details and the recent app log</string>

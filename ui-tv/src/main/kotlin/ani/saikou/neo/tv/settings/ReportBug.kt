@@ -176,11 +176,13 @@ private fun Included(state: ReportBugState) {
         val device = state.preview?.device.orEmpty()
         val line: @Composable (String) -> Unit = { Text(it, style = Help, color = colors.paper) }
         if (device.isNotEmpty()) {
+            // Preview builds already name their channel in the version, as in 0.1.0-alpha.
+            val version = device["version"].orEmpty()
+            val channel = device["channel"]?.takeUnless { version.contains(it, ignoreCase = true) }
             line(
                 stringResource(
                     R.string.report_app_device,
-                    device["version"].orEmpty(),
-                    device["channel"].orEmpty(),
+                    listOfNotNull(version, channel).joinToString(" "),
                     listOfNotNull(device["manufacturer"], device["model"]).joinToString(" "),
                 ),
             )
