@@ -10,6 +10,7 @@ import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECFieldFp
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
 import javax.crypto.Cipher
@@ -134,7 +135,7 @@ public class PairingCipher private constructor(
         ): PairingCipher {
             if (sessionId.size != PAIRING_SESSION_ID_SIZE) throw PairingException("Wrong session ID size")
             if (tvNonce.size != PAIRING_NONCE_SIZE || phoneNonce.size != PAIRING_NONCE_SIZE) throw PairingException("Wrong nonce size")
-            val peer = decodePoint(peerPublicKey, own.ecPublic)
+            val peer = decodePoint(peerPublicKey)
             val shared =
                 try {
                     KeyAgreement.getInstance("ECDH").run {
@@ -190,22 +191,31 @@ private fun aesGcm(
 
 private const val COORDINATE_SIZE = 32
 
-private fun encodePoint(point: ECPoint): ByteArray = byteArrayOf(0x04) + fixed(point.affineX) + fixed(point.affineY)
+internal fun encodePoint(point: ECPoint): ByteArray = byteArrayOf(0x04) + fixed(point.affineX) + fixed(point.affineY)
 
 private fun fixed(value: BigInteger): ByteArray {
     val bytes = value.toByteArray().takeLast(COORDINATE_SIZE).toByteArray()
     return ByteArray(COORDINATE_SIZE - bytes.size) + bytes
 }
 
+// Taken from a generated key, so it's the spec this device's providers accept for P-256.
+private val P256: ECParameterSpec by lazy { PairingKeyPair.generate().ecPublic.params }
+
+/** Whether [bytes] is a public key a peer can send: a 65-byte uncompressed point on P-256. */
+internal fun isP256PublicKey(bytes: ByteArray): Boolean =
+    try {
+        decodePoint(bytes)
+        true
+    } catch (_: PairingException) {
+        false
+    }
+
 /** Reads a peer key, checking it's a real P-256 point so a crafted key can't leak our private key. */
-private fun decodePoint(
-    bytes: ByteArray,
-    sameCurveAs: ECPublicKey,
-): ECPublicKey {
+private fun decodePoint(bytes: ByteArray): ECPublicKey {
     if (bytes.size != 1 + 2 * COORDINATE_SIZE || bytes[0] != 0x04.toByte()) throw PairingException("Not a P-256 public key")
     val x = BigInteger(1, bytes.copyOfRange(1, 1 + COORDINATE_SIZE))
     val y = BigInteger(1, bytes.copyOfRange(1 + COORDINATE_SIZE, bytes.size))
-    val params = sameCurveAs.params
+    val params = P256
     val p = (params.curve.field as ECFieldFp).p
     val onCurve =
         x < p && y < p &&

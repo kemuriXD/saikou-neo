@@ -32,6 +32,9 @@ class PairTvViewModelTest {
     private val scanned = PairingRequest.Scanned(invite)
     private val token = AniListToken("the-token", 9_000)
     private val livingRoom = PairedTvReply("tv-1", "Living room TV")
+    private val oldTvKey = IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 2 })
+    private val tvKey = IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 3 })
+    private val thisPhone = DeviceIdentity("phone-1", "Pixel 9", IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 4 }))
 
     @BeforeTest
     fun useTestMain() = Dispatchers.setMain(main)
@@ -64,6 +67,7 @@ class PairTvViewModelTest {
     ) : TvLink {
         override val checkCode = "482913"
         val sent = mutableListOf<AniListToken>()
+        val identities = mutableListOf<DeviceIdentity?>()
         val stops = mutableListOf<PairingStop>()
         var closed = false
         private val said = CompletableDeferred<TvAnswer>()
@@ -74,8 +78,12 @@ class PairTvViewModelTest {
 
         override suspend fun answer(): TvAnswer = said.await()
 
-        override suspend fun sendAccount(token: AniListToken) {
+        override suspend fun sendAccount(
+            token: AniListToken,
+            phone: DeviceIdentity?,
+        ) {
             sent += token
+            identities += phone
             val reply = reply ?: return
             runCatching(reply).fold({ says(TvAnswer.SignedIn(it)) }, { said.completeExceptionally(it) })
         }
@@ -104,8 +112,9 @@ class PairTvViewModelTest {
     private fun TestScope.viewModel(
         store: PairedTvStore = MemoryTvStore(),
         account: AniListToken? = token,
+        identity: DeviceIdentity? = thisPhone,
         connect: suspend (PairingRequest) -> TvLink,
-    ) = PairTvViewModel(connect, account = { account }, store = store, io = main, now = { 1_761_868_800 })
+    ) = PairTvViewModel(connect, account = { account }, identity = { identity }, store = store, io = main, now = { 1_761_868_800 })
         .also { advanceUntilIdle() }
 
     @Test
@@ -399,6 +408,63 @@ class PairTvViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800)), store.tvs)
+        }
+
+    @Test
+    fun thePhonesIdentityGoesWithTheAccount() =
+        runTest(main) {
+            val tv = FakeTv { livingRoom }
+            val model = viewModel { tv }
+
+            model.start(scanned)
+            advanceUntilIdle()
+            model.confirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf<DeviceIdentity?>(thisPhone), tv.identities)
+        }
+
+    @Test
+    fun aPhoneWithoutAnIdentityStillPairs() =
+        runTest(main) {
+            val tv = FakeTv { livingRoom }
+            val model = viewModel(identity = null) { tv }
+
+            model.start(scanned)
+            advanceUntilIdle()
+            model.confirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf<DeviceIdentity?>(null), tv.identities)
+            assertEquals(PairTvState.SignedIn("Living room TV"), model.state.value)
+        }
+
+    @Test
+    fun theTvsKeyIsSavedWithItsEntryInYourTvs() =
+        runTest(main) {
+            val store = MemoryTvStore()
+            val model = viewModel(store) { FakeTv { livingRoom.copy(key = tvKey) } }
+
+            model.start(scanned)
+            advanceUntilIdle()
+            model.confirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
+        }
+
+    @Test
+    fun pairingTheSameTvAgainReplacesItsSavedKey() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, oldTvKey)))
+            val model = viewModel(store) { FakeTv { livingRoom.copy(key = tvKey) } }
+
+            model.start(scanned)
+            advanceUntilIdle()
+            model.confirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
         }
 
     @Test

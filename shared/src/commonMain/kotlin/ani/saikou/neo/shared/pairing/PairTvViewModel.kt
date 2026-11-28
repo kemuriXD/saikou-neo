@@ -38,8 +38,11 @@ public interface TvLink {
      */
     public suspend fun answer(): TvAnswer
 
-    /** Sends the account. The TV's [answer] says how it went. */
-    public suspend fun sendAccount(token: AniListToken)
+    /** Sends the account, with [phone], this phone's identity, when it has one. The TV's [answer] says how it went. */
+    public suspend fun sendAccount(
+        token: AniListToken,
+        phone: DeviceIdentity?,
+    )
 
     /** Tells the TV why pairing stopped, then drops the connection. */
     public suspend fun stop(reason: PairingStop)
@@ -48,17 +51,22 @@ public interface TvLink {
     public fun close()
 }
 
-/** What the TV says once it's signed in: an ID that stays the same across pairings, and its name. */
+/**
+ * What the TV says once it's signed in: an ID that stays the same across pairings, its name, and its identity key. A
+ * TV on an app version from before identity keys sends none.
+ */
 public data class PairedTvReply(
     val id: String,
     val name: String,
+    val key: IdentityKey? = null,
 )
 
-/** A TV in Your TVs. */
+/** A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044). */
 public data class PairedTv(
     val id: String,
     val name: String,
     val pairedAtEpochSeconds: Long,
+    val key: IdentityKey? = null,
 )
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
@@ -118,12 +126,14 @@ public sealed interface PairTvState {
 
 /**
  * Pairs the phone with a TV (#249). [start] connects; the account from [account] goes to the TV only in [confirm],
- * after the user says the check codes match. The TV is then saved in Your TVs ([tvs]). From the check code on, the
+ * after the user says the check codes match, along with this phone's identity from [identity]. The TV is then saved in
+ * Your TVs ([tvs]) with its identity key, replacing any earlier entry for it (ADR 0044). From the check code on, the
  * phone listens to the TV, so a TV that stops pairing shows why straight away (#414).
  */
 public class PairTvViewModel(
     private val connect: suspend (PairingRequest) -> TvLink,
     private val account: suspend () -> AniListToken?,
+    private val identity: suspend () -> DeviceIdentity?,
     private val store: PairedTvStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = { Clock.System.now().epochSeconds },
@@ -207,7 +217,7 @@ public class PairTvViewModel(
     }
 
     private suspend fun save(reply: PairedTvReply): PairTvState {
-        val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, reply.name, now())
+        val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, reply.name, now(), reply.key)
         try {
             withContext(io) { store.saveTvs(saved) }
         } catch (e: CancellationException) {
@@ -231,7 +241,7 @@ public class PairTvViewModel(
             viewModelScope.launch {
                 try {
                     val token = account() ?: throw PairingException("The phone isn't signed in")
-                    tv.sendAccount(token)
+                    tv.sendAccount(token, withContext(io) { identity() })
                     delay(replyTimeoutMillis)
                 } catch (e: CancellationException) {
                     throw e

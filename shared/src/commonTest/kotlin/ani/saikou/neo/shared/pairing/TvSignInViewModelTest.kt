@@ -42,7 +42,9 @@ class TvSignInViewModelTest {
     private val invite = PairingInvite("192.168.1.20", 4000, ByteArray(65) { if (it == 0) 0x04 else 1 }, ByteArray(32))
     private val token = AniListToken("the-token", 9_000)
     private val hikari = AniListProfile(7, "Hikari", null)
-    private val thisTv = PairedTvReply("tv-1", "Living room TV")
+    private val thisTv = PairedTvReply("tv-1", "Living room TV", IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 3 }))
+    private val oldPhoneKey = IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 2 })
+    private val thatPhone = DeviceIdentity("phone-1", "Pixel 9", IdentityKey(ByteArray(65) { if (it == 0) 0x04 else 4 }))
 
     @BeforeTest
     fun useTestMain() = Dispatchers.setMain(main)
@@ -53,11 +55,12 @@ class TvSignInViewModelTest {
     private class FakePhone : PhoneLink {
         override val checkCode = "482913"
         val account = CompletableDeferred<AniListToken>()
+        var identity: DeviceIdentity? = null
         val replies = mutableListOf<PairedTvReply>()
         val stops = mutableListOf<PairingStop>()
         var closed = false
 
-        override suspend fun receiveAccount(): AniListToken = account.await()
+        override suspend fun receiveAccount(): PhoneAccount = PhoneAccount(account.await(), identity)
 
         override suspend fun replySignedIn(reply: PairedTvReply) {
             replies += reply
@@ -158,9 +161,20 @@ class TvSignInViewModelTest {
         override fun clearAttempt() = Unit
     }
 
+    private class MemoryPhones(
+        var phones: List<PairedPhone> = emptyList(),
+    ) : PairedPhoneStore {
+        override fun readPhones() = phones
+
+        override fun savePhones(phones: List<PairedPhone>) {
+            this.phones = phones
+        }
+    }
+
     private val sessions = mutableListOf<FakeSession>()
     private val advertised = mutableListOf<String>()
     private val accounts = MemoryAccounts()
+    private val phones = MemoryPhones()
     private var codes = 0
 
     private fun TestScope.viewModel(viewer: AniListResult<AniListProfile> = AniListResult.Success(hikari)) =
@@ -173,9 +187,11 @@ class TvSignInViewModelTest {
             },
             viewer = { viewer },
             store = accounts,
-            tv = thisTv,
+            tv = { thisTv },
+            phones = phones,
             io = main,
             makeCode = { listOf("K74Q9M", "ABC234")[codes++ % 2] },
+            now = { 1_761_868_800 },
         ).also { runCurrent() }
 
     @Test
@@ -218,7 +234,8 @@ class TvSignInViewModelTest {
                     open = { ClosingSession() },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                     makeCode = { listOf("K74Q9M", "ABC234")[codes++ % 2] },
                 )
@@ -243,7 +260,8 @@ class TvSignInViewModelTest {
                     open = { SlowToStopSession().also { slow += it } },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                     makeCode = { listOf("K74Q9M", "ABC234")[codes++ % 2] },
                 )
@@ -264,7 +282,8 @@ class TvSignInViewModelTest {
                     open = { FakeSession().also { sessions += it } },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                     makeCode = { listOf("K74Q9M", "K74Q9M", "ABC234")[codes++ % 3] },
                 )
@@ -294,6 +313,62 @@ class TvSignInViewModelTest {
             assertEquals(TvSignInState.Connecting, model.state.value)
             sessions.single().onAttempt!!(false)
             assertEquals("K74Q9M", (model.state.value as TvSignInState.Waiting).code)
+            model.cancel()
+        }
+
+    /** Signs the TV in with a phone that sends [identity], and returns that phone. */
+    private fun TestScope.signInWith(
+        model: TvSignInViewModel,
+        identity: DeviceIdentity?,
+    ): FakePhone {
+        val phone = FakePhone().also { it.identity = identity }
+        sessions.last().phone.complete(phone)
+        runCurrent()
+        phone.account.complete(token)
+        advanceUntilIdle()
+        assertEquals(TvSignInState.SignedIn(hikari), model.state.value)
+        return phone
+    }
+
+    @Test
+    fun thePhoneIsSavedInPairedPhonesOnceSignedIn() =
+        runTest(main) {
+            signInWith(viewModel(), thatPhone)
+
+            assertEquals(listOf(PairedPhone("phone-1", "Pixel 9", thatPhone.key, 1_761_868_800)), phones.phones)
+        }
+
+    @Test
+    fun pairingTheSamePhoneAgainReplacesItsSavedKey() =
+        runTest(main) {
+            phones.phones = listOf(PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50), PairedPhone("phone-1", "Old name", oldPhoneKey, 100))
+
+            signInWith(viewModel(), thatPhone)
+
+            val expected =
+                listOf(PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50), PairedPhone("phone-1", "Pixel 9", thatPhone.key, 1_761_868_800))
+            assertEquals(expected, phones.phones)
+        }
+
+    @Test
+    fun aPhoneWithoutAnIdentitySignsInWithoutBeingSaved() =
+        runTest(main) {
+            signInWith(viewModel(), identity = null)
+
+            assertTrue(phones.phones.isEmpty())
+        }
+
+    @Test
+    fun aPhoneWhoseAccountAniListRefusesIsNotSaved() =
+        runTest(main) {
+            val model = viewModel(AniListResult.Failure(AniListError.SignedOut))
+            val phone = FakePhone().also { it.identity = thatPhone }
+            sessions.single().phone.complete(phone)
+            runCurrent()
+            phone.account.complete(token)
+            runCurrent()
+
+            assertTrue(phones.phones.isEmpty())
             model.cancel()
         }
 
@@ -474,7 +549,8 @@ class TvSignInViewModelTest {
                     open = { if (online) FakeSession() else throw NoNetworkException() },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                 )
             runCurrent()
@@ -497,7 +573,8 @@ class TvSignInViewModelTest {
                     open = { throw PairingException("Port in use") },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                 )
                 runCurrent()
@@ -516,7 +593,8 @@ class TvSignInViewModelTest {
                     open = { throw PairingException("Port in use") },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                 )
             runCurrent()
@@ -559,7 +637,8 @@ class TvSignInViewModelTest {
                     open = { session.also { opening.await() } },
                     viewer = { AniListResult.Success(hikari) },
                     store = accounts,
-                    tv = thisTv,
+                    tv = { thisTv },
+                    phones = phones,
                     io = main,
                 )
             runCurrent()

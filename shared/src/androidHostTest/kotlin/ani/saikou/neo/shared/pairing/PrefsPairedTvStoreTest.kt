@@ -21,6 +21,25 @@ class PrefsPairedTvStoreTest {
     }
 
     @Test
+    fun aTvsIdentityKeyReadsBack() {
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, IdentityKey(PairingKeyPair.generate().publicKey)))
+        PrefsPairedTvStore(context).saveTvs(tvs)
+
+        assertEquals(tvs, PrefsPairedTvStore(context).readTvs())
+    }
+
+    @Test
+    fun aTvSavedBeforeIdentityKeysReadsWithoutOne() {
+        context
+            .getSharedPreferences(PrefsPairedTvStore.FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString("tvs", """[{"id":"tv-1","name":"Living room TV","pairedAt":100}]""")
+            .commit()
+
+        assertEquals(listOf(PairedTv("tv-1", "Living room TV", 100)), PrefsPairedTvStore(context).readTvs())
+    }
+
+    @Test
     fun nothingSavedIsAnEmptyList() {
         assertTrue(PrefsPairedTvStore(context).readTvs().isEmpty())
     }

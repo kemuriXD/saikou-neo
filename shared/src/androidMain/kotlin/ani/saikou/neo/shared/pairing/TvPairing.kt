@@ -1,8 +1,6 @@
 package ani.saikou.neo.shared.pairing
 
 import android.content.Context
-import android.os.Build
-import ani.saikou.neo.shared.account.AniListToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -12,7 +10,6 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -80,7 +77,7 @@ internal class ChannelPhoneLink(
 ) : PhoneLink {
     override val checkCode: String get() = channel.checkCode
 
-    override suspend fun receiveAccount(): AniListToken =
+    override suspend fun receiveAccount(): PhoneAccount =
         listener.receiveFrom(channel, accountTimeoutMillis, "The phone didn't send an account", read = PairingMessages::readAccount)
 
     override suspend fun replySignedIn(reply: PairedTvReply) = withContext(Dispatchers.IO) { channel.send(PairingMessages.signedIn(reply)) }
@@ -152,19 +149,6 @@ private fun localAddress(): InetAddress? =
         .sortedBy { it.isLinkLocalAddress }
         .firstOrNull { it.isSiteLocalAddress || it.isLinkLocalAddress }
 
-/**
- * What this TV tells a phone it paired with: an ID made once and kept, so the phone replaces this TV rather than
- * listing it twice, and its make and model, such as "Amazon AFTSSS".
- */
-public fun thisTv(context: Context): PairedTvReply {
-    val preferences = context.getSharedPreferences(IDENTITY_FILE, Context.MODE_PRIVATE)
-    val id =
-        preferences.getString(TV_ID, null) ?: UUID.randomUUID().toString().also {
-            preferences.edit().putString(TV_ID, it).commit()
-        }
-    return PairedTvReply(id, tvName(Build.MANUFACTURER, Build.MODEL))
-}
-
 /** "Make Model", without the make twice when the model already starts with it. */
 internal fun tvName(
     make: String,
@@ -183,6 +167,4 @@ private const val WAITING = 0
 private const val HEARD = 1
 private const val TIMED_OUT = 2
 private val TUNNELS = listOf("tun", "ppp", "wg", "ipsec")
-private const val IDENTITY_FILE = "tv_identity"
-private const val TV_ID = "id"
 private const val MAX_NAME = 64
