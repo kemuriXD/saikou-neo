@@ -50,4 +50,18 @@ class PrefsPairedPhoneStoreTest {
 
         assertEquals(listOf(good), PrefsPairedPhoneStore(context).readPhones())
     }
+
+    @Test
+    fun changesFromManyThreadsAreAllKept() {
+        val threads =
+            List(8) { n ->
+                Thread {
+                    PrefsPairedPhoneStore(context).updatePhones { it + PairedPhone("phone-$n", "Phone $n", key(), n.toLong()) }
+                }
+            }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+
+        assertEquals(8, PrefsPairedPhoneStore(context).readPhones().size)
+    }
 }

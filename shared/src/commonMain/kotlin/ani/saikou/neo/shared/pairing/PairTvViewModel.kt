@@ -217,6 +217,12 @@ public class PairTvViewModel(
     }
 
     private suspend fun save(reply: PairedTvReply): PairTvState {
+        val before = mutableTvs.value.firstOrNull { it.id == reply.id }
+        if (before != null && !mayReplaceSaved(before.key, reply.key)) {
+            // The TV signed in, but it isn't the one saved under that ID, so Your TVs keeps the one it has.
+            AppLog.w(TAG, "A TV sent a saved ID with another key, so Your TVs kept the saved one")
+            return PairTvState.SignedIn(reply.name)
+        }
         val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, reply.name, now(), reply.key)
         try {
             withContext(io) { store.saveTvs(saved) }

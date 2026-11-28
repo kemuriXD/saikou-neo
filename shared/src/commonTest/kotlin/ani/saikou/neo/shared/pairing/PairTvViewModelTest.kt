@@ -453,16 +453,58 @@ class PairTvViewModelTest {
             assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
         }
 
-    @Test
-    fun pairingTheSameTvAgainReplacesItsSavedKey() =
-        runTest(main) {
-            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, oldTvKey)))
-            val model = viewModel(store) { FakeTv { livingRoom.copy(key = tvKey) } }
+    /** Pairs with a TV that replies [reply], and returns what Your TVs holds afterwards. */
+    private fun TestScope.pairWith(
+        store: MemoryTvStore,
+        reply: PairedTvReply,
+    ): PairTvViewModel {
+        val model = viewModel(store) { FakeTv { reply } }
+        model.start(scanned)
+        advanceUntilIdle()
+        model.confirm()
+        advanceUntilIdle()
+        return model
+    }
 
-            model.start(scanned)
-            advanceUntilIdle()
-            model.confirm()
-            advanceUntilIdle()
+    @Test
+    fun pairingTheSameTvAgainUpdatesItsNameAndDate() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Old name", 100, tvKey)))
+
+            pairWith(store, livingRoom.copy(key = tvKey))
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
+        }
+
+    @Test
+    fun aTvClaimingASavedIdWithAnotherKeyDoesNotReplaceIt() =
+        runTest(main) {
+            val saved = listOf(PairedTv("tv-1", "Living room TV", 100, oldTvKey))
+            val store = MemoryTvStore(saved)
+
+            val model = pairWith(store, PairedTvReply("tv-1", "Impostor", tvKey))
+
+            assertEquals(saved, store.tvs)
+            assertEquals(saved, model.tvs.value)
+        }
+
+    @Test
+    fun aTvWithoutAKeyDoesNotReplaceOneThatHasIt() =
+        runTest(main) {
+            val saved = listOf(PairedTv("tv-1", "Living room TV", 100, oldTvKey))
+            val store = MemoryTvStore(saved)
+
+            pairWith(store, livingRoom)
+
+            assertEquals(saved, store.tvs)
+        }
+
+    @Test
+    fun aTvPairedBeforeKeysGetsItsKeyWhenItPairsAgain() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100)))
+
+            pairWith(store, livingRoom.copy(key = tvKey))
 
             assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
         }

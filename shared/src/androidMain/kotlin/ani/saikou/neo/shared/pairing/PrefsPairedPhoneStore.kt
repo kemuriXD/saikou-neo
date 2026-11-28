@@ -14,7 +14,14 @@ public class PrefsPairedPhoneStore(
 ) : PairedPhoneStore {
     private val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    override fun readPhones(): List<PairedPhone> {
+    override fun readPhones(): List<PairedPhone> = synchronized(LOCK) { read() }
+
+    override fun savePhones(phones: List<PairedPhone>): Unit = synchronized(LOCK) { write(phones) }
+
+    // One lock for every instance: they all share the same file.
+    override fun updatePhones(change: (List<PairedPhone>) -> List<PairedPhone>): Unit = synchronized(LOCK) { write(change(read())) }
+
+    private fun read(): List<PairedPhone> {
         val saved = preferences.getString(PHONES, null) ?: return emptyList()
         return try {
             val array = JSONArray(saved)
@@ -29,7 +36,7 @@ public class PrefsPairedPhoneStore(
         }
     }
 
-    override fun savePhones(phones: List<PairedPhone>) {
+    private fun write(phones: List<PairedPhone>) {
         val array = JSONArray()
         phones.forEach {
             array.put(
@@ -46,5 +53,6 @@ public class PrefsPairedPhoneStore(
     internal companion object {
         const val FILE = "paired_phones"
         private const val PHONES = "phones"
+        private val LOCK = Any()
     }
 }
