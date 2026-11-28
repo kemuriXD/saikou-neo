@@ -75,4 +75,15 @@ class BugReportsTest {
 
             assertNull(sender.sent?.account)
         }
+
+    @Test
+    fun aReportCanCarryAnotherLog() =
+        runTest {
+            val sender = Recording()
+
+            reports(sender).send("crash", "", null, log = { "2026-11-24T09:00:00Z E App: Crashed" })
+
+            val log = GZIPInputStream(sender.sent!!.log.inputStream()).bufferedReader().readText()
+            assertEquals("2026-11-24T09:00:00Z E App: Crashed\n", log)
+        }
 }

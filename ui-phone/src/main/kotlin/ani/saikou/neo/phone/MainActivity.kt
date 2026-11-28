@@ -26,6 +26,9 @@ import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.ReportsOwner
+import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
@@ -91,6 +94,18 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { SettingsViewModel((applicationContext as SettingsStoreOwner).settingsStore) } }
     }
 
+    // Offers a report when the last run crashed or froze (#546). The app found that at start, and it sends the report.
+    private val closed: ClosedUnexpectedlyViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val reports = applicationContext as ReportsOwner
+                ClosedUnexpectedlyViewModel(reports.unexpectedCloses, reports.bugReports.canSend) { category, description ->
+                    reports.bugReports.send(category, description, screenshot = null) { closedRunReportLog(applicationContext) }
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone is always on ink, so the system bars keep light icons even when the phone is in light mode.
         enableEdgeToEdge(
@@ -103,7 +118,7 @@ class MainActivity : ComponentActivity() {
         }
         takeCallback(intent)
         val version = versionName()
-        setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, version, ::openInBrowser) } }
+        setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser) } }
     }
 
     override fun onNewIntent(intent: Intent) {

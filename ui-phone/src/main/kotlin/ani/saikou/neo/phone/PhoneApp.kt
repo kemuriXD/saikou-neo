@@ -30,6 +30,7 @@ import ani.saikou.neo.shared.pairing.PairCodeViewModel
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PairingRequest
+import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesState
@@ -64,6 +65,7 @@ internal fun PhoneApp(
     pairing: PairTvViewModel,
     sources: SendSourcesViewModel,
     settings: SettingsViewModel,
+    closed: ClosedUnexpectedlyViewModel,
     version: String,
     openInBrowser: (url: String) -> Unit,
 ) {
@@ -130,6 +132,11 @@ internal fun PhoneApp(
                     CheckingScreen()
                 }
             }
+        }
+        // 5.7 over whichever screen opens first, once the saved account is read.
+        if (state != AccountState.Loading) {
+            val prompt by closed.state.collectAsStateWithLifecycle()
+            ClosedUnexpectedlyDialog(prompt, onSend = closed::send, onClose = closed::close)
         }
     }
 }

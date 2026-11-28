@@ -196,4 +196,17 @@
     <string name="account_sign_out_title">Sign out on this phone?</string>
     <string name="account_sign_out_body">Your TVs stay signed in. To sign one out, choose Sign out in its Settings > Account.</string>
     <string name="account_sign_out_cancel">Cancel</string>
+
+    <!-- 5.7 after the app closed unexpectedly (#546). -->
+    <string name="phone_closed_unexpectedly_title">Saikou Neo closed unexpectedly</string>
+    <string name="phone_closed_unexpectedly_body">Send a report so we can fix it? It holds what the app was doing just before it closed, the device details and your AniList name.</string>
+    <string name="phone_closed_unexpectedly_send">Send report</string>
+    <string name="phone_closed_unexpectedly_sending">Sending…</string>
+    <string name="phone_closed_unexpectedly_not_now">Not now</string>
+    <string name="phone_closed_unexpectedly_sent_title">Report sent</string>
+    <string name="phone_closed_unexpectedly_sent_body">Thanks. Quote %1$s if you contact us about it.</string>
+    <string name="phone_closed_unexpectedly_done">Done</string>
+    <string name="phone_closed_unexpectedly_not_sent_title">The report didn’t send</string>
+    <string name="phone_closed_unexpectedly_not_sent_body">The phone couldn’t reach the internet. Check its connection, then try again.</string>
+    <string name="phone_closed_unexpectedly_try_again">Try again</string>
 </resources>
