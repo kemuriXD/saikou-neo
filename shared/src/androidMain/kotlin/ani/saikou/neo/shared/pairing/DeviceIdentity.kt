@@ -7,7 +7,9 @@ import android.security.keystore.KeyProperties
 import ani.saikou.neo.shared.log.AppLog
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
 import java.security.PublicKey
+import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.UUID
@@ -46,7 +48,7 @@ private fun keyOrNull(keys: IdentityKeySource): IdentityKey? =
     }
 
 /** An ID made once and kept. A device is either a TV or a phone, so both use the same one. */
-private fun deviceId(context: Context): String {
+internal fun deviceId(context: Context): String {
     // The file is named for the TV because the TV had an ID first. Renaming it would give every TV a new ID.
     val preferences = context.getSharedPreferences(IDENTITY_FILE, Context.MODE_PRIVATE)
     return preferences.getString(DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
@@ -64,7 +66,7 @@ internal fun interface IdentityKeySource {
  * This device's long-term identity key (ADR 0044): a P-256 key pair in Android Keystore, made the first time it's asked
  * for and kept from then on. The private key never leaves the Keystore and can only sign, for the reconnect handshake.
  */
-internal object KeystoreIdentityKey : IdentityKeySource {
+internal object KeystoreIdentityKey : IdentityKeySource, IdentitySigner {
     private const val PROVIDER = "AndroidKeyStore"
     private const val ALIAS = "device_identity"
 
@@ -74,6 +76,18 @@ internal object KeystoreIdentityKey : IdentityKeySource {
         // Asking for a key that isn't there yet logs a Keystore warning, so check first.
         val key: PublicKey = (if (store.containsAlias(ALIAS)) store.getCertificate(ALIAS)?.publicKey else null) ?: generate()
         return IdentityKey(encodePoint((key as ECPublicKey).w))
+    }
+
+    @Synchronized
+    override fun sign(data: ByteArray): ByteArray {
+        publicKey()
+        val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
+        val private = store.getKey(ALIAS, null) as PrivateKey
+        return Signature.getInstance("SHA256withECDSA").run {
+            initSign(private)
+            update(data)
+            sign()
+        }
     }
 
     private fun generate(): PublicKey {
