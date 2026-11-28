@@ -226,6 +226,7 @@
     <string name="report_finish_title">Finish report</string>
     <string name="report_back">Back</string>
     <string name="report_close">Close</string>
+    <string name="report_just_now">just now</string>
     <string name="phone_report_nothing_leaves">Nothing leaves your phone until you send</string>
     <string name="report_what_went_wrong">What went wrong?</string>
     <string name="report_playback">Won’t play or keeps stopping</string>

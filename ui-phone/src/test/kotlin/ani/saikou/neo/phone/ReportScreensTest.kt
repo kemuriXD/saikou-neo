@@ -91,6 +91,22 @@ class ReportScreensTest {
     }
 
     @Test
+    fun aReportSentUnderAMinuteAgoSaysJustNow() {
+        val now = fromTv.copy(sentAtEpochSeconds = System.currentTimeMillis() / 1_000 - 20)
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, waiting = listOf(now)) } }
+
+        compose.onNodeWithText("Sent just now. Add what happened or screenshots.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTvClockAheadOfThePhoneStillSaysJustNow() {
+        val ahead = fromTv.copy(sentAtEpochSeconds = System.currentTimeMillis() / 1_000 + 90)
+        show(PhoneReportState(finishing = ahead))
+
+        compose.onNodeWithText("SN-4K7QX · from Living room TV · just now").assertIsDisplayed()
+    }
+
+    @Test
     fun aNewReportCantBeSentUntilSomethingIsPicked() {
         val picked = mutableListOf<ReportCategory>()
         show(PhoneReportState(preview = preview), ReportActions(pick = { picked += it }))

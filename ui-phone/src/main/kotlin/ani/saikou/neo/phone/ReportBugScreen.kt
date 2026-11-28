@@ -455,12 +455,17 @@ private fun ReportSentScreen(
     }
 }
 
-/** How long ago the TV sent it, by its clock, such as "2 minutes ago". */
+/**
+ * How long ago the TV sent it, by its clock, such as "2 minutes ago". Under a minute, or a TV clock ahead of the
+ * phone's, is "just now".
+ */
 @Composable
-internal fun ago(epochSeconds: Long): String =
-    DateUtils
-        .getRelativeTimeSpanString(epochSeconds * 1_000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-        .toString()
+internal fun ago(epochSeconds: Long): String {
+    val now = System.currentTimeMillis()
+    val then = epochSeconds * 1_000
+    if (now - then < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.report_just_now)
+    return DateUtils.getRelativeTimeSpanString(then, now, DateUtils.MINUTE_IN_MILLIS).toString()
+}
 
 @StringRes
 internal fun ReportCategory.label(): Int =
