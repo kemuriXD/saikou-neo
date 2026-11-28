@@ -169,6 +169,10 @@ class TvSignInViewModelTest {
         override fun savePhones(phones: List<PairedPhone>) {
             this.phones = phones
         }
+
+        override fun updatePhones(change: (List<PairedPhone>) -> List<PairedPhone>) {
+            phones = change(phones)
+        }
     }
 
     private val sessions = mutableListOf<FakeSession>()
@@ -339,15 +343,37 @@ class TvSignInViewModelTest {
         }
 
     @Test
-    fun pairingTheSamePhoneAgainReplacesItsSavedKey() =
+    fun pairingTheSamePhoneAgainUpdatesItsNameAndDate() =
         runTest(main) {
-            phones.phones = listOf(PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50), PairedPhone("phone-1", "Old name", oldPhoneKey, 100))
+            val galaxy = PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50)
+            phones.phones = listOf(galaxy, PairedPhone("phone-1", "Old name", thatPhone.key, 100))
 
             signInWith(viewModel(), thatPhone)
 
-            val expected =
-                listOf(PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50), PairedPhone("phone-1", "Pixel 9", thatPhone.key, 1_761_868_800))
-            assertEquals(expected, phones.phones)
+            assertEquals(listOf(galaxy, PairedPhone("phone-1", "Pixel 9", thatPhone.key, 1_761_868_800)), phones.phones)
+        }
+
+    @Test
+    fun aPhoneClaimingASavedIdWithAnotherKeyDoesNotReplaceIt() =
+        runTest(main) {
+            val saved = listOf(PairedPhone("phone-1", "Pixel 9", oldPhoneKey, 100))
+            phones.phones = saved
+
+            signInWith(viewModel(), thatPhone)
+
+            assertEquals(saved, phones.phones)
+        }
+
+    @Test
+    fun theOldestPhoneGoesOnceTheListIsFull() =
+        runTest(main) {
+            phones.phones = List(MAX_PAIRED_PHONES) { PairedPhone("old-$it", "Phone $it", oldPhoneKey, it.toLong()) }
+
+            signInWith(viewModel(), thatPhone)
+
+            assertEquals(MAX_PAIRED_PHONES, phones.phones.size)
+            assertFalse(phones.phones.any { it.id == "old-0" })
+            assertEquals("phone-1", phones.phones.last().id)
         }
 
     @Test

@@ -325,7 +325,7 @@ private val HELLO = "saikou-neo/hello".encodeToByteArray()
  * cancelled. Closing is what unblocks a read, so a peer that trickles bytes can't hold the attempt open. If the
  * deadline closed the socket, this throws even when [block] finished just in time.
  */
-private suspend fun <T> Socket.within(
+internal suspend fun <T> Socket.within(
     millis: Long,
     block: () -> T,
 ): T =

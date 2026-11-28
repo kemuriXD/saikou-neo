@@ -91,4 +91,26 @@ class PairingAdvertTest {
         runTest {
             assertNull(findAdvertisedTv("K74Q9M", flowOf(advert(name = "ABC234"))))
         }
+
+    private fun reachable(
+        name: String = "tv-1",
+        host: String = "192.168.1.20",
+        attributes: Map<String, String> = REACHABLE_TV_ATTRIBUTES,
+    ) = AdvertisedTv(name, host, 40123, attributes)
+
+    @Test
+    fun aPairedTvIsFoundByItsId() =
+        runTest {
+            val adverts = flowOf(advert(), reachable(name = "tv-2"), reachable())
+
+            assertEquals(TvAddress("192.168.1.20", 40123), findTvById("tv-1", adverts))
+        }
+
+    @Test
+    fun aPairedTvAdvertThatIsDamagedOrOffTheNetworkIsSkipped() =
+        runTest {
+            val adverts = flowOf(reachable(host = "8.8.8.8"), reachable(attributes = mapOf("v" to "2")), reachable(name = "TV-1"))
+
+            assertNull(findTvById("tv-1", adverts))
+        }
 }

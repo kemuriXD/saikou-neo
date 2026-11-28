@@ -66,6 +66,7 @@ import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
+import ani.saikou.neo.shared.pairing.TvReachability
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.shared.pairing.TvSignInViewModel
 import ani.saikou.neo.shared.pairing.openTvPairing
@@ -188,6 +189,9 @@ class MainActivity :
         )
 
     private val absence = LongAbsence()
+
+    // Paired phones can reach the TV only while the app is in the foreground (ADR 0044).
+    private val reachability by lazy { TvReachability(applicationContext) }
 
     // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
     private var beforeSettings: Map<String, String>? = null
@@ -888,11 +892,14 @@ class MainActivity :
         if (absence.startedAgain()) {
             startActivity(Intent.makeRestartActivityTask(componentName))
             finish()
+            return
         }
+        reachability.start()
     }
 
     override fun onStop() {
         super.onStop()
+        reachability.stop()
         absence.stopped()
     }
 

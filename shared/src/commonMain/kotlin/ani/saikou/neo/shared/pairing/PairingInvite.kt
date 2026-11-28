@@ -76,7 +76,7 @@ public class PairingInvite(
             }
 
         /** Dotted decimal with no leading zeros, in a private or link-local range. */
-        private fun isLocalIpv4(host: String): Boolean {
+        internal fun isLocalIpv4(host: String): Boolean {
             val parts = host.split('.')
             if (parts.size != 4) return false
             val octets =

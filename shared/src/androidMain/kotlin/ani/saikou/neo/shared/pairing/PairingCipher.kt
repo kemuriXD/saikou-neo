@@ -211,7 +211,7 @@ internal fun isP256PublicKey(bytes: ByteArray): Boolean =
     }
 
 /** Reads a peer key, checking it's a real P-256 point so a crafted key can't leak our private key. */
-private fun decodePoint(bytes: ByteArray): ECPublicKey {
+internal fun decodePoint(bytes: ByteArray): ECPublicKey {
     if (bytes.size != 1 + 2 * COORDINATE_SIZE || bytes[0] != 0x04.toByte()) throw PairingException("Not a P-256 public key")
     val x = BigInteger(1, bytes.copyOfRange(1, 1 + COORDINATE_SIZE))
     val y = BigInteger(1, bytes.copyOfRange(1 + COORDINATE_SIZE, bytes.size))

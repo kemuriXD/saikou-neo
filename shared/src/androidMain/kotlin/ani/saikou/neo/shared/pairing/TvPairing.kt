@@ -138,7 +138,7 @@ internal suspend fun <T : Any> PairingListener.receiveFrom(
  * A private or link-local IPv4 address the phone can reach, the kind a [PairingInvite] accepts. VPN and other tunnel
  * interfaces are skipped, so the port never opens on a VPN provider's network.
  */
-private fun localAddress(): InetAddress? =
+internal fun localAddress(): InetAddress? =
     NetworkInterface
         .getNetworkInterfaces()
         ?.toList()

@@ -47,4 +47,36 @@ public interface PairedPhoneStore {
     public fun readPhones(): List<PairedPhone>
 
     public fun savePhones(phones: List<PairedPhone>)
+
+    /** Reads the list, applies [change] and saves the result as one step, so two changes at once can't lose either. */
+    public fun updatePhones(change: (List<PairedPhone>) -> List<PairedPhone>)
+}
+
+/** The most phones a TV keeps. Pairing one more drops the one that paired longest ago. */
+public const val MAX_PAIRED_PHONES: Int = 16
+
+/**
+ * Whether pairing with a device that sends [newKey] may replace the saved entry with the same ID, which has [savedKey].
+ * Any device that paired once has learned the other side's ID, so an ID alone proves nothing: an entry with a key is
+ * only replaced by a pairing that sends the same key. An entry from before identity keys can gain one. Identity keys and
+ * IDs never leave the device in a backup, so an honest device keeps its key for as long as it keeps its ID. To pair
+ * one that lost both, remove the old entry first.
+ */
+public fun mayReplaceSaved(
+    savedKey: IdentityKey?,
+    newKey: IdentityKey?,
+): Boolean = savedKey == null || savedKey == newKey
+
+/**
+ * [phones] with [phone] added, replacing an entry with its ID, or unchanged when [mayReplaceSaved] says no. The oldest
+ * go once there are more than [MAX_PAIRED_PHONES].
+ */
+internal fun addPairedPhone(
+    phones: List<PairedPhone>,
+    phone: PairedPhone,
+): List<PairedPhone> {
+    val saved = phones.firstOrNull { it.id == phone.id }
+    if (saved != null && !mayReplaceSaved(saved.key, phone.key)) return phones
+    val others = phones.filterNot { it.id == phone.id }.sortedBy { it.pairedAtEpochSeconds }
+    return others.takeLast(MAX_PAIRED_PHONES - 1) + phone
 }

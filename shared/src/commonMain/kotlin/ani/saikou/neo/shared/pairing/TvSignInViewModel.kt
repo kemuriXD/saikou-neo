@@ -405,13 +405,16 @@ public class TvSignInViewModel(
         }
 
     /**
-     * Adds [phone] to the paired phones, replacing it if it paired before (ADR 0044). The TV is already signed in, so a
-     * failure here only means that phone has to pair again later.
+     * Adds [phone] to the paired phones, replacing it if it paired before with the same key (ADR 0044). The TV is already
+     * signed in, so a failure here only means that phone has to pair again later.
      */
     private fun savePhone(phone: DeviceIdentity) {
         try {
-            val kept = phones.readPhones().filterNot { it.id == phone.id }
-            phones.savePhones(kept + PairedPhone(phone.id, phone.name, phone.key, now()))
+            phones.updatePhones { saved ->
+                addPairedPhone(saved, PairedPhone(phone.id, phone.name, phone.key, now())).also {
+                    if (it === saved) AppLog.w(TAG, "A phone sent a saved ID with another key, so it wasn't saved")
+                }
+            }
         } catch (e: Exception) {
             AppLog.w(TAG, "Couldn't save the paired phone", e)
         }
