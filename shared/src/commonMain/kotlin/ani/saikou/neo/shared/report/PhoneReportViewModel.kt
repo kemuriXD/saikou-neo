@@ -146,10 +146,14 @@ public class PhoneReportViewModel(
         }
     }
 
-    /** Open on GitHub once it's sent: a new issue holding only what the user wrote and the code. */
+    /**
+     * Open on GitHub once it's sent: a new issue holding what the user wrote, the build and device, and the code. A report
+     * from a TV names the TV, because this phone's details aren't the TV's.
+     */
     public fun gitHubLink(): String? {
         val now = shown.value
         val sent = now.step as? PhoneReportStep.Sent ?: return null
-        return gitHubIssueUrl(sent.code, now.description)
+        val build = now.finishing?.let { "TV: ${it.tvName}" } ?: now.preview?.let { reportBuild(it.device) }.orEmpty()
+        return gitHubIssueUrl(sent.code, now.description, build)
     }
 }

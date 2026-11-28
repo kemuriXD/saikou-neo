@@ -38,10 +38,33 @@ class GitHubIssueTest {
     fun itHoldsTheDescriptionAndTheCodeAndNothingElse() {
         val fields = query(gitHubIssueUrl("SN-4K7QX", "Froze after the opening"))
 
-        assertEquals(setOf("template", "title", "what", "extra"), fields.keys)
+        assertEquals(setOf("template", "title", "what", "build", "extra"), fields.keys)
         assertEquals("Bug report SN-4K7QX", fields["title"])
         assertEquals("Froze after the opening", fields["what"])
         assertEquals("Report code: SN-4K7QX", fields["extra"])
+    }
+
+    @Test
+    fun itFillsInBuildAndDevice() {
+        val fields = query(gitHubIssueUrl("SN-4K7QX", "Froze", "0.0.1-alpha, Nothing A001, Android 16 (36)"))
+
+        assertEquals("0.0.1-alpha, Nothing A001, Android 16 (36)", fields["build"])
+    }
+
+    @Test
+    fun buildAndDeviceComeFromTheVersionTheDeviceAndItsAndroid() {
+        val device =
+            mapOf(
+                "version" to "0.0.1-alpha",
+                "manufacturer" to "Nothing",
+                "model" to "A001",
+                "android" to "16 (36)",
+                "network" to "wifi",
+                "memory_total_mb" to "7403",
+            )
+
+        assertEquals("0.0.1-alpha, Nothing A001, Android 16 (36)", reportBuild(device))
+        assertEquals("A001", reportBuild(mapOf("model" to "A001")))
     }
 
     @Test

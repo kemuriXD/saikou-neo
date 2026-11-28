@@ -208,6 +208,17 @@ class PhoneReportViewModelTest {
             model.send()
             advanceUntilIdle()
 
-            assertEquals(gitHubIssueUrl("SN-2M9PX", "Lost progress"), model.gitHubLink())
+            assertEquals(gitHubIssueUrl("SN-2M9PX", "Lost progress", "Pixel 8"), model.gitHubLink())
+        }
+
+    @Test
+    fun openOnGitHubForATvReportNamesTheTvNotThisPhone() =
+        runTest(main) {
+            val model = viewModel(finishing = fromTv, result = { SendResult.Sent("SN-4K7QX") })
+            model.describe("Froze")
+            model.send()
+            advanceUntilIdle()
+
+            assertEquals(gitHubIssueUrl("SN-4K7QX", "Froze", "TV: Living room TV"), model.gitHubLink())
         }
 }

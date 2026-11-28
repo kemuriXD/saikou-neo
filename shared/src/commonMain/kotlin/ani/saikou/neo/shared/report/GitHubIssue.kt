@@ -6,16 +6,17 @@ private const val NEW_ISSUE = "https://github.com/kemuriXD/saikou-neo/issues/new
 internal const val MAX_ISSUE_URL: Int = 6_000
 
 /**
- * Open on GitHub (#255): a link to a new issue on the bug form, filled in with only what the user wrote and the report
- * [code], never logs (ADR 0059). The user signs in and submits it in the browser, so the app needs no GitHub token. A
- * long [description] is cut so the link stays under [MAX_ISSUE_URL].
+ * Open on GitHub (#255): a link to a new issue on the bug form, filled in with what the user wrote, the [build] and
+ * device, and the report [code], never logs (ADR 0059). The user signs in and submits it in the browser, so the app
+ * needs no GitHub token. A long [description] is cut so the link stays under [MAX_ISSUE_URL].
  */
 public fun gitHubIssueUrl(
     code: String,
     description: String,
+    build: String = "",
 ): String {
     val start = "$NEW_ISSUE?template=bug.yml&title=${encode("Bug report $code")}&what="
-    val end = "&extra=${encode("Report code: $code")}"
+    val end = "&build=${encode(build.take(BUILD_CHARS))}&extra=${encode("Report code: $code")}"
     val room = MAX_ISSUE_URL - start.length - end.length
     val what = StringBuilder()
     var used = 0
@@ -32,6 +33,16 @@ public fun gitHubIssueUrl(
     }
     return start + what + end
 }
+
+private const val BUILD_CHARS = 200
+
+/** Build and device for the issue form, such as "0.0.1-alpha, Nothing A001, Android 16 (36)", from a report's device. */
+public fun reportBuild(device: Map<String, String>): String =
+    listOf(
+        device["version"],
+        listOfNotNull(device["manufacturer"], device["model"]).joinToString(" "),
+        device["android"]?.let { "Android $it" },
+    ).filterNot { it.isNullOrBlank() }.joinToString(", ")
 
 private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~"
 

@@ -271,7 +271,7 @@
     <string name="report_details_title">Details added</string>
     <string name="report_sent_body">Quote this code if you contact us about it.</string>
     <string name="report_details_body">What you added is now with this report.</string>
-    <string name="report_github_body">Open on GitHub to talk about it in public. The issue holds only what you wrote and this code, never the logs. GitHub issues are public.</string>
+    <string name="report_github_body">Open on GitHub to talk about it in public. It fills in what you wrote, the app version, the device and this code, never the logs. GitHub issues are public.</string>
     <string name="report_open_github">Open on GitHub</string>
     <string name="report_done">Done</string>
     <string name="phone_report_not_sent_offline">Couldn’t send. Check your connection.</string>
