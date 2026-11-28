@@ -104,13 +104,13 @@ private val SignInProblem.words: ProblemWords
             SignInProblem.NO_NETWORK -> {
                 ProblemWords(
                     R.string.sign_in_no_network,
-                    R.string.sign_in_no_network_body,
+                    R.string.phone_sign_in_no_network_body,
                     R.drawable.icon_wifi_off,
                 )
             }
 
             SignInProblem.EXPIRED -> {
-                ProblemWords(R.string.sign_in_expired, R.string.sign_in_expired_body)
+                ProblemWords(R.string.sign_in_expired, R.string.phone_sign_in_expired_body)
             }
 
             SignInProblem.FAILED -> {

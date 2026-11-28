@@ -145,7 +145,7 @@ private fun ReportForm(
                     )
                     Text(
                         if (finishing == null) {
-                            stringResource(R.string.report_nothing_leaves)
+                            stringResource(R.string.phone_report_nothing_leaves)
                         } else {
                             stringResource(R.string.report_finish_from, finishing.code, finishing.tvName, ago(finishing.sentAtEpochSeconds))
                         },
@@ -426,7 +426,7 @@ private fun ReportSentScreen(
                     tint = PhoneColors.pink,
                 )
                 Text(
-                    stringResource(if (sent.details) R.string.report_details_title else R.string.report_sent_title),
+                    stringResource(if (sent.details) R.string.report_details_title else R.string.phone_report_sent_title),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -487,7 +487,7 @@ private fun ReportCategory.help(): Int =
 @StringRes
 private fun NotSentReason.message(): Int =
     when (this) {
-        NotSentReason.OFFLINE -> R.string.report_not_sent_offline
+        NotSentReason.OFFLINE -> R.string.phone_report_not_sent_offline
         NotSentReason.DAILY_LIMIT -> R.string.report_not_sent_daily
         NotSentReason.ONE_A_MINUTE -> R.string.report_not_sent_minute
     }

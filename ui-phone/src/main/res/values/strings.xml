@@ -27,9 +27,9 @@
     <!-- 1.4 Sign-in didn't work: what happened, then how to fix it. -->
     <string name="sign_in_try_again">Try again</string>
     <string name="sign_in_no_network">Couldn\'t reach AniList</string>
-    <string name="sign_in_no_network_body">Your phone looks offline. Check Wi-Fi or mobile data, then try again. Nothing was saved, so you start the sign-in from the top.</string>
+    <string name="phone_sign_in_no_network_body">Your phone looks offline. Check Wi-Fi or mobile data, then try again. Nothing was saved, so you start the sign-in from the top.</string>
     <string name="sign_in_expired">The sign-in timed out</string>
-    <string name="sign_in_expired_body">The AniList page was open for more than 10 minutes. Try again and finish it in one go.</string>
+    <string name="phone_sign_in_expired_body">The AniList page was open for more than 10 minutes. Try again and finish it in one go.</string>
     <string name="sign_in_failed">AniList didn\'t accept the sign-in</string>
     <string name="sign_in_failed_body">Try again. If it keeps happening, sign out of anilist.co in your browser and sign back in.</string>
     <string name="sign_in_not_saved">Couldn\'t finish signing in</string>
@@ -226,7 +226,7 @@
     <string name="report_finish_title">Finish report</string>
     <string name="report_back">Back</string>
     <string name="report_close">Close</string>
-    <string name="report_nothing_leaves">Nothing leaves your phone until you send</string>
+    <string name="phone_report_nothing_leaves">Nothing leaves your phone until you send</string>
     <string name="report_what_went_wrong">What went wrong?</string>
     <string name="report_playback">Won’t play or keeps stopping</string>
     <string name="report_playback_help">Loading, buffering or a server error</string>
@@ -266,14 +266,14 @@
     <string name="report_sending">Sending…</string>
     <string name="report_finish_from">%1$s · from %2$s · %3$s</string>
     <string name="report_adds_to">Adds to %1$s. Nothing else is sent.</string>
-    <string name="report_sent_title">Report sent</string>
+    <string name="phone_report_sent_title">Report sent</string>
     <string name="report_details_title">Details added</string>
     <string name="report_sent_body">Quote this code if you contact us about it.</string>
     <string name="report_details_body">What you added is now with this report.</string>
     <string name="report_github_body">Open on GitHub to talk about it in public. The issue holds only what you wrote and this code, never the logs. GitHub issues are public.</string>
     <string name="report_open_github">Open on GitHub</string>
     <string name="report_done">Done</string>
-    <string name="report_not_sent_offline">Couldn’t send. Check your connection.</string>
+    <string name="phone_report_not_sent_offline">Couldn’t send. Check your connection.</string>
     <string name="report_not_sent_daily">You’ve sent 10 reports today. Try again tomorrow.</string>
     <string name="report_not_sent_minute">Wait a minute before sending another.</string>
     <string name="report_try_again">Try again</string>
