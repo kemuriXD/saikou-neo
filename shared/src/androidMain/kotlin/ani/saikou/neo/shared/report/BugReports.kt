@@ -13,7 +13,8 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Sends bug reports the user asked to send. A report takes the device's details, the signed-in AniList user, what
- * [CrashContext] knows and both runs' logs, cleaned the way crash reports are, as well as what the user picked.
+ * [CrashContext] knows and both runs' logs, cleaned the way crash reports are, as well as what the user picked. A report
+ * that's stored is added to [past], with when [clock] says it was sent.
  */
 public class BugReports(
     private val sender: BugReportSender,
@@ -21,6 +22,8 @@ public class BugReports(
     private val device: suspend () -> Map<String, String>,
     private val account: suspend () -> ReportAccount?,
     private val log: suspend () -> String = { AppLog.read(LogSession.Previous) + "\n" + AppLog.read(LogSession.Current) },
+    private val past: PastReports? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** False in builds without Firebase, which can't send reports. */
     public val canSend: Boolean get() = sender.canSend
@@ -52,13 +55,30 @@ public class BugReports(
                     scrubber,
                 )
             }
-        return try {
-            sender.send(report)
+        val result =
+            try {
+                sender.send(report)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Bug report not sent", e)
+                SendResult.Failed
+            }
+        if (result is SendResult.Sent) remember(result.code, report)
+        return result
+    }
+
+    // The report went, so a list that can't be written only loses its entry.
+    private suspend fun remember(
+        code: String,
+        report: BugReport,
+    ) {
+        try {
+            past?.add(PastReport(code, clock(), report.category, report.context["screen"]))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w(TAG, "Bug report not sent", e)
-            SendResult.Failed
+            AppLog.w(TAG, "Sent report not added to past reports", e)
         }
     }
 

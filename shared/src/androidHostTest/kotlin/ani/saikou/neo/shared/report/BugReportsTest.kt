@@ -3,6 +3,8 @@ package ani.saikou.neo.shared.report
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.crash.CrashLogScrubber
 import ani.saikou.neo.shared.crash.RecordingReporter
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import java.util.zip.GZIPInputStream
 import kotlin.test.AfterTest
@@ -97,6 +99,72 @@ class BugReportsTest {
             reports(sender).send("display", "", null, context = mapOf("screen" to "home"))
 
             assertEquals(mapOf("screen" to "home"), sender.sent?.context)
+        }
+
+    private class Past : PastReports {
+        val kept = MutableStateFlow(emptyList<PastReport>())
+        override val reports: Flow<List<PastReport>> = kept
+
+        override suspend fun add(report: PastReport) {
+            kept.value += report
+        }
+
+        override suspend fun delete(code: String) = Unit
+
+        override suspend fun clear() = Unit
+    }
+
+    private class Answering(
+        private val result: SendResult,
+    ) : BugReportSender {
+        override val canSend = true
+
+        override suspend fun send(report: BugReport) = result
+    }
+
+    private fun remembering(
+        sender: BugReportSender,
+        past: PastReports,
+    ) = BugReports(
+        sender = sender,
+        scrubber = CrashLogScrubber(),
+        device = { emptyMap() },
+        account = { null },
+        log = { "" },
+        past = past,
+        clock = { 1_790_000_000_000L },
+    )
+
+    @Test
+    fun aSentReportIsAddedToPastReports() =
+        runTest {
+            val past = Past()
+
+            remembering(Recording(), past).send("display", "", null, context = mapOf("screen" to "home", "episode" to "3"))
+
+            assertEquals(listOf(PastReport("SN-2345", 1_790_000_000_000L, "display", "home")), past.kept.value)
+        }
+
+    @Test
+    fun aReportWithoutAScreenIsAddedWithoutOne() =
+        runTest {
+            val past = Past()
+
+            remembering(Recording(), past).send("crash", "", null, context = emptyMap())
+
+            assertEquals(listOf(PastReport("SN-2345", 1_790_000_000_000L, "crash", null)), past.kept.value)
+        }
+
+    @Test
+    fun aReportThatDidntSendIsntAdded() =
+        runTest {
+            val past = Past()
+
+            for (result in listOf(SendResult.Failed, SendResult.Wait(ReportWait.MINUTE), SendResult.Unavailable)) {
+                remembering(Answering(result), past).send("sync", "", null, context = emptyMap())
+            }
+
+            assertEquals(emptyList(), past.kept.value)
         }
 
     @Test
