@@ -4,7 +4,7 @@
 import { createSign } from 'node:crypto';
 
 // Never codes: they're kept for good so a code is never given out again.
-const COLLECTIONS = ['reports', 'installs'];
+const COLLECTIONS = ['reports', 'details', 'installs'];
 const PAGE = 400;
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;

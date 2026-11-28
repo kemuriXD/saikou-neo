@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.BugReport
 import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.ReportCount
+import ani.saikou.neo.shared.report.ReportDetails
 import ani.saikou.neo.shared.report.ReportWait
 import ani.saikou.neo.shared.report.SendResult
 import ani.saikou.neo.shared.report.newReportCode
@@ -17,6 +18,7 @@ import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.memoryCacheSettings
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -28,7 +30,8 @@ import kotlin.coroutines.resumeWithException
 /**
  * Stores reports in Firestore as `reports/<code>`, signed in anonymously. The install's count in `installs/<uid>` moves
  * on and the code is kept in `codes/<code>` in the same transaction, which needs the server, so a report is never queued
- * to go later. `firebase/firestore.rules` checks all three.
+ * to go later. Details added on the phone to a TV's report go in `details/<code>`, also moving the count. The rules in
+ * `firebase/firestore.rules` check them all.
  */
 internal class FirestoreBugReportSender : BugReportSender {
     override val canSend: Boolean = true
@@ -48,13 +51,43 @@ internal class FirestoreBugReportSender : BugReportSender {
         repeat(TRIES) {
             val code = newReportCode()
             try {
-                return store(user, code, report)?.let { SendResult.Wait(it) } ?: SendResult.Sent(code)
+                return store(user, code) { now ->
+                    set(db.collection(REPORTS).document(code), fields(user.uid, report, now))
+                    // Kept for good and empty, so the code is never given out again once the report is deleted.
+                    set(db.collection(CODES).document(code), emptyMap<String, Any>())
+                }?.let { SendResult.Wait(it) } ?: SendResult.Sent(code)
             } catch (e: FirebaseFirestoreException) {
                 if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
                 AppLog.w(TAG, "Report refused, trying another code")
             }
         }
         return SendResult.Failed
+    }
+
+    /**
+     * Details can be added once, and only to a report that's still stored, so the rules refuse a second go or a code
+     * that isn't there. Either way it's [SendResult.Failed].
+     */
+    override suspend fun sendDetails(details: ReportDetails): SendResult {
+        val user = withTimeoutOrNull(SIGN_IN_TIMEOUT_MS) { signIn() } ?: return SendResult.Failed
+        return try {
+            store(user, details.code) { now ->
+                set(
+                    db.collection(DETAILS).document(details.code),
+                    buildMap {
+                        put("uid", user.uid)
+                        put("description", details.description)
+                        if (details.screenshots.isNotEmpty()) put("screenshots", details.screenshots.map(Blob::fromBytes))
+                        put("createdAt", FieldValue.serverTimestamp())
+                        put("expireAt", Timestamp(Date(now + KEEP_MS)))
+                    },
+                )
+            }?.let { SendResult.Wait(it) } ?: SendResult.Sent(details.code)
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            AppLog.w(TAG, "Report details refused")
+            SendResult.Failed
+        }
     }
 
     /**
@@ -76,11 +109,14 @@ internal class FirestoreBugReportSender : BugReportSender {
         fun serverNow(): Long = serverMillis + (SystemClock.elapsedRealtime() - atElapsed)
     }
 
-    /** Null once stored, or what the install has to wait for before sending another. */
+    /**
+     * Moves the install's count on for [code] and makes [writes] in the same transaction. Null once stored, or what the
+     * install has to wait for before sending another.
+     */
     private suspend fun store(
         user: SignedIn,
         code: String,
-        report: BugReport,
+        writes: Transaction.(now: Long) -> Unit,
     ): ReportWait? =
         db
             .runTransaction { tx ->
@@ -110,9 +146,7 @@ internal class FirestoreBugReportSender : BugReportSender {
                         "expireAt" to Timestamp(Date(now + KEEP_COUNT_MS)),
                     ),
                 )
-                tx.set(db.collection(REPORTS).document(code), fields(user.uid, report, now))
-                // Kept for good and empty, so the code is never given out again once the report is deleted.
-                tx.set(db.collection(CODES).document(code), emptyMap<String, Any>())
+                tx.writes(now)
                 null
             }.await()
 
@@ -130,6 +164,7 @@ internal class FirestoreBugReportSender : BugReportSender {
             report.account?.let { put("account", mapOf("id" to it.id, "name" to it.name)) }
             put("log", Blob.fromBytes(report.log))
             report.screenshot?.let { put("screenshot", Blob.fromBytes(it)) }
+            if (report.screenshots.isNotEmpty()) put("screenshots", report.screenshots.map(Blob::fromBytes))
             put("createdAt", FieldValue.serverTimestamp())
             // Firestore's TTL policy deletes the report after this time.
             put("expireAt", Timestamp(Date(now + KEEP_MS)))
@@ -140,6 +175,7 @@ internal class FirestoreBugReportSender : BugReportSender {
         const val REPORTS = "reports"
         const val INSTALLS = "installs"
         const val CODES = "codes"
+        const val DETAILS = "details"
         const val COUNT = "count"
         const val SINCE = "since"
         const val LAST = "last"

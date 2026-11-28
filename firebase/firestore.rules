@@ -3,8 +3,8 @@ rules_version = '2';
 // Bug reports (ADR 0059). The app signs in anonymously and may only create a report: nothing can read, change or
 // delete one from the app. installs/{uid} counts each install's reports and names the report it was moved on for, so
 // every report needs its own write of the count. One install sends at most 10 a day and one a minute. codes/{code} keeps
-// every code ever used, so a code is never given out again once its report is deleted. The limits match BugReportLimits
-// and nextReportCount in :shared.
+// every code ever used, so a code is never given out again once its report is deleted. details/{code} holds what the
+// user added on the phone to a report sent from the TV. The limits match BugReportLimits and nextReportCount in :shared.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedInAs(uid) {
@@ -42,10 +42,36 @@ service cloud.firestore {
           && text(r.account, 'id', 100) && text(r.account, 'name', 100));
     }
 
+    // Screenshots added on the phone: one to three images, each at most 220 KB.
+    function shot(l, i) {
+      return l.size() <= i || (l[i] is bytes && l[i].size() <= 225280);
+    }
+
+    function validShots(r) {
+      return !('screenshots' in r)
+        || (r.screenshots is list && r.screenshots.size() >= 1 && r.screenshots.size() <= 3
+          && shot(r.screenshots, 0) && shot(r.screenshots, 1) && shot(r.screenshots, 2));
+    }
+
+    // Kept 90 days: the daily delete-expired-reports job deletes it after this. The app sets it from a sign-in token's
+    // time, so a day either way is allowed.
+    function keptNinetyDays(r) {
+      return r.createdAt == request.time
+        && r.expireAt is timestamp
+        && r.expireAt >= request.time + duration.value(88, 'd')
+        && r.expireAt <= request.time + duration.value(90, 'd');
+    }
+
+    // The install's count moved on for this code in the same write.
+    function countMovedFor(code) {
+      return getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.last == request.time
+        && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.code == code;
+    }
+
     function validReport(r) {
       return r.keys().hasAll(['uid', 'category', 'description', 'device', 'context', 'log', 'createdAt', 'expireAt'])
         && r.keys().hasOnly(['uid', 'category', 'description', 'device', 'context', 'account', 'log', 'screenshot',
-          'createdAt', 'expireAt'])
+          'screenshots', 'createdAt', 'expireAt'])
         && r.uid == request.auth.uid
         && r.category is string && r.category.matches('[a-z_]{1,32}')
         && text(r, 'description', 2000)
@@ -54,24 +80,35 @@ service cloud.firestore {
         && validAccount(r)
         && r.log is bytes && r.log.size() <= 262144
         && (!('screenshot' in r) || (r.screenshot is bytes && r.screenshot.size() <= 614400))
-        && r.createdAt == request.time
-        // Kept 90 days: the daily delete-expired-reports job deletes it after this. The app sets it from a sign-in
-        // token's time, so a day either way is allowed.
-        && r.expireAt is timestamp
-        && r.expireAt >= request.time + duration.value(88, 'd')
-        && r.expireAt <= request.time + duration.value(90, 'd');
+        // The app's screenshot or the phone's, never both, so the report stays under 1 MiB.
+        && !('screenshot' in r && 'screenshots' in r)
+        && validShots(r)
+        && keptNinetyDays(r);
     }
 
     match /reports/{code} {
       allow create: if request.auth != null
         && code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
         && validReport(request.resource.data)
-        // The install's count moved on for this report in the same write.
-        && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.last == request.time
-        && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.code == code
+        && countMovedFor(code)
         // The code is kept for good in the same write. The rule for codes only allows creating one, so a code used
         // before is refused even after its report is deleted.
         && existsAfter(/databases/$(database)/documents/codes/$(code));
+    }
+
+    // What the user added on the phone to a report from the TV (#255). Only once, as it can't be changed, and only while
+    // the report is stored. Nothing in the app can read it.
+    match /details/{code} {
+      allow create: if request.auth != null
+        && code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
+        && exists(/databases/$(database)/documents/reports/$(code))
+        && request.resource.data.keys().hasAll(['uid', 'description', 'createdAt', 'expireAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'description', 'screenshots', 'createdAt', 'expireAt'])
+        && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data, 'description', 2000)
+        && validShots(request.resource.data)
+        && keptNinetyDays(request.resource.data)
+        && countMovedFor(code);
     }
 
     // Empty, and never changed or deleted: nothing but the name says a code is taken.
