@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.NotSentReason
 import ani.saikou.neo.shared.report.PastReportsState
+import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
@@ -48,13 +49,16 @@ import ani.saikou.neo.tv.signin.CodeCharacter
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
+import ani.saikou.neo.tv.ui.onPhoneText
 import ani.saikou.neo.tv.ui.remembersFocus
+import ani.saikou.neo.tv.ui.shown
 import kotlinx.coroutines.launch
 
 /**
  * Settings > Report a bug (#99): its [state], or null in builds that can't send reports, which hide it. Picking a
  * category calls [onPick], Send report and Try again [onSend], and Done [onDone]. [past] is Past reports (#558), under
- * Send report when there is one, and [pastActions] what it does.
+ * Send report when there is one, and [pastActions] what it does. Once sent, Add details on my phone calls [onAddOnPhone]
+ * and Pair a phone [onPairPhone] (#560).
  */
 class ReportBug(
     val state: ReportBugState? = null,
@@ -63,9 +67,11 @@ class ReportBug(
     val onDone: () -> Unit = {},
     val past: PastReportsState? = null,
     val pastActions: PastActions = PastActions(),
+    val onAddOnPhone: () -> Unit = {},
+    val onPairPhone: () -> Unit = {},
 ) {
     /** The same, but with [onDone] instead. */
-    fun copyWith(onDone: () -> Unit) = ReportBug(state, onPick, onSend, onDone, past, pastActions)
+    fun copyWith(onDone: () -> Unit) = ReportBug(state, onPick, onSend, onDone, past, pastActions, onAddOnPhone, onPairPhone)
 }
 
 internal fun reportChoiceTag(category: ReportCategory) = "report-${category.id}"
@@ -354,7 +360,10 @@ internal fun ReportFromError(
     }
 }
 
-/** Sent, with the code and Done, or not sent, with why and Try again or Done. Its button takes focus. */
+/**
+ * Sent, with the code, a way to finish it on a phone (#560) and Done, or not sent, with why and Try again or Done. Its
+ * first button takes focus.
+ */
 @Composable
 private fun Result(
     step: ReportStep,
@@ -363,53 +372,80 @@ private fun Result(
     category: FocusRequester,
 ) {
     val colors = NeoTheme.colors
-    LaunchedEffect(step) { runCatching { ui.result.requestFocus() } }
+    val sent = step as? ReportStep.Sent
+    val phone = sent?.phone
+    val onPhone = phone as? PhoneHandOff.OnPhone
+    // Again when the phone offer changes, as its first button may be gone.
+    LaunchedEffect(step::class, phone?.shown()) { runCatching { ui.result.requestFocus() } }
     Column(
         Modifier.width(ResultWidth).testTag(REPORT_RESULT_TAG).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val sent = step as? ReportStep.Sent
         val notSent = (step as? ReportStep.NotSent)?.reason
         Text(
             stringResource(if (sent != null) R.string.report_sent_overline else R.string.report_not_sent_overline).uppercase(),
             style = Overline,
             color = if (sent != null) colors.pink else colors.warning,
         )
-        Text(
-            stringResource(if (sent != null) R.string.report_sent_title else R.string.report_not_sent_title),
-            style = NeoTheme.typography.headline,
-            color = colors.paper,
-        )
-        sent?.let { Code(it.code) }
-        val body =
-            when (notSent) {
-                null -> R.string.report_sent_body
-                NotSentReason.OFFLINE -> R.string.report_not_sent_offline
-                NotSentReason.DAILY_LIMIT -> R.string.report_not_sent_daily
-                NotSentReason.ONE_A_MINUTE -> R.string.report_not_sent_minute
+        val title =
+            when {
+                onPhone != null -> R.string.report_on_phone_title
+                sent != null -> R.string.report_sent_title
+                else -> R.string.report_not_sent_title
             }
-        Text(
-            stringResource(body),
-            style = NeoTheme.typography.body.copy(lineHeight = NeoTheme.typography.bodyLarge.lineHeight),
-            color = colors.textMuted,
-        )
+        Text(stringResource(title), style = NeoTheme.typography.headline, color = colors.paper)
+        sent?.let { Code(it.code) }
+        val paragraph = NeoTheme.typography.body.copy(lineHeight = NeoTheme.typography.bodyLarge.lineHeight)
+        val body =
+            when {
+                onPhone != null -> onPhoneText(onPhone)
+                notSent == null -> stringResource(R.string.report_sent_body)
+                else -> stringResource(notSent.text())
+            }
+        Text(body, style = paragraph, color = colors.textMuted)
+        val more =
+            when (phone) {
+                null -> null
+                PhoneHandOff.NoPhone -> R.string.report_pair_offer
+                is PhoneHandOff.OnPhone -> R.string.report_on_phone_more
+                else -> R.string.report_phone_offer
+            }
+        more?.let { Text(stringResource(it), style = paragraph, color = colors.textMuted) }
         NeoButtonRow {
             val again = notSent == NotSentReason.OFFLINE
-            NeoButton(
-                stringResource(if (again) R.string.report_try_again else R.string.report_done),
-                onClick = {
-                    if (again) {
-                        report.onSend()
-                    } else {
-                        ui.afterResult = true
-                        report.onDone()
-                    }
-                },
-                modifier = Modifier.focusRequester(ui.result).focusProperties { left = category },
-            )
+            val first = Modifier.focusRequester(ui.result).focusProperties { left = category }
+            val done = {
+                ui.afterResult = true
+                report.onDone()
+            }
+            when {
+                again -> {
+                    NeoButton(stringResource(R.string.report_try_again), onClick = report.onSend, modifier = first)
+                }
+
+                phone == PhoneHandOff.NoPhone -> {
+                    NeoButton(stringResource(R.string.report_pair_phone), onClick = report.onPairPhone, modifier = first)
+                }
+
+                phone == PhoneHandOff.Ready || phone == PhoneHandOff.Handing -> {
+                    NeoButton(stringResource(R.string.report_add_on_phone), onClick = report.onAddOnPhone, modifier = first)
+                }
+
+                else -> {
+                    NeoButton(stringResource(R.string.report_done), onClick = done, modifier = first)
+                }
+            }
+            if (!again && phone != null && onPhone == null) NeoButton(stringResource(R.string.report_done), onClick = done)
         }
     }
 }
+
+private fun NotSentReason.text(): Int =
+    when (this) {
+        NotSentReason.OFFLINE -> R.string.report_not_sent_offline
+        NotSentReason.DAILY_LIMIT -> R.string.report_not_sent_daily
+        NotSentReason.ONE_A_MINUTE -> R.string.report_not_sent_minute
+    }
 
 /** The report code in boxes, as Sign in shows its code, read out as one. */
 @Composable

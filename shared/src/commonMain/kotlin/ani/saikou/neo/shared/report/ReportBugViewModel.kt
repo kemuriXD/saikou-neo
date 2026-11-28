@@ -29,9 +29,10 @@ public sealed interface ReportStep {
 
     public data object Sending : ReportStep
 
-    /** Stored as [code], which the user can quote. */
+    /** Stored as [code], which the user can quote. [phone] is what it offers for finishing it on a phone. */
     public data class Sent(
         val code: String,
+        val phone: PhoneHandOff = PhoneHandOff.NoPhone,
     ) : ReportStep
 
     public data class NotSent(
@@ -49,12 +50,14 @@ public data class ReportBugState(
  * Report a bug (#99): pick what went wrong, see what's included, then send. Nothing is sent until [send]. The TV can't
  * take a screenshot of the screen it was on, so a report from here goes without one. It carries [context], what the app
  * knew on the screen before Report a bug opened. A report that didn't reach the server can be sent again; one turned
- * down for a limit can't until later. Opened from an error (#559), it starts with the error's category [picked].
+ * down for a limit can't until later. Opened from an error (#559), it starts with the error's category [picked]. Once
+ * sent, Add details on my phone hands the code to the paired [phones] (#560).
  */
 public class ReportBugViewModel(
     private val context: Map<String, String>,
     preview: suspend () -> ReportPreview,
     picked: ReportCategory? = null,
+    private val phones: PhoneHandOffs = NoPhones,
     private val send: suspend (category: String, context: Map<String, String>) -> SendResult,
 ) : ViewModel() {
     private val shown = MutableStateFlow(ReportBugState(picked = picked))
@@ -80,11 +83,22 @@ public class ReportBugViewModel(
         viewModelScope.launch {
             val next =
                 when (val result = send(category.id, context)) {
-                    is SendResult.Sent -> ReportStep.Sent(result.code)
+                    is SendResult.Sent -> ReportStep.Sent(result.code, phones.offerFor(result.code))
                     is SendResult.Wait -> ReportStep.NotSent(result.wait.reason())
                     SendResult.Failed, SendResult.Unavailable -> ReportStep.NotSent(NotSentReason.OFFLINE)
                 }
             shown.update { it.copy(step = next) }
+        }
+    }
+
+    /** Add details on my phone: keeps the sent code for the paired phones, or offers pairing if there are none now. */
+    public fun addOnPhone() {
+        val sent = shown.value.step as? ReportStep.Sent ?: return
+        if (sent.phone != PhoneHandOff.Ready) return
+        shown.update { it.copy(step = sent.copy(phone = PhoneHandOff.Handing)) }
+        viewModelScope.launch {
+            val next = sent.copy(phone = phones.handedOff(sent.code))
+            shown.update { if (it.step == sent.copy(phone = PhoneHandOff.Handing)) it.copy(step = next) else it }
         }
     }
 

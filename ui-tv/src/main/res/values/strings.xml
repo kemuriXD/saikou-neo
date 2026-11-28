@@ -875,6 +875,7 @@
     <string name="closed_unexpectedly_sent_title">Report sent</string>
     <string name="closed_unexpectedly_sent_body">Thanks. Quote %1$s if you contact us about it.</string>
     <string name="closed_unexpectedly_done">Done</string>
+    <string name="closed_unexpectedly_sent_no_phone_body">Thanks. Quote %1$s if you contact us about it. To add what happened or screenshots, pair a phone first.</string>
     <string name="closed_unexpectedly_not_sent_title">The report didn’t send</string>
     <string name="closed_unexpectedly_not_sent_body">The TV couldn’t reach the internet. Check its connection, then try again.</string>
     <string name="closed_unexpectedly_try_again">Try again</string>
@@ -909,6 +910,14 @@
     <!-- Read out for the report code, its characters spaced out. -->
     <string name="report_code_label">Report code %1$s</string>
     <string name="report_done">Done</string>
+    <string name="report_add_on_phone">Add details on my phone</string>
+    <string name="report_pair_phone">Pair a phone</string>
+    <string name="report_phone_offer">Want to say what happened or add screenshots? Finish it on your phone, where typing is easier.</string>
+    <string name="report_pair_offer">To add what happened or screenshots, pair a phone first. It takes a minute.</string>
+    <string name="report_on_phone_title">Finish it on your phone</string>
+    <string name="report_on_phone_body">We sent this report to %1$s. Open Saikou Neo there, then choose Finish report.</string>
+    <string name="report_on_phones_body">We sent this report to your paired phones. Open Saikou Neo on one of them, then choose Finish report.</string>
+    <string name="report_on_phone_more">You can add what happened, screenshots, and open it on GitHub.</string>
     <string name="report_not_sent_overline">Not sent</string>
     <string name="report_not_sent_title">The report didn’t send</string>
     <string name="report_not_sent_offline">The TV couldn’t reach the internet. Check its connection, then try again. What you picked is kept.</string>

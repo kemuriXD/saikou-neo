@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import ani.saikou.neo.shared.report.NotSentReason
+import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.shared.report.ReportAccount
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
@@ -49,6 +50,8 @@ class ReportBugTest {
     private val picked = mutableListOf<ReportCategory>()
     private var sends = 0
     private var dones = 0
+    private var onPhones = 0
+    private var pairings = 0
 
     private fun show(report: ReportBugState? = null) {
         report?.let { state.value = it }
@@ -67,6 +70,8 @@ class ReportBugTest {
                             },
                             onSend = { sends++ },
                             onDone = { dones++ },
+                            onAddOnPhone = { onPhones++ },
+                            onPairPhone = { pairings++ },
                         ),
                 )
             }
@@ -127,15 +132,52 @@ class ReportBugTest {
     }
 
     @Test
-    fun sentShowsTheCodeWithDoneFocused() {
-        show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M")))
-        press(Key.DirectionRight)
+    fun withAPairedPhoneSentOffersAddDetailsOnMyPhone() {
+        show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", PhoneHandOff.Ready)))
 
         compose.onNodeWithText("Thanks. Your report is in.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Report code S N - 4 K 7 M").assertIsDisplayed()
+        compose.onNodeWithText("Add details on my phone").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, onPhones)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(1, dones)
+    }
+
+    @Test
+    fun withNoPairedPhoneSentOffersPairing() {
+        show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", PhoneHandOff.NoPhone)))
+
+        compose.onNodeWithText("To add what happened or screenshots, pair a phone first. It takes a minute.").assertIsDisplayed()
+        compose.onNodeWithText("Pair a phone").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, pairings)
+    }
+
+    @Test
+    fun handedOffItSaysWhichPhoneAndOffersDone() {
+        val onPhone = PhoneHandOff.OnPhone(listOf("kemuri’s Pixel 8"))
+        show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", onPhone)))
+        press(Key.DirectionRight)
+
+        compose.onNodeWithText("Finish it on your phone").assertIsDisplayed()
+        compose
+            .onNodeWithText("We sent this report to kemuri’s Pixel 8. Open Saikou Neo there, then choose Finish report.")
+            .assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(1, dones)
+    }
+
+    @Test
+    fun handedOffToSeveralPhonesItSaysYourPhones() {
+        val onPhones = PhoneHandOff.OnPhone(listOf("Pixel", "Galaxy"))
+        show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", onPhones)))
+
+        compose
+            .onNodeWithText("We sent this report to your paired phones. Open Saikou Neo on one of them, then choose Finish report.")
+            .assertIsDisplayed()
     }
 
     @Test

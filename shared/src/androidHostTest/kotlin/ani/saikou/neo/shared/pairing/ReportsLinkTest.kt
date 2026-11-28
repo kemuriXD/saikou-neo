@@ -1,0 +1,189 @@
+package ani.saikou.neo.shared.pairing
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// Robolectric for org.json.
+@RunWith(RobolectricTestRunner::class)
+class ReportsLinkTest {
+    private val loopback = InetAddress.getLoopbackAddress()
+    private val tvIdentity = SoftwareSigner()
+    private val phoneIdentity = SoftwareSigner()
+    private val phones = MemoryPhones(listOf(PairedPhone(PHONE_ID, "Pixel 9", phoneIdentity.publicKey(), 100)))
+    private val waiting = MemoryWaiting()
+    private val reports = ReportsForPhones(waiting, phones) { 1_000_000L }
+    private val servers = mutableListOf<ServerSocket>()
+
+    @AfterTest
+    fun closeServers() = servers.forEach(ServerSocket::close)
+
+    private fun linked(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun CoroutineScope.tv(): ReconnectListener {
+        val server = ServerSocket(0, 50, loopback).also { servers += it }
+        val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
+        launch {
+            try {
+                listener.serve { serveReports(it, reports) }
+            } catch (_: PairingException) {
+                // Closed at the end of the test.
+            }
+        }
+        return listener
+    }
+
+    private suspend fun phone(listener: ReconnectListener) =
+        reconnectToTv(loopback.hostAddress!!, listener.port, TV_ID, tvIdentity.publicKey(), PHONE_ID, phoneIdentity, timeoutMillis = 2_000)
+
+    @Test
+    fun aPhoneCollectsWhatWaitsForItAndTheTvStopsKeepingIt() =
+        linked {
+            reports.keep(CODE)
+            val listener = tv()
+            val saved = mutableListOf<CollectedReport>()
+
+            val got = collectReports(phone(listener)) { saved += it }
+
+            assertEquals(listOf(CODE), got.map { it.code })
+            assertEquals(listOf(CollectedReport(CODE, 1_000_000L)), saved)
+            withContext(Dispatchers.IO) { waitUntil { reports.waitingFor(PHONE_ID).isEmpty() } }
+            listener.close()
+        }
+
+    @Test
+    fun withNothingWaitingThePhoneGetsNothing() =
+        linked {
+            val listener = tv()
+
+            assertTrue(collectReports(phone(listener)) {}.isEmpty())
+            listener.close()
+        }
+
+    @Test
+    fun aCodeThePhoneCouldNotSaveKeepsWaiting() =
+        linked {
+            reports.keep(CODE)
+            val listener = tv()
+
+            assertFailsWith<IllegalStateException> { collectReports(phone(listener)) { error("Storage full") } }
+
+            Thread.sleep(300)
+            assertEquals(listOf(CODE), reports.waitingFor(PHONE_ID).map { it.code })
+            listener.close()
+        }
+
+    @Test
+    fun theTvOnlyDropsCodesItSent() =
+        linked {
+            reports.keep(CODE)
+            val listener = tv()
+            val channel = phone(listener)
+
+            withContext(Dispatchers.IO) {
+                channel.send(ReportMessages.getReports())
+                channel.receive(2_000)
+                channel.send(ReportMessages.gotReports(listOf("SN-ZZZZZ")))
+            }
+
+            Thread.sleep(300)
+            assertEquals(listOf(CODE), reports.waitingFor(PHONE_ID).map { it.code })
+            channel.close()
+            listener.close()
+        }
+
+    @Test
+    fun anythingElseFromThePhoneGetsNoReports() =
+        linked {
+            reports.keep(CODE)
+            val listener = tv()
+            val channel = phone(listener)
+
+            val answer =
+                withContext(Dispatchers.IO) {
+                    channel.send(PairingMessages.message("account").toString().encodeToByteArray())
+                    runCatching { channel.receive(2_000) }
+                }
+
+            assertTrue(answer.isFailure)
+            channel.close()
+            listener.close()
+        }
+
+    @Test
+    fun reportsWithABadCodeAreLeftOut() {
+        val reports = """{"code":"SN-4K7QX","sentAt":5},{"code":"<b>","sentAt":5},{"code":"SN-4K7Q0","sentAt":5}"""
+        val text = """{"v":1,"type":"reports","reports":[$reports]}"""
+
+        assertEquals(listOf(CollectedReport("SN-4K7QX", 5)), ReportMessages.readReports(text.encodeToByteArray()))
+    }
+
+    @Test
+    fun moreThanTenReportsIsNotAnAnswer() {
+        val many = (1..11).joinToString(",") { """{"code":"SN-4K7Q$it","sentAt":5}""" }
+        val text = """{"v":1,"type":"reports","reports":[$many]}"""
+
+        assertNull(ReportMessages.readReports(text.encodeToByteArray()))
+    }
+
+    @Test
+    fun messagesReadBack() {
+        assertTrue(ReportMessages.isGetReports(ReportMessages.getReports()))
+        assertEquals(listOf(CODE), ReportMessages.readGotReports(ReportMessages.gotReports(listOf(CODE))))
+        assertEquals(
+            listOf(CollectedReport(CODE, 9)),
+            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, 9, setOf(PHONE_ID))))),
+        )
+    }
+
+    private fun waitUntil(check: () -> Boolean) {
+        repeat(40) {
+            if (check()) return
+            Thread.sleep(50)
+        }
+        assertTrue(check())
+    }
+
+    private class MemoryPhones(
+        var phones: List<PairedPhone>,
+    ) : PairedPhoneStore {
+        override fun readPhones() = phones
+
+        override fun savePhones(phones: List<PairedPhone>) {
+            this.phones = phones
+        }
+
+        override fun updatePhones(change: (List<PairedPhone>) -> List<PairedPhone>) {
+            phones = change(phones)
+        }
+    }
+
+    private class MemoryWaiting : WaitingReportStore {
+        private var reports: List<WaitingReport> = emptyList()
+
+        @Synchronized
+        override fun update(change: (List<WaitingReport>) -> List<WaitingReport>): List<WaitingReport> {
+            reports = change(reports)
+            return reports
+        }
+    }
+
+    private companion object {
+        const val TV_ID = "tv-1"
+        const val PHONE_ID = "phone-1"
+        const val CODE = "SN-4K7QX"
+    }
+}

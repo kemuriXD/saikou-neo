@@ -6,7 +6,9 @@ import android.content.Intent
 import android.util.Log
 import ani.saikou.neo.shared.pairing.PairingException
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
+import ani.saikou.neo.shared.pairing.PrefsReportsFromTvsStore
 import ani.saikou.neo.shared.pairing.TvForgotPhoneException
+import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.reachTv
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,9 +16,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Debug builds only: tries to reach each of Your TVs over the saved keys (ADR 0044) and logs the result to logcat under
- * the tag "ReachTvs", so the link can be tested before any screen uses it.
+ * the tag "ReachTvs", so the link can be tested before any screen uses it. With the extra `reports`, it collects the
+ * reports waiting on each TV instead (ADR 0063) and logs them with every report this phone has kept.
  *
- * `adb shell am broadcast -n ani.saikou.neo.preview/ani.saikou.neo.ReachTvsReceiver`
+ * `adb shell am broadcast -n ani.saikou.neo.preview/ani.saikou.neo.ReachTvsReceiver [--ez reports true]`
  */
 class ReachTvsReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -26,6 +29,16 @@ class ReachTvsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                if (intent.getBooleanExtra("reports", false)) {
+                    val collected = collectReportsFromTvs(context)
+                    Log.i(
+                        TAG,
+                        "Collected ${collected.map { it.code }}, kept ${PrefsReportsFromTvsStore(
+                            context,
+                        ).read().map { "${it.code} from ${it.tvName}" }}",
+                    )
+                    return@launch
+                }
                 PrefsPairedTvStore(context).readTvs().forEach { tv ->
                     val started = System.currentTimeMillis()
                     val outcome =

@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
@@ -22,6 +23,7 @@ import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
+import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
@@ -37,6 +39,8 @@ import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceDownloads
 import ani.saikou.neo.shared.sources.readLinkForTv
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -108,6 +112,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var collecting: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone is always on ink, so the system bars keep light icons even when the phone is in light mode.
         enableEdgeToEdge(
@@ -121,6 +127,12 @@ class MainActivity : ComponentActivity() {
         takeCallback(intent)
         val version = versionName()
         setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Reports sent from a TV wait there until this phone collects them (ADR 0063).
+        if (collecting?.isActive != true) collecting = lifecycleScope.launch { collectReportsFromTvs(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {

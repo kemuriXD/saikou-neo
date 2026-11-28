@@ -1,0 +1,120 @@
+package ani.saikou.neo.shared.pairing
+
+import ani.saikou.neo.shared.log.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+private const val TAG = "Pairing"
+
+/** A report code the phone collected from a TV, and when the TV kept it, in epoch seconds by the TV's clock. */
+public data class CollectedReport(
+    val code: String,
+    val sentAtEpochSeconds: Long,
+)
+
+/**
+ * Add details on my phone over the link from ADR 0044 (ADR 0063). After the handshake the phone sends
+ * `{"v":1,"type":"get-reports"}`, the TV answers `{"v":1,"type":"reports","reports":[{"code":"SN-XXXXX","sentAt":<s>}]}`
+ * with what waits for that phone, and once the phone has saved them it sends `{"v":1,"type":"got-reports","codes":[...]}`.
+ * Each side reads only a well-formed message of the type it expects, and a code must have the shape of a report code.
+ */
+internal object ReportMessages {
+    private const val MAX_REPORTS = 10
+    private const val MAX_MESSAGE = 4_096
+    private val CODE = Regex("SN-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{5}")
+
+    fun getReports(): ByteArray = PairingMessages.message("get-reports").toString().encodeToByteArray()
+
+    fun isGetReports(bytes: ByteArray): Boolean = read(bytes, "get-reports") != null
+
+    fun reports(reports: List<WaitingReport>): ByteArray {
+        val array = JSONArray()
+        reports.takeLast(MAX_REPORTS).forEach { array.put(JSONObject().put("code", it.code).put("sentAt", it.sentAtEpochSeconds)) }
+        return PairingMessages
+            .message("reports")
+            .put("reports", array)
+            .toString()
+            .encodeToByteArray()
+    }
+
+    /** The reports in the TV's answer, leaving out any with a bad code, or null if [bytes] isn't an answer. */
+    fun readReports(bytes: ByteArray): List<CollectedReport>? =
+        try {
+            read(bytes, "reports")?.optJSONArray("reports")?.takeIf { it.length() <= MAX_REPORTS }?.let { array ->
+                List(array.length()) { array.optJSONObject(it) }.mapNotNull { report ->
+                    val code = report?.optString("code")?.takeIf(CODE::matches)
+                    val sentAt = report?.optLong("sentAt", -1)?.takeIf { it >= 0 }
+                    if (code != null && sentAt != null) CollectedReport(code, sentAt) else null
+                }
+            }
+        } catch (_: JSONException) {
+            null
+        }
+
+    fun gotReports(codes: List<String>): ByteArray =
+        PairingMessages
+            .message("got-reports")
+            .put("codes", JSONArray(codes.take(MAX_REPORTS)))
+            .toString()
+            .encodeToByteArray()
+
+    /** The codes the phone says it saved, or null if [bytes] isn't that message. */
+    fun readGotReports(bytes: ByteArray): List<String>? =
+        try {
+            read(bytes, "got-reports")?.optJSONArray("codes")?.takeIf { it.length() <= MAX_REPORTS }?.let { array ->
+                List(array.length()) { array.optString(it) }.filter(CODE::matches)
+            }
+        } catch (_: JSONException) {
+            null
+        }
+
+    private fun read(
+        bytes: ByteArray,
+        type: String,
+    ) = if (bytes.size > MAX_MESSAGE) null else PairingMessages.read(bytes, type)
+}
+
+/**
+ * The TV's side, for one phone that got through the handshake: answers its request with the codes waiting for it, and
+ * stops keeping those the phone says it saved. Anything else from the phone ends the connection.
+ */
+internal suspend fun serveReports(
+    reached: ReachedPhone,
+    reports: ReportsForPhones,
+): Unit =
+    withContext(Dispatchers.IO) {
+        val channel = reached.channel
+        if (!ReportMessages.isGetReports(channel.receive(REQUEST_MILLIS))) return@withContext
+        val waiting = reports.waitingFor(reached.phone.id)
+        channel.send(ReportMessages.reports(waiting))
+        if (waiting.isEmpty()) return@withContext
+        val got = ReportMessages.readGotReports(channel.receive(REQUEST_MILLIS)) ?: return@withContext
+        val sent = waiting.map { it.code }.toSet()
+        reports.collected(reached.phone.id, got.filter { it in sent })
+        AppLog.i(TAG, "A paired phone collected ${got.size} report codes")
+    }
+
+/**
+ * The phone's side, on a [channel] from [reconnectToTv]: asks the TV what waits for this phone, hands it to [save],
+ * then tells the TV what was saved. If [save] throws, the TV keeps the codes. Closes [channel].
+ */
+internal suspend fun collectReports(
+    channel: PairingChannel,
+    save: (List<CollectedReport>) -> Unit,
+): List<CollectedReport> =
+    withContext(Dispatchers.IO) {
+        channel.use {
+            it.send(ReportMessages.getReports())
+            val reports = ReportMessages.readReports(it.receive(REQUEST_MILLIS)) ?: throw PairingException("Unexpected answer from the TV")
+            if (reports.isNotEmpty()) {
+                save(reports)
+                it.send(ReportMessages.gotReports(reports.map(CollectedReport::code)))
+            }
+            reports
+        }
+    }
+
+private const val REQUEST_MILLIS = 3_000

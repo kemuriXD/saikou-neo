@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
@@ -125,7 +126,7 @@ class ReportFromErrorTest {
 
     @Test
     fun doneAfterSendingGoesBackToTheError() {
-        state.value = state.value.copy(step = ReportStep.Sent("SN-PGZC8"))
+        state.value = state.value.copy(step = ReportStep.Sent("SN-PGZC8", PhoneHandOff.OnPhone(listOf("Pixel 9"))))
         show()
 
         press(Key.DirectionCenter)
