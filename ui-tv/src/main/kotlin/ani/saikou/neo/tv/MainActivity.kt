@@ -64,6 +64,7 @@ import ani.saikou.neo.shared.home.ContinueWatchingViewModel
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
+import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
 import ani.saikou.neo.shared.pairing.TvReachability
@@ -233,6 +234,7 @@ class MainActivity :
             val noticeKeys = remember { NoticeKeys() }
             val screens = remember { FocusRequester() }
             val homeFocus = remember { FocusRequester() }
+            val navigation = remember { NavigationActions() }
             NeoTheme(light = settings.slowTv) {
                 // Every key passes through HeldKeys before it can move focus, and tells the run of episodes someone's
                 // there (ADR 0055). While the AniList notice's Undo shows focused, its keys come first (ADR 0056). Test
@@ -667,19 +669,33 @@ class MainActivity :
                             },
                             homeFocus = homeFocus,
                             beforeSettings = ::keepScreenBeforeSettings,
+                            actions = navigation,
                         )
                     }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
-                    ReportOverError(fromError)
+                    ReportOverError(fromError, navigation)
                     // After a crash or freeze, the first screen offers a report (#546).
                     val closed =
                         viewModel {
-                            ClosedUnexpectedlyViewModel(app.unexpectedCloses, app.bugReports.canSend) { category, description ->
+                            ClosedUnexpectedlyViewModel(
+                                app.unexpectedCloses,
+                                app.bugReports.canSend,
+                                PairedPhoneHandOffs(app),
+                            ) { category, description ->
                                 app.bugReports.send(category, description, screenshot = null) { closedRunReportLog(app) }
                             }
                         }
                     val prompt by closed.state.collectAsStateWithLifecycle()
-                    ClosedUnexpectedlyDialog(prompt, onSend = closed::send, onClose = closed::close)
+                    ClosedUnexpectedlyDialog(
+                        prompt,
+                        onSend = closed::send,
+                        onClose = closed::close,
+                        onAddOnPhone = closed::addOnPhone,
+                        onPairPhone = {
+                            closed.close()
+                            navigation.signIn()
+                        },
+                    )
                     // Once it closes, focus goes back into the screen under it, such as to Home's Play.
                     var prompted by remember { mutableStateOf(false) }
                     LaunchedEffect(prompt == ClosedPrompt.Hidden) {
@@ -742,7 +758,7 @@ class MainActivity :
                 // The TV can't take a screenshot of the screen before Settings, so the report goes without one.
                 val context = beforeSettings ?: CrashContext.snapshot()
                 viewModel {
-                    ReportBugViewModel(context, preview = reports::preview) { category, screen ->
+                    ReportBugViewModel(context, preview = reports::preview, phones = PairedPhoneHandOffs(app)) { category, screen ->
                         reports.send(category, "", screenshot = null, context = screen)
                     }
                 }
@@ -814,6 +830,8 @@ class MainActivity :
                         onPick = { reportScreen?.pick(it) },
                         onSend = { reportScreen?.send() },
                         onDone = { reportScreen?.done() },
+                        onAddOnPhone = { reportScreen?.addOnPhone() },
+                        onPairPhone = openSignIn,
                         past = past,
                         pastActions =
                             PastActions(
@@ -838,9 +856,15 @@ class MainActivity :
         }
     }
 
-    /** Report a bug over the error screen [host] has open, if any. Closing it puts focus back on Report this. */
+    /**
+     * Report a bug over the error screen [host] has open, if any. Closing it puts focus back on Report this. Pair a phone
+     * closes it and opens Sign in through [navigation].
+     */
     @Composable
-    private fun ReportOverError(host: ReportFromErrorHost) {
+    private fun ReportOverError(
+        host: ReportFromErrorHost,
+        navigation: NavigationActions,
+    ) {
         var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
         LaunchedEffect(returnTo) {
             returnTo?.let { runCatching { it.requestFocus() } }
@@ -850,7 +874,12 @@ class MainActivity :
         val reports = app.bugReports
         val report =
             viewModel(viewModelStoreOwner = host, key = "report-from-error-${open.id}") {
-                ReportBugViewModel(open.context, preview = reports::preview, picked = open.category) { category, context ->
+                ReportBugViewModel(
+                    open.context,
+                    preview = reports::preview,
+                    picked = open.category,
+                    phones = PairedPhoneHandOffs(app),
+                ) { category, context ->
                     val jpeg = open.shot?.let { withContext(Dispatchers.Default) { reportJpeg(it) } }
                     reports.send(category, "", screenshot = jpeg, context = context)
                 }
@@ -858,7 +887,16 @@ class MainActivity :
         val state by report.state.collectAsStateWithLifecycle()
         val image = remember(open) { open.shot?.asImageBitmap() }
         ReportFromError(
-            ReportBug(state, onPick = report::pick, onSend = report::send),
+            ReportBug(
+                state,
+                onPick = report::pick,
+                onSend = report::send,
+                onAddOnPhone = report::addOnPhone,
+                onPairPhone = {
+                    host.close()
+                    navigation.signIn()
+                },
+            ),
             screenshot = image,
             onClose = {
                 host.close()

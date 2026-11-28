@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import ani.saikou.neo.shared.report.ClosedPrompt
+import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,9 +38,21 @@ class ClosedUnexpectedlyDialogTest {
 
     private var sends = 0
     private var closes = 0
+    private var onPhones = 0
+    private var pairings = 0
 
     private fun show(prompt: ClosedPrompt) {
-        compose.setContent { NeoTheme { ClosedUnexpectedlyDialog(prompt, onSend = { sends++ }, onClose = { closes++ }) } }
+        compose.setContent {
+            NeoTheme {
+                ClosedUnexpectedlyDialog(
+                    prompt,
+                    onSend = { sends++ },
+                    onClose = { closes++ },
+                    onAddOnPhone = { onPhones++ },
+                    onPairPhone = { pairings++ },
+                )
+            }
+        }
     }
 
     private fun press(key: Key) {
@@ -79,13 +92,45 @@ class ClosedUnexpectedlyDialogTest {
     }
 
     @Test
-    fun sentShowsTheCodeAndDone() {
-        show(ClosedPrompt.Sent("SN-4K7M"))
+    fun sentWithAPairedPhoneOffersAddDetailsOnMyPhone() {
+        show(ClosedPrompt.Sent("SN-4K7M", PhoneHandOff.Ready))
 
         compose.onNodeWithText("Thanks. Quote SN-4K7M if you contact us about it.").assertExists()
-        compose.onNodeWithText("Done").assertIsFocused()
+        compose.onNodeWithText("Add details on my phone").assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
 
+        assertEquals(1, onPhones)
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun sentWithNoPairedPhoneOffersPairing() {
+        show(ClosedPrompt.Sent("SN-4K7M", PhoneHandOff.NoPhone))
+
+        compose
+            .onNodeWithText("Thanks. Quote SN-4K7M if you contact us about it. To add what happened or screenshots, pair a phone first.")
+            .assertExists()
+        compose.onNodeWithText("Pair a phone").assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, pairings)
+    }
+
+    @Test
+    fun handedOffItSaysWhichPhoneAndMovesFocusToDone() {
+        var prompt by mutableStateOf<ClosedPrompt>(ClosedPrompt.Sent("SN-4K7M", PhoneHandOff.Ready))
+        compose.setContent { NeoTheme { ClosedUnexpectedlyDialog(prompt, onSend = {}, onClose = { closes++ }) } }
+        compose.waitForIdle()
+
+        prompt = ClosedPrompt.Sent("SN-4K7M", PhoneHandOff.OnPhone(listOf("Pixel 9")))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Finish it on your phone").assertExists()
+        compose.onNodeWithText("We sent this report to Pixel 9. Open Saikou Neo there, then choose Finish report.").assertExists()
+        compose.onNodeWithText("Done").assertIsFocused()
+        press(Key.DirectionCenter)
         assertEquals(1, closes)
     }
 
@@ -112,17 +157,17 @@ class ClosedUnexpectedlyDialogTest {
     }
 
     @Test
-    fun sendingThenSentMovesFocusToDone() {
+    fun sendingThenSentMovesFocusToItsFirstButton() {
         var prompt by mutableStateOf<ClosedPrompt>(ClosedPrompt.Asking)
         compose.setContent { NeoTheme { ClosedUnexpectedlyDialog(prompt, onSend = {}, onClose = {}) } }
         compose.waitForIdle()
 
         prompt = ClosedPrompt.Sending
         compose.waitForIdle()
-        prompt = ClosedPrompt.Sent("SN-4K7M")
+        prompt = ClosedPrompt.Sent("SN-4K7M", PhoneHandOff.Ready)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Done").assertIsFocused()
+        compose.onNodeWithText("Add details on my phone").assertIsFocused()
     }
 
     @Test

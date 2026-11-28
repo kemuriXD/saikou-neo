@@ -8,6 +8,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -142,6 +143,14 @@ private val BackStackSaver =
         },
     )
 
+/** Opens screens from outside [NeoNavigation], such as from a dialog over them. */
+class NavigationActions {
+    internal var openSignIn: () -> Unit = {}
+
+    /** Opens Sign in with your phone. */
+    fun signIn() = openSignIn()
+}
+
 /**
  * Moves between [home], a row's [seeMore] page and [details], which can open another show's Details or all of its
  * [recommendations], Settings on [sources], or the [player] for an episode. Settings opens [signIn], which leaves to where it was opened
@@ -183,8 +192,11 @@ fun NeoNavigation(
     homeFocus: FocusRequester = remember { FocusRequester() },
     // Called as Settings opens, while the screen before it is still the one on show, so Report a bug can name that screen.
     beforeSettings: () -> Unit = {},
+    // Lets what shows over the screens open them, such as Pair a phone on a sent report.
+    actions: NavigationActions = remember { NavigationActions() },
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
+    SideEffect { actions.openSignIn = { if (backStack.lastOrNull() != Screen.SignIn) backStack.add(Screen.SignIn) } }
     // Crash reports say which screen was on show.
     val onShow = backStack.lastOrNull()?.reportName()
     LaunchedEffect(onShow) { onShow?.let(CrashContext::screen) }

@@ -2,6 +2,8 @@ package ani.saikou.neo.shared.pairing
 
 import android.content.Context
 import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.report.PhoneHandOffs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,11 +18,12 @@ private const val TAG = "Pairing"
 /**
  * Lets paired phones reach this TV while the app is open (ADR 0044): listens on the TV's local network address and
  * advertises the port under the TV's ID. Call [start] when the app comes to the foreground and [stop] when it leaves.
- * Each phone that gets through goes to [onPhone]; its connection closes when [onPhone] returns.
+ * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063); its
+ * connection closes when [onPhone] returns.
  */
 public class TvReachability(
     context: Context,
-    private val onPhone: suspend (ReachedPhone) -> Unit = {},
+    private val onPhone: suspend (ReachedPhone) -> Unit = { serveReports(it, reportsForPhones(context)) },
 ) {
     private val context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -80,4 +83,56 @@ public suspend fun reachTv(
     val address = lookupTvById(context, tv.id) ?: throw PairingException("The TV isn't on this network with the app open")
     val phoneId = withContext(Dispatchers.IO) { deviceId(context.applicationContext) }
     return reconnectToTv(address.host, address.port, tv.id, key, phoneId, KeystoreIdentityKey)
+}
+
+/** The TV's reports waiting for its paired phones (ADR 0063). */
+public fun reportsForPhones(context: Context): ReportsForPhones {
+    val app = context.applicationContext
+    return ReportsForPhones(PrefsWaitingReportStore(app), PrefsPairedPhoneStore(app)) { System.currentTimeMillis() / 1_000 }
+}
+
+/**
+ * Reaches each of Your TVs that has a saved key, one after another, and saves the reports waiting there for this phone
+ * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time. Never throws but for
+ * cancellation, as it runs whenever the app comes to the foreground.
+ */
+public suspend fun collectReportsFromTvs(context: Context): List<ReportFromTv> {
+    val app = context.applicationContext
+    return withContext(Dispatchers.IO) {
+        collectFrom(PrefsPairedTvStore(app).readTvs(), PrefsReportsFromTvsStore(app)) { reachTv(app, it) }
+    }
+}
+
+/** [collectReportsFromTvs] for [tvs], reaching each through [reach] and saving to [inbox]. */
+internal suspend fun collectFrom(
+    tvs: List<PairedTv>,
+    inbox: ReportsFromTvsStore,
+    reach: suspend (PairedTv) -> PairingChannel,
+): List<ReportFromTv> =
+    tvs.filter { it.key != null }.flatMap { tv ->
+        val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.sentAtEpochSeconds, tv.id, tv.name) }
+        try {
+            collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }.map(fromTv)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PairingException) {
+            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+            emptyList()
+        } catch (e: Exception) {
+            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+            emptyList()
+        }
+    }
+
+/** Add details on my phone on this TV: keeps a sent report's code for its paired phones (#560, ADR 0063). */
+public class PairedPhoneHandOffs(
+    context: Context,
+) : PhoneHandOffs {
+    private val context = context.applicationContext
+
+    override suspend fun anyPhone(): Boolean = withContext(Dispatchers.IO) { PrefsPairedPhoneStore(context).readPhones().isNotEmpty() }
+
+    override suspend fun handOff(code: String): List<String> =
+        withContext(Dispatchers.IO) { reportsForPhones(context).keep(code).map { it.name } }
 }

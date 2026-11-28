@@ -15,9 +15,10 @@ public sealed interface ClosedPrompt {
 
     public data object Sending : ClosedPrompt
 
-    /** Stored as [code], which the user can quote. */
+    /** Stored as [code], which the user can quote. [phone] is what it offers for finishing it on a phone. */
     public data class Sent(
         val code: String,
+        val phone: PhoneHandOff = PhoneHandOff.NoPhone,
     ) : ClosedPrompt
 
     /** Not sent. Send tries again. */
@@ -28,11 +29,13 @@ public sealed interface ClosedPrompt {
  * Asks, over the first screen, whether to send a report after the app closed unexpectedly. Send sends it as a crash
  * with no category step; [send] adds the previous run's log. The description names the closed run's ID, which its
  * crash report carries, so the two can be matched. Not now, Done, Back or a sent report clears [closes], so it isn't
- * asked about again. Builds that [canSend] nothing never ask.
+ * asked about again. Builds that [canSend] nothing never ask. Once sent, Add details on my phone hands the code to the
+ * paired [phones] (#560).
  */
 public class ClosedUnexpectedlyViewModel(
     private val closes: UnexpectedCloses,
     private val canSend: Boolean,
+    private val phones: PhoneHandOffs = NoPhones,
     private val send: suspend (category: String, description: String) -> SendResult,
 ) : ViewModel() {
     private val shown = MutableStateFlow<ClosedPrompt>(ClosedPrompt.Hidden)
@@ -57,7 +60,7 @@ public class ClosedUnexpectedlyViewModel(
                 when (val result = send(CATEGORY, describe(close))) {
                     is SendResult.Sent -> {
                         closes.clear()
-                        ClosedPrompt.Sent(result.code)
+                        ClosedPrompt.Sent(result.code, phones.offerFor(result.code))
                     }
 
                     SendResult.Failed, is SendResult.Wait -> {
@@ -71,6 +74,18 @@ public class ClosedUnexpectedlyViewModel(
                 }
             // Closed while it was sending: the report still went, but nothing shows.
             if (shown.value == ClosedPrompt.Sending) shown.value = next
+        }
+    }
+
+    /** Add details on my phone: keeps the sent code for the paired phones, or offers pairing if there are none now. */
+    public fun addOnPhone() {
+        val sent = shown.value as? ClosedPrompt.Sent ?: return
+        if (sent.phone != PhoneHandOff.Ready) return
+        val handing = sent.copy(phone = PhoneHandOff.Handing)
+        shown.value = handing
+        viewModelScope.launch {
+            val next = sent.copy(phone = phones.handedOff(sent.code))
+            if (shown.value == handing) shown.value = next
         }
     }
 
