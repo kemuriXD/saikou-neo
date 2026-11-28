@@ -27,6 +27,7 @@ class ReachTvsReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 PrefsPairedTvStore(context).readTvs().forEach { tv ->
+                    val started = System.currentTimeMillis()
                     val outcome =
                         try {
                             reachTv(context, tv).close()
@@ -34,9 +35,9 @@ class ReachTvsReceiver : BroadcastReceiver() {
                         } catch (_: TvForgotPhoneException) {
                             "removed this phone"
                         } catch (e: PairingException) {
-                            "couldn't be reached: ${e.message}"
+                            "couldn't be reached: ${e.stackTraceToString()}"
                         }
-                    Log.i(TAG, "${tv.name}: $outcome")
+                    Log.i(TAG, "${tv.name} after ${System.currentTimeMillis() - started} ms: $outcome")
                 }
             } finally {
                 pending.finish()
