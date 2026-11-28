@@ -145,7 +145,8 @@ class BugReportTest {
         val random = Random(1)
         repeat(1_000) {
             val code = newReportCode(random)
-            assertTrue(code.matches(Regex("SN-[2-9A-HJKMNP-TV-Z]{4}")), code)
+            // Five characters, as used codes are never given out again and the pool has to last.
+            assertTrue(code.matches(Regex("SN-[2-9A-HJKMNP-TV-Z]{5}")), code)
         }
     }
 

@@ -2,8 +2,9 @@ rules_version = '2';
 
 // Bug reports (ADR 0059). The app signs in anonymously and may only create a report: nothing can read, change or
 // delete one from the app. installs/{uid} counts each install's reports and names the report it was moved on for, so
-// every report needs its own write of the count. One install sends at most 10 a day and one a minute. The limits match
-// BugReportLimits and nextReportCount in :shared.
+// every report needs its own write of the count. One install sends at most 10 a day and one a minute. codes/{code} keeps
+// every code ever used, so a code is never given out again once its report is deleted. The limits match BugReportLimits
+// and nextReportCount in :shared.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedInAs(uid) {
@@ -63,11 +64,22 @@ service cloud.firestore {
 
     match /reports/{code} {
       allow create: if request.auth != null
-        && code.matches('SN-[2-9A-HJKMNP-TV-Z]{4}')
+        && code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
         && validReport(request.resource.data)
         // The install's count moved on for this report in the same write.
         && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.last == request.time
-        && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.code == code;
+        && getAfter(/databases/$(database)/documents/installs/$(request.auth.uid)).data.code == code
+        // The code is kept for good in the same write. The rule for codes only allows creating one, so a code used
+        // before is refused even after its report is deleted.
+        && existsAfter(/databases/$(database)/documents/codes/$(code));
+    }
+
+    // Empty, and never changed or deleted: nothing but the name says a code is taken.
+    match /codes/{code} {
+      allow create: if request.auth != null
+        && code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
+        && request.resource.data.keys().size() == 0
+        && existsAfter(/databases/$(database)/documents/reports/$(code));
     }
 
     match /installs/{uid} {
@@ -75,7 +87,7 @@ service cloud.firestore {
         return c.keys().hasOnly(['count', 'since', 'last', 'code', 'expireAt'])
           && c.keys().hasAll(['count', 'since', 'last', 'code', 'expireAt'])
           && c.count is int && c.last == request.time
-          && c.code is string && c.code.matches('SN-[2-9A-HJKMNP-TV-Z]{4}')
+          && c.code is string && c.code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
           // The count is deleted two days after the last report, by which time a new day has started anyway. The daily
           // delete-expired-reports job does that.
           && c.expireAt is timestamp

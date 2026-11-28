@@ -3,6 +3,7 @@
 // key with the Cloud Datastore User role. With FIRESTORE_EMULATOR_HOST set it runs against the emulator, for tests.
 import { createSign } from 'node:crypto';
 
+// Never codes: they're kept for good so a code is never given out again.
 const COLLECTIONS = ['reports', 'installs'];
 const PAGE = 400;
 

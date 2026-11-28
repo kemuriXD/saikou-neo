@@ -73,7 +73,7 @@ public data class ReportPreview(
 
 /** What sending a report came to. */
 public sealed interface SendResult {
-    /** Stored. [code] is what the user can quote, such as `SN-4K7Q`. */
+    /** Stored. [code] is what the user can quote, such as `SN-4K7QX`. */
     public data class Sent(
         val code: String,
     ) : SendResult
@@ -108,6 +108,9 @@ public object NoBugReportSender : BugReportSender {
 // No 0, 1, I, L, O or U, which are easy to misread or mistype.
 private const val CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-/** A new report code, such as `SN-4K7Q`. It also names the stored report. */
+/**
+ * A new report code, such as `SN-4K7QX`. It also names the stored report. A code is never given out twice, even after
+ * its report is deleted, so there are five characters to keep clashes rare as used codes pile up.
+ */
 public fun newReportCode(random: Random = Random.Default): String =
-    "SN-" + (1..4).map { CODE_LETTERS[random.nextInt(CODE_LETTERS.length)] }.joinToString("")
+    "SN-" + (1..5).map { CODE_LETTERS[random.nextInt(CODE_LETTERS.length)] }.joinToString("")
