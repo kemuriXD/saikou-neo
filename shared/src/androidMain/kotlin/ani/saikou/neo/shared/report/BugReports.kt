@@ -34,8 +34,8 @@ public class BugReports(
         category: String,
         description: String,
         screenshot: ByteArray?,
-        log: suspend () -> String? = { null },
         context: Map<String, String>? = null,
+        log: suspend () -> String? = { null },
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
         val usualLog = this.log

@@ -878,4 +878,44 @@
     <string name="closed_unexpectedly_not_sent_title">The report didn’t send</string>
     <string name="closed_unexpectedly_not_sent_body">The TV couldn’t reach the internet. Check its connection, then try again.</string>
     <string name="closed_unexpectedly_try_again">Try again</string>
+    <!-- Settings > Report a bug (#99) -->
+    <string name="settings_report">Report a bug</string>
+    <string name="report_intro">Pick what went wrong. You’ll see what’s sent first.</string>
+    <string name="report_playback">Won’t play or keeps stopping</string>
+    <string name="report_playback_help">Loading, buffering or a server error</string>
+    <string name="report_matching">Wrong show or episode</string>
+    <string name="report_matching_help">Plays or shows something else</string>
+    <string name="report_sync">AniList didn’t update</string>
+    <string name="report_sync_help">Progress or list status is off</string>
+    <string name="report_source">A source isn’t working</string>
+    <string name="report_source_help">Won’t install, check or update</string>
+    <string name="report_display">Something looks wrong</string>
+    <string name="report_display_help">Text, pictures or layout</string>
+    <string name="report_other">Something else</string>
+    <string name="report_other_help">Anything that isn’t above</string>
+    <string name="report_included">What’s included</string>
+    <string name="report_screenshot">Screenshot</string>
+    <string name="report_screenshot_home">Screenshot · Home</string>
+    <string name="report_screenshot_details">Screenshot · Details</string>
+    <string name="report_no_screenshot">No screenshot</string>
+    <!-- App version, channel, then the device's make and model, such as "Saikou Neo 0.1.0 alpha · Amazon AFTMM". -->
+    <string name="report_app_device">Saikou Neo %1$s %2$s · %3$s</string>
+    <string name="report_anilist">AniList: %1$s</string>
+    <string name="report_no_anilist">No AniList account</string>
+    <string name="report_rest">Device details and the recent app log</string>
+    <string name="report_nothing_leaves">Nothing leaves the TV until you send.</string>
+    <string name="report_send">Send report</string>
+    <string name="report_sending">Sending…</string>
+    <string name="report_sent_overline">Report sent</string>
+    <string name="report_sent_title">Thanks. Your report is in.</string>
+    <string name="report_sent_body">Quote this code if you contact us about it.</string>
+    <!-- Read out for the report code, its characters spaced out. -->
+    <string name="report_code_label">Report code %1$s</string>
+    <string name="report_done">Done</string>
+    <string name="report_not_sent_overline">Not sent</string>
+    <string name="report_not_sent_title">The report didn’t send</string>
+    <string name="report_not_sent_offline">The TV couldn’t reach the internet. Check its connection, then try again. What you picked is kept.</string>
+    <string name="report_not_sent_daily">You’ve sent 10 reports today. Try again tomorrow.</string>
+    <string name="report_not_sent_minute">Wait a minute before sending another.</string>
+    <string name="report_try_again">Try again</string>
 </resources>
