@@ -21,14 +21,17 @@ import ani.saikou.neo.shared.home.AniListYourList
 import ani.saikou.neo.shared.home.SyncedSides
 import ani.saikou.neo.shared.home.WatchHistoryStore
 import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.log.LogSession
 import ani.saikou.neo.shared.log.installAppLog
 import ani.saikou.neo.shared.playback.WatchingRun
 import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.BugReports
+import ani.saikou.neo.shared.report.ClosedRunLog
 import ani.saikou.neo.shared.report.NoBugReportSender
 import ani.saikou.neo.shared.report.ReportAccount
 import ani.saikou.neo.shared.report.ReportsOwner
 import ani.saikou.neo.shared.report.UnexpectedCloses
+import ani.saikou.neo.shared.report.forgetUnexpectedClose
 import ani.saikou.neo.shared.report.startRunTracking
 import ani.saikou.neo.shared.schedule.AnimeScheduleSource
 import ani.saikou.neo.shared.search.RecentSearchesStore
@@ -100,19 +103,25 @@ open class NeoApp :
         findUnexpectedClose()
     }
 
-    /** Set at start when the last run crashed or froze, for the first screen to offer a report (#546). */
-    override val unexpectedCloses = UnexpectedCloses()
+    /** Set at start when a run crashed or froze and hasn't been asked about, for the first screen to offer a report (#546). */
+    override val unexpectedCloses = UnexpectedCloses { forgetUnexpectedClose(this) }
 
     /**
      * Gives this run an ID, which its crash reports carry as the `run` key and a report about it names, and finds out
-     * whether the last run closed unexpectedly. Before any screen starts, so a run that dies on screen is noticed.
+     * whether a run closed unexpectedly. Before any screen starts, so a run that dies on screen is noticed. The closed
+     * run's log is kept for the report, as a start in the background could come first and move it along.
      */
     private fun findUnexpectedClose() {
         val start = startRunTracking(this)
         runCatching { crashReporter.setKey(RUN_KEY, start.run) }
         AppLog.i(TAG, "Run ${start.run}")
         start.closed?.let {
-            AppLog.i(TAG, "The last run closed unexpectedly: ${it.kind.name.lowercase()}")
+            if (start.isNew) {
+                AppLog.i(TAG, "The last run closed unexpectedly: ${it.kind.name.lowercase()}")
+                scope.launch { ClosedRunLog(this@NeoApp).keep(AppLog.read(LogSession.Previous)) }
+            } else {
+                AppLog.i(TAG, "Run ${it.run} closed unexpectedly and hasn't been asked about")
+            }
             unexpectedCloses.found(it)
         }
     }

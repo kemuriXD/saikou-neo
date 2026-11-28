@@ -72,6 +72,7 @@ import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
 import ani.saikou.neo.shared.schedule.ScheduleEvent
@@ -621,7 +622,7 @@ class MainActivity : ComponentActivity() {
                     val closed =
                         viewModel {
                             ClosedUnexpectedlyViewModel(app.unexpectedCloses, app.bugReports.canSend) { category, description ->
-                                app.bugReports.send(category, description, screenshot = null)
+                                app.bugReports.send(category, description, screenshot = null) { closedRunReportLog(app) }
                             }
                         }
                     val prompt by closed.state.collectAsStateWithLifecycle()

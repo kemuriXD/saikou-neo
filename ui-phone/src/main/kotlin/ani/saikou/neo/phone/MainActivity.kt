@@ -28,6 +28,7 @@ import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.ReportsOwner
+import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 val reports = applicationContext as ReportsOwner
                 ClosedUnexpectedlyViewModel(reports.unexpectedCloses, reports.bugReports.canSend) { category, description ->
-                    reports.bugReports.send(category, description, screenshot = null)
+                    reports.bugReports.send(category, description, screenshot = null) { closedRunReportLog(applicationContext) }
                 }
             }
         }

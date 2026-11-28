@@ -37,12 +37,19 @@ public interface RunStore {
 
     /** The ID of the run that's going, or the last one. */
     public var runId: String?
+
+    /** A close not asked about yet. It's kept until it's answered, as the app can start in the background first. */
+    public var pending: UnexpectedClose?
 }
 
-/** The start of a run: whether the last one closed unexpectedly, and this run's ID. */
+/**
+ * The start of a run: a close not asked about yet, if there is one, and this run's ID. [isNew] is true when the run
+ * just before this one closed unexpectedly, rather than an earlier one.
+ */
 public data class RunStart(
     val closed: UnexpectedClose?,
     val run: String,
+    val isNew: Boolean = false,
 )
 
 /**
@@ -51,7 +58,7 @@ public data class RunStart(
  * have wrong. Older systems have no records, so [exits] is null and a run that was still on screen when it ended counts
  * as closed unexpectedly: going to the background clears the flag, so a process the system stops later is a normal
  * close, and a flag from before the device restarted, as when a TV loses power, doesn't count. [pid] is this process's
- * and [bootCount] says which start of the device this is. Either way a close is reported once.
+ * and [bootCount] says which start of the device this is. Either way a close is found once, and kept until [forget].
  */
 public class RunTracker(
     private val store: RunStore,
@@ -66,7 +73,15 @@ public class RunTracker(
         val kind = if (exits == null) flaggedClose() else recordedClose(exits)
         val run = newRunId()
         store.runId = run
-        return RunStart(kind?.let { UnexpectedClose(it, last) }, run)
+        if (kind == null) return RunStart(store.pending, run)
+        val close = UnexpectedClose(kind, last)
+        store.pending = close
+        return RunStart(close, run, isNew = true)
+    }
+
+    /** The close was asked about and answered, so it isn't asked about again. */
+    public fun forget() {
+        store.pending = null
     }
 
     /** The app came to the front, or left it. Only needed where there are no exit records. */
@@ -105,6 +120,7 @@ public fun newRunId(random: Random = Random.Default): String =
 /** The unexpected close the app found at start and hasn't asked about yet. It lasts as long as the app. */
 public class UnexpectedCloses(
     found: UnexpectedClose? = null,
+    private val onClear: () -> Unit = {},
 ) {
     private val waiting = MutableStateFlow(found)
 
@@ -116,6 +132,8 @@ public class UnexpectedCloses(
 
     /** Asked about, so it isn't offered again. */
     public fun clear() {
+        if (waiting.value == null) return
         waiting.value = null
+        onClear()
     }
 }

@@ -12,6 +12,7 @@ class RunTrackerTest {
         override var inForeground: Boolean = false,
         override var bootCount: Int = 0,
         override var runId: String? = null,
+        override var pending: UnexpectedClose? = null,
     ) : RunStore
 
     private var ids = 0
@@ -68,14 +69,14 @@ class RunTrackerTest {
     }
 
     @Test
-    fun withoutExitRecordsTheFlagIsClearedSoACloseIsReportedOnce() {
+    fun withoutExitRecordsTheFlagIsClearedSoACloseIsFoundOnce() {
         val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
 
         tracker(store).start()
         val again = tracker(store).start()
 
         assertFalse(store.inForeground)
-        assertNull(again.closed)
+        assertFalse(again.isNew)
     }
 
     @Test
@@ -128,14 +129,14 @@ class RunTrackerTest {
     }
 
     @Test
-    fun anExitIsReportedOnce() {
+    fun anExitIsFoundOnce() {
         val store = MemoryRunStore(lastPid = 41)
         val exits = { listOf(PastExit(41, 100, ExitReason.Crash)) }
 
         tracker(store, pid = 42, exits = exits).start()
         val again = tracker(store, pid = 43, exits = exits).start()
 
-        assertNull(again.closed)
+        assertFalse(again.isNew)
     }
 
     @Test
@@ -150,5 +151,40 @@ class RunTrackerTest {
         val start = tracker(MemoryRunStore(lastPid = 41)) { error("No access") }.start()
 
         assertNull(start.closed)
+    }
+
+    @Test
+    fun aCloseFoundIsKeptUntilItIsAnswered() {
+        // Firebase can start the app in the background straight after a crash, before anyone opens it.
+        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+
+        val background = tracker(store).start()
+        val opened = tracker(store).start()
+
+        assertTrue(background.isNew)
+        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), opened.closed)
+        assertFalse(opened.isNew)
+    }
+
+    @Test
+    fun anAnsweredCloseIsNotAskedAgain() {
+        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+        val tracker = tracker(store)
+        tracker.start()
+
+        tracker.forget()
+
+        assertNull(tracker(store).start().closed)
+    }
+
+    @Test
+    fun aNewCloseReplacesOneNotAnswered() {
+        val store = MemoryRunStore(lastPid = 41, runId = "SECOND", pending = UnexpectedClose(CloseKind.Unknown, "FIRST"))
+
+        val start = tracker(store) { listOf(PastExit(41, 100, ExitReason.Crash)) }.start()
+
+        assertEquals(UnexpectedClose(CloseKind.Crash, "SECOND"), start.closed)
+        assertTrue(start.isNew)
+        assertEquals(start.closed, store.pending)
     }
 }

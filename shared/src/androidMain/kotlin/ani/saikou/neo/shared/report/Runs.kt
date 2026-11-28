@@ -10,10 +10,13 @@ import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.log.LogSession
+import java.io.File
 
 /**
- * Keeps [RunStore] in the app's own preferences, which aren't backed up. Setting [inForeground] waits for the disk, as
- * the app could die straight after; everything else is written in the background.
+ * Keeps [RunStore] in the app's own preferences, which aren't backed up. Setting [inForeground] or [pending] waits for
+ * the disk, as the app could die straight after; everything else is written in the background.
  */
 public class PrefsRunStore(
     context: Context,
@@ -38,12 +41,28 @@ public class PrefsRunStore(
         get() = prefs.getString(RUN_ID, null)
         set(value) = prefs.edit().putString(RUN_ID, value).apply()
 
+    override var pending: UnexpectedClose?
+        get() {
+            val kind = prefs.getString(PENDING_KIND, null) ?: return null
+            val close = CloseKind.entries.firstOrNull { it.name == kind } ?: return null
+            return UnexpectedClose(close, prefs.getString(PENDING_RUN, null))
+        }
+        set(value) {
+            prefs
+                .edit()
+                .putString(PENDING_KIND, value?.kind?.name)
+                .putString(PENDING_RUN, value?.run)
+                .commit()
+        }
+
     private companion object {
         const val FILE = "runs"
         const val LAST_PID = "last_pid"
         const val IN_FOREGROUND = "in_foreground"
         const val BOOT_COUNT = "boot_count"
         const val RUN_ID = "run_id"
+        const val PENDING_KIND = "pending_kind"
+        const val PENDING_RUN = "pending_run"
     }
 }
 
@@ -76,7 +95,7 @@ internal fun exitRecords(context: Context): (() -> List<PastExit>)? =
 private const val MAX_EXITS = 5
 
 /**
- * Starts tracking runs for [app]: tells whether the last run closed unexpectedly and gives this one an ID. Call it in
+ * Starts tracking runs for [app]: tells of a close not asked about yet and gives this run an ID. Call it in
  * the Application's onCreate, before any screen starts. Where there are no exit records, it follows whether a screen is
  * on show, so a run that dies on screen is found next time.
  */
@@ -87,6 +106,51 @@ public fun startRunTracking(app: Application): RunStart {
     val start = tracker.start()
     if (exits == null) app.registerActivityLifecycleCallbacks(OnScreen(tracker::foreground))
     return start
+}
+
+/**
+ * The log of the run that closed unexpectedly, kept until it's asked about. Each start moves the last run's log along,
+ * so a start in the background, as Firebase makes straight after a crash, would otherwise leave its own log in its
+ * place.
+ */
+public class ClosedRunLog(
+    context: Context,
+) {
+    private val file = File(context.noBackupFilesDir, "logs/closed.log")
+
+    /** Null when there's none. */
+    public fun read(): String? =
+        try {
+            if (file.exists()) file.readText() else null
+        } catch (_: Exception) {
+            null
+        }
+
+    public fun keep(log: String) {
+        try {
+            file.parentFile?.mkdirs()
+            file.writeText(log)
+        } catch (_: Exception) {
+            // The report goes with the logs there are.
+        }
+    }
+
+    internal fun clear() {
+        file.delete()
+    }
+}
+
+/** The logs for a report about the run that closed: its own, kept, and this run's. Null when its log wasn't kept. */
+public suspend fun closedRunReportLog(context: Context): String? =
+    ClosedRunLog(context).read()?.let {
+        it + "\n" +
+            AppLog.read(LogSession.Current)
+    }
+
+/** The close was asked about and answered: it isn't asked about again, and its log goes. */
+public fun forgetUnexpectedClose(context: Context) {
+    PrefsRunStore(context).pending = null
+    ClosedRunLog(context).clear()
 }
 
 /**

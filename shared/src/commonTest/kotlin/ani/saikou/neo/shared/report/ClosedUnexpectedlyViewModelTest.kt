@@ -192,4 +192,15 @@ class ClosedUnexpectedlyViewModelTest {
             assertEquals(ClosedPrompt.Hidden, model.state.value)
             assertNull(closes.pending.value)
         }
+
+    @Test
+    fun answeringForgetsTheCloseOnce() {
+        var forgotten = 0
+        val closes = UnexpectedCloses(crash) { forgotten++ }
+
+        closes.clear()
+        closes.clear()
+
+        assertEquals(1, forgotten)
+    }
 }

@@ -124,8 +124,49 @@ class RunsTest {
         store.bootCount = 5
         store.runId = "OLD"
 
+        val first = startRunTracking(app)
+        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), first.closed)
+        assertTrue(first.isNew)
+        assertFalse(startRunTracking(app).isNew)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun aCloseNotAnsweredIsAskedAboutLaterAndAnAnsweredOneIsNot() {
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 5)
+        val store = PrefsRunStore(app)
+        store.inForeground = true
+        store.bootCount = 5
+        store.runId = "OLD"
+        startRunTracking(app)
+
         assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), startRunTracking(app).closed)
+        forgetUnexpectedClose(app)
         assertNull(startRunTracking(app).closed)
+    }
+
+    @Test
+    fun theStoreKeepsACloseNotAnswered() {
+        PrefsRunStore(app).pending = UnexpectedClose(CloseKind.Freeze, "R2D2X7KM")
+        assertEquals(UnexpectedClose(CloseKind.Freeze, "R2D2X7KM"), PrefsRunStore(app).pending)
+
+        PrefsRunStore(app).pending = UnexpectedClose(CloseKind.Crash, null)
+        assertEquals(UnexpectedClose(CloseKind.Crash, null), PrefsRunStore(app).pending)
+
+        PrefsRunStore(app).pending = null
+        assertNull(PrefsRunStore(app).pending)
+    }
+
+    @Test
+    fun theClosedRunsLogIsKeptUntilItIsForgotten() {
+        val log = ClosedRunLog(app)
+        assertNull(log.read())
+
+        log.keep("12:00 E App: Crashed")
+        assertEquals("12:00 E App: Crashed", ClosedRunLog(app).read())
+
+        forgetUnexpectedClose(app)
+        assertNull(log.read())
     }
 
     @Test

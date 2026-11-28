@@ -25,16 +25,30 @@ public class BugReports(
     /** False in builds without Firebase, which can't send reports. */
     public val canSend: Boolean get() = sender.canSend
 
-    /** [category] is a lower-case word such as `playback`. [screenshot] is an image of the app, if there is one. */
+    /**
+     * [category] is a lower-case word such as `playback`. [screenshot] is an image of the app, if there is one. [log]
+     * gives other logs in place of the usual ones, as for a run that closed before the last one, or null for the usual.
+     */
     public suspend fun send(
         category: String,
         description: String,
         screenshot: ByteArray?,
+        log: suspend () -> String? = { null },
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
+        val usualLog = this.log
         val report =
             withContext(Dispatchers.IO) {
-                buildBugReport(category, description, device(), CrashContext.snapshot(), account(), log(), screenshot, scrubber)
+                buildBugReport(
+                    category,
+                    description,
+                    device(),
+                    CrashContext.snapshot(),
+                    account(),
+                    log() ?: usualLog(),
+                    screenshot,
+                    scrubber,
+                )
             }
         return try {
             sender.send(report)
