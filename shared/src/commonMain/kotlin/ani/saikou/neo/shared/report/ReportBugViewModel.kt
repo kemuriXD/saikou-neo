@@ -3,6 +3,7 @@ package ani.saikou.neo.shared.report
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,7 +67,16 @@ public class ReportBugViewModel(
     private val shown = MutableStateFlow(ReportBugState())
     public val state: StateFlow<ReportBugState> = shown.asStateFlow()
 
-    private val screen = viewModelScope.async { snapshot() }
+    // A screen that can't be had, as when taking it ran out of memory or was cancelled, leaves the report without it.
+    private val screen =
+        viewModelScope.async {
+            try {
+                snapshot()
+            } catch (e: Throwable) {
+                ensureActive()
+                ScreenSnapshot(null, emptyMap())
+            }
+        }
 
     init {
         viewModelScope.launch {

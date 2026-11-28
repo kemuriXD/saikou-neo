@@ -180,4 +180,25 @@ class ReportBugViewModelTest {
 
             assertEquals(ReportCategory.PLAYBACK, model.state.value.picked)
         }
+
+    @Test
+    fun aScreenshotThatFailsStillLetsTheReportGo() =
+        runTest(main) {
+            val model =
+                ReportBugViewModel(
+                    snapshot = { throw IllegalStateException("No window") },
+                    preview = { preview },
+                ) { category, shot, context ->
+                    sent += Triple(category, shot, context)
+                    SendResult.Sent("SN-4K7M")
+                }
+            advanceUntilIdle()
+
+            model.pick(ReportCategory.OTHER)
+            model.send()
+            advanceUntilIdle()
+
+            assertNull(sent.single().second)
+            assertEquals(ReportStep.Sent("SN-4K7M"), model.state.value.step)
+        }
 }

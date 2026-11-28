@@ -700,13 +700,16 @@ class MainActivity : ComponentActivity() {
             }
         val fromPhoneState = fromPhoneBoard?.state?.collectAsStateWithLifecycle()?.value
         // Report a bug (#99), in builds that can send reports. Each visit to Settings starts a new report.
+        val reports = app.bugReports
         val reportScreen =
-            if (app.bugReports.canSend) {
+            if (reports.canSend) {
+                // Read now, so the ViewModel doesn't hold on to this activity once it's recreated.
+                val screen = beforeSettings
                 viewModel {
                     ReportBugViewModel(
-                        snapshot = { beforeSettings?.await() ?: ScreenSnapshot(null, CrashContext.snapshot()) },
-                        preview = app.bugReports::preview,
-                    ) { category, screenshot, context -> app.bugReports.send(category, "", screenshot, context) }
+                        snapshot = { screen?.await() ?: ScreenSnapshot(null, CrashContext.snapshot()) },
+                        preview = reports::preview,
+                    ) { category, screenshot, context -> reports.send(category, "", screenshot, context) }
                 }
             } else {
                 null
