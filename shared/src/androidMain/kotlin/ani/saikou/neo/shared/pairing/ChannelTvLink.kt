@@ -21,9 +21,12 @@ import org.json.JSONObject
  * 65-byte uncompressed P-256 point (`0x04 || X || Y`) and must be on the curve. They travel only inside this
  * encrypted channel, after the user confirmed the check code, so each side knows the key came from the device it
  * paired with. The phone saves the TV's key with its entry in Your TVs; the TV saves the phone's ID, name and key in
- * its paired phones. Pairing again with the same ID replaces the saved entry and key. An app from before identity
- * keys leaves `phone` or `key` out, and pairing still works with nothing saved. One that's there but malformed makes
- * the whole message unusable.
+ * its paired phones, up to 16; pairing one more drops the one that paired longest ago. Pairing again with the same ID
+ * and key updates the saved name. A saved entry with a key is never replaced by one with another key or none
+ * ([mayReplaceSaved]): IDs aren't secret, so an ID alone proves nothing. Remove the old entry to pair a device that
+ * lost its key. An app from before identity keys leaves `phone` or `key` out, and pairing still works with nothing
+ * saved. One that's there but malformed makes the whole message unusable. The saved keys are what the reconnect
+ * handshake in [ReconnectProtocol] checks.
  * - Either way, when one side stops pairing (#414): `{"v":1,"type":"stopped","reason":"<reason>"}`, then it closes the
  *   connection. The reason is `no-match` (It doesn't match on the phone), `cancelled` (closed or cancelled on either
  *   side), `refused` (AniList didn't accept the account, or the TV couldn't use the picks, TV to phone) or
