@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.NotSentReason
+import ani.saikou.neo.shared.report.PastReportsState
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
@@ -40,13 +41,16 @@ import ani.saikou.neo.tv.ui.remembersFocus
 
 /**
  * Settings > Report a bug (#99): its [state], or null in builds that can't send reports, which hide it. Picking a
- * category calls [onPick], Send report and Try again [onSend], and Done [onDone].
+ * category calls [onPick], Send report and Try again [onSend], and Done [onDone]. [past] is Past reports (#558), under
+ * Send report when there is one, and [pastActions] what it does.
  */
 class ReportBug(
     val state: ReportBugState? = null,
     val onPick: (ReportCategory) -> Unit = {},
     val onSend: () -> Unit = {},
     val onDone: () -> Unit = {},
+    val past: PastReportsState? = null,
+    val pastActions: PastActions = PastActions(),
 )
 
 internal fun reportChoiceTag(category: ReportCategory) = "report-${category.id}"
@@ -67,12 +71,31 @@ internal class ReportUi {
     // Set by a pick, so Send report takes focus once it can.
     var toSend = false
 
-    /** Where Right from the category goes: the result's button while one shows, otherwise the first category. */
-    fun entry(state: ReportBugState?): FocusRequester =
-        when (state?.step) {
+    val past = FocusRequester()
+    val clearAll = FocusRequester()
+    private val pastRows = mutableMapOf<String, FocusRequester>()
+
+    /** The Delete of the past report with [code]. */
+    fun pastRow(code: String): FocusRequester = pastRows.getOrPut(code) { FocusRequester() }
+
+    // Set by leaving Past reports, so its button takes focus again.
+    var afterPast = false
+
+    // Where focus goes once Past reports has changed.
+    var pastFocus: PastFocus? = null
+
+    /**
+     * Where Right from the category goes: in Past reports, its first Delete, or nowhere while it's empty; the result's
+     * button while one shows; otherwise the first category.
+     */
+    fun entry(report: ReportBug): FocusRequester {
+        val past = report.past
+        if (past?.open == true) return past.rows?.firstOrNull()?.let { pastRow(it.report.code) } ?: FocusRequester.Default
+        return when (report.state?.step) {
             is ReportStep.Sent, is ReportStep.NotSent -> result
             else -> choices.getValue(ReportCategory.entries.first())
         }
+    }
 }
 
 private val ChoiceWidth = 312.dp
@@ -92,6 +115,10 @@ internal fun ReportPane(
     category: FocusRequester,
 ) {
     val state = report.state ?: return
+    if (report.past?.open == true) {
+        PastReportsPane(report, ui, category)
+        return
+    }
     when (val step = state.step) {
         is ReportStep.Sent, is ReportStep.NotSent -> {
             Result(step, report, ui, category)
@@ -106,6 +133,13 @@ internal fun ReportPane(
         if (ui.afterResult) {
             ui.afterResult = false
             runCatching { ui.choices.getValue(ReportCategory.entries.first()).requestFocus() }
+        }
+    }
+    // Back from Past reports, focus goes to its button.
+    LaunchedEffect(Unit) {
+        if (ui.afterPast) {
+            ui.afterPast = false
+            runCatching { ui.past.requestFocus() }
         }
     }
     // Send report can only take focus once the pick has made it focusable.
@@ -153,6 +187,16 @@ internal fun ReportPane(
                         .alpha(if (state.picked == null) DIMMED else 1f)
                         .focusProperties { canFocus = state.picked != null },
             )
+            if (report.past != null) {
+                NeoButton(
+                    stringResource(R.string.report_past),
+                    onClick = {
+                        ui.pastFocus = PastFocus.Row(0)
+                        report.pastActions.onOpen()
+                    },
+                    modifier = Modifier.testTag(REPORT_PAST_TAG).focusRequester(ui.past),
+                )
+            }
         }
     }
 }

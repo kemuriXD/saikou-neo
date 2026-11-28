@@ -335,7 +335,7 @@ private fun SettingsPage(
                                         }
 
                                         SettingsCategory.REPORT -> {
-                                            reportUi.entry(report.state)
+                                            reportUi.entry(report)
                                         }
 
                                         else -> {
@@ -485,6 +485,20 @@ private fun SettingsPage(
         LaunchedEffect(fromPhoneOpen) {
             if (!fromPhoneOpen && wasOpen) sourcesUi.fromPhone.requestFocus()
             wasOpen = fromPhoneOpen
+        }
+        // Clear all in Past reports asks first. Keep them takes focus back to Clear all.
+        SlidingPanel(Unit.takeIf { report.past?.open == true && report.past.confirmingClear }) { _, active, _ ->
+            ClearPastDialog(
+                active,
+                onKeep = {
+                    reportUi.pastFocus = PastFocus.ClearAll
+                    report.pastActions.onKeep()
+                },
+                onClear = {
+                    reportUi.pastFocus = PastFocus.Cleared
+                    report.pastActions.onClear()
+                },
+            )
         }
         // Closed in the same frame either way, so focus can move to Sign in or back to Sign out.
         SlidingPanel(Unit.takeIf { accountUi.asking && account.profile != null }) { _, active, _ ->

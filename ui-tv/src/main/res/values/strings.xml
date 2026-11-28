@@ -915,4 +915,25 @@
     <string name="report_not_sent_daily">You’ve sent 10 reports today. Try again tomorrow.</string>
     <string name="report_not_sent_minute">Wait a minute before sending another.</string>
     <string name="report_try_again">Try again</string>
+    <string name="report_past">Past reports</string>
+    <string name="report_past_intro">Reports sent from this TV, newest first. Deleting one here only takes it off this list.</string>
+    <string name="report_past_intro_empty">Reports sent from this TV, newest first.</string>
+    <string name="report_past_clear_all">Clear all</string>
+    <string name="report_past_empty_title">No reports yet</string>
+    <string name="report_past_empty_body">When you send a report from this TV, its code shows up here.</string>
+    <!-- Such as "Sent 26 Nov". -->
+    <string name="report_past_sent">Sent %1$s</string>
+    <string name="report_past_expired">Expired</string>
+    <string name="report_past_delete">Delete</string>
+    <string name="report_past_crash">Closed unexpectedly</string>
+    <string name="report_past_clear_title">Clear past reports?</string>
+    <string name="report_past_clear_body">This clears the list on this TV. The reports stay with us until they expire.</string>
+    <string name="report_past_keep">Keep them</string>
+    <string name="report_screen_sources">Sources</string>
+    <string name="report_screen_see_more">See more</string>
+    <string name="report_screen_genre">Genre</string>
+    <string name="report_screen_details">Details</string>
+    <string name="report_screen_recommendations">Recommendations</string>
+    <string name="report_screen_sign_in">Sign in</string>
+    <string name="report_screen_player">Player</string>
 </resources>
