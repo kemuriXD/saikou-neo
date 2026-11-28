@@ -71,7 +71,8 @@ internal object KeystoreIdentityKey : IdentityKeySource {
     @Synchronized
     override fun publicKey(): IdentityKey {
         val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        val key: PublicKey = store.getCertificate(ALIAS)?.publicKey ?: generate()
+        // Asking for a key that isn't there yet logs a Keystore warning, so check first.
+        val key: PublicKey = (if (store.containsAlias(ALIAS)) store.getCertificate(ALIAS)?.publicKey else null) ?: generate()
         return IdentityKey(encodePoint((key as ECPublicKey).w))
     }
 
