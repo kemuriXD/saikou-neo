@@ -58,3 +58,36 @@ public suspend fun findAdvertisedTv(
     withTimeoutOrNull(timeoutMillis) {
         adverts.mapNotNull { advert -> advert.takeIf { it.name.equals(code, ignoreCase = true) }?.toInvite() }.firstOrNull()
     }
+
+/**
+ * The TXT attributes a TV advertises while paired phones can reach it (ADR 0044). The service is named by the TV's ID
+ * rather than a code. The handshake is described in `Reconnect.kt`.
+ */
+public val REACHABLE_TV_ATTRIBUTES: Map<String, String> = mapOf("v" to "1")
+
+/** Where a paired TV is listening on the local network. */
+public data class TvAddress(
+    val host: String,
+    val port: Int,
+)
+
+/**
+ * The address of the first TV in [adverts] named [id] whose advert has [REACHABLE_TV_ATTRIBUTES] and a private or
+ * link-local IPv4 address, or null if none turns up within [timeoutMillis]. Anyone could advertise a TV's ID; the
+ * handshake is what checks it's the TV.
+ */
+public suspend fun findTvById(
+    id: String,
+    adverts: Flow<AdvertisedTv>,
+    timeoutMillis: Long = TV_LOOKUP_MILLIS,
+): TvAddress? =
+    withTimeoutOrNull(timeoutMillis) {
+        adverts
+            .mapNotNull { advert ->
+                advert
+                    .takeIf {
+                        it.name == id && it.attributes == REACHABLE_TV_ATTRIBUTES && PairingInvite.isLocalIpv4(it.host) &&
+                            it.port in 1..65_535
+                    }?.let { TvAddress(it.host, it.port) }
+            }.firstOrNull()
+    }

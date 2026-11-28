@@ -20,14 +20,22 @@ internal fun advertisePairing(
     context: Context,
     code: String,
     invite: PairingInvite,
+): AutoCloseable = advertise(context, code, invite.port, invite.advertAttributes())
+
+/** Advertises [port] as [PAIRING_SERVICE_TYPE] named [name] with [attributes]. Closing it stops the advert. */
+internal fun advertise(
+    context: Context,
+    name: String,
+    port: Int,
+    attributes: Map<String, String>,
 ): AutoCloseable {
     val nsd = context.getSystemService(NsdManager::class.java) ?: return AutoCloseable {}
     val service =
         NsdServiceInfo().apply {
-            serviceName = code
+            serviceName = name
             serviceType = PAIRING_SERVICE_TYPE
-            port = invite.port
-            invite.advertAttributes().forEach(::setAttribute)
+            this.port = port
+            attributes.forEach(::setAttribute)
         }
     val listener =
         object : NsdManager.RegistrationListener {
@@ -70,6 +78,15 @@ public suspend fun lookupTvByCode(
 ): PairingInvite? {
     val nsd = context.getSystemService(NsdManager::class.java) ?: return null
     return findAdvertisedTv(code, advertsNamed(nsd, code))
+}
+
+/** Where the paired TV with [id] is listening, or null if it isn't advertising on this network (ADR 0044). */
+internal suspend fun lookupTvById(
+    context: Context,
+    id: String,
+): TvAddress? {
+    val nsd = context.getSystemService(NsdManager::class.java) ?: return null
+    return findTvById(id, advertsNamed(nsd, id))
 }
 
 /** Every IPv4 address services named [code] resolve to. Other services on the network aren't resolved. */

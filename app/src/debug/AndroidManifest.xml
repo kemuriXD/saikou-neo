@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            Debug builds only: lets a test over adb have the phone reach each of Your TVs and log how it went. It's
+            exported so adb can send it; it only connects to TVs this phone already paired with.
+        -->
+        <receiver
+            android:name=".ReachTvsReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

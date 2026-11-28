@@ -75,7 +75,10 @@ internal object ReconnectProtocol {
         val phone = phoneId.encodeToByteArray()
         return MessageDigest
             .getInstance("SHA-256")
-            .digest(LABEL + byteArrayOf(tv.size.toByte()) + tv + byteArrayOf(phone.size.toByte()) + phone + phoneKey + phoneNonce + tvKey + tvNonce)
+            .digest(
+                LABEL + byteArrayOf(tv.size.toByte()) + tv + byteArrayOf(phone.size.toByte()) + phone + phoneKey + phoneNonce + tvKey +
+                    tvNonce,
+            )
     }
 
     fun tvSigned(
