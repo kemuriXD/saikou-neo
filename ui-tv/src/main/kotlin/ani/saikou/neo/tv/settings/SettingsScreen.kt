@@ -235,7 +235,21 @@ fun SettingsScreen(
             subtitlesOpen = false
         }
     } else {
-        SettingsPage(settings, focus, onChoose, onTick, sources, sourceActions, shown, checks, updates, subtitles, account, fromPhone, report) {
+        SettingsPage(
+            settings,
+            focus,
+            onChoose,
+            onTick,
+            sources,
+            sourceActions,
+            shown,
+            checks,
+            updates,
+            subtitles,
+            account,
+            fromPhone,
+            report,
+        ) {
             subtitlesOpen = true
         }
     }

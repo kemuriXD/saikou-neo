@@ -26,10 +26,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -196,14 +196,34 @@ private fun Included(state: ReportBugState) {
 private fun Screenshot(state: ReportBugState) {
     val colors = NeoTheme.colors
     val bytes = state.snapshot?.screenshot
-    val image = remember(bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
-    Box(Modifier.size(ShotWidth, ShotHeight).clip(RoundedCornerShape(8.dp)).background(colors.ink).testTag(REPORT_SCREENSHOT_TAG)) {
-        image?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(ShotWidth, ShotHeight)) }
+    val image =
+        remember(bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
+    Box(
+        Modifier
+            .size(ShotWidth, ShotHeight)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colors.ink)
+            .testTag(REPORT_SCREENSHOT_TAG),
+    ) {
+        image?.let {
+            Image(
+                it,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(ShotWidth, ShotHeight),
+            )
+        }
         val tag =
             when {
                 image == null && state.snapshot != null -> R.string.report_no_screenshot
+
                 state.snapshot?.context?.get("screen") == "home" -> R.string.report_screenshot_home
-                state.snapshot?.context?.get("screen")?.startsWith("details") == true -> R.string.report_screenshot_details
+
+                state.snapshot
+                    ?.context
+                    ?.get("screen")
+                    ?.startsWith("details") == true -> R.string.report_screenshot_details
+
                 else -> R.string.report_screenshot
             }
         Text(
@@ -254,7 +274,11 @@ private fun Result(
                 NotSentReason.DAILY_LIMIT -> R.string.report_not_sent_daily
                 NotSentReason.ONE_A_MINUTE -> R.string.report_not_sent_minute
             }
-        Text(stringResource(body), style = NeoTheme.typography.body.copy(lineHeight = NeoTheme.typography.bodyLarge.lineHeight), color = colors.textMuted)
+        Text(
+            stringResource(body),
+            style = NeoTheme.typography.body.copy(lineHeight = NeoTheme.typography.bodyLarge.lineHeight),
+            color = colors.textMuted,
+        )
         NeoButtonRow {
             val again = notSent == NotSentReason.OFFLINE
             NeoButton(

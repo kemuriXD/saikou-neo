@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
@@ -50,6 +51,7 @@ import ani.saikou.neo.shared.catalogue.KitsuClient
 import ani.saikou.neo.shared.catalogue.MalClient
 import ani.saikou.neo.shared.catalogue.OmdbClient
 import ani.saikou.neo.shared.catalogue.TmdbClient
+import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.DetailsViewModel
 import ani.saikou.neo.shared.details.Raters
@@ -72,6 +74,8 @@ import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
+import ani.saikou.neo.shared.report.ReportBugViewModel
+import ani.saikou.neo.shared.report.ScreenSnapshot
 import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
@@ -112,6 +116,7 @@ import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.FromPhone
+import ani.saikou.neo.tv.settings.ReportBug
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
@@ -126,6 +131,8 @@ import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeOverScreens
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
 import java.util.TimeZone
@@ -149,6 +156,15 @@ class MainActivity : ComponentActivity() {
         )
 
     private val absence = LongAbsence()
+
+    // The screen Settings opened over, for Report a bug: taken as it opens, as Settings would only show itself.
+    private var beforeSettings: Deferred<ScreenSnapshot>? = null
+
+    private fun keepScreenBeforeSettings() {
+        if (!app.bugReports.canSend) return
+        val context = CrashContext.snapshot()
+        beforeSettings = lifecycleScope.async { ScreenSnapshot(captureWindow(this@MainActivity), context) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Opened again after a long time away, the app starts on Home rather than where it was left.
@@ -615,6 +631,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             homeFocus = homeFocus,
+                            beforeSettings = ::keepScreenBeforeSettings,
                         )
                     }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
@@ -682,6 +699,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         val fromPhoneState = fromPhoneBoard?.state?.collectAsStateWithLifecycle()?.value
+        // Report a bug (#99), in builds that can send reports. Each visit to Settings starts a new report.
+        val reportScreen =
+            if (app.bugReports.canSend) {
+                viewModel {
+                    ReportBugViewModel(
+                        snapshot = { beforeSettings?.await() ?: ScreenSnapshot(null, CrashContext.snapshot()) },
+                        preview = app.bugReports::preview,
+                    ) { category, screenshot, context -> app.bugReports.send(category, "", screenshot, context) }
+                }
+            } else {
+                null
+            }
+        val report = reportScreen?.state?.collectAsStateWithLifecycle()?.value
         val closeFromPhone = {
             fromPhoneBoard?.cancel()
             fromPhoneHost.close()
@@ -727,6 +757,13 @@ class MainActivity : ComponentActivity() {
                         subtitlesScreen::resetAll,
                     ),
                 account = AccountSettings(profile, openSignIn, onSignOut),
+                report =
+                    ReportBug(
+                        report,
+                        onPick = { reportScreen?.pick(it) },
+                        onSend = { reportScreen?.send() },
+                        onDone = { reportScreen?.done() },
+                    ),
                 fromPhone =
                     FromPhone(
                         fromPhoneState,

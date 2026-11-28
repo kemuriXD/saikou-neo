@@ -113,3 +113,17 @@ private fun ReportWait.reason() =
         ReportWait.DAY -> NotSentReason.DAILY_LIMIT
         ReportWait.MINUTE -> NotSentReason.ONE_A_MINUTE
     }
+
+private val SCREENSHOT_QUALITIES = listOf(80, 60, 40)
+
+/**
+ * A screenshot under [BugReportLimits.SCREENSHOT_BYTES]: [encode] makes it at each JPEG quality in turn, best first, and
+ * the first that fits is kept. Null when none fits or it can't be made, so the report goes without one.
+ */
+public fun fitScreenshot(encode: (quality: Int) -> ByteArray?): ByteArray? {
+    for (quality in SCREENSHOT_QUALITIES) {
+        val image = encode(quality) ?: return null
+        if (image.size <= BugReportLimits.SCREENSHOT_BYTES) return image
+    }
+    return null
+}
