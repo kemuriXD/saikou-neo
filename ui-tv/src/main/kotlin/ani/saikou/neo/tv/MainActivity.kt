@@ -143,9 +143,9 @@ import ani.saikou.neo.tv.ui.ReportThis
 import ani.saikou.neo.tv.ui.ReportThisHost
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
-import ani.saikou.neo.tv.ui.captureWindow
-import ani.saikou.neo.tv.ui.reportJpeg
-import ani.saikou.neo.tv.ui.scaledForReport
+import ani.saikou.neo.shared.report.captureWindow
+import ani.saikou.neo.shared.report.reportJpeg
+import ani.saikou.neo.shared.report.scaledForReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext

@@ -1,8 +1,7 @@
-package ani.saikou.neo.tv.ui
+package ani.saikou.neo.shared.report
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import ani.saikou.neo.shared.report.BugReportLimits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,5 +32,25 @@ class ScreenCaptureTest {
         val decoded = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
         assertEquals(960, decoded.width)
         assertEquals(540, decoded.height)
+    }
+
+    @Test
+    fun aBigPictureFromTheGalleryIsReadSmallAndFitsAPhoneScreenshot() {
+        val random = Random(9)
+        val noise = IntArray(4000 * 3000) { random.nextInt() or 0xFF000000.toInt() }
+        val photo = Bitmap.createBitmap(noise, 4000, 3000, Bitmap.Config.ARGB_8888)
+        val png = java.io.ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+        val read = readPicture { png.inputStream() }!!
+        val jpeg = reportJpeg(read, BugReportLimits.PHOTO_BYTES)!!
+
+        assertTrue("${read.width}", read.width in 960..1999)
+        assertTrue("${jpeg.size}", jpeg.size <= BugReportLimits.PHOTO_BYTES)
+        assertEquals(960, BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).width)
+    }
+
+    @Test
+    fun aPictureThatCantBeOpenedReadsAsNothing() {
+        assertEquals(null, readPicture { null })
     }
 }
