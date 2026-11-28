@@ -335,8 +335,11 @@ internal fun ReportFromError(
                         runCatching { again.requestFocus() }
                     }
                 }
-            }.focusGroup()
-            .focusProperties { onExit = { cancelFocusChange() } },
+            }
+            // On the group, not its buttons: there, a cancelled exit would also swallow Back where it comes as a key, as
+            // on Fire OS 7.
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup(),
     ) {
         Column(Modifier.padding(start = 58.dp, top = 27.dp), verticalArrangement = Arrangement.spacedBy(21.dp)) {
             Text(title, style = ScreenTitle, color = NeoTheme.colors.paper)

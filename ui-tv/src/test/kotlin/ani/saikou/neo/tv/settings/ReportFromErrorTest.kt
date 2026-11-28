@@ -1,5 +1,6 @@
 package ani.saikou.neo.tv.settings
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -102,6 +103,21 @@ class ReportFromErrorTest {
         show()
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(1, closes)
+    }
+
+    // Before Android 13, as on Fire OS 7, Back reaches the app as a key the screens see first.
+    @Test
+    @Config(sdk = [28])
+    fun theRemotesBackKeyGoesBackToTheError() {
+        show()
+
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+        }
         compose.waitForIdle()
 
         assertEquals(1, closes)
