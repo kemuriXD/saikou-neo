@@ -6,8 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ani.saikou.neo.shared.pairing.ReportFromTv
 import ani.saikou.neo.shared.report.PhoneReportStep
 import ani.saikou.neo.shared.report.PhoneReportViewModel
@@ -24,6 +28,26 @@ internal class PhoneReports(
     val newReport: (thisScreen: ByteArray?, context: Map<String, String>) -> PhoneReportViewModel,
     val finish: (ReportFromTv) -> PhoneReportViewModel,
 )
+
+/**
+ * Finish report (5.4 to 5.6) for the report from a TV named [code], with its own model for each [run]. The report is
+ * kept once found, because sending takes it off [waiting] while Details added is still on show. With no such report,
+ * because it was dismissed or already finished, it calls [gone].
+ */
+@Composable
+internal fun FinishReport(
+    waiting: List<ReportFromTv>,
+    code: String,
+    run: Int,
+    start: (ReportFromTv) -> PhoneReportViewModel,
+    gone: () -> Unit,
+    content: @Composable (PhoneReportViewModel) -> Unit,
+) {
+    val found = waiting.find { it.code == code }
+    val report = remember(code, run) { mutableStateOf(found) }.apply { if (value == null) value = found }.value
+    val model = report?.let { viewModel(key = "finish-$run") { start(it) } }
+    if (model == null) LaunchedEffect(Unit) { gone() } else content(model)
+}
 
 /** A report about to open: the screen it was opened from, as a screenshot and as the report names it. */
 internal class OpeningReport(

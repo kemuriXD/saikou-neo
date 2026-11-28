@@ -278,12 +278,7 @@ private fun SignedIn(
         }
 
         PhoneScreen.Finish -> {
-            val report = waiting.find { it.code == finishing }
-            val model = report?.let { viewModel(key = "finish-$reportRun") { reports.finish(it) } }
-            if (model == null) {
-                // Dismissed, or already finished: there's nothing to show here.
-                LaunchedEffect(Unit) { back() }
-            } else {
+            FinishReport(waiting, finishing, reportRun, start = reports.finish, gone = back) { model ->
                 ReportRoute(model, reports, version, screen = null, openInBrowser, leave = back)
             }
         }

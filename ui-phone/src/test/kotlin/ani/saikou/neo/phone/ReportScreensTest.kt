@@ -1,5 +1,9 @@
 package ani.saikou.neo.phone
 
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,10 +19,12 @@ import ani.saikou.neo.shared.pairing.ReportFromTv
 import ani.saikou.neo.shared.report.NotSentReason
 import ani.saikou.neo.shared.report.PhoneReportState
 import ani.saikou.neo.shared.report.PhoneReportStep
+import ani.saikou.neo.shared.report.PhoneReportViewModel
 import ani.saikou.neo.shared.report.ReportAccount
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportPreview
 import ani.saikou.neo.shared.report.ReportScreenshot
+import ani.saikou.neo.shared.report.SendResult
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -175,6 +181,40 @@ class ReportScreensTest {
 
         assertEquals(1, github)
         assertEquals(1, done)
+    }
+
+    @Test
+    fun finishingStaysOpenAfterTheReportLeavesTheWaitingList() {
+        val waiting = mutableStateOf(listOf(fromTv))
+        var gone = 0
+        compose.setContent {
+            FinishReport(
+                waiting.value,
+                fromTv.code,
+                run = 1,
+                start = { PhoneReportViewModel(it, null, preview = { preview }) { SendResult.Sent(it.toString()) } },
+                gone = { gone++ },
+            ) { model ->
+                val state by model.state.collectAsState()
+                Text("Finishing ${state.finishing?.code}")
+            }
+        }
+
+        // Sending the details takes the report off the waiting list, and the Details added screen must stay.
+        waiting.value = emptyList()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Finishing SN-4K7QX").assertIsDisplayed()
+        assertEquals(0, gone)
+    }
+
+    @Test
+    fun finishingADismissedReportGoesBack() {
+        var gone = 0
+        compose.setContent { FinishReport(emptyList(), fromTv.code, run = 1, start = { error("no report") }, gone = { gone++ }) {} }
+        compose.waitForIdle()
+
+        assertEquals(1, gone)
     }
 
     @Test
