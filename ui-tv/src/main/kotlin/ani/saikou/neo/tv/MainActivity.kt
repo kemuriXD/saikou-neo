@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
@@ -75,7 +74,6 @@ import ani.saikou.neo.shared.playback.playRequest
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.ReportBugViewModel
-import ani.saikou.neo.shared.report.ScreenSnapshot
 import ani.saikou.neo.shared.report.closedRunReportLog
 import ani.saikou.neo.shared.schedule.DeviceScheduleZone
 import ani.saikou.neo.shared.schedule.PrefsScheduleFilterStore
@@ -131,8 +129,6 @@ import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeOverScreens
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
 import java.util.TimeZone
@@ -157,13 +153,11 @@ class MainActivity : ComponentActivity() {
 
     private val absence = LongAbsence()
 
-    // The screen Settings opened over, for Report a bug: taken as it opens, as Settings would only show itself.
-    private var beforeSettings: Deferred<ScreenSnapshot>? = null
+    // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
+    private var beforeSettings: Map<String, String>? = null
 
     private fun keepScreenBeforeSettings() {
-        if (!app.bugReports.canSend) return
-        val context = CrashContext.snapshot()
-        beforeSettings = lifecycleScope.async { ScreenSnapshot(captureWindow(this@MainActivity), context) }
+        beforeSettings = CrashContext.snapshot()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -703,13 +697,12 @@ class MainActivity : ComponentActivity() {
         val reports = app.bugReports
         val reportScreen =
             if (reports.canSend) {
-                // Read now, so the ViewModel doesn't hold on to this activity once it's recreated.
-                val screen = beforeSettings
+                // The TV can't take a screenshot of the screen before Settings, so the report goes without one.
+                val context = beforeSettings ?: CrashContext.snapshot()
                 viewModel {
-                    ReportBugViewModel(
-                        snapshot = { screen?.await() ?: ScreenSnapshot(null, CrashContext.snapshot()) },
-                        preview = reports::preview,
-                    ) { category, screenshot, context -> reports.send(category, "", screenshot, context) }
+                    ReportBugViewModel(context, preview = reports::preview) { category, screen ->
+                        reports.send(category, "", screenshot = null, context = screen)
+                    }
                 }
             } else {
                 null

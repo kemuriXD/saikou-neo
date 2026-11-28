@@ -181,7 +181,7 @@ fun NeoNavigation(
     // Takes focus back to what last had it on Home, or Home's first button. Given by the caller to bring focus back after
     // something over the screens closes.
     homeFocus: FocusRequester = remember { FocusRequester() },
-    // Called as Settings opens, while the screen before it still shows, so Report a bug can show that screen.
+    // Called as Settings opens, while the screen before it is still the one on show, so Report a bug can name that screen.
     beforeSettings: () -> Unit = {},
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }

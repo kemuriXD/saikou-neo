@@ -2,8 +2,6 @@ package ani.saikou.neo.shared.report
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,12 +19,6 @@ public enum class ReportCategory(
     DISPLAY("display"),
     OTHER("other"),
 }
-
-/** The screen a report is about: an image of it, if one was taken, and what [ani.saikou.neo.shared.crash.CrashContext] knew. */
-public class ScreenSnapshot(
-    public val screenshot: ByteArray?,
-    public val context: Map<String, String>,
-)
 
 /** Why a report didn't send. Only [OFFLINE] can be tried again. */
 public enum class NotSentReason { OFFLINE, DAILY_LIMIT, ONE_A_MINUTE }
@@ -50,39 +42,24 @@ public sealed interface ReportStep {
 public data class ReportBugState(
     val picked: ReportCategory? = null,
     val step: ReportStep = ReportStep.Picking,
-    val snapshot: ScreenSnapshot? = null,
     val preview: ReportPreview? = null,
 )
 
 /**
- * Report a bug (#99): pick what went wrong, see what's included, then send. Nothing is sent until [send]. The report
- * carries [snapshot], the screen before Report a bug opened, rather than Report a bug itself. A report that didn't
- * reach the server can be sent again; one turned down for a limit can't until later.
+ * Report a bug (#99): pick what went wrong, see what's included, then send. Nothing is sent until [send]. The TV can't
+ * take a screenshot of the screen it was on, so a report from here goes without one. It carries [context], what the app
+ * knew on the screen before Report a bug opened. A report that didn't reach the server can be sent again; one turned
+ * down for a limit can't until later.
  */
 public class ReportBugViewModel(
-    snapshot: suspend () -> ScreenSnapshot,
+    private val context: Map<String, String>,
     preview: suspend () -> ReportPreview,
-    private val send: suspend (category: String, screenshot: ByteArray?, context: Map<String, String>) -> SendResult,
+    private val send: suspend (category: String, context: Map<String, String>) -> SendResult,
 ) : ViewModel() {
     private val shown = MutableStateFlow(ReportBugState())
     public val state: StateFlow<ReportBugState> = shown.asStateFlow()
 
-    // A screen that can't be had, as when taking it ran out of memory or was cancelled, leaves the report without it.
-    private val screen =
-        viewModelScope.async {
-            try {
-                snapshot()
-            } catch (e: Throwable) {
-                ensureActive()
-                ScreenSnapshot(null, emptyMap())
-            }
-        }
-
     init {
-        viewModelScope.launch {
-            val taken = screen.await()
-            shown.update { it.copy(snapshot = taken) }
-        }
         viewModelScope.launch {
             val details = preview()
             shown.update { it.copy(preview = details) }
@@ -100,10 +77,8 @@ public class ReportBugViewModel(
         if (now.step != ReportStep.Picking && now.step != ReportStep.NotSent(NotSentReason.OFFLINE)) return
         shown.update { it.copy(step = ReportStep.Sending) }
         viewModelScope.launch {
-            // Waits for the screen, so a report sent at once still carries it.
-            val taken = screen.await()
             val next =
-                when (val result = send(category.id, taken.screenshot, taken.context)) {
+                when (val result = send(category.id, context)) {
                     is SendResult.Sent -> ReportStep.Sent(result.code)
                     is SendResult.Wait -> ReportStep.NotSent(result.wait.reason())
                     SendResult.Failed, SendResult.Unavailable -> ReportStep.NotSent(NotSentReason.OFFLINE)
@@ -123,17 +98,3 @@ private fun ReportWait.reason() =
         ReportWait.DAY -> NotSentReason.DAILY_LIMIT
         ReportWait.MINUTE -> NotSentReason.ONE_A_MINUTE
     }
-
-private val SCREENSHOT_QUALITIES = listOf(80, 60, 40)
-
-/**
- * A screenshot under [BugReportLimits.SCREENSHOT_BYTES]: [encode] makes it at each JPEG quality in turn, best first, and
- * the first that fits is kept. Null when none fits or it can't be made, so the report goes without one.
- */
-public fun fitScreenshot(encode: (quality: Int) -> ByteArray?): ByteArray? {
-    for (quality in SCREENSHOT_QUALITIES) {
-        val image = encode(quality) ?: return null
-        if (image.size <= BugReportLimits.SCREENSHOT_BYTES) return image
-    }
-    return null
-}

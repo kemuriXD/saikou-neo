@@ -1,7 +1,5 @@
 package ani.saikou.neo.tv.settings
 
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -14,16 +12,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -163,7 +157,7 @@ internal fun ReportPane(
     }
 }
 
-/** What goes with the report: the screenshot, the app and device, the AniList name, and the rest in a line. */
+/** What goes with the report: no screenshot, the app and device, the AniList name, and the rest in a line. */
 @Composable
 private fun Included(state: ReportBugState) {
     val colors = NeoTheme.colors
@@ -172,7 +166,7 @@ private fun Included(state: ReportBugState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.report_included).uppercase(), style = Overline, color = colors.textMuted)
-        Screenshot(state)
+        Screenshot()
         val device = state.preview?.device.orEmpty()
         val line: @Composable (String) -> Unit = { Text(it, style = Help, color = colors.paper) }
         if (device.isNotEmpty()) {
@@ -194,51 +188,18 @@ private fun Included(state: ReportBugState) {
     }
 }
 
+/** Where the screenshot would be. The TV can't take one of the screen it was on, so it says so. */
 @Composable
-private fun Screenshot(state: ReportBugState) {
+private fun Screenshot() {
     val colors = NeoTheme.colors
-    val bytes = state.snapshot?.screenshot
-    val image =
-        remember(bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
     Box(
         Modifier
             .size(ShotWidth, ShotHeight)
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.ink)
+            .background(colors.ink, RoundedCornerShape(8.dp))
             .testTag(REPORT_SCREENSHOT_TAG),
+        contentAlignment = Alignment.Center,
     ) {
-        image?.let {
-            Image(
-                it,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(ShotWidth, ShotHeight),
-            )
-        }
-        val tag =
-            when {
-                image == null && state.snapshot != null -> R.string.report_no_screenshot
-
-                state.snapshot?.context?.get("screen") == "home" -> R.string.report_screenshot_home
-
-                state.snapshot
-                    ?.context
-                    ?.get("screen")
-                    ?.startsWith("details") == true -> R.string.report_screenshot_details
-
-                else -> R.string.report_screenshot
-            }
-        Text(
-            stringResource(tag),
-            style = Help,
-            color = colors.paper,
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .background(colors.scrimPlayer.copy(alpha = TAG_ALPHA), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+        Text(stringResource(R.string.report_no_screenshot), style = Help, color = colors.textMuted)
     }
 }
 
@@ -329,4 +290,3 @@ private fun ReportCategory.text(): Pair<Int, Int> =
     }
 
 private const val DIMMED = 0.5f
-private const val TAG_ALPHA = 0.85f

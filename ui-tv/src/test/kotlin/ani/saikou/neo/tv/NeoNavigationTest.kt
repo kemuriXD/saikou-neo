@@ -455,7 +455,7 @@ class NeoNavigationTest {
         compose.onNodeWithTag(RAIL_TAG).assertDoesNotExist()
     }
 
-    // Report a bug shows the screen Settings opened over, so it's kept while that screen still shows.
+    // Report a bug names the screen Settings opened over, so it's read while that screen is still on show.
     @Test
     fun theScreenBeforeSettingsIsKeptAsSettingsOpens() {
         show()

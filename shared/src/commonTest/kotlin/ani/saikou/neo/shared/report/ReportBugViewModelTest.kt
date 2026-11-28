@@ -14,16 +14,14 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportBugViewModelTest {
     private val main = StandardTestDispatcher()
-    private val screenshot = byteArrayOf(1, 2, 3)
-    private val snapshot = ScreenSnapshot(screenshot, mapOf("screen" to "home"))
+    private val context = mapOf("screen" to "home")
     private val preview = ReportPreview(mapOf("model" to "AFTMM"), ReportAccount("7", "kemuri"))
-    private val sent = mutableListOf<Triple<String, ByteArray?, Map<String, String>>>()
+    private val sent = mutableListOf<Pair<String, Map<String, String>>>()
 
     @BeforeTest
     fun useTestMain() = Dispatchers.setMain(main)
@@ -32,8 +30,8 @@ class ReportBugViewModelTest {
     fun resetMain() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(result: suspend () -> SendResult = { SendResult.Sent("SN-4K7M") }) =
-        ReportBugViewModel(snapshot = { snapshot }, preview = { preview }) { category, shot, context ->
-            sent += Triple(category, shot, context)
+        ReportBugViewModel(context, preview = { preview }) { category, context ->
+            sent += category to context
             result()
         }.also { advanceUntilIdle() }
 
@@ -44,7 +42,6 @@ class ReportBugViewModelTest {
 
             assertNull(state.picked)
             assertEquals(ReportStep.Picking, state.step)
-            assertSame(snapshot, state.snapshot)
             assertEquals(preview, state.preview)
         }
 
@@ -61,7 +58,7 @@ class ReportBugViewModelTest {
         }
 
     @Test
-    fun sendingSendsThePickedCategoryWithTheEarlierScreen() =
+    fun sendingSendsThePickedCategoryWithTheEarlierScreensContext() =
         runTest(main) {
             val model = viewModel()
 
@@ -69,10 +66,7 @@ class ReportBugViewModelTest {
             model.send()
             advanceUntilIdle()
 
-            val (category, shot, context) = sent.single()
-            assertEquals("sync", category)
-            assertSame(screenshot, shot)
-            assertEquals(mapOf("screen" to "home"), context)
+            assertEquals("sync" to mapOf("screen" to "home"), sent.single())
             assertEquals(ReportStep.Sent("SN-4K7M"), model.state.value.step)
         }
 
@@ -179,26 +173,5 @@ class ReportBugViewModelTest {
             model.pick(ReportCategory.OTHER)
 
             assertEquals(ReportCategory.PLAYBACK, model.state.value.picked)
-        }
-
-    @Test
-    fun aScreenshotThatFailsStillLetsTheReportGo() =
-        runTest(main) {
-            val model =
-                ReportBugViewModel(
-                    snapshot = { throw IllegalStateException("No window") },
-                    preview = { preview },
-                ) { category, shot, context ->
-                    sent += Triple(category, shot, context)
-                    SendResult.Sent("SN-4K7M")
-                }
-            advanceUntilIdle()
-
-            model.pick(ReportCategory.OTHER)
-            model.send()
-            advanceUntilIdle()
-
-            assertNull(sent.single().second)
-            assertEquals(ReportStep.Sent("SN-4K7M"), model.state.value.step)
         }
 }

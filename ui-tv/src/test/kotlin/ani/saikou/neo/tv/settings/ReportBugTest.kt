@@ -20,7 +20,6 @@ import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportPreview
 import ani.saikou.neo.shared.report.ReportStep
-import ani.saikou.neo.shared.report.ScreenSnapshot
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
@@ -40,7 +39,6 @@ class ReportBugTest {
     private val state =
         mutableStateOf(
             ReportBugState(
-                snapshot = ScreenSnapshot(null, mapOf("screen" to "home")),
                 preview =
                     ReportPreview(
                         mapOf("version" to "0.1.0", "channel" to "alpha", "manufacturer" to "Amazon", "model" to "AFTMM"),
@@ -98,7 +96,7 @@ class ReportBugTest {
         compose.onNodeWithText("Something else").assertIsDisplayed()
         compose.onNodeWithText("Saikou Neo 0.1.0 alpha · Amazon AFTMM").assertIsDisplayed()
         compose.onNodeWithText("AniList: kemuri").assertIsDisplayed()
-        compose.onNodeWithText("No screenshot").assertIsDisplayed()
+        compose.onNodeWithText("Screenshot not available").assertIsDisplayed()
         compose.onNodeWithText("Nothing leaves the TV until you send.").assertIsDisplayed()
     }
 
