@@ -106,8 +106,17 @@ class SettingsScreenTest {
         show()
 
         category(SettingsCategory.BROWSING).assertIsFocused().assertIsSelected()
-        category(SettingsCategory.DISPLAY).assertIsNotSelected()
+        category(SettingsCategory.PLAYBACK).assertIsNotSelected()
         panel().assertDoesNotExist()
+    }
+
+    // #565: Slow TV mode made no difference on a Fire TV, so it and its Display category are gone.
+    @Test
+    fun hasNoDisplayCategoryOrSlowTvMode() {
+        show()
+
+        compose.onNodeWithText("Display").assertDoesNotExist()
+        compose.onNodeWithText("Slow TV mode").assertDoesNotExist()
     }
 
     // Opened from another screen, Settings can lose its first request while that screen fades out. Focus coming in
@@ -426,7 +435,7 @@ class SettingsScreenTest {
         category(SettingsCategory.SCHEDULE).assertTopPositionInRootIsEqualTo(128.dp)
         category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(176.dp)
         category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(224.dp)
-        category(SettingsCategory.DISPLAY).assertTopPositionInRootIsEqualTo(272.dp)
+        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(272.dp)
         setting(Setting.UNAIRED_ANIME)
             .assertLeftPositionInRootIsEqualTo(306.dp)
             .assertTopPositionInRootIsEqualTo(114.dp)
@@ -458,14 +467,14 @@ class SettingsScreenTest {
 
     @Test
     fun focusingACategoryShowsItsSettings() {
-        show(Settings(slowTv = true))
+        show(Settings(stillWatching = StillWatching.NEVER))
 
-        press(Key.DirectionDown, times = 4)
+        press(Key.DirectionDown, times = 2)
 
-        category(SettingsCategory.DISPLAY).assertIsFocused().assertIsSelected()
+        category(SettingsCategory.PLAYBACK).assertIsFocused().assertIsSelected()
         category(SettingsCategory.BROWSING).assertIsNotSelected()
-        compose.onNodeWithText("Slow TV mode").assertIsDisplayed()
-        compose.onNodeWithText("On").assertIsDisplayed()
+        compose.onNodeWithText("Still watching?").assertIsDisplayed()
+        compose.onNodeWithText("Never").assertIsDisplayed()
         setting(Setting.UNAIRED_ANIME).assertDoesNotExist()
     }
 
@@ -521,12 +530,12 @@ class SettingsScreenTest {
     fun leftFromASettingGoesBackToItsCategory() {
         show()
 
-        press(Key.DirectionDown, times = 4)
+        press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        setting(Setting.SLOW_TV).assertIsFocused()
+        setting(Setting.STILL_WATCHING).assertIsFocused()
         press(Key.DirectionLeft)
 
-        category(SettingsCategory.DISPLAY).assertIsFocused()
+        category(SettingsCategory.PLAYBACK).assertIsFocused()
     }
 
     // Playback follows Schedule, as on the board, with Sub or Dub as its only setting so far.
@@ -726,18 +735,18 @@ class SettingsScreenTest {
     @Test
     fun focusStaysOnASettingAfterRecreation() {
         recreate {
-            press(Key.DirectionDown, times = 4)
+            press(Key.DirectionDown, times = 2)
             press(Key.DirectionRight)
         }
 
-        setting(Setting.SLOW_TV).assertIsFocused()
+        setting(Setting.STILL_WATCHING).assertIsFocused()
     }
 
     @Test
     fun focusStaysOnACategoryAfterRecreation() {
-        recreate { press(Key.DirectionDown, times = 4) }
+        recreate { press(Key.DirectionDown, times = 2) }
 
-        category(SettingsCategory.DISPLAY).assertIsFocused()
+        category(SettingsCategory.PLAYBACK).assertIsFocused()
     }
 
     @Test

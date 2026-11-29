@@ -8,8 +8,6 @@ public data class Settings(
     val showUnairedAnime: Boolean = false,
     /** Episode lists include the episodes that haven't aired yet. */
     val showUpcomingEpisodes: Boolean = true,
-    /** A lighter look with fewer effects, for TVs too slow for the full one. */
-    val slowTv: Boolean = false,
     /** Which servers the server list shows: Sub ones, Dub ones or both. */
     val subOrDub: SubOrDub = SubOrDub.BOTH,
     /** Which shows Schedule leaves out. */

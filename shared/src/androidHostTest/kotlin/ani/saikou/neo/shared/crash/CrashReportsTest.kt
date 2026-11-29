@@ -112,7 +112,7 @@ class CrashReportsTest {
             CrashReports(reporter, backgroundScope).start({ facts }, settings, emptyFlow())
 
             settings.emit(Settings(crashReports = false))
-            settings.emit(Settings(crashReports = false, slowTv = true))
+            settings.emit(Settings(crashReports = false, showUnairedAnime = true))
             settings.emit(Settings(crashReports = true))
 
             assertEquals(listOf("enabled false", "enabled true"), reporter.calls)

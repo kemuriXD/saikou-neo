@@ -36,14 +36,7 @@ class ScreenCaptureTest {
 
     @Test
     fun aBigPictureFromTheGalleryIsReadSmallAndFitsAPhoneScreenshot() {
-        val random = Random(9)
-        val noise = IntArray(4000 * 3000) { random.nextInt() or 0xFF000000.toInt() }
-        val photo = Bitmap.createBitmap(noise, 4000, 3000, Bitmap.Config.ARGB_8888)
-        val png =
-            java.io
-                .ByteArrayOutputStream()
-                .also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                .toByteArray()
+        val png = noisyPng(2000, 1500)
 
         val read = readPicture { png.inputStream() }!!
         val jpeg = reportJpeg(read, BugReportLimits.PHOTO_BYTES)!!
@@ -51,6 +44,25 @@ class ScreenCaptureTest {
         assertTrue("${read.width}", read.width in 960..1999)
         assertTrue("${jpeg.size}", jpeg.size <= BugReportLimits.PHOTO_BYTES)
         assertEquals(960, BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).width)
+    }
+
+    // A PNG of random pixels. Robolectric decodes a picture whole, so a 12 MP one ran the test worker out of memory now
+    // and then in a full run, and reading it returned null. 2000 wide is still read at half size.
+    private fun noisyPng(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val random = Random(9)
+        val photo =
+            Bitmap.createBitmap(
+                IntArray(width * height) { random.nextInt() or 0xFF000000.toInt() },
+                width,
+                height,
+                Bitmap.Config.ARGB_8888,
+            )
+        val png = java.io.ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        photo.recycle()
+        return png.toByteArray()
     }
 
     @Test
