@@ -9,8 +9,7 @@ import kotlin.test.assertTrue
 class RunTrackerTest {
     private class MemoryRunStore(
         override var lastPid: Int = 0,
-        override var inForeground: Boolean = false,
-        override var bootCount: Int = 0,
+        override var crashed: Boolean = false,
         override var runId: String? = null,
         override var pending: UnexpectedClose? = null,
     ) : RunStore
@@ -20,9 +19,8 @@ class RunTrackerTest {
     private fun tracker(
         store: RunStore,
         pid: Int = 500,
-        bootCount: Int = 7,
         exits: (() -> List<PastExit>)? = null,
-    ) = RunTracker(store, exits, pid, bootCount) { "RUN${++ids}" }
+    ) = RunTracker(store, exits, pid) { "RUN${++ids}" }
 
     @Test
     fun aFirstRunHasNothingToReport() {
@@ -42,52 +40,40 @@ class RunTrackerTest {
     }
 
     @Test
-    fun withoutExitRecordsARunLeftOnScreenClosedUnexpectedly() {
-        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+    fun withoutExitRecordsARunThatCrashedClosedUnexpectedly() {
+        val store = MemoryRunStore(crashed = true, runId = "OLD")
 
-        val start = tracker(store, bootCount = 7).start()
+        val start = tracker(store).start()
 
-        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), start.closed)
+        assertEquals(UnexpectedClose(CloseKind.Crash, "OLD"), start.closed)
     }
 
     @Test
-    fun withoutExitRecordsARunThatWentToTheBackgroundClosedNormally() {
-        val start = tracker(MemoryRunStore(inForeground = false, bootCount = 7, runId = "OLD"), bootCount = 7).start()
+    fun withoutExitRecordsARunThatWasStoppedClosedNormally() {
+        // Force-stopping or reinstalling the app ends it with no crash, wherever it was.
+        val start = tracker(MemoryRunStore(runId = "OLD")).start()
 
         assertNull(start.closed)
     }
 
     @Test
-    fun withoutExitRecordsARunLeftOnScreenBeforeARestartDoesNotCount() {
-        // The TV lost power, or restarted, with the app open.
-        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
-
-        val start = tracker(store, bootCount = 8).start()
-
-        assertNull(start.closed)
-        assertEquals(8, store.bootCount)
-    }
-
-    @Test
-    fun withoutExitRecordsTheFlagIsClearedSoACloseIsFoundOnce() {
-        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+    fun withoutExitRecordsTheCrashIsClearedSoItIsFoundOnce() {
+        val store = MemoryRunStore(crashed = true, runId = "OLD")
 
         tracker(store).start()
         val again = tracker(store).start()
 
-        assertFalse(store.inForeground)
+        assertFalse(store.crashed)
         assertFalse(again.isNew)
     }
 
     @Test
-    fun comingToTheFrontAndLeavingSetsTheFlag() {
+    fun aCrashIsMarkedForTheNextRun() {
         val store = MemoryRunStore()
-        val tracker = tracker(store)
 
-        tracker.foreground(true)
-        assertTrue(store.inForeground)
-        tracker.foreground(false)
-        assertFalse(store.inForeground)
+        tracker(store).crashed()
+
+        assertTrue(store.crashed)
     }
 
     @Test
@@ -140,8 +126,8 @@ class RunTrackerTest {
     }
 
     @Test
-    fun withExitRecordsTheFlagIsIgnored() {
-        val start = tracker(MemoryRunStore(inForeground = true, bootCount = 7)) { emptyList() }.start()
+    fun withExitRecordsTheCrashMarkIsIgnored() {
+        val start = tracker(MemoryRunStore(crashed = true)) { emptyList() }.start()
 
         assertNull(start.closed)
     }
@@ -156,19 +142,19 @@ class RunTrackerTest {
     @Test
     fun aCloseFoundIsKeptUntilItIsAnswered() {
         // Firebase can start the app in the background straight after a crash, before anyone opens it.
-        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+        val store = MemoryRunStore(crashed = true, runId = "OLD")
 
         val background = tracker(store).start()
         val opened = tracker(store).start()
 
         assertTrue(background.isNew)
-        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), opened.closed)
+        assertEquals(UnexpectedClose(CloseKind.Crash, "OLD"), opened.closed)
         assertFalse(opened.isNew)
     }
 
     @Test
     fun anAnsweredCloseIsNotAskedAgain() {
-        val store = MemoryRunStore(inForeground = true, bootCount = 7, runId = "OLD")
+        val store = MemoryRunStore(crashed = true, runId = "OLD")
         val tracker = tracker(store)
         tracker.start()
 

@@ -1,22 +1,19 @@
 package ani.saikou.neo.shared.report
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
-import android.os.Bundle
 import android.os.Process
-import android.provider.Settings
 import androidx.annotation.RequiresApi
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogSession
 import java.io.File
 
 /**
- * Keeps [RunStore] in the app's own preferences, which aren't backed up. Setting [inForeground] or [pending] waits for
- * the disk, as the app could die straight after; everything else is written in the background.
+ * Keeps [RunStore] in the app's own preferences, which aren't backed up. Setting [crashed] or [pending] waits for the
+ * disk, as the app is about to die or could die straight after; everything else is written in the background.
  */
 public class PrefsRunStore(
     context: Context,
@@ -27,15 +24,11 @@ public class PrefsRunStore(
         get() = prefs.getInt(LAST_PID, 0)
         set(value) = prefs.edit().putInt(LAST_PID, value).apply()
 
-    override var inForeground: Boolean
-        get() = prefs.getBoolean(IN_FOREGROUND, false)
+    override var crashed: Boolean
+        get() = prefs.getBoolean(CRASHED, false)
         set(value) {
-            prefs.edit().putBoolean(IN_FOREGROUND, value).commit()
+            prefs.edit().putBoolean(CRASHED, value).commit()
         }
-
-    override var bootCount: Int
-        get() = prefs.getInt(BOOT_COUNT, 0)
-        set(value) = prefs.edit().putInt(BOOT_COUNT, value).apply()
 
     override var runId: String?
         get() = prefs.getString(RUN_ID, null)
@@ -58,8 +51,7 @@ public class PrefsRunStore(
     private companion object {
         const val FILE = "runs"
         const val LAST_PID = "last_pid"
-        const val IN_FOREGROUND = "in_foreground"
-        const val BOOT_COUNT = "boot_count"
+        const val CRASHED = "crashed"
         const val RUN_ID = "run_id"
         const val PENDING_KIND = "pending_kind"
         const val PENDING_RUN = "pending_run"
@@ -96,16 +88,32 @@ private const val MAX_EXITS = 5
 
 /**
  * Starts tracking runs for [app]: tells of a close not asked about yet and gives this run an ID. Call it in
- * the Application's onCreate, before any screen starts. Where there are no exit records, it follows whether a screen is
- * on show, so a run that dies on screen is found next time.
+ * the Application's onCreate. Where there are no exit records, it marks an uncaught crash before passing it on, so the
+ * next run finds it.
  */
 public fun startRunTracking(app: Application): RunStart {
     val exits = exitRecords(app)
-    val boots = runCatching { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT) }.getOrDefault(0)
-    val tracker = RunTracker(PrefsRunStore(app), exits, Process.myPid(), boots)
+    val tracker = RunTracker(PrefsRunStore(app), exits, Process.myPid())
     val start = tracker.start()
-    if (exits == null) app.registerActivityLifecycleCallbacks(OnScreen(tracker::foreground))
+    if (exits == null) {
+        Thread.setDefaultUncaughtExceptionHandler(MarkCrashes(tracker::crashed, Thread.getDefaultUncaughtExceptionHandler()))
+    }
     return start
+}
+
+/** Calls [mark] for a crash, then hands it to [next], such as the crash reporter's, which ends the app. */
+internal class MarkCrashes(
+    private val mark: () -> Unit,
+    private val next: Thread.UncaughtExceptionHandler?,
+) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(
+        thread: Thread,
+        error: Throwable,
+    ) {
+        // The crash goes on even if it can't be marked.
+        runCatching(mark)
+        next?.uncaughtException(thread, error)
+    }
 }
 
 /**
@@ -151,52 +159,4 @@ public suspend fun closedRunReportLog(context: Context): String? =
 public fun forgetUnexpectedClose(context: Context) {
     PrefsRunStore(context).pending = null
     ClosedRunLog(context).clear()
-}
-
-/**
- * Tells [onChange] when the first screen is made or starts, and when the last one stops. A screen counts from when it's
- * made, so a crash before it starts is caught too.
- */
-internal class OnScreen(
-    private val onChange: (Boolean) -> Unit,
-) : Application.ActivityLifecycleCallbacks {
-    private var started = 0
-    private var onScreen = false
-
-    override fun onActivityCreated(
-        activity: Activity,
-        savedInstanceState: Bundle?,
-    ) {
-        tell(true)
-    }
-
-    override fun onActivityStarted(activity: Activity) {
-        started++
-        tell(true)
-    }
-
-    override fun onActivityStopped(activity: Activity) {
-        started = (started - 1).coerceAtLeast(0)
-        if (started == 0) tell(false)
-    }
-
-    private fun tell(now: Boolean) {
-        if (now == onScreen) return
-        onScreen = now
-        onChange(now)
-    }
-
-    override fun onActivityResumed(activity: Activity): Unit = Unit
-
-    override fun onActivityPaused(activity: Activity): Unit = Unit
-
-    override fun onActivitySaveInstanceState(
-        activity: Activity,
-        outState: Bundle,
-    ): Unit = Unit
-
-    // A screen that closes before it starts, as the launcher entry does, leaves nothing on screen.
-    override fun onActivityDestroyed(activity: Activity) {
-        if (started == 0) tell(false)
-    }
 }
