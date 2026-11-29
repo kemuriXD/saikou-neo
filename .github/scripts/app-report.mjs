@@ -1,5 +1,5 @@
-// Labels a new app report and flags issues that look like the same problem (#575, ADR 0066). It only flags: nothing
-// is closed. Runs from .github/workflows/app-report.yml with the workflow's own token.
+// Labels a new app report by category and device, and flags any new issue that looks like an earlier one (#575, ADR
+// 0066). It only flags: nothing is closed. Runs from .github/workflows/app-report.yml with the workflow's own token.
 
 const CATEGORIES = ["playback", "matching", "sync", "source", "display", "other"];
 const DEVICES = { tv: "device:tv", phone: "device:phone" };
@@ -40,6 +40,12 @@ export function reportLabels(fields) {
   const device = DEVICES[(fields["TV or phone"] ?? "").trim().toLowerCase()];
   if (device) labels.push(device);
   return labels;
+}
+
+/** The labels a new [issue] gets: category and device for an app report, nothing for anything else. */
+export function issueLabels(issue) {
+  const fromApp = (issue.labels ?? []).some((label) => (label.name ?? label) === "from-app");
+  return fromApp ? reportLabels(formFields(issue.body)) : [];
 }
 
 /** The words worth comparing in [text]: lower case, three letters or more, without common words or a plural "s". */
@@ -130,13 +136,11 @@ async function main() {
   const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
   const report = event.issue;
   const repository = process.env.GITHUB_REPOSITORY;
-  if (!report.labels.some((label) => label.name === "from-app")) return;
-
   const path = `/repos/${repository}/issues/${report.number}`;
   const addLabels = (labels) => gitHub(`${path}/labels`, { method: "POST", body: JSON.stringify({ labels }) });
 
   // Labels first, so a search that fails can't leave the report unlabelled.
-  const labels = reportLabels(formFields(report.body));
+  const labels = issueLabels(report);
   if (labels.length > 0) await addLabels(labels);
   console.log(`#${report.number}: labels ${labels.join(", ") || "none"}`);
 

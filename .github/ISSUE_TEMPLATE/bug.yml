@@ -1,5 +1,5 @@
 name: Bug
-description: Something in the app is broken.
+description: "For maintainers: a bug we've confirmed and plan to fix."
 labels: [bug]
 body:
   - type: textarea

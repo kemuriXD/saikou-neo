@@ -1,11 +1,11 @@
 name: App report
-description: A bug report sent from the app with Open on GitHub.
+description: Something's wrong in the app? Tell us here.
 labels: [from-app, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        The app filled this in. Logs and screenshots stay with the report code and aren't posted here.
+        If you sent a report from the app, add its code below. Logs and screenshots stay with that code and are never posted here.
   - type: textarea
     id: what
     attributes:
@@ -31,10 +31,12 @@ body:
     id: build
     attributes:
       label: Build and device
+      description: App version and device, for example 0.1.0-alpha on a Fire TV Stick 4K Max.
   - type: input
     id: code
     attributes:
       label: Report code
+      description: The SN- code the app showed after you sent a report, if you have one.
   - type: textarea
     id: extra
     attributes:

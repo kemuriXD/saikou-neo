@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duplicates, formFields, reportLabels, searchQueries, words } from "./app-report.mjs";
+import { duplicates, formFields, issueLabels, reportLabels, searchQueries, words } from "./app-report.mjs";
 
 const appReport = (what, category = "Playback", device = "Phone") => ({
   number: 90,
@@ -111,4 +111,24 @@ test("an older issue with a long body matches when the report says most of its t
 
 test("plurals count as the same word", () => {
   assert.deepEqual([...words("cards rows progress bus")], ["card", "row", "progress", "bus"]);
+});
+
+test("only app reports get category and device labels", () => {
+  const report = appReport("Froze", "Playback", "TV");
+
+  assert.deepEqual(issueLabels({ ...report, labels: [{ name: "from-app" }] }), ["report:playback", "device:tv"]);
+  assert.deepEqual(issueLabels({ ...report, labels: [{ name: "bug" }] }), []);
+});
+
+test("any issue is checked for duplicates, form or not", () => {
+  const feature = {
+    number: 91,
+    title: "Download episodes to watch offline",
+    body: "### What someone can do when this is finished\n\nDownload episodes to watch offline on the phone.\n\n### Done when\n\n- It works",
+  };
+  const found = duplicates(feature, [
+    { number: 50, title: "Watch downloaded episodes offline", body: "Let people download episodes and watch them offline." },
+  ]);
+
+  assert.deepEqual(found.map((issue) => issue.number), [50]);
 });

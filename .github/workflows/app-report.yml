@@ -1,7 +1,7 @@
-name: App report
+name: New issue triage
 
-# Labels a report sent from the app by its category and device, and flags issues that look like the same problem
-# (ADR 0066). It never closes anything.
+# Labels an app report by its category and device, and flags any new issue that looks like an earlier one (ADR 0066).
+# It never closes anything.
 on:
   issues:
     types: [opened]
@@ -13,7 +13,6 @@ permissions:
 jobs:
   triage:
     name: Label and look for duplicates
-    if: contains(github.event.issue.labels.*.name, 'from-app')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
