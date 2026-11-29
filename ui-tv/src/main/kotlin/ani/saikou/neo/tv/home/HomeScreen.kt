@@ -256,6 +256,11 @@ fun HomeScreen(
             state.rows[it].let { rowState -> rowState != null && rowState != RowState.Failed } &&
                 !(it == HomeRow.CONTINUE_WATCHING && nothingToContinue)
         }
+    // Down from the spotlight goes straight to the first row with cards, on the card it last had (#449).
+    val topRow =
+        shownRows
+            .firstOrNull { (state.rows[it] as? RowState.Loaded)?.items?.isNotEmpty() == true }
+            ?.let { rowEntries.getValue(it) }
     // A row that failed after recreation can shift the restored scroll, so bring the target's row on screen first.
     LaunchedEffect(target?.row) {
         val row = target?.row ?: return@LaunchedEffect
@@ -278,7 +283,7 @@ fun HomeScreen(
                 Modifier
                     .padding(start = ContentStart, top = SpotlightTop)
                     .size(SpotlightWidth, SpotlightBottom - SpotlightTop)
-            SpotlightShow(spotlight, state.progress, play, dots, onOpen, list, listFocus, onList = { card ->
+            SpotlightShow(spotlight, state.progress, play, dots, topRow, onOpen, list, listFocus, onList = { card ->
                 spotlight?.let { onPick(it.index) }
                 listFor = card
             }, modifier = place.then(hide))
@@ -289,7 +294,7 @@ fun HomeScreen(
             } else {
                 PreloadSpotlight(state.spotlight ?: spotlight)
                 PreloadLogo(state.restingLogo)
-                SpotlightDots(spotlight, dots, play, onPick, dotsPlace.then(hide))
+                SpotlightDots(spotlight, dots, play, topRow, onPick, dotsPlace.then(hide))
             }
         }
         // Scrolls only to show the focused row whole. The list keeps its size and is moved down under the spotlight,
@@ -326,8 +331,8 @@ fun HomeScreen(
                             initialFocus = target?.takeIf { it.row == row }?.animeId,
                             lastCard = lastCards[row],
                             entry = rowEntries.getValue(row),
-                            // Up from the first row goes to the spotlight's dots, wherever they are.
-                            up = dots.takeIf { spotlight != null && row == shownRows.first() },
+                            // Up from the first row goes back to Play.
+                            up = play.takeIf { spotlight != null && row == shownRows.first() },
                             onOpen = onOpen,
                             onSeeMore = { onSeeMore(row) },
                             onCardFocused = { animeId, index ->

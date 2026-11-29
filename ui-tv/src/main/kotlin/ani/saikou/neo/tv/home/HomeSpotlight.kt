@@ -117,7 +117,8 @@ private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHei
 
 /**
  * The featured show's title, details and actions. The text sits on the buttons and fades from one show to the next,
- * while the buttons stay put, so focus never moves under the viewer. Down from any button goes to the dots.
+ * while the buttons stay put, so focus never moves under the viewer. Down from any button goes to the [rows],
+ * and Right from the last one to the [dots].
  * Until [spotlight] arrives, pulsing bars hold the text's place and Play waits unseen, holding focus, then fades in
  * with the show. With [progress] on the
  * show, Play offers to resume it. Signed in, the list button after Play shows the show's [list] status, and [onList]
@@ -129,6 +130,7 @@ internal fun SpotlightShow(
     progress: Map<Int, WatchProgress>,
     play: FocusRequester,
     dots: FocusRequester,
+    rows: FocusRequester?,
     onOpen: (animeId: Int) -> Unit,
     list: (animeId: Int) -> ListButtonState,
     listFocus: FocusRequester,
@@ -136,10 +138,11 @@ internal fun SpotlightShow(
     modifier: Modifier = Modifier,
 ) {
     val show = spotlight?.show
-    // Until the show is in, Play keeps focus, even if rows below have loaded.
-    val toDots =
+    // Until the show is in, Play keeps focus, even if rows below have loaded. Down skips the dots, whose focus is easy
+    // to miss (#449), and waits for a row with cards.
+    val toRows =
         Modifier.focusProperties {
-            down = if (spotlight != null) dots else FocusRequester.Cancel
+            down = rows.takeIf { spotlight != null } ?: FocusRequester.Cancel
             if (spotlight == null) right = FocusRequester.Cancel
         }
     val dimensions = NeoTheme.dimensions
@@ -208,7 +211,7 @@ internal fun SpotlightShow(
                     onClick = { show?.let { onOpen(it.id) } },
                     icon = NeoIcons.Play,
                     modifier =
-                        toDots
+                        toRows
                             .then(waiting)
                             .onSizeChanged { width = it.width }
                             .focusRequester(play)
@@ -218,14 +221,14 @@ internal fun SpotlightShow(
             if (show != null) {
                 // It changes with Play's label, as the next show's text comes in.
                 (labelShow?.let { list(it.id) } as? ListButtonState.Shown)?.let { listed ->
-                    ListButton(listed, onClick = { onList(show) }, modifier = toDots.focusRequester(listFocus))
+                    ListButton(listed, onClick = { onList(show) }, modifier = toRows.focusRequester(listFocus))
                 }
-                // Nothing is to its right, so Right stays here rather than jumping to the dots.
+                // Right goes on to the dots, the only way to them.
                 NeoIconButton(
                     NeoIcons.Info,
                     stringResource(R.string.home_details),
                     onClick = { onOpen(show.id) },
-                    modifier = toDots.focusProperties { right = FocusRequester.Cancel },
+                    modifier = toRows.focusProperties { right = dots },
                 )
             }
         }
@@ -325,12 +328,13 @@ internal fun SpotlightDotsPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
-/** One dot per featured show. Focused, Left and Right change the show; Up goes back to [play]. */
+/** One dot per featured show. Focused, Left and Right change the show; Up goes back to [play] and Down to the [rows]. */
 @Composable
 internal fun SpotlightDots(
     spotlight: Spotlight,
     dots: FocusRequester,
     play: FocusRequester,
+    rows: FocusRequester?,
     onPick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -350,7 +354,10 @@ internal fun SpotlightDots(
                 contentDescription = label
                 stateDescription = position
             }.focusRequester(dots)
-            .focusProperties { up = play }
+            .focusProperties {
+                up = play
+                rows?.let { down = it }
+            }
             // Left and Right stay on the dots, even at the first and last show.
             .onKeyEvent { event ->
                 val step =

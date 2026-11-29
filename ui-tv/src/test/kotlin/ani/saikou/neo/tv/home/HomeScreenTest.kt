@@ -127,8 +127,11 @@ class HomeScreenTest {
         compose.waitForIdle()
     }
 
-    /** From Play, past the dots, into Trending. */
-    private fun enterRows() = press(Key.DirectionDown, times = 2)
+    /** From Play into the top row (#449). */
+    private fun enterRows() = press(Key.DirectionDown)
+
+    /** From Play, past Details, to the dots. */
+    private fun toDots() = press(Key.DirectionRight, times = 2)
 
     @Test
     fun startsOnPlay() {
@@ -443,12 +446,31 @@ class HomeScreenTest {
     }
 
     @Test
-    fun downGoesFromThePlayButtonToTheDotsAndThenTheRows() {
+    fun oneDownFromPlayReachesTrendingWhenItIsTheTopRow() {
         show()
 
         press(Key.DirectionDown)
-        compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assertIsFocused()
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+    }
+
+    @Test
+    fun downFromDetailsAlsoReachesTheTopRow() {
+        show()
+
+        press(Key.DirectionRight)
         press(Key.DirectionDown)
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+    }
+
+    @Test
+    fun downFromTheDotsReachesTheTopRow() {
+        show()
+
+        toDots()
+        press(Key.DirectionDown)
+
         compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
     }
 
@@ -456,7 +478,7 @@ class HomeScreenTest {
     fun leftAndRightOnTheDotsChangeTheShow() {
         val picks = showPicking()
 
-        press(Key.DirectionDown)
+        toDots()
         press(Key.DirectionRight, times = 2)
         press(Key.DirectionLeft)
 
@@ -469,7 +491,7 @@ class HomeScreenTest {
     fun theDotsStopAtTheFirstAndLastShow() {
         val picks = showPicking()
 
-        press(Key.DirectionDown)
+        toDots()
         press(Key.DirectionLeft)
         press(Key.DirectionRight, times = 7)
 
@@ -522,11 +544,9 @@ class HomeScreenTest {
         enterRows()
         press(Key.DirectionUp)
 
-        compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assertIsFocused()
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
         compose.onNodeWithTag(SPOTLIGHT_TAG).assert(!hidden)
         compose.onNodeWithText("Trending").assertTopPositionInRootIsEqualTo(382.dp)
-        press(Key.DirectionUp)
-        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
     }
 
     @Test
@@ -724,7 +744,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun downFromTheDotsGoesToContinueWatching() {
+    fun oneDownFromPlayReachesContinueWatching() {
         show(continuing)
 
         enterRows()
@@ -810,12 +830,12 @@ class HomeScreenTest {
     }
 
     @Test
-    fun rightOnTheDetailsButtonKeepsFocusOnIt() {
+    fun rightOnTheDetailsButtonGoesToTheDots() {
         show()
 
-        press(Key.DirectionRight, times = 3)
+        press(Key.DirectionRight, times = 2)
 
-        compose.onNodeWithContentDescription("Details").assertIsFocused()
+        compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assertIsFocused()
     }
 
     @Test

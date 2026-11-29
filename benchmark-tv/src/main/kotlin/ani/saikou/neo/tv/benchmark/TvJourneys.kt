@@ -29,7 +29,7 @@ fun MacrobenchmarkScope.coldStartFromHome() {
 /** Waits until the spotlight's Play button has focus. Trending may still be below the screen. */
 fun MacrobenchmarkScope.waitForHome() = waitFor("spotlight-play", focused = true)
 
-/** From the spotlight's Play button, down past its dots and the alpha build's Continue watching to Trending's first card. */
+/** From the spotlight's Play button, down past the alpha build's Continue watching to Trending's first card. */
 fun MacrobenchmarkScope.enterTrending() {
     pressUntilFocused("trending-card-0") { device.pressDPadDown() }
 }

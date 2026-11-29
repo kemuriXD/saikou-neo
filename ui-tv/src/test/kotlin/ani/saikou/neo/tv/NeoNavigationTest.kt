@@ -181,8 +181,8 @@ class NeoNavigationTest {
         compose.waitForIdle()
     }
 
-    /** From the spotlight's Play button, past its dots, into Trending. */
-    private fun enterRows() = press(Key.DirectionDown, times = 2)
+    /** From the spotlight's Play button into Trending. */
+    private fun enterRows() = press(Key.DirectionDown)
 
     private fun back() {
         // Key input doesn't wait for the screen it opened, and Back is only handled once that screen is shown.
