@@ -14,7 +14,7 @@ class ReportsForPhonesTest {
 
     @Test
     fun aCodeWaitsForEveryPairedPhone() {
-        val kept = reports.keep(CODE)
+        val kept = reports.keep(CODE, SECRET)
 
         assertEquals(listOf(pixel, galaxy), kept)
         assertEquals(listOf(CODE), reports.waitingFor("phone-1").map { it.code })
@@ -22,16 +22,31 @@ class ReportsForPhonesTest {
     }
 
     @Test
+    fun theReportsSecretWaitsWithItsCode() {
+        reports.keep(CODE, SECRET)
+
+        assertEquals(listOf(SECRET), reports.waitingFor("phone-1").map { it.secret })
+    }
+
+    @Test
+    fun keepingACodeAgainKeepsItsNewSecret() {
+        reports.keep(CODE, "old")
+        reports.keep(CODE, SECRET)
+
+        assertEquals(listOf(SECRET), reports.waitingFor("phone-1").map { it.secret })
+    }
+
+    @Test
     fun withNoPairedPhoneNothingIsKept() {
         phones.phones = emptyList()
 
-        assertTrue(reports.keep(CODE).isEmpty())
+        assertTrue(reports.keep(CODE, SECRET).isEmpty())
         assertTrue(store.reports.isEmpty())
     }
 
     @Test
     fun aPhoneThatCollectedACodeDoesNotGetItAgain() {
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
 
         reports.collected("phone-1", listOf(CODE))
 
@@ -41,7 +56,7 @@ class ReportsForPhonesTest {
 
     @Test
     fun aCodeEveryPhoneCollectedIsDropped() {
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
 
         reports.collected("phone-1", listOf(CODE))
         reports.collected("phone-2", listOf(CODE))
@@ -51,7 +66,7 @@ class ReportsForPhonesTest {
 
     @Test
     fun aPhoneRemovedFromPairedPhonesGetsNothing() {
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
         phones.phones = listOf(galaxy)
 
         assertTrue(reports.waitingFor("phone-1").isEmpty())
@@ -60,7 +75,7 @@ class ReportsForPhonesTest {
     @Test
     fun aPhonePairedLaterDoesNotGetOlderCodes() {
         phones.phones = listOf(pixel)
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
         phones.phones = listOf(pixel, galaxy)
 
         assertTrue(reports.waitingFor("phone-2").isEmpty())
@@ -68,7 +83,7 @@ class ReportsForPhonesTest {
 
     @Test
     fun aCodeWaitsSevenDays() {
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
 
         now += 7 * DAY - 1
         assertEquals(1, reports.waitingFor("phone-1").size)
@@ -78,7 +93,7 @@ class ReportsForPhonesTest {
 
     @Test
     fun aClockThatWentBackKeepsTheCode() {
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
 
         now -= DAY
 
@@ -88,15 +103,15 @@ class ReportsForPhonesTest {
     @Test
     fun atMostTenCodesWaitAndTheOldestGoesFirst() {
         val codes = (0 until 11).map { "SN-ABCD$it" }
-        codes.forEach { reports.keep(it) }
+        codes.forEach { reports.keep(it, SECRET) }
 
         assertEquals(codes.drop(1), reports.waitingFor("phone-1").map { it.code })
     }
 
     @Test
     fun keepingTheSameCodeAgainDoesNotDuplicateIt() {
-        reports.keep(CODE)
-        reports.keep(CODE)
+        reports.keep(CODE, SECRET)
+        reports.keep(CODE, SECRET)
 
         assertEquals(1, reports.waitingFor("phone-1").size)
     }
@@ -126,12 +141,13 @@ class ReportsForPhonesTest {
 
     private companion object {
         const val CODE = "SN-4K7QX"
+        const val SECRET = "ntQLaE2e5-Fh7yzLq2ToHhX4obE3Ih49lXuzDpOtkg8"
         const val DAY = 24 * 60 * 60L
     }
 }
 
 class ReportsFromTvsTest {
-    private fun report(code: String) = ReportFromTv(code, 5, "tv-1", "Living room")
+    private fun report(code: String) = ReportFromTv(code, "secret", 5, "tv-1", "Living room")
 
     @Test
     fun theSameCodeIsKeptOnce() {

@@ -52,14 +52,14 @@ class ReportsLinkTest {
     @Test
     fun aPhoneCollectsWhatWaitsForItAndTheTvStopsKeepingIt() =
         linked {
-            reports.keep(CODE)
+            reports.keep(CODE, SECRET)
             val listener = tv()
             val saved = mutableListOf<CollectedReport>()
 
             val got = collectReports(phone(listener)) { saved += it }
 
             assertEquals(listOf(CODE), got.map { it.code })
-            assertEquals(listOf(CollectedReport(CODE, 1_000_000L)), saved)
+            assertEquals(listOf(CollectedReport(CODE, SECRET, 1_000_000L)), saved)
             withContext(Dispatchers.IO) { waitUntil { reports.waitingFor(PHONE_ID).isEmpty() } }
             listener.close()
         }
@@ -76,7 +76,7 @@ class ReportsLinkTest {
     @Test
     fun aCodeThePhoneCouldNotSaveKeepsWaiting() =
         linked {
-            reports.keep(CODE)
+            reports.keep(CODE, SECRET)
             val listener = tv()
 
             assertFailsWith<IllegalStateException> { collectReports(phone(listener)) { error("Storage full") } }
@@ -89,7 +89,7 @@ class ReportsLinkTest {
     @Test
     fun theTvOnlyDropsCodesItSent() =
         linked {
-            reports.keep(CODE)
+            reports.keep(CODE, SECRET)
             val listener = tv()
             val channel = phone(listener)
 
@@ -108,7 +108,7 @@ class ReportsLinkTest {
     @Test
     fun anythingElseFromThePhoneGetsNoReports() =
         linked {
-            reports.keep(CODE)
+            reports.keep(CODE, SECRET)
             val listener = tv()
             val channel = phone(listener)
 
@@ -126,7 +126,7 @@ class ReportsLinkTest {
     @Test
     fun aTvThatFailsInAnyWayIsSkippedAndTheNextStillCollected() =
         linked {
-            reports.keep(CODE)
+            reports.keep(CODE, SECRET)
             val listener = tv()
             val inbox = MemoryInbox()
             val key = tvIdentity.publicKey()
@@ -147,17 +147,29 @@ class ReportsLinkTest {
                     }
                 }
 
-            assertEquals(listOf(ReportFromTv(CODE, 1_000_000L, TV_ID, "Living room")), got)
+            assertEquals(listOf(ReportFromTv(CODE, SECRET, 1_000_000L, TV_ID, "Living room")), got)
             assertEquals(got, inbox.read())
             listener.close()
         }
 
     @Test
     fun reportsWithABadCodeAreLeftOut() {
-        val reports = """{"code":"SN-4K7QX","sentAt":5},{"code":"<b>","sentAt":5},{"code":"SN-4K7Q0","sentAt":5}"""
+        val reports =
+            """{"code":"SN-4K7QX","secret":"$SECRET","sentAt":5},{"code":"<b>","secret":"$SECRET","sentAt":5},""" +
+                """{"code":"SN-4K7Q0","secret":"$SECRET","sentAt":5}"""
         val text = """{"v":1,"type":"reports","reports":[$reports]}"""
 
-        assertEquals(listOf(CollectedReport("SN-4K7QX", 5)), ReportMessages.readReports(text.encodeToByteArray()))
+        assertEquals(listOf(CollectedReport("SN-4K7QX", SECRET, 5)), ReportMessages.readReports(text.encodeToByteArray()))
+    }
+
+    @Test
+    fun reportsWithoutAGoodSecretAreLeftOut() {
+        val reports =
+            """{"code":"SN-AAAAA","sentAt":5},{"code":"SN-BBBBB","secret":"short","sentAt":5},""" +
+                """{"code":"SN-CCCCC","secret":"${SECRET.dropLast(1)}!","sentAt":5},{"code":"SN-DDDDD","secret":"$SECRET","sentAt":5}"""
+        val text = """{"v":1,"type":"reports","reports":[$reports]}"""
+
+        assertEquals(listOf("SN-DDDDD"), ReportMessages.readReports(text.encodeToByteArray())?.map { it.code })
     }
 
     @Test
@@ -173,8 +185,8 @@ class ReportsLinkTest {
         assertTrue(ReportMessages.isGetReports(ReportMessages.getReports()))
         assertEquals(listOf(CODE), ReportMessages.readGotReports(ReportMessages.gotReports(listOf(CODE))))
         assertEquals(
-            listOf(CollectedReport(CODE, 9)),
-            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, 9, setOf(PHONE_ID))))),
+            listOf(CollectedReport(CODE, SECRET, 9)),
+            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, SECRET, 9, setOf(PHONE_ID))))),
         )
     }
 
@@ -228,5 +240,6 @@ class ReportsLinkTest {
         const val TV_ID = "tv-1"
         const val PHONE_ID = "phone-1"
         const val CODE = "SN-4K7QX"
+        const val SECRET = "ntQLaE2e5-Fh7yzLq2ToHhX4obE3Ih49lXuzDpOtkg8"
     }
 }

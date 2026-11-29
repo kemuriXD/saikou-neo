@@ -30,7 +30,7 @@ class ReportsFromTvsViewModelTest {
         }
     }
 
-    private fun report(code: String) = ReportFromTv(code, 1_700_000_000, "tv-1", "Living room TV")
+    private fun report(code: String) = ReportFromTv(code, "secret", 1_700_000_000, "tv-1", "Living room TV")
 
     @BeforeTest
     fun useTestMain() = Dispatchers.setMain(main)

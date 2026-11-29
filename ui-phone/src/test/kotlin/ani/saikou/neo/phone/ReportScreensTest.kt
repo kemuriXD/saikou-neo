@@ -39,7 +39,7 @@ class ReportScreensTest {
     val compose = createComposeRule()
 
     private val kemuri = AniListProfile(5412345, "Kemuri", "https://anilist.co/user/5412345")
-    private val fromTv = ReportFromTv("SN-4K7QX", System.currentTimeMillis() / 1_000 - 120, "tv-1", "Living room TV")
+    private val fromTv = ReportFromTv("SN-4K7QX", "secret", System.currentTimeMillis() / 1_000 - 120, "tv-1", "Living room TV")
     private val preview = ReportPreview(mapOf("model" to "Pixel 8", "android" to "16", "network" to "Wi-Fi"), ReportAccount("7", "kemuri"))
 
     private fun show(

@@ -172,7 +172,7 @@ class BugReportTest {
     fun detailsAreCutToTheirLimits() {
         val shots = List(4) { ByteArray(20) } + ByteArray(BugReportLimits.PHOTO_BYTES + 1)
 
-        val details = buildReportDetails("SN-4K7QX", "y".repeat(5_000), shots)
+        val details = buildReportDetails("SN-4K7QX", SECRET, "y".repeat(5_000), shots)
 
         assertEquals("SN-4K7QX", details.code)
         assertEquals(BugReportLimits.DESCRIPTION_CHARS, details.description.length)
@@ -181,8 +181,14 @@ class BugReportTest {
 
     @Test
     fun detailsNeedAReportCode() {
-        assertFailsWith<IllegalArgumentException> { buildReportDetails("SN-0000", "", emptyList()) }
-        assertFailsWith<IllegalArgumentException> { buildReportDetails("reports/SN-4K7QX", "", emptyList()) }
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("SN-0000", SECRET, "", emptyList()) }
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("reports/SN-4K7QX", SECRET, "", emptyList()) }
+    }
+
+    @Test
+    fun detailsNeedAReportSecret() {
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("SN-4K7QX", "", "", emptyList()) }
+        assertFailsWith<IllegalArgumentException> { buildReportDetails("SN-4K7QX", SECRET.drop(1) + "=", "", emptyList()) }
     }
 
     @Test
@@ -203,4 +209,8 @@ class BugReportTest {
 
     // Lower-case words, which neither compress well nor look like secrets or IDs.
     private fun Random.words(): String = (1..16).joinToString(" ") { (1..5).map { 'a' + nextInt(26) }.joinToString("") }
+
+    private companion object {
+        const val SECRET = "ntQLaE2e5-Fh7yzLq2ToHhX4obE3Ih49lXuzDpOtkg8"
+    }
 }

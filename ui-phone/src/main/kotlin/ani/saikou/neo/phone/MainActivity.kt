@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
             },
             finish = { report: ReportFromTv ->
                 PhoneReportViewModel(report, null, preview = bugReports::preview, finished = waiting::dismiss) { draft ->
-                    bugReports.sendDetails(report.code, draft.description, draft.screenshots)
+                    bugReports.sendDetails(report.code, report.secret, draft.description, draft.screenshots)
                 }
             },
         )

@@ -110,7 +110,7 @@ internal suspend fun collectFrom(
     reach: suspend (PairedTv) -> PairingChannel,
 ): List<ReportFromTv> =
     tvs.filter { it.key != null }.flatMap { tv ->
-        val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.sentAtEpochSeconds, tv.id, tv.name) }
+        val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
         try {
             collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }.map(fromTv)
         } catch (e: CancellationException) {
@@ -133,6 +133,8 @@ public class PairedPhoneHandOffs(
 
     override suspend fun anyPhone(): Boolean = withContext(Dispatchers.IO) { PrefsPairedPhoneStore(context).readPhones().isNotEmpty() }
 
-    override suspend fun handOff(code: String): List<String> =
-        withContext(Dispatchers.IO) { reportsForPhones(context).keep(code).map { it.name } }
+    override suspend fun handOff(
+        code: String,
+        secret: String,
+    ): List<String> = withContext(Dispatchers.IO) { reportsForPhones(context).keep(code, secret).map { it.name } }
 }

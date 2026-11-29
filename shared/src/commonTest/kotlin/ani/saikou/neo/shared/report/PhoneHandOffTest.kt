@@ -28,21 +28,24 @@ class PhoneHandOffTest {
     private class FakePhones(
         var names: List<String>,
     ) : PhoneHandOffs {
-        val handedOff = mutableListOf<String>()
+        val handedOff = mutableListOf<Pair<String, String>>()
         var fails = false
 
         override suspend fun anyPhone() = names.isNotEmpty()
 
-        override suspend fun handOff(code: String): List<String> {
+        override suspend fun handOff(
+            code: String,
+            secret: String,
+        ): List<String> {
             if (fails) error("Storage full")
-            if (names.isNotEmpty()) handedOff += code
+            if (names.isNotEmpty()) handedOff += code to secret
             return names
         }
     }
 
-    private fun TestScope.sentReport(): ReportBugViewModel =
+    private fun TestScope.sentReport(result: SendResult = SendResult.Sent(CODE, SECRET)): ReportBugViewModel =
         ReportBugViewModel(emptyMap(), preview = { ReportPreview(emptyMap(), null) }, phones = phones) { _, _ ->
-            SendResult.Sent(CODE)
+            result
         }.also {
             it.pick(ReportCategory.OTHER)
             it.send()
@@ -51,7 +54,7 @@ class PhoneHandOffTest {
 
     private fun TestScope.sentPrompt(): ClosedUnexpectedlyViewModel =
         ClosedUnexpectedlyViewModel(UnexpectedCloses(UnexpectedClose(CloseKind.Crash, "R2D2X7KM")), true, phones) { _, _ ->
-            SendResult.Sent(CODE)
+            SendResult.Sent(CODE, SECRET)
         }.also {
             advanceUntilIdle()
             it.send()
@@ -73,14 +76,14 @@ class PhoneHandOffTest {
         }
 
     @Test
-    fun addDetailsOnMyPhoneHandsTheCodeOffAndNamesThePhones() =
+    fun addDetailsOnMyPhoneHandsTheCodeAndSecretOffAndNamesThePhones() =
         runTest(main) {
             val model = sentReport()
 
             model.addOnPhone()
             advanceUntilIdle()
 
-            assertEquals(listOf(CODE), phones.handedOff)
+            assertEquals(listOf(CODE to SECRET), phones.handedOff)
             assertEquals(ReportStep.Sent(CODE, PhoneHandOff.OnPhone(listOf("Pixel 9"))), model.state.value.step)
         }
 
@@ -118,7 +121,19 @@ class PhoneHandOffTest {
             model.addOnPhone()
             advanceUntilIdle()
 
-            assertEquals(listOf(CODE), phones.handedOff)
+            assertEquals(listOf(CODE to SECRET), phones.handedOff)
+        }
+
+    @Test
+    fun aReportSentWithoutASecretCantGoToAPhone() =
+        runTest(main) {
+            val model = sentReport(SendResult.Sent(CODE))
+
+            model.addOnPhone()
+            advanceUntilIdle()
+
+            assertTrue(phones.handedOff.isEmpty())
+            assertEquals(ReportStep.Sent(CODE, PhoneHandOff.NoPhone), model.state.value.step)
         }
 
     @Test
@@ -130,6 +145,7 @@ class PhoneHandOffTest {
             model.addOnPhone()
             advanceUntilIdle()
 
+            assertEquals(listOf(CODE to SECRET), phones.handedOff)
             assertEquals(ClosedPrompt.Sent(CODE, PhoneHandOff.OnPhone(listOf("Pixel 9"))), model.state.value)
             phones.names = emptyList()
             assertEquals(ClosedPrompt.Sent(CODE, PhoneHandOff.NoPhone), sentPrompt().state.value)
@@ -137,5 +153,6 @@ class PhoneHandOffTest {
 
     private companion object {
         const val CODE = "SN-4K7QX"
+        const val SECRET = "a-secret"
     }
 }

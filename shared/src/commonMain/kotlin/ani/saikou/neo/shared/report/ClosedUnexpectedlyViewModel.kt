@@ -39,6 +39,9 @@ public class ClosedUnexpectedlyViewModel(
     private val send: suspend (category: String, description: String) -> SendResult,
 ) : ViewModel() {
     private val shown = MutableStateFlow<ClosedPrompt>(ClosedPrompt.Hidden)
+
+    // The sent report's secret, for the phones it's handed to (ADR 0065). Kept out of the state the prompt shows.
+    private var secret: String? = null
     public val state: StateFlow<ClosedPrompt> = shown.asStateFlow()
 
     init {
@@ -60,7 +63,8 @@ public class ClosedUnexpectedlyViewModel(
                 when (val result = send(CATEGORY, describe(close))) {
                     is SendResult.Sent -> {
                         closes.clear()
-                        ClosedPrompt.Sent(result.code, phones.offerFor(result.code))
+                        secret = result.secret
+                        ClosedPrompt.Sent(result.code, phones.offerFor(result))
                     }
 
                     SendResult.Failed, is SendResult.Wait -> {
@@ -80,17 +84,19 @@ public class ClosedUnexpectedlyViewModel(
     /** Add details on my phone: keeps the sent code for the paired phones, or offers pairing if there are none now. */
     public fun addOnPhone() {
         val sent = shown.value as? ClosedPrompt.Sent ?: return
+        val secret = secret ?: return
         if (sent.phone != PhoneHandOff.Ready) return
         val handing = sent.copy(phone = PhoneHandOff.Handing)
         shown.value = handing
         viewModelScope.launch {
-            val next = sent.copy(phone = phones.handedOff(sent.code))
+            val next = sent.copy(phone = phones.handedOff(sent.code, secret))
             if (shown.value == handing) shown.value = next
         }
     }
 
     /** Not now, Done or Back. While sending, it only hides the prompt: the report carries on. */
     public fun close() {
+        secret = null
         closes.clear()
         shown.value = ClosedPrompt.Hidden
     }
