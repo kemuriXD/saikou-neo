@@ -113,7 +113,8 @@ private fun <T : Any> readArray(
         val array = JSONArray(saved)
         List(array.length()) { item(array.getJSONObject(it)) }.filterNotNull()
     } catch (e: JSONException) {
-        AppLog.w(TAG, "Unreadable saved reports, starting again", e)
+        // Not the exception: its message can quote the saved JSON, secrets and all.
+        AppLog.w(TAG, "Unreadable saved reports (${e.javaClass.simpleName}), starting again")
         emptyList()
     }
 }

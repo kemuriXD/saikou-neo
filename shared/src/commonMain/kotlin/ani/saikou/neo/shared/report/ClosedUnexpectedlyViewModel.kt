@@ -96,6 +96,7 @@ public class ClosedUnexpectedlyViewModel(
 
     /** Not now, Done or Back. While sending, it only hides the prompt: the report carries on. */
     public fun close() {
+        secret = null
         closes.clear()
         shown.value = ClosedPrompt.Hidden
     }
