@@ -6,12 +6,15 @@ import ani.saikou.neo.shared.crash.RecordingReporter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -57,21 +60,57 @@ class BugReportsTest {
     @Test
     fun aBuildWithoutFirebaseCantAddDetails() =
         runTest {
-            assertEquals(SendResult.Unavailable, reports(NoBugReportSender).sendDetails("SN-4K7QX", "Froze", emptyList()))
+            assertEquals(SendResult.Unavailable, reports(NoBugReportSender).sendDetails("SN-4K7QX", SECRET, "Froze", emptyList()))
         }
 
     @Test
-    fun detailsGoWithTheReportCodeAndNothingElse() =
+    fun detailsGoWithTheReportCodeAndSecretAndNothingElse() =
         runTest {
             val sender = Recording()
 
-            val result = reports(sender).sendDetails("SN-4K7QX", "Froze after the opening", listOf(byteArrayOf(5)))
+            val result = reports(sender).sendDetails("SN-4K7QX", SECRET, "Froze after the opening", listOf(byteArrayOf(5)))
 
             assertEquals(SendResult.Sent("SN-4K7QX"), result)
             val details = sender.details!!
             assertEquals("SN-4K7QX", details.code)
+            assertEquals(SECRET, details.secret)
             assertEquals("Froze after the opening", details.description)
             assertTrue(byteArrayOf(5).contentEquals(details.screenshots.single()))
+        }
+
+    @Test
+    fun aSentReportStoresOnlyTheHashOfTheSecretItGives() =
+        runTest {
+            val sender = Recording()
+
+            val result = assertIs<SendResult.Sent>(reports(sender).send("playback", "", null))
+
+            val secret = assertNotNull(result.secret)
+            assertTrue(REPORT_SECRET.matches(secret))
+            val hash = MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray())
+            assertTrue(hash.contentEquals(sender.sent!!.secretHash))
+        }
+
+    @Test
+    fun eachReportHasItsOwnSecret() =
+        runTest {
+            val reports = reports(Recording())
+
+            val first = assertIs<SendResult.Sent>(reports.send("playback", "", null)).secret
+            val second = assertIs<SendResult.Sent>(reports.send("playback", "", null)).secret
+
+            assertNotEquals(first, second)
+        }
+
+    @Test
+    fun detailsNeedASecretOfTheRightShape() =
+        runTest {
+            val sender = Recording()
+
+            val result = reports(sender).sendDetails("SN-4K7QX", "short", "Froze", emptyList())
+
+            assertEquals(SendResult.Failed, result)
+            assertNull(sender.details)
         }
 
     @Test
@@ -93,7 +132,7 @@ class BugReportsTest {
 
             val result = reports(sender).send("sync", "Lost my progress", byteArrayOf(9))
 
-            assertEquals(SendResult.Sent("SN-2345"), result)
+            assertEquals("SN-2345", assertIs<SendResult.Sent>(result).code)
             val report = assertIs<BugReport>(sender.sent)
             assertEquals("sync", report.category)
             assertEquals("Lost my progress", report.description)
@@ -211,4 +250,8 @@ class BugReportsTest {
             assertEquals(mapOf("model" to "AFTMM"), preview.device)
             assertEquals(ReportAccount("7", "kemuri"), preview.account)
         }
+
+    private companion object {
+        const val SECRET = "ntQLaE2e5-Fh7yzLq2ToHhX4obE3Ih49lXuzDpOtkg8"
+    }
 }

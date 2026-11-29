@@ -4,7 +4,8 @@ rules_version = '2';
 // delete one from the app. installs/{uid} counts each install's reports and names the report it was moved on for, so
 // every report needs its own write of the count. One install sends at most 10 a day and one a minute. codes/{code} keeps
 // every code ever used, so a code is never given out again once its report is deleted. details/{code} holds what the
-// user added on the phone to a report sent from the TV. The limits match BugReportLimits and nextReportCount in :shared.
+// user added on the phone to a report sent from the TV, and only a phone holding the report's secret can write it (ADR
+// 0065). The limits match BugReportLimits and nextReportCount in :shared.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedInAs(uid) {
@@ -71,7 +72,7 @@ service cloud.firestore {
     function validReport(r) {
       return r.keys().hasAll(['uid', 'category', 'description', 'device', 'context', 'log', 'createdAt', 'expireAt'])
         && r.keys().hasOnly(['uid', 'category', 'description', 'device', 'context', 'account', 'log', 'screenshot',
-          'screenshots', 'createdAt', 'expireAt'])
+          'screenshots', 'secretHash', 'createdAt', 'expireAt'])
         && r.uid == request.auth.uid
         && r.category is string && r.category.matches('[a-z_]{1,32}')
         && text(r, 'description', 2000)
@@ -83,7 +84,17 @@ service cloud.firestore {
         // The app's screenshot or the phone's, never both, so the report stays under 1 MiB.
         && !('screenshot' in r && 'screenshots' in r)
         && validShots(r)
+        // The SHA-256 of the report's secret, which only the phones the TV hands the report to get.
+        && (!('secretHash' in r) || (r.secretHash is bytes && r.secretHash.size() == 32))
         && keptNinetyDays(r);
+    }
+
+    // The details carry the secret whose SHA-256 the report holds. A report without a hash, such as one from an older
+    // TV, takes no details at all.
+    function holdsSecretOf(code, d) {
+      return d.secret is string && d.secret.size() <= 64
+        && 'secretHash' in get(/databases/$(database)/documents/reports/$(code)).data
+        && hashing.sha256(d.secret) == get(/databases/$(database)/documents/reports/$(code)).data.secretHash;
     }
 
     match /reports/{code} {
@@ -96,14 +107,15 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/codes/$(code));
     }
 
-    // What the user added on the phone to a report from the TV (#255). Only once, as it can't be changed, and only while
-    // the report is stored. Nothing in the app can read it.
+    // What the user added on the phone to a report from the TV (#255). Only once, as it can't be changed, only while the
+    // report is stored, and only with the report's secret (#572). Nothing in the app can read it.
     match /details/{code} {
       allow create: if request.auth != null
         && code.matches('SN-[2-9A-HJKMNP-TV-Z]{5}')
         && exists(/databases/$(database)/documents/reports/$(code))
-        && request.resource.data.keys().hasAll(['uid', 'description', 'createdAt', 'expireAt'])
-        && request.resource.data.keys().hasOnly(['uid', 'description', 'screenshots', 'createdAt', 'expireAt'])
+        && request.resource.data.keys().hasAll(['uid', 'secret', 'description', 'createdAt', 'expireAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'secret', 'description', 'screenshots', 'createdAt', 'expireAt'])
+        && holdsSecretOf(code, request.resource.data)
         && request.resource.data.uid == request.auth.uid
         && text(request.resource.data, 'description', 2000)
         && validShots(request.resource.data)

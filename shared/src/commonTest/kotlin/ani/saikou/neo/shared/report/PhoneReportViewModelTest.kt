@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 class PhoneReportViewModelTest {
     private val main = StandardTestDispatcher()
     private val preview = ReportPreview(mapOf("model" to "Pixel 8"), ReportAccount("7", "kemuri"))
-    private val fromTv = ReportFromTv("SN-4K7QX", 1_700_000_000, "tv-1", "Living room TV")
+    private val fromTv = ReportFromTv("SN-4K7QX", "secret", 1_700_000_000, "tv-1", "Living room TV")
     private val sent = mutableListOf<PhoneReportDraft>()
     private val finished = mutableListOf<String>()
 

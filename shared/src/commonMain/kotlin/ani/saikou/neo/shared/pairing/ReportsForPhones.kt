@@ -1,11 +1,17 @@
 package ani.saikou.neo.shared.pairing
 
-/** A sent report's [code], waiting on the TV for the paired phones in [phoneIds] to collect it (ADR 0063). */
+/**
+ * A sent report's [code] and [secret], waiting on the TV for the paired phones in [phoneIds] to collect them (ADR 0063,
+ * ADR 0065).
+ */
 public data class WaitingReport(
     val code: String,
+    val secret: String,
     val sentAtEpochSeconds: Long,
     val phoneIds: Set<String>,
-)
+) {
+    override fun toString(): String = "WaitingReport(code=$code, sentAt=$sentAtEpochSeconds, phones=${phoneIds.size})"
+}
 
 /** Where the TV keeps waiting reports. Calls block, so make them off the main thread. */
 public interface WaitingReportStore {
@@ -23,11 +29,14 @@ public class ReportsForPhones(
     private val phones: PairedPhoneStore,
     private val now: () -> Long,
 ) {
-    /** Keeps [code] for every paired phone and gives those phones. None means nothing was kept. */
-    public fun keep(code: String): List<PairedPhone> {
+    /** Keeps [code] and its [secret] for every paired phone and gives those phones. None means nothing was kept. */
+    public fun keep(
+        code: String,
+        secret: String,
+    ): List<PairedPhone> {
         val paired = phones.readPhones()
         if (paired.isEmpty()) return emptyList()
-        val report = WaitingReport(code, now(), paired.map { it.id }.toSet())
+        val report = WaitingReport(code, secret, now(), paired.map { it.id }.toSet())
         store.update { waiting -> tidy((waiting.filterNot { it.code == code } + report).takeLast(MAX_WAITING)) }
         return paired
     }
@@ -62,13 +71,19 @@ public class ReportsForPhones(
     }
 }
 
-/** A report sent from one of Your TVs, collected by this phone so it can be finished here (#255, ADR 0063). */
+/**
+ * A report sent from one of Your TVs, collected by this phone so it can be finished here (#255, ADR 0063). [secret] lets
+ * this phone add details to it (ADR 0065).
+ */
 public data class ReportFromTv(
     val code: String,
+    val secret: String,
     val sentAtEpochSeconds: Long,
     val tvId: String,
     val tvName: String,
-)
+) {
+    override fun toString(): String = "ReportFromTv(code=$code, sentAt=$sentAtEpochSeconds, tvId=$tvId, tvName=$tvName)"
+}
 
 /** Where the phone keeps reports collected from its TVs. Calls block, so make them off the main thread. */
 public interface ReportsFromTvsStore {

@@ -65,8 +65,8 @@ internal class FirestoreBugReportSender : BugReportSender {
     }
 
     /**
-     * Details can be added once, and only to a report that's still stored, so the rules refuse a second go or a code
-     * that isn't there. Either way it's [SendResult.Failed].
+     * Details can be added once, and only to a report that's still stored with the hash of the details' secret, so the
+     * rules refuse a second go, a code that isn't there or the wrong secret. Each is [SendResult.Failed].
      */
     override suspend fun sendDetails(details: ReportDetails): SendResult {
         val user = withTimeoutOrNull(SIGN_IN_TIMEOUT_MS) { signIn() } ?: return SendResult.Failed
@@ -76,6 +76,8 @@ internal class FirestoreBugReportSender : BugReportSender {
                     db.collection(DETAILS).document(details.code),
                     buildMap {
                         put("uid", user.uid)
+                        // The rules check its hash against the report's, so only a phone the TV handed it to gets in.
+                        put("secret", details.secret)
                         put("description", details.description)
                         if (details.screenshots.isNotEmpty()) put("screenshots", details.screenshots.map(Blob::fromBytes))
                         put("createdAt", FieldValue.serverTimestamp())
@@ -165,6 +167,8 @@ internal class FirestoreBugReportSender : BugReportSender {
             put("log", Blob.fromBytes(report.log))
             report.screenshot?.let { put("screenshot", Blob.fromBytes(it)) }
             if (report.screenshots.isNotEmpty()) put("screenshots", report.screenshots.map(Blob::fromBytes))
+            // Only the hash: details added on a phone need the secret itself (ADR 0065).
+            report.secretHash?.let { put("secretHash", Blob.fromBytes(it)) }
             put("createdAt", FieldValue.serverTimestamp())
             // Firestore's TTL policy deletes the report after this time.
             put("expireAt", Timestamp(Date(now + KEEP_MS)))

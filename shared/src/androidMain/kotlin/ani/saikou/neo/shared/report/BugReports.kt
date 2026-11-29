@@ -9,7 +9,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.zip.GZIPOutputStream
+import kotlin.io.encoding.Base64
 
 /**
  * Sends bug reports the user asked to send. A report takes the device's details, the signed-in AniList user, what
@@ -43,6 +46,7 @@ public class BugReports(
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
         val usualLog = this.log
+        val secret = newReportSecret()
         val report =
             withContext(Dispatchers.IO) {
                 buildBugReport(
@@ -55,22 +59,27 @@ public class BugReports(
                     screenshot,
                     scrubber,
                     screenshots,
+                    secretHash = reportSecretHash(secret),
                 )
             }
         val result = sending("Bug report not sent") { sender.send(report) }
-        if (result is SendResult.Sent) remember(result.code, report)
-        return result
+        if (result !is SendResult.Sent) return result
+        remember(result.code, report)
+        return result.copy(secret = secret)
     }
 
-    /** Adds [description] and [screenshots] to the report sent as [code], such as one sent from a TV (#255). */
+    /**
+     * Adds [description] and [screenshots] to the report sent as [code], such as one sent from a TV (#255). [secret] is
+     * the one the TV handed over with the code (#572).
+     */
     public suspend fun sendDetails(
         code: String,
+        secret: String,
         description: String,
         screenshots: List<ByteArray>,
     ): SendResult {
         if (!sender.canSend) return SendResult.Unavailable
-        val details = buildReportDetails(code, description, screenshots)
-        return sending("Report details not sent") { sender.sendDetails(details) }
+        return sending("Report details not sent") { sender.sendDetails(buildReportDetails(code, secret, description, screenshots)) }
     }
 
     private suspend fun sending(
@@ -130,6 +139,7 @@ public fun buildBugReport(
     screenshot: ByteArray?,
     scrubber: CrashLogScrubber,
     screenshots: List<ByteArray> = emptyList(),
+    secretHash: ByteArray? = null,
 ): BugReport {
     require(BugReportLimits.CATEGORY.matches(category)) { "Not a report category: $category" }
     require(screenshot == null || screenshots.isEmpty()) { "A report takes one kind of screenshot" }
@@ -148,8 +158,22 @@ public fun buildBugReport(
         log = compress(lines),
         screenshot = screenshot?.takeIf { it.size <= BugReportLimits.SCREENSHOT_BYTES },
         screenshots = screenshots.photos(),
+        secretHash = secretHash,
     )
 }
+
+private val secrets = SecureRandom()
+
+/** A new report secret: 32 random bytes in URL-safe Base64 without padding, matching [REPORT_SECRET]. */
+internal fun newReportSecret(): String {
+    val bytes = ByteArray(SECRET_BYTES).also(secrets::nextBytes)
+    return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
+}
+
+/** The SHA-256 of [secret]'s UTF-8 bytes, as the Firestore rules work it out with `hashing.sha256`. */
+internal fun reportSecretHash(secret: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray())
+
+private const val SECRET_BYTES = 32
 
 private fun Map<String, String>.only(keys: Set<String>): Map<String, String> =
     filterKeys { it in keys }.mapValues { it.value.take(BugReportLimits.VALUE_CHARS) }

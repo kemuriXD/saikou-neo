@@ -61,6 +61,9 @@ public class ReportBugViewModel(
     private val send: suspend (category: String, context: Map<String, String>) -> SendResult,
 ) : ViewModel() {
     private val shown = MutableStateFlow(ReportBugState(picked = picked))
+
+    // The sent report's secret, for the phones it's handed to (ADR 0065). Kept out of the state the screen shows.
+    private var secret: String? = null
     public val state: StateFlow<ReportBugState> = shown.asStateFlow()
 
     init {
@@ -83,9 +86,18 @@ public class ReportBugViewModel(
         viewModelScope.launch {
             val next =
                 when (val result = send(category.id, context)) {
-                    is SendResult.Sent -> ReportStep.Sent(result.code, phones.offerFor(result.code))
-                    is SendResult.Wait -> ReportStep.NotSent(result.wait.reason())
-                    SendResult.Failed, SendResult.Unavailable -> ReportStep.NotSent(NotSentReason.OFFLINE)
+                    is SendResult.Sent -> {
+                        secret = result.secret
+                        ReportStep.Sent(result.code, phones.offerFor(result))
+                    }
+
+                    is SendResult.Wait -> {
+                        ReportStep.NotSent(result.wait.reason())
+                    }
+
+                    SendResult.Failed, SendResult.Unavailable -> {
+                        ReportStep.NotSent(NotSentReason.OFFLINE)
+                    }
                 }
             shown.update { it.copy(step = next) }
         }
@@ -94,16 +106,18 @@ public class ReportBugViewModel(
     /** Add details on my phone: keeps the sent code for the paired phones, or offers pairing if there are none now. */
     public fun addOnPhone() {
         val sent = shown.value.step as? ReportStep.Sent ?: return
+        val secret = secret ?: return
         if (sent.phone != PhoneHandOff.Ready) return
         shown.update { it.copy(step = sent.copy(phone = PhoneHandOff.Handing)) }
         viewModelScope.launch {
-            val next = sent.copy(phone = phones.handedOff(sent.code))
+            val next = sent.copy(phone = phones.handedOff(sent.code, secret))
             shown.update { if (it.step == sent.copy(phone = PhoneHandOff.Handing)) it.copy(step = next) else it }
         }
     }
 
     /** Done: back to the list with nothing picked. */
     public fun done() {
+        secret = null
         shown.update { it.copy(picked = null, step = ReportStep.Picking) }
     }
 }
