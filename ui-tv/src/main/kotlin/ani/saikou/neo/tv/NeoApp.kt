@@ -109,7 +109,7 @@ open class NeoApp :
 
     /**
      * Gives this run an ID, which its crash reports carry as the `run` key and a report about it names, and finds out
-     * whether a run closed unexpectedly. Before any screen starts, so a run that dies on screen is noticed. The closed
+     * whether a run closed unexpectedly. Before any screen starts, so a crash on the first screen is noticed. The closed
      * run's log is kept for the report, as a start in the background could come first and move it along.
      */
     private fun findUnexpectedClose() {

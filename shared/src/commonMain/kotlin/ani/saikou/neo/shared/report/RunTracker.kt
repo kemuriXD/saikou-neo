@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.random.Random
 
-/** How the last run ended, as far as the app can tell. [Unknown] is all a system without exit records can say. */
+/** How the last run ended, as far as the app can tell. [Unknown] is only left in closes found by older versions. */
 public enum class CloseKind { Crash, Freeze, Unknown }
 
 /** The last run closed unexpectedly. [run] is its ID, which crash reports carry as the `run` key, if it had one. */
@@ -29,11 +29,8 @@ public interface RunStore {
     /** The process ID of the run that's going, or the last one. 0 for none. */
     public var lastPid: Int
 
-    /** True while the app is on screen. Without exit records, a run that died on screen leaves it set. */
-    public var inForeground: Boolean
-
-    /** Which start of the device [inForeground] was set in. */
-    public var bootCount: Int
+    /** Set when the app crashes, where there are no exit records, for the next run to find. */
+    public var crashed: Boolean
 
     /** The ID of the run that's going, or the last one. */
     public var runId: String?
@@ -55,22 +52,20 @@ public data class RunStart(
 /**
  * Tells, once per run, whether the run before closed unexpectedly. On Android 11 and later [exits] reads the system's
  * exit records, and the one for the last run's process ID decides. That's kept apart from the clock, which TVs often
- * have wrong. Older systems have no records, so [exits] is null and a run that was still on screen when it ended counts
- * as closed unexpectedly: going to the background clears the flag, so a process the system stops later is a normal
- * close, and a flag from before the device restarted, as when a TV loses power, doesn't count. [pid] is this process's
- * and [bootCount] says which start of the device this is. Either way a close is found once, and kept until [forget].
+ * have wrong. Older systems have no records, so [exits] is null and only a run that marked its own crash, through
+ * [crashed], counts. A force-stop or a reinstall leaves no mark, and nor does a freeze the system ends, which looks the
+ * same. [pid] is this process's. Either way a close is found once, and kept until [forget].
  */
 public class RunTracker(
     private val store: RunStore,
     private val exits: (() -> List<PastExit>)?,
     private val pid: Int,
-    private val bootCount: Int,
     private val newRunId: () -> String = ::newRunId,
 ) {
     /** Call once, as the app starts and before it comes to the front. */
     public fun start(): RunStart {
         val last = store.runId
-        val kind = if (exits == null) flaggedClose() else recordedClose(exits)
+        val kind = if (exits == null) markedCrash() else recordedClose(exits)
         val run = newRunId()
         store.runId = run
         if (kind == null) return RunStart(store.pending, run)
@@ -84,16 +79,15 @@ public class RunTracker(
         store.pending = null
     }
 
-    /** The app came to the front, or left it. Only needed where there are no exit records. */
-    public fun foreground(on: Boolean) {
-        store.inForeground = on
+    /** The app is crashing. Only needed where there are no exit records. */
+    public fun crashed() {
+        store.crashed = true
     }
 
-    private fun flaggedClose(): CloseKind? {
-        val closed = store.inForeground && store.bootCount == bootCount
-        store.inForeground = false
-        store.bootCount = bootCount
-        return if (closed) CloseKind.Unknown else null
+    private fun markedCrash(): CloseKind? {
+        if (!store.crashed) return null
+        store.crashed = false
+        return CloseKind.Crash
     }
 
     private fun recordedClose(exits: () -> List<PastExit>): CloseKind? {

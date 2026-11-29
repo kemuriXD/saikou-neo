@@ -1,11 +1,9 @@
 package ani.saikou.neo.shared.report
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
-import android.provider.Settings
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -26,14 +24,12 @@ class RunsTest {
     fun theStoreKeepsWhatItIsGiven() {
         val store = PrefsRunStore(app)
         store.lastPid = 42
-        store.inForeground = true
-        store.bootCount = 3
+        store.crashed = true
         store.runId = "R2D2X7KM"
 
         val again = PrefsRunStore(app)
         assertEquals(42, again.lastPid)
-        assertTrue(again.inForeground)
-        assertEquals(3, again.bootCount)
+        assertTrue(again.crashed)
         assertEquals("R2D2X7KM", again.runId)
     }
 
@@ -42,7 +38,7 @@ class RunsTest {
         val store = PrefsRunStore(app)
 
         assertEquals(0, store.lastPid)
-        assertFalse(store.inForeground)
+        assertFalse(store.crashed)
         assertNull(store.runId)
     }
 
@@ -78,54 +74,14 @@ class RunsTest {
     }
 
     @Test
-    fun aScreenCountsFromWhenItIsMade() {
-        val changes = mutableListOf<Boolean>()
-
-        OnScreen { changes += it }.onActivityCreated(Activity(), null)
-
-        assertEquals(listOf(true), changes)
-    }
-
-    @Test
-    fun aScreenThatClosesBeforeItStartsLeavesNothingOnScreen() {
-        val changes = mutableListOf<Boolean>()
-        val screens = OnScreen { changes += it }
-        val entry = Activity()
-
-        screens.onActivityCreated(entry, null)
-        screens.onActivityDestroyed(entry)
-
-        assertEquals(listOf(true, false), changes)
-    }
-
-    @Test
-    fun theAppIsOnScreenFromTheFirstStartToTheLastStop() {
-        val changes = mutableListOf<Boolean>()
-        val screens = OnScreen { changes += it }
-        val entry = Activity()
-        val main = Activity()
-
-        screens.onActivityCreated(entry, null)
-        screens.onActivityStarted(entry)
-        screens.onActivityCreated(main, null)
-        screens.onActivityStarted(main)
-        screens.onActivityStopped(entry)
-        screens.onActivityStopped(main)
-
-        assertEquals(listOf(true, false), changes)
-    }
-
-    @Test
     @Config(sdk = [28])
-    fun aRunThatDiedOnScreenIsFoundNextTime() {
-        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 5)
+    fun aRunThatCrashedIsFoundNextTime() {
         val store = PrefsRunStore(app)
-        store.inForeground = true
-        store.bootCount = 5
+        store.crashed = true
         store.runId = "OLD"
 
         val first = startRunTracking(app)
-        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), first.closed)
+        assertEquals(UnexpectedClose(CloseKind.Crash, "OLD"), first.closed)
         assertTrue(first.isNew)
         assertFalse(startRunTracking(app).isNew)
     }
@@ -133,14 +89,12 @@ class RunsTest {
     @Test
     @Config(sdk = [28])
     fun aCloseNotAnsweredIsAskedAboutLaterAndAnAnsweredOneIsNot() {
-        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 5)
         val store = PrefsRunStore(app)
-        store.inForeground = true
-        store.bootCount = 5
+        store.crashed = true
         store.runId = "OLD"
         startRunTracking(app)
 
-        assertEquals(UnexpectedClose(CloseKind.Unknown, "OLD"), startRunTracking(app).closed)
+        assertEquals(UnexpectedClose(CloseKind.Crash, "OLD"), startRunTracking(app).closed)
         forgetUnexpectedClose(app)
         assertNull(startRunTracking(app).closed)
     }
@@ -171,13 +125,62 @@ class RunsTest {
 
     @Test
     @Config(sdk = [28])
-    fun aRunLeftOnScreenWhenTheTvRestartedDoesNotAsk() {
-        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 6)
-        val store = PrefsRunStore(app)
-        store.inForeground = true
-        store.bootCount = 5
+    fun aRunThatWasStoppedDoesNotAsk() {
+        PrefsRunStore(app).runId = "OLD"
 
         assertNull(startRunTracking(app).closed)
+    }
+
+    @Test
+    fun aCrashIsMarkedBeforeTheNextHandlerHearsOfIt() {
+        val store = PrefsRunStore(app)
+        val heard = mutableListOf<Boolean>()
+        val next = Thread.UncaughtExceptionHandler { _, _ -> heard += PrefsRunStore(app).crashed }
+
+        MarkCrashes({ store.crashed = true }, next).uncaughtException(Thread.currentThread(), IllegalStateException())
+
+        assertEquals(listOf(true), heard)
+    }
+
+    @Test
+    fun aMarkThatFailsStillPassesTheCrashOn() {
+        var heard = false
+
+        MarkCrashes({ error("Disk full") }, { _, _ -> heard = true }).uncaughtException(Thread.currentThread(), Exception())
+
+        assertTrue(heard)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun olderSystemsMarkCrashesAndPassThemOn() {
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        var heard = false
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> heard = true }
+        try {
+            startRunTracking(app)
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), Exception())
+
+            assertTrue(PrefsRunStore(app).crashed)
+            assertTrue(heard)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun newerSystemsLeaveCrashesAlone() {
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        val handler = Thread.UncaughtExceptionHandler { _, _ -> }
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+        try {
+            startRunTracking(app)
+
+            assertEquals(handler, Thread.getDefaultUncaughtExceptionHandler())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
     }
 
     private fun exit(
