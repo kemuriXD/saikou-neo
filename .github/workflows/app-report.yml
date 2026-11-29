@@ -1,0 +1,28 @@
+name: App report
+
+# Labels a report sent from the app by its category and device, and flags issues that look like the same problem
+# (ADR 0066). It never closes anything.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    name: Label and look for duplicates
+    if: contains(github.event.issue.labels.*.name, 'from-app')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Label and look for duplicates
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/app-report.mjs

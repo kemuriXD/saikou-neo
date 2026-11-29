@@ -26,27 +26,75 @@ class GitHubIssueTest {
         return bytes.toByteArray().decodeToString()
     }
 
+    private fun phone(
+        description: String,
+        category: ReportCategory? = ReportCategory.PLAYBACK,
+        build: String = "",
+    ) = gitHubIssueUrl("SN-4K7QX", description, build, category, ReportDevice.PHONE)
+
     @Test
-    fun itOpensTheBugFormOnTheAppsRepository() {
-        val url = gitHubIssueUrl("SN-4K7QX", "Froze")
+    fun itOpensTheAppReportFormOnTheAppsRepository() {
+        val url = phone("Froze")
 
         assertTrue(url.startsWith("https://github.com/kemuriXD/saikou-neo/issues/new?"), url)
-        assertEquals("bug.yml", query(url)["template"])
+        assertEquals("app-report.yml", query(url)["template"])
     }
 
     @Test
-    fun itHoldsTheDescriptionAndTheCodeAndNothingElse() {
-        val fields = query(gitHubIssueUrl("SN-4K7QX", "Froze after the opening"))
+    fun itHoldsTheDescriptionCategoryDeviceAndCodeAndNothingElse() {
+        val fields = query(phone("Froze after the opening"))
 
-        assertEquals(setOf("template", "title", "what", "build", "extra"), fields.keys)
-        assertEquals("Bug report SN-4K7QX", fields["title"])
+        assertEquals(setOf("template", "title", "what", "category", "device", "build", "code"), fields.keys)
+        assertEquals("Playback: Froze after the opening", fields["title"])
         assertEquals("Froze after the opening", fields["what"])
-        assertEquals("Report code: SN-4K7QX", fields["extra"])
+        assertEquals("Playback", fields["category"])
+        assertEquals("Phone", fields["device"])
+        assertEquals("SN-4K7QX", fields["code"])
+    }
+
+    @Test
+    fun aReportFromATvSaysTv() {
+        val fields = query(gitHubIssueUrl("SN-4K7QX", "Froze", "TV: Living room", null, ReportDevice.TV))
+
+        assertEquals("TV", fields["device"])
+        assertEquals("", fields["category"])
+        assertEquals("TV report: Froze", fields["title"])
+    }
+
+    @Test
+    fun everyCategoryHasAName() {
+        val names = ReportCategory.entries.map { query(phone("x", it))["category"] }
+
+        assertEquals(listOf("Playback", "Matching", "Sync", "Source", "Display", "Other"), names)
+    }
+
+    @Test
+    fun theTitleTakesTheFirstWordsOfTheFirstLine() {
+        val title = query(phone("One two three four five six seven eight nine ten\nSecond line"))["title"]
+
+        assertEquals("Playback: One two three four five six seven eight…", title)
+    }
+
+    @Test
+    fun aLongWordStillGivesAShortTitle() {
+        val title = query(phone("a".repeat(200)))["title"].orEmpty()
+
+        assertTrue(title.length <= "Playback: ".length + 61, title)
+        assertTrue(title.endsWith("…"), title)
+    }
+
+    @Test
+    fun anEmptyDescriptionNamesTheCodeInTheTitle() {
+        val fields = query(phone("  \n "))
+
+        assertEquals("", fields["what"])
+        assertEquals("Playback report SN-4K7QX", fields["title"])
+        assertEquals("SN-4K7QX", fields["code"])
     }
 
     @Test
     fun itFillsInBuildAndDevice() {
-        val fields = query(gitHubIssueUrl("SN-4K7QX", "Froze", "0.0.1-alpha, Nothing A001, Android 16 (36)"))
+        val fields = query(phone("Froze", build = "0.0.1-alpha, Nothing A001, Android 16 (36)"))
 
         assertEquals("0.0.1-alpha, Nothing A001, Android 16 (36)", fields["build"])
     }
@@ -71,26 +119,19 @@ class GitHubIssueTest {
     fun textIsEncodedSoItCantAddFields() {
         val description = "a&title=x b#c?d=é\n日本"
 
-        val url = gitHubIssueUrl("SN-4K7QX", description)
+        val url = phone(description)
 
         assertEquals(description, query(url)["what"])
         assertTrue(url.none { it == ' ' || it == '#' || it == '\n' }, url)
+        assertEquals("Playback: a&title=x b#c?d=é", query(url)["title"])
     }
 
     @Test
     fun aLongDescriptionIsCutSoTheLinkStaysShort() {
-        val url = gitHubIssueUrl("SN-4K7QX", "日本".repeat(1_000))
+        val url = phone("日本".repeat(1_000))
 
         assertTrue(url.length <= MAX_ISSUE_URL, "${url.length}")
         assertTrue(query(url).getValue("what").startsWith("日本日本"))
-        assertEquals("Report code: SN-4K7QX", query(url)["extra"])
-    }
-
-    @Test
-    fun anEmptyDescriptionStillGivesTheCode() {
-        val fields = query(gitHubIssueUrl("SN-4K7QX", "  "))
-
-        assertEquals("", fields["what"])
-        assertEquals("Report code: SN-4K7QX", fields["extra"])
+        assertEquals("SN-4K7QX", query(url)["code"])
     }
 }
