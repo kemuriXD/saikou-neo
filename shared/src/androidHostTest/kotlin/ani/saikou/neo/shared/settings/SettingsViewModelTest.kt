@@ -62,11 +62,11 @@ class SettingsViewModelTest {
     @Test
     fun showsTheStoredSettings() =
         withinSeconds {
-            store.update { it.copy(slowTv = true) }
+            store.update { it.copy(showUnairedAnime = true) }
 
             val settings = viewModel().state.filterNotNull().first()
 
-            assertEquals(Settings(slowTv = true), settings)
+            assertEquals(Settings(showUnairedAnime = true), settings)
         }
 
     @Test
@@ -127,10 +127,10 @@ class SettingsViewModelTest {
             viewModel.state.filterNotNull().first()
 
             viewModel.choose(Setting.UPCOMING_EPISODES, true)
-            viewModel.choose(Setting.SLOW_TV, true)
+            viewModel.choose(Setting.UNAIRED_ANIME, true)
 
-            viewModel.state.filterNotNull().first { it.slowTv }
-            assertEquals(Settings(showUpcomingEpisodes = true, slowTv = true), store.settings.first())
+            viewModel.state.filterNotNull().first { it.showUnairedAnime }
+            assertEquals(Settings(showUpcomingEpisodes = true, showUnairedAnime = true), store.settings.first())
         }
 
     @Test
@@ -171,11 +171,11 @@ class SettingsViewModelTest {
 
     @Test
     fun eachSettingReadsItsOwnValue() {
-        val settings = Settings(showUnairedAnime = true, showUpcomingEpisodes = false, slowTv = true, subOrDub = SubOrDub.DUB)
+        val settings = Settings(showUnairedAnime = true, showUpcomingEpisodes = false, privateMode = true, subOrDub = SubOrDub.DUB)
 
         assertEquals(true, settings[Setting.UNAIRED_ANIME])
         assertEquals(false, settings[Setting.UPCOMING_EPISODES])
-        assertEquals(true, settings[Setting.SLOW_TV])
+        assertEquals(true, settings[Setting.PRIVATE_MODE])
         assertEquals(SubOrDub.DUB, settings[Setting.SUB_OR_DUB])
     }
 
@@ -194,7 +194,7 @@ class SettingsViewModelTest {
 
     @Test
     fun aValueThatIsntAChoiceIsRefused() {
-        assertFailsWith<IllegalArgumentException> { viewModel().choose(Setting.SLOW_TV, SubOrDub.SUB) }
+        assertFailsWith<IllegalArgumentException> { viewModel().choose(Setting.PRIVATE_MODE, SubOrDub.SUB) }
     }
 
     // A view model left running would carry on on Main after the test resets it, and fail whichever test runs next.

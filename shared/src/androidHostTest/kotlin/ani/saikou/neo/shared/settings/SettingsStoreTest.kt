@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ani.saikou.neo.shared.catalogue.ShowFormat
@@ -44,7 +45,7 @@ class SettingsStoreTest {
             val (store, _) = store()
 
             assertEquals(
-                Settings(showUnairedAnime = false, showUpcomingEpisodes = true, slowTv = false, subOrDub = SubOrDub.BOTH),
+                Settings(showUnairedAnime = false, showUpcomingEpisodes = true, privateMode = false, subOrDub = SubOrDub.BOTH),
                 store.settings.first(),
             )
         }
@@ -53,14 +54,14 @@ class SettingsStoreTest {
     fun aChangeIsKeptAfterARestart() =
         runBlocking {
             val (first, scope) = store()
-            first.update { it.copy(showUnairedAnime = true, slowTv = true, subOrDub = SubOrDub.DUB) }
+            first.update { it.copy(showUnairedAnime = true, privateMode = true, subOrDub = SubOrDub.DUB) }
             // DataStore lets the file go once its scope ends.
             scope.coroutineContext.job.cancelAndJoin()
 
             val (second, _) = store()
 
             assertEquals(
-                Settings(showUnairedAnime = true, showUpcomingEpisodes = true, slowTv = true, subOrDub = SubOrDub.DUB),
+                Settings(showUnairedAnime = true, showUpcomingEpisodes = true, privateMode = true, subOrDub = SubOrDub.DUB),
                 second.settings.first(),
             )
         }
@@ -168,13 +169,13 @@ class SettingsStoreTest {
     fun resettingSubtitlesLeavesOtherSettingsAlone() =
         runBlocking {
             val (store, _) = store()
-            store.update { it.copy(slowTv = true) }
+            store.update { it.copy(showUnairedAnime = true) }
             store.updateSubtitles { everySubtitleSettingChanged }
 
             store.updateSubtitles { SubtitleSettings() }
 
             assertEquals(SubtitleSettings(), store.subtitles.first())
-            assertEquals(Settings(slowTv = true), store.settings.first())
+            assertEquals(Settings(showUnairedAnime = true), store.settings.first())
         }
 
     @Test
@@ -199,6 +200,26 @@ class SettingsStoreTest {
             assertEquals(LookId.BuiltIn(BuiltInLook.CLASSIC), subtitles.look)
             assertEquals(SubtitlePosition.TOP, subtitles.position)
             assertEquals(LookStyle(textOpacity = Opacity.P75, bold = false), subtitles.myLooks[1])
+        }
+
+    // #565 removed Slow TV mode. A TV that had it saved drops it the next time a setting changes.
+    @Test
+    fun aSavedSlowTvModeIsDroppedOnTheNextChange() =
+        runBlocking {
+            val slowTv = booleanPreferencesKey("slow_tv")
+            val oldScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val old = PreferenceDataStoreFactory.createWithPath(scope = oldScope) { file.absolutePath.toPath() }
+            old.edit { it[slowTv] = true }
+            oldScope.coroutineContext.job.cancelAndJoin()
+
+            val (store, scope) = store()
+            store.update { it.copy(showUnairedAnime = true) }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val readScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            scopes += readScope
+            val saved = PreferenceDataStoreFactory.createWithPath(scope = readScope) { file.absolutePath.toPath() }.data.first()
+            assertNull(saved[slowTv])
         }
 
     @Test

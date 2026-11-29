@@ -142,7 +142,6 @@ enum class SettingsCategory(
 
     // Opens its own page rather than listing settings.
     SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, emptyList()),
-    DISPLAY(R.string.settings_display, R.string.settings_display_intro, listOf(Setting.SLOW_TV)),
 
     // Lists the installed sources rather than settings.
     SOURCES(R.string.settings_sources, R.string.settings_sources_intro, emptyList()),
@@ -869,10 +868,6 @@ private fun Setting.text() =
                 R.string.settings_shown,
                 R.string.settings_hidden,
             )
-        }
-
-        Setting.SLOW_TV -> {
-            switchText(R.string.settings_slow_tv, R.string.settings_slow_tv_help, R.string.settings_on, R.string.settings_off)
         }
 
         Setting.CRASH_REPORTS -> {

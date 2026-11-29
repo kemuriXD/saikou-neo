@@ -19,6 +19,8 @@ import okio.Path.Companion.toPath
 
 private val UnairedAnime = booleanPreferencesKey("show_unaired_anime")
 private val UpcomingEpisodes = booleanPreferencesKey("show_upcoming_episodes")
+
+// Slow TV mode, removed in #565. A change clears it from TVs that saved it.
 private val SlowTv = booleanPreferencesKey("slow_tv")
 private val SubOrDubKey = stringPreferencesKey("sub_or_dub")
 private val ScheduleRaw = booleanPreferencesKey("schedule_raw_episodes")
@@ -53,7 +55,7 @@ public class SettingsStore private constructor(
             val changed = change(saved.toSettings())
             saved[UnairedAnime] = changed.showUnairedAnime
             saved[UpcomingEpisodes] = changed.showUpcomingEpisodes
-            saved[SlowTv] = changed.slowTv
+            saved.remove(SlowTv)
             saved[SubOrDubKey] = changed.subOrDub.name
             saved[ScheduleRaw] = changed.schedule.rawEpisodes
             saved[ScheduleDubs] = changed.schedule.dubs
@@ -117,7 +119,6 @@ private fun Preferences.toSettings(): Settings {
     return Settings(
         showUnairedAnime = this[UnairedAnime] ?: defaults.showUnairedAnime,
         showUpcomingEpisodes = this[UpcomingEpisodes] ?: defaults.showUpcomingEpisodes,
-        slowTv = this[SlowTv] ?: defaults.slowTv,
         subOrDub = SubOrDub.entries.firstOrNull { it.name == this[SubOrDubKey] } ?: defaults.subOrDub,
         schedule = toScheduleSettings(),
         updateAniList = UpdateAniList.entries.firstOrNull { it.name == this[UpdateAniListKey] } ?: defaults.updateAniList,
