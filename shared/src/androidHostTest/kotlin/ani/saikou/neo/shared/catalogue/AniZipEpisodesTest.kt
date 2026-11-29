@@ -76,6 +76,23 @@ class AniZipEpisodesTest {
             assertEquals(AirDate(2026, 10, 31), next?.airDate)
         }
 
+    // AniZip writes some apostrophes as backticks, such as "The Journey`s End".
+    @Test
+    fun aBacktickBetweenLettersBecomesAnApostrophe() =
+        runTest {
+            val engine =
+                AniZipEngine("episodes-new") {
+                    it
+                        .replace("Day of Atonement", "The Journey`s End")
+                        .replace("Nacht recalls his past", "It didn`t have to be `magic`. Nacht recalls his past")
+                }
+
+            val episode = AniZipClient(engine).episodes(195604)?.episodes?.first()
+
+            assertEquals("The Journey’s End", episode?.title)
+            assertTrue(episode?.synopsis.orEmpty().startsWith("It didn’t have to be `magic`."))
+        }
+
     @Test
     fun aShowAniZipDoesNotKnowHasNoEpisodes() = runTest { assertNull(AniZipClient(AniZipEngine(null, status = 404)).episodes(1)) }
 
