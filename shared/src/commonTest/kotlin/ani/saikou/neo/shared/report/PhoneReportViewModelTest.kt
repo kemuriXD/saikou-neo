@@ -208,7 +208,10 @@ class PhoneReportViewModelTest {
             model.send()
             advanceUntilIdle()
 
-            assertEquals(gitHubIssueUrl("SN-2M9PX", "Lost progress", "Pixel 8"), model.gitHubLink())
+            assertEquals(
+                gitHubIssueUrl("SN-2M9PX", "Lost progress", "Pixel 8", ReportCategory.SYNC, ReportDevice.PHONE),
+                model.gitHubLink(),
+            )
         }
 
     @Test
@@ -219,6 +222,6 @@ class PhoneReportViewModelTest {
             model.send()
             advanceUntilIdle()
 
-            assertEquals(gitHubIssueUrl("SN-4K7QX", "Froze", "TV: Living room TV"), model.gitHubLink())
+            assertEquals(gitHubIssueUrl("SN-4K7QX", "Froze", "TV: Living room TV", null, ReportDevice.TV), model.gitHubLink())
         }
 }

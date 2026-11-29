@@ -154,6 +154,10 @@ public class PhoneReportViewModel(
         val now = shown.value
         val sent = now.step as? PhoneReportStep.Sent ?: return null
         val build = now.finishing?.let { "TV: ${it.tvName}" } ?: now.preview?.let { reportBuild(it.device) }.orEmpty()
-        return gitHubIssueUrl(sent.code, now.description, build)
+        return if (now.finishing != null) {
+            gitHubIssueUrl(sent.code, now.description, build, null, ReportDevice.TV)
+        } else {
+            gitHubIssueUrl(sent.code, now.description, build, now.picked, ReportDevice.PHONE)
+        }
     }
 }
