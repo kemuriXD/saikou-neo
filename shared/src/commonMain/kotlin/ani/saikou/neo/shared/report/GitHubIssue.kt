@@ -86,10 +86,20 @@ private fun issueTitle(text: String): String? {
 
 private const val BUILD_CHARS = 200
 
-/** Build and device for the issue form, such as "0.0.1-alpha, Nothing A001, Android 16 (36)", from a report's device. */
+/**
+ * The app version and channel, such as "0.1.0 alpha", from a report's device. The version doesn't name the channel
+ * (ADR 0069), but reports from older builds, such as "0.0.1-alpha", already do.
+ */
+public fun reportVersion(device: Map<String, String>): String {
+    val version = device["version"].orEmpty()
+    val channel = device["channel"]?.takeUnless { version.contains(it, ignoreCase = true) }
+    return listOf(version, channel).filterNot { it.isNullOrBlank() }.joinToString(" ")
+}
+
+/** Build and device for the issue form, such as "0.1.0 alpha, Nothing A001, Android 16 (36)", from a report's device. */
 public fun reportBuild(device: Map<String, String>): String =
     listOf(
-        device["version"],
+        reportVersion(device),
         listOfNotNull(device["manufacturer"], device["model"]).joinToString(" "),
         device["android"]?.let { "Android $it" },
     ).filterNot { it.isNullOrBlank() }.joinToString(", ")

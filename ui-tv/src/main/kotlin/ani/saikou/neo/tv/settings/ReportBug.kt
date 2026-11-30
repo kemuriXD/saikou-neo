@@ -44,6 +44,7 @@ import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
+import ani.saikou.neo.shared.report.reportVersion
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.CodeCharacter
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -250,13 +251,10 @@ private fun Included(
         val device = state.preview?.device.orEmpty()
         val line: @Composable (String) -> Unit = { Text(it, style = Help, color = colors.paper) }
         if (device.isNotEmpty()) {
-            // Preview builds already name their channel in the version, as in 0.1.0-alpha.
-            val version = device["version"].orEmpty()
-            val channel = device["channel"]?.takeUnless { version.contains(it, ignoreCase = true) }
             line(
                 stringResource(
                     R.string.report_app_device,
-                    listOfNotNull(version, channel).joinToString(" "),
+                    reportVersion(device),
                     listOfNotNull(device["manufacturer"], device["model"]).joinToString(" "),
                 ),
             )

@@ -47,7 +47,10 @@ jobs:
         run: |
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
           echo "VARIANT=${CHANNEL^}" >> "$GITHUB_ENV"
-          echo "Release channel: $CHANNEL, commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The version comes from gradle.properties (ADR 0069).
+          version=$(sed -n 's/^neo\.versionName=//p' gradle.properties)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Release channel: $CHANNEL, version $version, commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Write Firebase config
         env:
@@ -99,7 +102,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: saikou-neo-${{ env.CHANNEL }}-release
+          name: saikou-neo-${{ env.VERSION }}-${{ env.CHANNEL }}-release
           path: app/build/outputs/apk/${{ env.CHANNEL }}/release/*.apk
           if-no-files-found: error
           retention-days: 7

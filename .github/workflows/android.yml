@@ -124,7 +124,7 @@ jobs:
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
 
-      # Runs spotless, lint and the JVM tests, and builds the debug APK for
+      # Runs spotless, lint and the JVM tests (the build logic's too), and builds the debug APK for
       # testing, all for the active channel only. `check` and `assembleDebug`
       # would cover every channel and take much longer. The fanart.tv, TMDB and
       # OMDb keys (ADR 0011, ADR 0012, ADR 0014), the AnimeSchedule.net token
@@ -140,7 +140,7 @@ jobs:
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
         run: >-
-          ./gradlew spotlessCheck :shared:check :extension-api:check :extension-api:publishToMavenLocal
+          ./gradlew spotlessCheck :build-logic:convention:test :shared:check :extension-api:check :extension-api:publishToMavenLocal
           :ui-tv:lint${VARIANT}Debug :ui-tv:test${VARIANT}DebugUnitTest
           :ui-phone:lint${VARIANT}Debug :ui-phone:test${VARIANT}DebugUnitTest
           :app:lint${VARIANT}Debug :app:test${VARIANT}DebugUnitTest :app:assemble${VARIANT}Debug
