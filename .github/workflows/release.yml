@@ -3,9 +3,11 @@ name: Release Build
 # Builds a signed release APK and publishes it on GitHub Releases (ADR 0070).
 # A release starts from a version tag:
 #
-#   v0.2.0-alpha  replaces the "alpha" pre-release
-#   v0.2.0-beta   replaces the "beta" pre-release
+#   v0.2.0-alpha  adds an alpha pre-release
+#   v0.2.0-beta   adds a beta pre-release
 #   v1.0.0        adds a stable release, marked latest
+#
+# Every build keeps its own release, so older builds stay downloadable.
 #
 # Push the tag, or press the button to tag main's newest commit. The version
 # and version code come from gradle.properties (ADR 0069). The signing key
@@ -220,27 +222,18 @@ jobs:
         run: |
           printf '\n\nBuilt from commit %s (version code %s).\n' "$GITHUB_SHA" "$CODE" >> notes/notes.md
           if [ "$CHANNEL" = stable ]; then
-            release=$TAG
             # A hotfix for an older major isn't marked latest over a newer one.
             newest=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref' |
               sed -n 's|^refs/tags/\(v[0-9]*\.0\.[0-9]*\)$|\1|p' | sort -V | tail -n 1)
             latest=false
             if [ "$newest" = "$TAG" ]; then latest=true; fi
-            gh release create "$release" dist/*.apk --verify-tag --latest="$latest" \
+            gh release create "$TAG" dist/*.apk --verify-tag --latest="$latest" \
               --title "Saikou Neo $VERSION" --notes-file notes/notes.md
           else
-            # Alpha and beta keep one pre-release each, which the newest build replaces.
-            release=$CHANNEL
-            if gh release view "$release" > /dev/null 2>&1; then
-              gh release delete "$release" --yes
-            fi
-            if gh api "repos/$GH_REPO/git/ref/tags/$release" > /dev/null 2>&1; then
-              gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$release"
-            fi
-            gh release create "$release" dist/*.apk --target "$GITHUB_SHA" --prerelease --latest=false \
+            gh release create "$TAG" dist/*.apk --verify-tag --prerelease --latest=false \
               --title "Saikou Neo ${CHANNEL^} $VERSION" --notes-file notes/notes.md
           fi
-          gh release view "$release" --json url --jq .url | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --json url --jq .url | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Tells the website to rebuild, so its install links reach the new APK. A
   # job of its own keeps the hook secret away from the job that can write.
