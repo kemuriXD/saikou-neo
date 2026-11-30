@@ -39,12 +39,14 @@ public release is **v0.1.0**. Follow the work on the
 [project board](https://github.com/users/kemuriXD/projects/2) or in the
 [milestones](https://github.com/kemuriXD/saikou-neo/milestones).
 
-[![Download the latest build](https://img.shields.io/badge/Download-latest%20build-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess)
+[![Download from Releases](https://img.shields.io/badge/Download-Releases-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
 
-Open the newest run and download `saikou-neo-alpha-debug`. The same APK goes on
-the TV and the phone: a TV opens the full app, and a phone opens the companion
-for sign-in and pairing. You need to be signed in to GitHub. These are alpha
-debug builds, and each one expires after 7 days.
+Releases has three channels. Alpha (`saikou-neo-alpha-<version>.apk`) gets the
+newest work first, Beta (`saikou-neo-beta-<version>.apk`) is close to the next
+stable release, and Stable (`saikou-neo-<version>.apk`) is marked latest. Alpha
+and Beta are one app, installed beside Stable. The same APK goes on the TV and
+the phone: a TV opens the full app, and a phone opens the companion for sign-in
+and pairing. A newer build installs over an older one and keeps your data.
 
 | Milestone | What it adds | Progress |
 | --- | --- | --- |

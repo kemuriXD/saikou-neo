@@ -1,9 +1,18 @@
 name: Release Build
 
-# Builds a signed release APK of one channel (ADR 0070). The signing key lives
-# in the `release` environment, which only runs from main, so PR builds never
-# see it. Publishing to GitHub Releases comes later (#566).
+# Builds a signed release APK and publishes it on GitHub Releases (ADR 0070).
+# A release starts from a version tag:
+#
+#   v0.2.0-alpha  replaces the "alpha" pre-release
+#   v0.2.0-beta   replaces the "beta" pre-release
+#   v1.0.0        adds a stable release, marked latest
+#
+# Push the tag, or press the button to tag main's newest commit. The version
+# and version code come from gradle.properties (ADR 0069). The signing key
+# lives in the `release` environment, so PR builds never see it.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       channel:
@@ -15,8 +24,9 @@ on:
 permissions:
   contents: read
 
+# One release at a time, so the version code check sees every earlier tag.
 concurrency:
-  group: release-${{ inputs.channel }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -25,11 +35,56 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      channel: ${{ steps.tag.outputs.channel }}
+      version: ${{ steps.tag.outputs.version }}
+      code: ${{ steps.tag.outputs.code }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every branch and tag, for the checks below.
+          fetch-depth: 0
+
+      - name: Check release tag
+        id: tag
+        env:
+          CHANNEL_INPUT: ${{ inputs.channel }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag=$GITHUB_REF_NAME
+          else
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::Run the release button from main."
+              exit 1
+            fi
+            tag="v$(sed -n 's/^neo\.versionName=//p' gradle.properties)"
+            if [ "$CHANNEL_INPUT" != stable ]; then tag="$tag-$CHANNEL_INPUT"; fi
+            if git rev-parse -q --verify "refs/tags/$tag" > /dev/null &&
+              [ "$(git rev-list -n 1 "$tag")" != "$GITHUB_SHA" ]; then
+              echo "::error::$tag is already on another commit. Bump the version in gradle.properties."
+              exit 1
+            fi
+          fi
+          # Releases come from main, or from a release/<major> branch for a stable hotfix (ADR 0069).
+          if ! git branch -r --contains "$GITHUB_SHA" | grep -qE '^ *origin/(main|release/[^ ]+)$'; then
+            echo "::error::$tag isn't on main or a release branch."
+            exit 1
+          fi
+          bash .github/scripts/release-tag.sh "$tag" > release.txt
+          while IFS='=' read -r key value; do declare "$key=$value"; done < release.txt
+          {
+            echo "tag=$tag"
+            cat release.txt
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "CHANNEL=$channel"
+            echo "VARIANT=${channel^}"
+            echo "VERSION=$version"
+          } >> "$GITHUB_ENV"
+          echo "Release $tag: $channel $version (code $code), commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -41,17 +96,6 @@ jobs:
           java-version: "21"
 
       # No Gradle cache, so a signed APK is always built from a clean start.
-      - name: Pick release channel
-        env:
-          CHANNEL: ${{ inputs.channel }}
-        run: |
-          echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
-          echo "VARIANT=${CHANNEL^}" >> "$GITHUB_ENV"
-          # The version comes from gradle.properties (ADR 0069).
-          version=$(sed -n 's/^neo\.versionName=//p' gradle.properties)
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "Release channel: $CHANNEL, version $version, commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Write Firebase config
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -99,10 +143,69 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
 
+      # saikou-neo-alpha-0.2.0.apk, saikou-neo-beta-0.2.0.apk or saikou-neo-1.0.0.apk
+      - name: Name APK
+        run: |
+          name="saikou-neo-$VERSION.apk"
+          if [ "$CHANNEL" != stable ]; then name="saikou-neo-$CHANNEL-$VERSION.apk"; fi
+          mkdir dist
+          cp app/build/outputs/apk/"$CHANNEL"/release/*.apk "dist/$name"
+
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: saikou-neo-${{ env.VERSION }}-${{ env.CHANNEL }}-release
-          path: app/build/outputs/apk/${{ env.CHANNEL }}/release/*.apk
+          name: release-apk
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  # Publishing runs away from the signing key, and only this job can write.
+  publish:
+    name: Publish Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+      CHANNEL: ${{ needs.build.outputs.channel }}
+      VERSION: ${{ needs.build.outputs.version }}
+      CODE: ${{ needs.build.outputs.code }}
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+          path: dist
+
+      # The button tags the commit it built, so later releases can check their version against it.
+      - name: Tag commit
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
+          fi
+
+      - name: Publish
+        run: |
+          notes="Built from commit $GITHUB_SHA (version code $CODE)."
+          if [ "$CHANNEL" = stable ]; then
+            release=$TAG
+            gh release create "$release" dist/*.apk --verify-tag --latest \
+              --title "Saikou Neo $VERSION" --notes "$notes"
+          else
+            # Alpha and beta keep one pre-release each, which the newest build replaces.
+            release=$CHANNEL
+            if gh release view "$release" > /dev/null 2>&1; then
+              gh release delete "$release" --yes
+            fi
+            if gh api "repos/$GH_REPO/git/ref/tags/$release" > /dev/null 2>&1; then
+              gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$release"
+            fi
+            gh release create "$release" dist/*.apk --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Saikou Neo ${CHANNEL^} $VERSION" --notes "$notes"
+          fi
+          gh release view "$release" --json url --jq .url | tee -a "$GITHUB_STEP_SUMMARY"
