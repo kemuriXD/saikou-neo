@@ -72,32 +72,27 @@ Before you push, run the formatter and the checks CI runs:
 
 ## How work happens
 
-1. Every change starts from an issue. If there isn't one, open it first
-   with one of the issue templates. Say on the issue that you're taking it, so
-   two people don't do the same work.
-2. One issue gets one branch and one pull request. Name the branch
-   `<type>/<issue>-<short-name>`, such as `feat/66-home-rows`. Types are
-   `feat`, `fix`, `chore`, `docs` and `design`.
-3. Title the pull request with
-   [Conventional Commits](https://www.conventionalcommits.org), for example
-   `feat(tv): show Home rows` or `fix(shared): keep progress after sign-out`.
-   Use the scope for the part of the app it changes:
+You don't need an issue to open a pull request. If you're planning something
+big, opening an issue first lets us agree on it before you spend the time.
 
-   | Scope | Part |
-   | --- | --- |
-   | `tv` | TV screens and the player (`:ui-tv`) |
-   | `phone` | Phone screens (`:ui-phone`) |
-   | `shared` | Networking, storage and logic (`:shared`) |
-   | `app` | The app module that picks TV or phone (`:app`) |
-   | `extensions` | The extension API and source loading |
-   | `ci` | GitHub workflows |
-   | `build` | Gradle and the build logic |
-   | `deps` | Dependency updates |
+Keep each pull request to one change. A fix and an unrelated feature go in
+separate pull requests.
 
-4. Keep it small: under about 400 changed lines, not counting test fixtures.
-   Split bigger work into more issues.
-5. The pull request body starts with `Closes #N`, then says what changed and
-   how you tested it. The template asks for each.
+Title the pull request with
+[Conventional Commits](https://www.conventionalcommits.org), for example
+`feat(tv): show Home rows` or `fix(shared): keep progress after sign-out`. Use
+the scope for the part of the app it changes:
+
+| Scope | Part |
+| --- | --- |
+| `tv` | TV screens and the player (`:ui-tv`) |
+| `phone` | Phone screens (`:ui-phone`) |
+| `shared` | Networking, storage and logic (`:shared`) |
+| `app` | The app module that picks TV or phone (`:app`) |
+| `extensions` | The extension API and source loading |
+| `ci` | GitHub workflows |
+| `build` | Gradle and the build logic |
+| `deps` | Dependency updates |
 
 `main` only takes changes through pull requests, and a branch has to be up to
 date with `main` before it merges. Pull requests are squash-merged, so the
@@ -106,10 +101,6 @@ title becomes the commit on `main`.
 ## What a pull request needs
 
 - CI is green: the build and tests, and markdownlint for any Markdown.
-- New logic has JVM tests. They live next to the code, in `src/test` or
-  `src/commonTest`.
-- A bug fix starts with a failing test. Write a test that fails without
-  your fix, then make it pass.
 - The code is formatted. Run `./gradlew spotlessApply`. Spotless runs
   ktlint, and Kotlin warnings count as errors.
 - User-facing text is in string resources, not in the code.
@@ -118,6 +109,10 @@ title becomes the commit on `main`.
 - Networking, storage, state and business logic live in `:shared`, and the TV
   and phone modules hold the UI. Screen state uses a ViewModel with a
   StateFlow.
+
+Tests are welcome but not required. JVM tests live next to the code, in
+`src/test` or `src/commonTest`. A bug fix with a test that fails without it is
+the quickest kind to review.
 
 ## Licence
 

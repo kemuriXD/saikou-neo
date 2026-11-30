@@ -184,8 +184,8 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. See
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build the app, pick up an
-issue and open a pull request. Video sources aren't accepted here.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build the app and open a
+pull request. Video sources aren't accepted here.
 
 ## Licence
 

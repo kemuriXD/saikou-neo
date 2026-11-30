@@ -1,5 +1,5 @@
-<!-- markdownlint-disable-next-line MD041 -->
-Closes #
+<!-- markdownlint-disable MD041 -->
+<!-- If this fixes an issue, write "Closes #" and its number here. -->
 
 ## What changed
 
