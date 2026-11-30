@@ -148,13 +148,22 @@ private fun JsonReader.readEpisode(): EpisodeFields {
     }
     endObject()
     return EpisodeFields(
-        title = (titles["en"] ?: titles["x-jat"])?.trim()?.takeUnless { it.isEmpty() || it.matches(placeholderTitle) },
-        synopsis = (fields["overview"] ?: fields["summary"])?.trim()?.ifEmpty { null },
+        title =
+            (titles["en"] ?: titles["x-jat"])
+                ?.trim()
+                ?.takeUnless { it.isEmpty() || it.matches(placeholderTitle) }
+                ?.withApostrophes(),
+        synopsis = (fields["overview"] ?: fields["summary"])?.trim()?.ifEmpty { null }?.withApostrophes(),
         thumbnail = fields["image"]?.takeIf { it.startsWith("https://") },
         airDate = (fields["airDate"] ?: fields["airdate"])?.toAirDate(),
         minutes = (fields["runtime"] ?: fields["length"])?.toIntOrNull()?.takeIf { it > 0 },
     )
 }
+
+// AniZip writes some apostrophes as backticks, as in "The Journey`s End". A backtick between two letters is one.
+private val backtickApostrophe = Regex("""(?<=\p{L})`(?=\p{L})""")
+
+private fun String.withApostrophes(): String = replace(backtickApostrophe, "’")
 
 private val isoDate = Regex("""(\d{4})-(\d{2})-(\d{2})""")
 
