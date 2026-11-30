@@ -47,10 +47,11 @@ jobs:
         run: |
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
           echo "VARIANT=${CHANNEL^}" >> "$GITHUB_ENV"
-          # The version comes from gradle.properties (ADR 0069).
+          # The version and version code come from gradle.properties (ADR 0069).
           version=$(sed -n 's/^neo\.versionName=//p' gradle.properties)
+          code=$(sed -n 's/^neo\.versionCode=//p' gradle.properties)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "Release channel: $CHANNEL, version $version, commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Release channel: $CHANNEL, version $version (code $code), commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Write Firebase config
         env:
