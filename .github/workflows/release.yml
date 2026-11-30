@@ -88,7 +88,8 @@ jobs:
           apk=$(ls app/build/outputs/apk/"$CHANNEL"/release/*.apk)
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify --print-certs "$apk" | tee certs.txt
-          grep -q "Signer #1 certificate SHA-256" certs.txt
+          # Newer apksigner prints "V2 Signer:", older "Signer #1".
+          grep -q "certificate SHA-256 digest:" certs.txt
           sed -n 's/.*certificate SHA-256 digest: //p' certs.txt | head -n 1 | sed 's/^/Signing certificate SHA-256: /' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove signing key
