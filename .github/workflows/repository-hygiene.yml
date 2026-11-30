@@ -26,6 +26,8 @@ jobs:
           clean: false
       - name: Test release tag check
         run: bash .github/scripts/release-tag-test.sh
+      - name: Test website deploy hook
+        run: bash .github/scripts/website-deploy-hook-test.sh
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:

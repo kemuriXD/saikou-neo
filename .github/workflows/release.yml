@@ -215,3 +215,23 @@ jobs:
               --title "Saikou Neo ${CHANNEL^} $VERSION" --notes "$notes"
           fi
           gh release view "$release" --json url --jq .url | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Tells the website to rebuild, so its install links reach the new APK. A
+  # job of its own keeps the hook secret away from the job that can write.
+  website:
+    name: Update Website
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Call deploy hook
+        env:
+          WEBSITE_DEPLOY_HOOK_URL: ${{ secrets.WEBSITE_DEPLOY_HOOK_URL }}
+        run: bash .github/scripts/website-deploy-hook.sh
