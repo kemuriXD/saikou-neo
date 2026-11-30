@@ -114,6 +114,16 @@ Tests are welcome but not required. JVM tests live next to the code, in
 `src/test` or `src/commonTest`. A bug fix with a test that fails without it is
 the quickest kind to review.
 
+## Using AI tools
+
+You can use AI tools for a pull request. Say where you used them in the
+pull request's description: which parts of the code, tests, docs or the
+description itself came from a tool, and which tool it was.
+
+You're responsible for everything in the pull request, whoever or whatever
+wrote it. Read and test it before you open the pull request, and be ready to
+answer questions about it.
+
 ## Licence
 
 Saikou Neo is under [GPL-3.0-only](LICENSE). By opening a pull request, you

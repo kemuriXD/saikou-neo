@@ -8,3 +8,7 @@
 ## How it was tested
 
 <!-- Tests you added or ran, and the devices or emulators you checked it on. -->
+
+## AI use
+
+<!-- Which parts came from an AI tool, and which tool. Write "None" if you didn't use one. -->
