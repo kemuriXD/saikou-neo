@@ -99,7 +99,7 @@ class ReportBugTest {
 
         compose.onNodeWithText("Won’t play or keeps stopping").assertIsDisplayed()
         compose.onNodeWithText("Something else").assertIsDisplayed()
-        compose.onNodeWithText("Saikou Neo 0.1.0 alpha · Amazon AFTMM").assertIsDisplayed()
+        compose.onNodeWithText("Saikou Neo 0.1.0 Alpha · Amazon AFTMM").assertIsDisplayed()
         compose.onNodeWithText("AniList: kemuri").assertIsDisplayed()
         compose.onNodeWithText("Screenshot not available").assertIsDisplayed()
         compose.onNodeWithText("Nothing leaves the TV until you send.").assertIsDisplayed()
@@ -199,10 +199,10 @@ class ReportBugTest {
     }
 
     @Test
-    fun aVersionThatNamesItsChannelDoesntSayItTwice() {
-        show(state.value.copy(preview = ReportPreview(mapOf("version" to "0.1.0-alpha", "channel" to "alpha", "model" to "AFTMM"), null)))
+    fun aStableBuildShowsJustTheVersion() {
+        show(state.value.copy(preview = ReportPreview(mapOf("version" to "1.0.0", "channel" to "stable", "model" to "AFTMM"), null)))
 
-        compose.onNodeWithText("Saikou Neo 0.1.0-alpha · AFTMM").assertIsDisplayed()
+        compose.onNodeWithText("Saikou Neo 1.0.0 · AFTMM").assertIsDisplayed()
         compose.onNodeWithText("No AniList account").assertIsDisplayed()
     }
 }

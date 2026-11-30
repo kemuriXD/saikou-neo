@@ -116,6 +116,17 @@ class GitHubIssueTest {
     }
 
     @Test
+    fun theBuildNamesTheChannelTheVersionLeavesOut() {
+        val device = mapOf("version" to "0.1.0", "channel" to "alpha", "model" to "A001")
+
+        assertEquals("0.1.0 alpha, A001", reportBuild(device))
+        assertEquals("0.1.0 alpha", reportVersion(device))
+        // Reports from older builds already have it in the version.
+        assertEquals("0.0.1-alpha", reportVersion(mapOf("version" to "0.0.1-alpha", "channel" to "alpha")))
+        assertEquals("alpha", reportVersion(mapOf("channel" to "alpha")))
+    }
+
+    @Test
     fun textIsEncodedSoItCantAddFields() {
         val description = "a&title=x b#c?d=é\n日本"
 

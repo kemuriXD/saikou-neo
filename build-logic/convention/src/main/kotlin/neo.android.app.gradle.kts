@@ -9,11 +9,17 @@ plugins {
 
 configureNeoAndroid(extensions.getByType<ApplicationExtension>())
 
+// The version is set once, in gradle.properties, and never names the channel (ADR 0069).
+val neoVersionName = releaseVersionName(providers.gradleProperty("neo.versionName").orNull)
+
+// APKs are named after the version and channel, as in saikou-neo-0.1.0-alpha-release.apk.
+base.archivesName.set("saikou-neo-$neoVersionName")
+
 android {
     defaultConfig {
         targetSdk = sdkLevel("android-targetSdk")
         versionCode = 1
-        versionName = "0.0.1"
+        versionName = neoVersionName
     }
 
     // Release builds are signed only when the release workflow sets SIGNING_STORE_FILE (ADR 0070). Anywhere else they
@@ -46,14 +52,8 @@ android {
 
     // Alpha and beta share the .preview ID, so a preview build installs next to stable instead of replacing it.
     productFlavors {
-        named("alpha") {
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-alpha"
-        }
-        named("beta") {
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-beta"
-        }
+        named("alpha") { applicationIdSuffix = ".preview" }
+        named("beta") { applicationIdSuffix = ".preview" }
     }
 }
 
