@@ -44,7 +44,7 @@ import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
-import ani.saikou.neo.shared.report.reportVersion
+import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.CodeCharacter
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -254,7 +254,7 @@ private fun Included(
             line(
                 stringResource(
                     R.string.report_app_device,
-                    reportVersion(device),
+                    appVersion(device["version"].orEmpty(), device["channel"].orEmpty()),
                     listOfNotNull(device["manufacturer"], device["model"]).joinToString(" "),
                 ),
             )

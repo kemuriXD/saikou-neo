@@ -44,6 +44,7 @@ import ani.saikou.neo.shared.report.readPicture
 import ani.saikou.neo.shared.report.reportJpeg
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.settings.SettingsViewModel
+import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceDownloads
@@ -166,7 +167,7 @@ class MainActivity : ComponentActivity() {
             splashScreen.setOnExitAnimationListener { splash -> fadeOutSplash(splash) { splash.remove() } }
         }
         takeCallback(intent)
-        val version = versionName()
+        val version = appVersion(versionName(), BuildConfig.FLAVOR)
         setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser, waiting, reports) } }
     }
 

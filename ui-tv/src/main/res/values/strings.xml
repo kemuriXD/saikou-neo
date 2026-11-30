@@ -892,7 +892,7 @@
     <string name="report_other_help">Anything that isn’t above</string>
     <string name="report_included">What’s included</string>
     <string name="report_no_screenshot">Screenshot not available</string>
-    <!-- App version and channel, then the device's make and model, such as "Saikou Neo 0.1.0 alpha · Amazon AFTMM". -->
+    <!-- App version and channel, then the device's make and model, such as "Saikou Neo 0.1.0 Alpha · Amazon AFTMM". -->
     <string name="report_app_device">Saikou Neo %1$s · %2$s</string>
     <string name="report_anilist">AniList: %1$s</string>
     <string name="report_no_anilist">No AniList account</string>
