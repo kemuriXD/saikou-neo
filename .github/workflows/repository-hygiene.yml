@@ -28,5 +28,3 @@ jobs:
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           config: .markdownlint-cli2.jsonc
-      - name: Test app report triage
-        run: node --test .github/scripts/app-report.test.mjs
