@@ -10,6 +10,9 @@ name: Release Build
 # Push the tag, or press the button to tag main's newest commit. The version
 # and version code come from gradle.properties (ADR 0069). The signing key
 # lives in the `release` environment, so PR builds never see it.
+#
+# The notes list the commits since the channel's last release, grouped by part
+# of the app, and the same notes go to the channel's Discord thread.
 on:
   push:
     tags: ["v*"]
@@ -87,6 +90,15 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Release $tag: $channel $version (code $code), commit ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Commits since the channel's last release, grouped by part of the app.
+      - name: Write release notes
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir notes
+          python3 .github/scripts/release_notes.py notes "$TAG" --repo "$GITHUB_REPOSITORY" > notes/notes.md
+          cat notes/notes.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
@@ -160,6 +172,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
   # Publishing runs away from the signing key, and only this job can write.
   publish:
     name: Publish Release
@@ -182,6 +202,12 @@ jobs:
           name: release-apk
           path: dist
 
+      - name: Download release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+
       # The button tags the commit it built, so later releases can check their version against it.
       - name: Tag commit
         if: github.event_name == 'workflow_dispatch'
@@ -192,7 +218,7 @@ jobs:
 
       - name: Publish
         run: |
-          notes="Built from commit $GITHUB_SHA (version code $CODE)."
+          printf '\n\nBuilt from commit %s (version code %s).\n' "$GITHUB_SHA" "$CODE" >> notes/notes.md
           if [ "$CHANNEL" = stable ]; then
             release=$TAG
             # A hotfix for an older major isn't marked latest over a newer one.
@@ -201,7 +227,7 @@ jobs:
             latest=false
             if [ "$newest" = "$TAG" ]; then latest=true; fi
             gh release create "$release" dist/*.apk --verify-tag --latest="$latest" \
-              --title "Saikou Neo $VERSION" --notes "$notes"
+              --title "Saikou Neo $VERSION" --notes-file notes/notes.md
           else
             # Alpha and beta keep one pre-release each, which the newest build replaces.
             release=$CHANNEL
@@ -212,7 +238,7 @@ jobs:
               gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$release"
             fi
             gh release create "$release" dist/*.apk --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Saikou Neo ${CHANNEL^} $VERSION" --notes "$notes"
+              --title "Saikou Neo ${CHANNEL^} $VERSION" --notes-file notes/notes.md
           fi
           gh release view "$release" --json url --jq .url | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -235,3 +261,36 @@ jobs:
         env:
           WEBSITE_DEPLOY_HOOK_URL: ${{ secrets.WEBSITE_DEPLOY_HOOK_URL }}
         run: bash .github/scripts/website-deploy-hook.sh
+
+  # Posts the notes to the channel's thread in the Discord updates forum. A
+  # job of its own keeps the webhook away from the job that can write.
+  discord:
+    name: Post to Discord
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Download release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+
+      - name: Post release
+        env:
+          CHANNEL: ${{ needs.build.outputs.channel }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DISCORD_RELEASES_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASES_WEBHOOK_URL }}
+          DISCORD_ALPHA_THREAD_ID: ${{ vars.DISCORD_ALPHA_THREAD_ID }}
+          DISCORD_BETA_THREAD_ID: ${{ vars.DISCORD_BETA_THREAD_ID }}
+          DISCORD_STABLE_THREAD_ID: ${{ vars.DISCORD_STABLE_THREAD_ID }}
+        run: |
+          python3 .github/scripts/release_notes.py discord --notes notes/notes.md \
+            --channel "$CHANNEL" --version "$VERSION" --repo "$GITHUB_REPOSITORY"

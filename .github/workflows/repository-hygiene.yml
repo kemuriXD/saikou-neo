@@ -28,6 +28,8 @@ jobs:
         run: bash .github/scripts/release-tag-test.sh
       - name: Test website deploy hook
         run: bash .github/scripts/website-deploy-hook-test.sh
+      - name: Test release notes
+        run: python3 .github/scripts/release_notes_test.py
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
