@@ -9,8 +9,10 @@ plugins {
 
 configureNeoAndroid(extensions.getByType<ApplicationExtension>())
 
-// The version is set once, in gradle.properties, and never names the channel (ADR 0069).
+// The version is set once, in gradle.properties, and never names the channel. The version code is one counter for
+// every channel, so any newer build installs over an older one (ADR 0069).
 val neoVersionName = releaseVersionName(providers.gradleProperty("neo.versionName").orNull)
+val neoVersionCode = releaseVersionCode(providers.gradleProperty("neo.versionCode").orNull)
 
 // APKs are named after the version and channel, as in saikou-neo-0.1.0-alpha-release.apk.
 base.archivesName.set("saikou-neo-$neoVersionName")
@@ -18,7 +20,7 @@ base.archivesName.set("saikou-neo-$neoVersionName")
 android {
     defaultConfig {
         targetSdk = sdkLevel("android-targetSdk")
-        versionCode = 1
+        versionCode = neoVersionCode
         versionName = neoVersionName
     }
 
