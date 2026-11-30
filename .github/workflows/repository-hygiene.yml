@@ -1,4 +1,4 @@
-name: Repository hygiene
+name: Repository Hygiene
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   documentation:
-    name: Repository hygiene
+    name: Repository Hygiene
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   # Decides whether the app needs building. A PR that only changes docs,
-  # licences or GitHub templates doesn't. "Build and test" is a required check,
+  # licences or GitHub templates doesn't. "Build and Test" is a required check,
   # so it's skipped rather than left out: a skipped job counts as passing.
   changes:
     name: Changes
@@ -60,7 +60,7 @@ jobs:
           echo "build=$build" | tee -a "$GITHUB_OUTPUT"
 
   build:
-    name: Build and test
+    name: Build and Test
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04

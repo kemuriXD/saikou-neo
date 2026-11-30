@@ -1,4 +1,4 @@
-name: Release build
+name: Release Build
 
 # Builds a signed release APK of one channel (ADR 0070). The signing key lives
 # in the `release` environment, which only runs from main, so PR builds never
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed APK
+    name: Build Signed APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release

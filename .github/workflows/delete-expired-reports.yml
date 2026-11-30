@@ -1,4 +1,4 @@
-name: Delete expired reports
+name: Delete Expired Reports
 
 # Bug reports are kept 90 days and install counts two days (ADR 0060). Firestore's TTL policies need billing, so this
 # deletes them once a day instead.
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   delete:
-    name: Delete expired reports
+    name: Delete Expired Reports
     # Forks have no Firebase project to clean.
     if: github.repository == 'kemuriXD/saikou-neo'
     runs-on: ubuntu-24.04

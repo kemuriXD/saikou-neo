@@ -1,4 +1,4 @@
-name: Publish extension API
+name: Publish Extension API
 
 # Pushing a tag named api-<N> publishes :extension-api version N to Maven
 # Central, so sources in other repos can build against it. The build fails if
