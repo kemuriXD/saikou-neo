@@ -116,13 +116,14 @@ the quickest kind to review.
 
 ## Using AI tools
 
-You can use AI tools for a pull request. Say where you used them in the
-pull request's description: which parts of the code, tests, docs or the
-description itself came from a tool, and which tool it was.
+You can use AI tools for anything you contribute: code, tests, docs, issues,
+pull requests, reviews and comments. Say where you used them and which tool it
+was. In a pull request, that goes in the AI use section of the description. In
+an issue or a comment, add a line at the end.
 
-You're responsible for everything in the pull request, whoever or whatever
-wrote it. Read and test it before you open the pull request, and be ready to
-answer questions about it.
+You're responsible for everything you contribute, whoever or whatever wrote
+it. Read and check it before you post it, and be ready to answer questions
+about it.
 
 ## Licence
 
