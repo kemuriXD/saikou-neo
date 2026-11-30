@@ -66,7 +66,8 @@ Stable release.
 
 The same APK goes on the TV and the phone. A TV opens the full app, and a phone
 opens the companion for sign-in and pairing. Download the APK under **Assets**
-on the release.
+on the release: `saikou-neo-alpha-<version>.apk`,
+`saikou-neo-beta-<version>.apk` or `saikou-neo-<version>.apk` for Stable.
 
 - **Fire TV:** install a downloader app, such as Downloader, from the Appstore.
   Turn on **Settings > My Fire TV > Developer options > Install unknown apps**
