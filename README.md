@@ -32,43 +32,116 @@ separately.
 > for how the app or any extension is used. You're responsible for what you
 > install and watch. Read the full [disclaimer and terms of use](DISCLAIMER.md).
 
+## Downloads
+
+[![Download Alpha](https://img.shields.io/badge/Download-Alpha-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases/tag/alpha)
+[![Beta: not out yet](https://img.shields.io/badge/Beta-not%20out%20yet-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
+[![Stable: coming with 1.0.0](https://img.shields.io/badge/Stable-coming%20with%201.0.0-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/milestone/13)
+
+![Total downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/total?label=total%20downloads)
+![Alpha downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/alpha/total?label=alpha)
+![Beta downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/beta/total?label=beta)
+![Stable downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/latest/total?label=stable)
+
+- **Alpha** is the newest build, out whenever there's something worth testing.
+  Expect rough edges. It's for people who want to try new things first and
+  report what breaks.
+- **Beta** comes once a milestone's features are all in, and only gets fixes
+  after that. It's for people who want new features with fewer surprises.
+- **Stable** is for everyone else. The first stable release is 1.0.0, at the
+  end of the
+  [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13)
+  milestone.
+
+Alpha and Beta share one preview app, so you can switch between them. A newer
+build of either installs over the one you have and keeps your sign-in and
+sources. Stable installs beside it as its own app.
+
+Each new Alpha or Beta replaces the one before it on the
+[Releases page](https://github.com/kemuriXD/saikou-neo/releases), so their
+download counts are for the current build only. The total adds those to every
+Stable release.
+
+### Install it
+
+The same APK goes on the TV and the phone. A TV opens the full app, and a phone
+opens the companion for sign-in and pairing. Download the APK under **Assets**
+on the release.
+
+- **Fire TV:** install a downloader app, such as Downloader, from the Appstore.
+  Turn on **Settings > My Fire TV > Developer options > Install unknown apps**
+  for it. If you don't see Developer options, open **Settings > My Fire TV >
+  About** and select your device's name seven times. Then open the Releases
+  page in the downloader app and pick the APK.
+- **Android TV and Google TV:** install a file manager or downloader app from
+  Google Play, and allow it to install apps under **Settings > Apps > Security
+  & restrictions > Unknown sources**. The menu differs between TVs. Then
+  download the APK with it and open it.
+- **Phone:** download the APK in your browser, open it, and allow your browser
+  to install apps when asked.
+
+If you use ADB, `adb install` with the APK works on either device.
+
 ## Status
 
-The app is being rebuilt from scratch, and there's no release yet. The first
-public release is **v0.1.0**. Follow the work on the
-[project board](https://github.com/users/kemuriXD/projects/2) or in the
-[milestones](https://github.com/kemuriXD/saikou-neo/milestones).
+Saikou Neo is in alpha. The first public build is alpha 0.1.0, at the end of
+the v0.1.0 Sync milestone, and the first stable release is 1.0.0. Follow the
+work on the [project board](https://github.com/users/kemuriXD/projects/2) or in
+the [milestones](https://github.com/kemuriXD/saikou-neo/milestones).
 
-[![Download the latest build](https://img.shields.io/badge/Download-latest%20build-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess)
+What it can do today:
 
-Open the newest run and download `saikou-neo-alpha-debug`. The same APK goes on
-the TV and the phone: a TV opens the full app, and a phone opens the companion
-for sign-in and pairing. You need to be signed in to GitHub. These are alpha
-debug builds, and each one expires after 7 days.
+- Browse and search: Home rows, Details with episodes and the watch order,
+  Discover, search and the airing schedule.
+- Extensions and the player: add a source with a link or a short code, on
+  the TV or from your phone. Pick a server and play, with subtitles, a choice
+  of quality and resume.
+- Phone sign-in and pairing: sign in to AniList on your phone and pair it
+  with the TV by scanning a QR code.
+- AniList sync: watched episodes update your AniList progress, and Continue
+  watching comes from your list.
 
 | Milestone | What it adds | Progress |
 | --- | --- | --- |
-| [v0.0.1 Foundation](https://github.com/kemuriXD/saikou-neo/milestone/7) | Project setup, CI and the TV design | ![v0.0.1 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/7?label=) |
-| [v0.0.2 Browse](https://github.com/kemuriXD/saikou-neo/milestone/8) | Home, details, episode lists, the top bar and settings | ![v0.0.2 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/8?label=) |
-| [v0.0.3 Design v2](https://github.com/kemuriXD/saikou-neo/milestone/12) | A new TV look with a side rail and full-screen artwork, plus search and Discover | ![v0.0.3 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/12?label=) |
-| [v0.0.4 Play](https://github.com/kemuriXD/saikou-neo/milestone/9) | Extensions, choosing a source and server, and the player | ![v0.0.4 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/9?label=) |
-| [v0.0.5 Sign in](https://github.com/kemuriXD/saikou-neo/milestone/10) | Phone companion, AniList sign-in and TV pairing | ![v0.0.5 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/10?label=) |
-| [v0.1.0 Sync](https://github.com/kemuriXD/saikou-neo/milestone/11) | Progress syncing to AniList, Continue watching from your list, and the first public release | ![v0.1.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/11?label=) |
-| [v0.2.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | Playback settings, skipping openings, the next episode, your AniList lists and MyAnimeList | ![v0.2.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/13?label=) |
-| [Later](https://github.com/kemuriXD/saikou-neo/milestone/14) | Ideas with no date yet, such as in-app updates and an extension template | ![Later progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/14?label=) |
+| [v0.0.1 Foundation](https://github.com/kemuriXD/saikou-neo/milestone/7) | Project setup, CI, house rules and the TV design | Done |
+| [v0.0.2 Browse](https://github.com/kemuriXD/saikou-neo/milestone/8) | Browse, search and open anime on the TV, with episode lists | Done |
+| [v0.0.3 Design v2](https://github.com/kemuriXD/saikou-neo/milestone/12) | A new TV look: a side rail, Home and Details led by full-screen artwork, and sections that fill the screen | Done |
+| [v0.0.4 Play](https://github.com/kemuriXD/saikou-neo/milestone/9) | The extension API, the source chooser and the player with resume | Done |
+| [v0.0.5 Sign in](https://github.com/kemuriXD/saikou-neo/milestone/10) | The phone companion, AniList sign-in on the phone and pairing with the TV | Done |
+| [v0.1.0 Sync](https://github.com/kemuriXD/saikou-neo/milestone/11) | Progress syncing to AniList and Continue watching from your list. Ends with the first public build, alpha 0.1.0 | ![v0.1.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/11?label=) |
+| [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | Player and list extras. Ends with the first stable release, 1.0.0 | ![v1.0.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/13?label=) |
+| [Later](https://github.com/kemuriXD/saikou-neo/milestone/14) | Ideas with no date yet. They move into a milestone when they're picked up | ![Later progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/14?label=) |
+| [Alpha Issues](https://github.com/kemuriXD/saikou-neo/milestone/15) | Problems found while testing the alpha. Not a priority yet | ![Alpha Issues progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/15?label=) |
+
+## Coming later
+
+These are the bigger plans with no date yet. Plans can change, and the
+[Later milestone](https://github.com/kemuriXD/saikou-neo/milestone/14) has the
+rest.
+
+- An iPhone companion that pairs with Android TV, Fire TV and Apple TV.
+- An Apple TV app.
+- What you're watching as your Discord status, built in rather than through a
+  separate app ([#408](https://github.com/kemuriXD/saikou-neo/issues/408)).
+- Updating the app from inside it
+  ([#78](https://github.com/kemuriXD/saikou-neo/issues/78)).
+- Text size and a first-run setup on the TV
+  ([#258](https://github.com/kemuriXD/saikou-neo/issues/258)).
+- Home and Details that keep working when AniList is down
+  ([#319](https://github.com/kemuriXD/saikou-neo/issues/319)).
 
 ## How it's built
 
-Two Android apps, one for the TV and one for the phone, share a Kotlin
+One APK holds the TV app and the phone companion, which share a Kotlin
 Multiplatform core. Video sources come from separately installed extensions.
 
 ## Building a source
 
 The quickest start is the
 [extension template](https://github.com/kemuriXD/saikou-neo-extension-template).
-Copy it, set your source's details in `gradle.properties`, and push a tag. Its
-CI builds a signed APK and attaches it to a GitHub release, and that link is
-what you add in Settings > Sources.
+Copy it, name your source in `gradle.properties`, write two functions and run
+its Release workflow. You get a signed APK, plus a link and a short code to add
+in **Settings > Sources > Add a source**.
 
 A source is an Android app (APK) that implements the extension API. The app
 loads it in-process and provides the API, so a source depends on it with
@@ -77,26 +150,24 @@ loads it in-process and provides the API, so a source depends on it with
 ```kotlin
 // settings.gradle.kts: mavenCentral() in dependencyResolutionManagement
 dependencies {
-    compileOnly("io.github.kemurixd:saikou-neo-extension-api:1")
+    compileOnly("io.github.kemurixd:saikou-neo-extension-api:4")
 }
 ```
 
-The version is the API version, `ExtensionApi.VERSION`. Kotlin 2.1 or newer
-can build against it, including the Kotlin built into the Android Gradle
-plugin.
+The version is the API version, `ExtensionApi.VERSION`. Build with Kotlin 2.2
+or newer, as the template does.
 
 The source names its class and API version in its manifest:
 
 ```xml
 <application android:label="My source">
-    <meta-data android:name="ani.saikou.neo.extension.api" android:value="1" />
+    <meta-data android:name="ani.saikou.neo.extension.api" android:value="4" />
     <meta-data android:name="ani.saikou.neo.extension.class" android:value="com.example.MySource" />
 </application>
 ```
 
 `MySource` implements `SourceExtension` and has a constructor with no
-arguments. Add the signed APK in Settings > Sources with an https link or a
-short code. The app loads sources built for its API version or an older one
+arguments. The app loads sources built for its API version or an older one
 that's still compatible. Because sources run inside the app, their licence has
 to be compatible with GPL-3.0.
 
@@ -113,7 +184,8 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. See
 
 ## Contributing
 
-Guidelines are still to be written. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build the app, pick up an
+issue and open a pull request. Video sources aren't accepted here.
 
 ## Licence
 
