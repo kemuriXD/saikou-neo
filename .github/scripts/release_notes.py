@@ -96,7 +96,7 @@ def commits_for(tag, cwd="."):
 
 def release_links(repo, channel, version):
     """The APK download URL and the release page URL."""
-    release = f"v{version}" if channel == "stable" else channel
+    release = f"v{version}" if channel == "stable" else f"v{version}-{channel}"
     name = f"saikou-neo-{version}.apk" if channel == "stable" else f"saikou-neo-{channel}-{version}.apk"
     base = f"https://github.com/{repo}/releases"
     return f"{base}/download/{release}/{name}", f"{base}/tag/{release}"

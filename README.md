@@ -34,13 +34,12 @@ separately.
 
 ## Downloads
 
-[![Download Alpha](https://img.shields.io/badge/Download-Alpha-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases/tag/alpha)
+[![Download Alpha](https://img.shields.io/badge/Download-Alpha-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
 [![Beta: not out yet](https://img.shields.io/badge/Beta-not%20out%20yet-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
 [![Stable: coming with 1.0.0](https://img.shields.io/badge/Stable-coming%20with%201.0.0-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/milestone/13)
 
 ![Total downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/total?label=total%20downloads)
-![Alpha downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/alpha/total?label=alpha)
-![Beta downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/beta/total?label=beta)
+![Newest build downloads](https://img.shields.io/github/downloads-pre/kemuriXD/saikou-neo/latest/total?label=newest%20build)
 ![Stable downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/latest/total?label=stable)
 
 - **Alpha** is the newest build, out whenever there's something worth testing.
@@ -57,10 +56,11 @@ Alpha and Beta share one preview app, so you can switch between them. A newer
 build of either installs over the one you have and keeps your sign-in and
 sources. Stable installs beside it as its own app.
 
-Each new Alpha or Beta replaces the one before it on the
-[Releases page](https://github.com/kemuriXD/saikou-neo/releases), so their
-download counts are for the current build only. The total adds those to every
-Stable release.
+Every build keeps its own release on the
+[Releases page](https://github.com/kemuriXD/saikou-neo/releases), so you can
+still download an older one. Alpha and Beta are marked as pre-releases. The
+newest build count is for whichever build came out last, and the total covers
+every release.
 
 ### Install it
 

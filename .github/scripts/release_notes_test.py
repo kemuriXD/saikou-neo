@@ -137,8 +137,8 @@ class DiscordTest(unittest.TestCase):
         self.assertEqual(
             rn.release_links(REPO, "alpha", "0.2.0"),
             (
-                f"https://github.com/{REPO}/releases/download/alpha/saikou-neo-alpha-0.2.0.apk",
-                f"https://github.com/{REPO}/releases/tag/alpha",
+                f"https://github.com/{REPO}/releases/download/v0.2.0-alpha/saikou-neo-alpha-0.2.0.apk",
+                f"https://github.com/{REPO}/releases/tag/v0.2.0-alpha",
             ),
         )
         self.assertEqual(
