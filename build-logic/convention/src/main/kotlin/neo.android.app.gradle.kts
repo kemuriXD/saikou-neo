@@ -16,8 +16,23 @@ android {
         versionName = "0.0.1"
     }
 
+    // Release builds are signed only when the release workflow sets SIGNING_STORE_FILE (ADR 0070). Anywhere else they
+    // stay unsigned, so no clone or PR needs the key.
+    val storeFile = providers.environmentVariable("SIGNING_STORE_FILE").orNull
+    val releaseSigning =
+        storeFile?.let { path ->
+            signingConfigs.create("release") {
+                this.storeFile = file(path)
+                storePassword = providers.environmentVariable("SIGNING_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SIGNING_KEY_ALIAS").get()
+                // A PKCS12 key uses the keystore's password.
+                keyPassword = providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull ?: storePassword
+            }
+        }
+
     buildTypes {
         release {
+            signingConfig = releaseSigning
             // Many TV sticks are still 32-bit ARM. Debug builds keep every ABI
             // so they also install on 32-bit x86 emulators.
             ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
