@@ -34,7 +34,7 @@ internal fun Project.configureNeoAndroid(android: CommonExtension) {
     listOf("alpha", "beta", "stable").forEach { channel ->
         android.productFlavors.create(channel) { dimension = "channel" }
     }
-    // Preview resources (the app name) and tests are shared by alpha and beta.
+    // Preview resources (the green art) and tests are shared by alpha and beta. Each keeps its own app name.
     listOf("alpha", "beta").forEach { channel ->
         android.sourceSets.named(channel) { res.directories.add("src/preview/res") }
         android.sourceSets.named("test${channel.replaceFirstChar(Char::uppercase)}") {

@@ -2,6 +2,7 @@ package ani.saikou.neo.tv
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import ani.saikou.neo.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -9,8 +10,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 
-// Alpha and beta builds install next to stable, so they need their own ID, name
-// and green art to tell them apart.
+// Alpha and beta builds share one app ID that installs next to stable, so testers can
+// switch between them. Each is named after its channel and has green art.
 @RunWith(RobolectricTestRunner::class)
 class ChannelTest {
     private val app = RuntimeEnvironment.getApplication()
@@ -21,8 +22,9 @@ class ChannelTest {
     }
 
     @Test
-    fun isLabelledAsAPreview() {
-        assertEquals("Saikou Neo Preview", app.getString(R.string.app_name))
+    fun isNamedAfterItsChannel() {
+        val expected = if (BuildConfig.FLAVOR == "alpha") "Saikou Neo Alpha" else "Saikou Neo Beta"
+        assertEquals(expected, app.getString(R.string.app_name))
     }
 
     // The rail, the phone and the splash lockup draw the round mark. Its top half is the light icon pink.
