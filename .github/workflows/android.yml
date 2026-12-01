@@ -182,7 +182,7 @@ jobs:
             lint-tv) tasks=$lint_tv ;;
             test) tasks=$test ;;
             test-tv) tasks=$test_tv ;;
-            apk) exit 1 ;;
+            apk) tasks=$apk ;;
             all) tasks="$lint $lint_tv $test $test_tv $apk" ;;
           esac
           # shellcheck disable=SC2086 # One word per task.
