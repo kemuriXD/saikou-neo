@@ -97,6 +97,7 @@ import ani.saikou.neo.shared.sources.canPick
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoConfirmButtons
 import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
@@ -1057,15 +1058,16 @@ private fun BoxScope.RemovePanel(
     onKeep: () -> Unit,
     modifier: Modifier,
 ) {
-    val keep = remember { FocusRequester() }
-    LaunchedEffect(Unit) { keep.requestFocus() }
     val title = stringResource(R.string.sources_remove_title, source.name)
     SidePanel(title, SourcePanelWidth, active, onKeep, modifier) {
         Text(title, style = PaneTitle, color = NeoTheme.colors.paper, modifier = Modifier.padding(bottom = 8.dp))
-        NeoDialogButtons {
-            NeoDialogButton(stringResource(R.string.sources_remove), onClick = onRemove, icon = NeoIcons.Remove)
-            NeoDialogButton(stringResource(R.string.sources_keep), onClick = onKeep, modifier = Modifier.focusRequester(keep))
-        }
+        NeoConfirmButtons(
+            stringResource(R.string.sources_keep),
+            onKeep,
+            stringResource(R.string.sources_remove),
+            onRemove,
+            riskyIcon = NeoIcons.Remove,
+        )
     }
 }
 

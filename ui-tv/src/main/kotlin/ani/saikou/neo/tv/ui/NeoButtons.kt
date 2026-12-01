@@ -22,10 +22,13 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -145,6 +148,27 @@ fun NeoDialogButtons(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(modifier, verticalArrangement = Arrangement.spacedBy(DialogButtonGap), content = content)
+
+/**
+ * The two choices of a confirm dialog or panel. Every one puts the safe choice, such as Keep or Stay signed in, on top
+ * and focuses it first, with the [risky] one under it, so OK by habit never removes anything.
+ */
+@Composable
+fun NeoConfirmButtons(
+    safe: String,
+    onSafe: () -> Unit,
+    risky: String,
+    onRisky: () -> Unit,
+    modifier: Modifier = Modifier,
+    riskyIcon: ImageVector? = null,
+) {
+    val safeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { safeFocus.requestFocus() }
+    NeoDialogButtons(modifier) {
+        NeoDialogButton(safe, onClick = onSafe, modifier = Modifier.focusRequester(safeFocus))
+        NeoDialogButton(risky, onClick = onRisky, icon = riskyIcon)
+    }
+}
 
 /** One choice in a dialog. [supportingText] adds a dimmer second line, such as when the progress was saved. */
 @Composable

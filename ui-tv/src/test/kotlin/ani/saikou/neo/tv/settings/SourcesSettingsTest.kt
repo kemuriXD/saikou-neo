@@ -380,7 +380,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        press(Key.DirectionUp)
+        // #609: Keep is on top, so Remove is below it.
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         update { copy(installed = listOf(example)) }
 
@@ -394,7 +395,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        press(Key.DirectionUp)
+        // #609: Keep is on top, so Remove is below it.
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         update { copy(installed = emptyList()) }
 

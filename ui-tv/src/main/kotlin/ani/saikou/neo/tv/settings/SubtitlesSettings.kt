@@ -106,6 +106,7 @@ import ani.saikou.neo.tv.player.lookLike
 import ani.saikou.neo.tv.player.lookName
 import ani.saikou.neo.tv.player.positionName
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.NeoConfirmButtons
 import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
@@ -1181,8 +1182,6 @@ private fun BoxScope.AskPanel(
     modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
-    val no = remember { FocusRequester() }
-    LaunchedEffect(Unit) { no.requestFocus() }
     val title: String
     val detail: String
     val yes: String
@@ -1217,10 +1216,7 @@ private fun BoxScope.AskPanel(
             color = colors.textMuted,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        NeoDialogButtons {
-            NeoDialogButton(yes, onClick = onYes, icon = if (question is Ask.DeleteLook) NeoIcons.Remove else NeoIcons.Reset)
-            NeoDialogButton(keep, onClick = onNo, modifier = Modifier.focusRequester(no))
-        }
+        NeoConfirmButtons(keep, onNo, yes, onYes, riskyIcon = if (question is Ask.DeleteLook) NeoIcons.Remove else NeoIcons.Reset)
     }
 }
 

@@ -45,6 +45,7 @@ import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.NeoConfirmButtons
 import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
@@ -218,8 +219,6 @@ internal fun BoxScope.ConfirmDialog(
     onGo: () -> Unit,
     tag: String,
 ) {
-    val stayFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { stayFocus.requestFocus() }
     BackHandler(enabled = active, onBack = onStay)
     val colors = NeoTheme.colors
     Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = DIALOG_SCRIM_ALPHA)))
@@ -237,10 +236,7 @@ internal fun BoxScope.ConfirmDialog(
     ) {
         Text(title, style = PaneTitle, color = colors.paper)
         Text(body, style = Body, color = colors.textMuted)
-        NeoDialogButtons(Modifier.padding(top = 6.dp)) {
-            NeoDialogButton(stay, onClick = onStay, modifier = Modifier.focusRequester(stayFocus))
-            NeoDialogButton(go, onClick = onGo)
-        }
+        NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = 6.dp))
     }
 }
 
