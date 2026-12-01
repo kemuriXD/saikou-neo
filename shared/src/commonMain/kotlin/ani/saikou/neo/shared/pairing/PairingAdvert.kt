@@ -1,8 +1,12 @@
 package ani.saikou.neo.shared.pairing
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -19,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 public const val PAIRING_SERVICE_TYPE: String = "_saikouneo._tcp"
 
-/** How long the phone looks for a typed code before it says Couldn't reach the TV. */
+/** How long the phone looks for a typed code, when no TV answers at all, before it says Couldn't reach the TV. */
 public const val TV_LOOKUP_MILLIS: Long = 8_000
 
 private val ADVERT_FIELDS = setOf("v", "key", "session")
@@ -47,17 +51,77 @@ public data class AdvertisedTv(
 }
 
 /**
- * The first TV in [adverts] showing [code] whose advert passes [AdvertisedTv.toInvite], or null if none turns up within
- * [timeoutMillis].
+ * How long the phone waits for a typed code after it first sees another TV on the network, before it says no TV is
+ * showing that code (#601).
  */
-public suspend fun findAdvertisedTv(
+public const val WRONG_CODE_MILLIS: Long = 1_500
+
+/** What service discovery turns up: a service's name as soon as it's seen, then each address it resolves to. */
+public sealed interface TvSighting {
+    public data class Named(
+        val name: String,
+    ) : TvSighting
+
+    public data class Resolved(
+        val advert: AdvertisedTv,
+    ) : TvSighting
+}
+
+/** How the search for a typed code ended. */
+public sealed interface CodeLookup {
+    /** A TV is showing the code. */
+    public data class Found(
+        val invite: PairingInvite,
+    ) : CodeLookup
+
+    /** Other TVs answered, so the network works, but none is showing the code. */
+    public data object WrongCode : CodeLookup
+
+    /** No TV answered at all. */
+    public data object NoTv : CodeLookup
+}
+
+/**
+ * Looks in [sightings] for the TV showing [code], and gives the first one whose advert passes
+ * [AdvertisedTv.toInvite]. If another TV turns up and none named [code] does within [wrongCodeMillis], the code is
+ * wrong. If nothing answers within [timeoutMillis], or the TV named [code] never resolves, there's no TV to reach.
+ * Service names are public on the network, so telling these apart gives nothing away.
+ */
+public suspend fun findTvByCode(
     code: String,
-    adverts: Flow<AdvertisedTv>,
+    sightings: Flow<TvSighting>,
     timeoutMillis: Long = TV_LOOKUP_MILLIS,
-): PairingInvite? =
+    wrongCodeMillis: Long = WRONG_CODE_MILLIS,
+): CodeLookup =
     withTimeoutOrNull(timeoutMillis) {
-        adverts.mapNotNull { advert -> advert.takeIf { it.name.equals(code, ignoreCase = true) }?.toInvite() }.firstOrNull()
-    }
+        channelFlow {
+            var named = false
+            var wrongCode: Job? = null
+            sightings.collect { sighting ->
+                when (sighting) {
+                    is TvSighting.Named -> {
+                        if (sighting.name.equals(code, ignoreCase = true)) {
+                            named = true
+                            wrongCode?.cancel()
+                        } else if (!named && wrongCode == null) {
+                            wrongCode =
+                                launch {
+                                    delay(wrongCodeMillis)
+                                    send(CodeLookup.WrongCode)
+                                }
+                        }
+                    }
+
+                    is TvSighting.Resolved -> {
+                        sighting.advert
+                            .takeIf { it.name.equals(code, ignoreCase = true) }
+                            ?.toInvite()
+                            ?.let { send(CodeLookup.Found(it)) }
+                    }
+                }
+            }
+        }.firstOrNull()
+    } ?: CodeLookup.NoTv
 
 /**
  * The TXT attributes a TV advertises while paired phones can reach it (ADR 0044). The service is named by the TV's ID

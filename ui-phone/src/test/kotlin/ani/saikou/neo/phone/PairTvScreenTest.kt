@@ -39,6 +39,7 @@ class PairTvScreenTest {
             scanNew = { taps += "scan" },
             done = { taps += "done" },
             signInAgain = { taps += "sign in" },
+            typeAgain = { taps += "type" },
         )
 
     private fun show(state: PairTvState) = compose.setContent { PhoneTheme { PairTvScreen(state, actions) } }
@@ -96,6 +97,18 @@ class PairTvScreenTest {
         compose.onNodeWithText("Scan a new code").performClick()
 
         assertEquals(listOf("retry", "scan"), taps)
+    }
+
+    @Test
+    fun aWrongCodeSaysSoAndOffersTypingItAgain() {
+        show(PairTvState.WrongCode)
+
+        compose.onNodeWithText("No TV is showing that code").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t reach the TV").assertDoesNotExist()
+        compose.onNodeWithText("Type it again").performClick()
+        compose.onNodeWithText("Scan a new code").performClick()
+
+        assertEquals(listOf("type", "scan"), taps)
     }
 
     @Test

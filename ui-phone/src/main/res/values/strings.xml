@@ -106,6 +106,9 @@
     <string name="pair_unreachable">Couldn’t reach the TV</string>
     <string name="pair_unreachable_body">Check the phone and TV are on the same Wi-Fi, and the TV is still showing its code.</string>
     <string name="pair_try_again">Try again</string>
+    <string name="pair_wrong_code">No TV is showing that code</string>
+    <string name="pair_wrong_code_body">Check the code under the QR code on your TV, then type it again.</string>
+    <string name="pair_type_again">Type it again</string>
     <string name="pair_scan_new">Scan a new code</string>
     <string name="pair_stopped_you">You stopped pairing</string>
     <string name="pair_stopped_you_body">Nothing was sent to the TV. It still shows its code, so you can try again.</string>

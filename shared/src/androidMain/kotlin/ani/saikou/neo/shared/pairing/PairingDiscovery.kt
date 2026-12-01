@@ -8,6 +8,8 @@ import androidx.annotation.RequiresApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.Executor
@@ -70,14 +72,14 @@ internal fun advertise(
 
 /**
  * The phone's lookup for a typed code (#381): browses the local network for a TV advertising [code] and gives the
- * invite it carries, or null if none answers within [TV_LOOKUP_MILLIS].
+ * invite it carries. Other TVs answering without it make it a wrong code (#601); see [findTvByCode].
  */
 public suspend fun lookupTvByCode(
     context: Context,
     code: String,
-): PairingInvite? {
-    val nsd = context.getSystemService(NsdManager::class.java) ?: return null
-    return findAdvertisedTv(code, advertsNamed(nsd, code))
+): CodeLookup {
+    val nsd = context.getSystemService(NsdManager::class.java) ?: return CodeLookup.NoTv
+    return findTvByCode(code, sightings(nsd, code))
 }
 
 /** Where the paired TV with [id] is listening, or null if it isn't advertising on this network (ADR 0044). */
@@ -86,24 +88,28 @@ internal suspend fun lookupTvById(
     id: String,
 ): TvAddress? {
     val nsd = context.getSystemService(NsdManager::class.java) ?: return null
-    return findTvById(id, advertsNamed(nsd, id))
+    return findTvById(id, sightings(nsd, id).filterIsInstance<TvSighting.Resolved>().map { it.advert })
 }
 
-/** Every IPv4 address services named [code] resolve to. Other services on the network aren't resolved. */
-private fun advertsNamed(
+/**
+ * The name of every [PAIRING_SERVICE_TYPE] service on the network, and every IPv4 address services named [code]
+ * resolve to. Other services aren't resolved.
+ */
+private fun sightings(
     nsd: NsdManager,
     code: String,
-): Flow<AdvertisedTv> =
+): Flow<TvSighting> =
     callbackFlow {
         val stops = mutableListOf<() -> Unit>()
         var stopped = false
         val discovery =
             object : NsdManager.DiscoveryListener {
                 override fun onServiceFound(service: NsdServiceInfo) {
+                    trySend(TvSighting.Named(service.serviceName))
                     if (!service.serviceName.equals(code, ignoreCase = true)) return
                     // Discovery stops asynchronously, so a service can still turn up after the search ended.
                     synchronized(stops) {
-                        if (!stopped) stops += resolve(nsd, service) { advert -> trySend(advert) }
+                        if (!stopped) stops += resolve(nsd, service) { advert -> trySend(TvSighting.Resolved(advert)) }
                     }
                 }
 

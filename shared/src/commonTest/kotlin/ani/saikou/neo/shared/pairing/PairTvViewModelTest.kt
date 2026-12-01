@@ -512,7 +512,7 @@ class PairTvViewModelTest {
     @Test
     fun aTypedCodeThatIsNotFoundCannotBeReached() =
         runTest(main) {
-            val model = viewModel { connectForPairing(it, lookup = { null }) { _, _, _, _ -> error("not called") } }
+            val model = viewModel { connectForPairing(it, lookup = { CodeLookup.NoTv }) { _, _, _, _ -> error("not called") } }
 
             model.start(PairingRequest.Typed("K7P2QX"))
             advanceUntilIdle()
@@ -521,12 +521,31 @@ class PairTvViewModelTest {
         }
 
     @Test
+    fun aTypedCodeNoTvIsShowingSaysTheCodeIsWrong() =
+        runTest(main) {
+            val model = viewModel { connectForPairing(it, lookup = { CodeLookup.WrongCode }) { _, _, _, _ -> error("not called") } }
+
+            model.start(PairingRequest.Typed("K7P2QX"))
+            advanceUntilIdle()
+
+            assertEquals(PairTvState.WrongCode, model.state.value)
+        }
+
+    @Test
     fun aTypedCodeConnectsToTheTvItLooksUp() =
         runTest(main) {
             var reached: String? = null
             val model =
                 viewModel {
-                    connectForPairing(it, lookup = { code -> invite.takeIf { code == "K7P2QX" } }) { host, _, _, _ ->
+                    connectForPairing(it, lookup = { code ->
+                        if (code ==
+                            "K7P2QX"
+                        ) {
+                            CodeLookup.Found(invite)
+                        } else {
+                            CodeLookup.WrongCode
+                        }
+                    }) { host, _, _, _ ->
                         reached = host
                         FakeTv { livingRoom }
                     }

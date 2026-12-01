@@ -354,6 +354,11 @@ private fun SignedIn(
                         pairing.cancel()
                         signOut()
                     },
+                    typeAgain = {
+                        pairing.cancel()
+                        codes.clearCode()
+                        replace(listOf(PhoneScreen.Home, PhoneScreen.Type))
+                    },
                 ),
             )
         }

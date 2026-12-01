@@ -64,6 +64,7 @@ internal class PairTvActions(
     val scanNew: () -> Unit,
     val done: () -> Unit,
     val signInAgain: () -> Unit,
+    val typeAgain: () -> Unit,
 )
 
 /** 3.4 to 3.8: connecting, checking the codes match, and how pairing ended. */
@@ -108,6 +109,20 @@ internal fun PairTvScreen(
                 }
                 Actions {
                     Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+                    SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
+                }
+            }
+        }
+
+        PairTvState.WrongCode -> {
+            PairFrame(actions.close) {
+                Status(Modifier.weight(1f), R.string.pair_wrong_code, R.string.pair_wrong_code_body) {
+                    Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+                }
+                Actions {
+                    Button(onClick = actions.typeAgain, modifier = BIG_BUTTON) {
+                        ButtonLabel(R.string.pair_type_again, R.drawable.icon_keyboard)
+                    }
                     SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
                 }
             }
