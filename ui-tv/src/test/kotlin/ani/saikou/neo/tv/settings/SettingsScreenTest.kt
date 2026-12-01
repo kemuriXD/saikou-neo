@@ -415,9 +415,9 @@ class SettingsScreenTest {
 
     @Test
     fun canOpenOnAnotherCategory() {
-        compose.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.SOURCES) } }
+        compose.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.PLAYBACK) } }
 
-        category(SettingsCategory.SOURCES).assertIsFocused().assertIsSelected()
+        category(SettingsCategory.PLAYBACK).assertIsFocused().assertIsSelected()
         category(SettingsCategory.BROWSING).assertIsNotSelected()
     }
 

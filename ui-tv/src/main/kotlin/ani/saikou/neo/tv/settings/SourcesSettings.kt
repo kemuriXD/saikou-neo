@@ -156,6 +156,13 @@ internal class SourcesUi {
     val addSource = FocusRequester()
     val fromPhone = FocusRequester()
     val checkAll = FocusRequester()
+
+    /** Whether Add a source is to take focus once it shows, until it has. */
+    var toAdd by mutableStateOf(false)
+
+    /** Sends focus to Add a source while it's still to take it. Whether it did. */
+    fun enterAdd(): Boolean = toAdd && runCatching { addSource.requestFocus() }.getOrDefault(false)
+
     val checks = mutableStateMapOf<String, FocusRequester>()
 
     /** The source whose check is open, and the one whose Check takes focus once it closes. */
@@ -262,6 +269,7 @@ internal fun SourcesPane(
         ui.focusCheck = null
     }
     val installed = state.installed ?: return
+    LaunchedEffect(Unit) { if (ui.toAdd) ui.addSource.requestFocus() }
     // Focus moves at once, so it never falls back to the categories, and again once a removed source has gone.
     LaunchedEffect(ui.focusNext, installed) {
         val next = ui.focusNext ?: return@LaunchedEffect
@@ -286,13 +294,14 @@ internal fun SourcesPane(
             Text(stringResource(R.string.settings_sources_intro), style = Body, color = colors.textMuted)
         }
         val openAdd = { ui.panel = SourcePanel.Add }
+        val added = Modifier.onFocusChanged { if (it.isFocused) ui.toAdd = false }
         if (empty) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AddSource(true, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource))
+                AddSource(true, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
                 FromPhoneEntry(true, actions.onFromPhone, Modifier.focusRequester(ui.fromPhone))
             }
         } else {
-            AddSource(false, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource))
+            AddSource(false, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
             FromPhoneEntry(false, actions.onFromPhone, toCategory.focusRequester(ui.fromPhone))
         }
         if (empty) {

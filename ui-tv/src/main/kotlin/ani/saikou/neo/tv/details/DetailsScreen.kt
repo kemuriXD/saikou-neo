@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -332,7 +334,15 @@ private fun DetailsPage(
             }
 
             is DetailsState.Loaded -> {
-                Box(Modifier.fillMaxSize().offset { IntOffset(0, lift.roundToPx()) }) {
+                // The rest of the page stays composed under an episode's streams, out of sight. Focus coming in from
+                // nowhere, as when a request made while the last screen fades out is lost, goes to the streams (#606).
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .offset { IntOffset(0, lift.roundToPx()) }
+                        .focusProperties { onEnter = { if (streamsFor != null && streams != null) streamsFocus.requestFocus() } }
+                        .focusGroup(),
+                ) {
                     Hero(
                         details = state.details,
                         logo = state.logo,

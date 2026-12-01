@@ -128,6 +128,35 @@ class SourcesSettingsTest {
     }
 
     @Test
+    fun openedOnSourcesWithNoneFocusesAddASource() {
+        // As from an episode with no sources to play it (#606).
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = { _, _ -> }, sources = SourcesState(emptyList()), start = SettingsCategory.SOURCES)
+            }
+        }
+        compose.waitForIdle()
+
+        addSource().assertIsFocused()
+    }
+
+    @Test
+    fun openedOnSourcesBeforeTheyAreReadFocusesAddASourceOnceTheyAre() {
+        val sources = mutableStateOf(SourcesState(installed = null))
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = { _, _ -> }, sources = sources.value, start = SettingsCategory.SOURCES)
+            }
+        }
+        compose.waitForIdle()
+
+        sources.value = SourcesState(emptyList())
+        compose.waitForIdle()
+
+        addSource().assertIsFocused()
+    }
+
+    @Test
     fun listsEachSourceWithItsVersionUnderAddASource() {
         show(SourcesState(listOf(example, demo)))
 
