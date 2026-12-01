@@ -93,9 +93,10 @@ jobs:
             gradle-${{ runner.os }}-
 
       # On main, Gradle removes everything this run doesn't use when the build
-      # ends: old dependency versions, their transforms, build outputs for code
-      # that has changed and old Gradle versions. The init script tells it to
-      # (ADR 0074), so the saved entry stays the size of one build.
+      # ends: old dependency versions, build outputs for code that has changed
+      # and old Gradle versions. The init script tells it to (ADR 0074), so the
+      # saved entry stays the size of one build. Transforms are only marked for
+      # deletion; "Prepare Gradle cache" deletes them.
       - name: Set up cache cleanup
         if: github.event_name != 'pull_request'
         run: |
@@ -168,7 +169,6 @@ jobs:
         if: success() && github.event_name != 'pull_request'
         run: |
           before=$(du -sh ~/.gradle/caches | cut -f1)
-          echo "DIAG transforms before: $(ls ~/.gradle/caches/*/transforms | wc -l) entries"
           ./gradlew --stop
           # The daemon can still be deleting old cache folders after --stop returns.
           for _ in $(seq 120); do
@@ -176,12 +176,21 @@ jobs:
             sleep 1
           done
           rm ~/.gradle/init.d/cache-cleanup.gradle
+          # Gradle only marks unused transforms with a soft.deleted file and
+          # deletes them on a cleanup six hours later, which a CI runner never
+          # reaches. Delete them now, with their gc folder and lock, as Gradle
+          # would.
+          marked=$(find ~/.gradle/caches -path '*/.internal/gc/*/soft.deleted' -printf '%h\n')
+          for gc in $marked; do
+            base=${gc%/.internal/gc/*}
+            key=${gc##*/}
+            rm -rf "${base:?}/${key:?}" "$gc" "$base/.internal/locks/$key.lock"
+          done
           rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
           find ~/.gradle/caches -ignore_readdir_race -name '*.lock' -delete
           after=$(du -sh ~/.gradle/caches | cut -f1)
-          echo "Gradle caches: $before before cleanup, $after after." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Gradle caches: $before before cleanup, $after after; $(echo "$marked" | grep -c .) unused transforms deleted." | tee -a "$GITHUB_STEP_SUMMARY"
           du -sh ~/.gradle/caches/* ~/.gradle/caches/*/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -8 || true
-          echo "DIAG transforms after: $(ls ~/.gradle/caches/*/transforms | wc -l) entries"
 
       - name: Save Gradle cache
         if: success() && github.ref == 'refs/heads/main'
