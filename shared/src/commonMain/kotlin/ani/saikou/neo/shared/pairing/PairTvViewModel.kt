@@ -61,12 +61,16 @@ public data class PairedTvReply(
     val key: IdentityKey? = null,
 )
 
-/** A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044). */
+/**
+ * A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044).
+ * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602).
+ */
 public data class PairedTv(
     val id: String,
     val name: String,
     val pairedAtEpochSeconds: Long,
     val key: IdentityKey? = null,
+    val signedIn: Boolean = true,
 )
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
@@ -278,6 +282,26 @@ public class PairTvViewModel(
                 // No answer in time, or nothing to send.
                 tv.close()
             }
+    }
+
+    /**
+     * Shows in Your TVs whether each TV in [states], by ID, is signed in, as it said when the phone last reached it
+     * (#602). IDs that aren't in Your TVs are left out.
+     */
+    public fun showSignIns(states: Map<String, Boolean>) {
+        viewModelScope.launch {
+            val before = mutableTvs.value
+            val after = before.map { tv -> states[tv.id]?.let { tv.copy(signedIn = it) } ?: tv }
+            if (after == before) return@launch
+            try {
+                withContext(io) { store.saveTvs(after) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Couldn't save whether Your TVs are signed in", e)
+            }
+            mutableTvs.value = after
+        }
     }
 
     /**

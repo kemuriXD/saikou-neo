@@ -29,6 +29,14 @@ class PrefsPairedTvStoreTest {
     }
 
     @Test
+    fun aTvThatSignedOutReadsBackSignedOut() {
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, signedIn = false))
+        PrefsPairedTvStore(context).saveTvs(tvs)
+
+        assertEquals(tvs, PrefsPairedTvStore(context).readTvs())
+    }
+
+    @Test
     fun aTvSavedBeforeIdentityKeysReadsWithoutOne() {
         context
             .getSharedPreferences(PrefsPairedTvStore.FILE, Context.MODE_PRIVATE)

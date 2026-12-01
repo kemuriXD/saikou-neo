@@ -182,4 +182,15 @@ class PairTvScreenTest {
 
         assertEquals(1, scans)
     }
+
+    @Test
+    fun homeShowsATvThatSignedOut() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        Locale.setDefault(Locale.UK)
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, signedIn = false))
+        compose.setContent { PhoneTheme { HomeScreen(AniListProfile(1, "Kemuri", null), onAccount = {}, tvs = tvs, onScan = {}) } }
+
+        compose.onNodeWithText("Signed out · Paired 31 Oct").assertIsDisplayed()
+        compose.onNodeWithText("Signed in · Paired 31 Oct").assertDoesNotExist()
+    }
 }

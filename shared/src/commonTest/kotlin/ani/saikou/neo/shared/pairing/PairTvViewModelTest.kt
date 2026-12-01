@@ -510,6 +510,45 @@ class PairTvViewModelTest {
         }
 
     @Test
+    fun aTvThatSignedOutShowsAsSignedOutInYourTvs() =
+        runTest(main) {
+            val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 100, tvKey)
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey), bedroom))
+            val model = viewModel(store) { error("not called") }
+            advanceUntilIdle()
+
+            model.showSignIns(mapOf("tv-1" to false, "tv-9" to false))
+            advanceUntilIdle()
+
+            val expected = listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false), bedroom)
+            assertEquals(expected, model.tvs.value)
+            assertEquals(expected, store.tvs)
+        }
+
+    @Test
+    fun aTvThatSignsInAgainShowsAsSignedIn() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false)))
+            val model = viewModel(store) { error("not called") }
+            advanceUntilIdle()
+
+            model.showSignIns(mapOf("tv-1" to true))
+            advanceUntilIdle()
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)), store.tvs)
+        }
+
+    @Test
+    fun pairingAgainWithASignedOutTvShowsItSignedIn() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false)))
+
+            pairWith(store, livingRoom.copy(key = tvKey))
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
+        }
+
+    @Test
     fun aTypedCodeThatIsNotFoundCannotBeReached() =
         runTest(main) {
             val model = viewModel { connectForPairing(it, lookup = { CodeLookup.NoTv }) { _, _, _, _ -> error("not called") } }

@@ -53,6 +53,8 @@
     <string name="home_pair_tv">Pair a TV</string>
     <!-- %1$s is the day and month the TV was paired, such as 31 Oct. -->
     <string name="home_tv_paired">Signed in · Paired %1$s</string>
+    <!-- %1$s is the day and month the TV was paired. The TV said it had signed out the last time the phone reached it. -->
+    <string name="home_tv_signed_out">Signed out · Paired %1$s</string>
     <!-- 2.3 to 2.5 A TV's options, and removing it (ADR 0040: removing only forgets it on the phone). -->
     <!-- %1$s is the TV's name. -->
     <string name="home_tv_options">Options for %1$s</string>
