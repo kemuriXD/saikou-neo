@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"part":"lint","name":"Lint"},{"part":"test","name":"Unit Tests"},{"part":"apk","name":"Debug APK"}]' || '[{"part":"all","name":"Build and Save Cache"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"part":"lint","name":"Lint"},{"part":"lint-tv","name":"Lint (TV)"},{"part":"test","name":"Unit Tests"},{"part":"test-tv","name":"Unit Tests (TV)"},{"part":"apk","name":"Debug APK"}]' || '[{"part":"all","name":"Build and Save Cache"}]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,18 +171,24 @@ jobs:
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
         run: |
-          lint="spotlessCheck :shared:lint :extension-api:lint :ui-tv:lint${VARIANT}Debug :ui-phone:lint${VARIANT}Debug :app:lint${VARIANT}Debug"
-          test=":build-logic:convention:test :shared:allTests :extension-api:allTests :ui-tv:test${VARIANT}DebugUnitTest :ui-phone:test${VARIANT}DebugUnitTest :app:test${VARIANT}DebugUnitTest"
+          lint="spotlessCheck :shared:lint :extension-api:lint :ui-phone:lint${VARIANT}Debug :app:lint${VARIANT}Debug"
+          lint_tv=":ui-tv:lint${VARIANT}Debug"
+          test=":build-logic:convention:test :shared:allTests :extension-api:allTests :ui-phone:test${VARIANT}DebugUnitTest :app:test${VARIANT}DebugUnitTest"
+          test_tv=":ui-tv:test${VARIANT}DebugUnitTest"
           apk=":extension-api:publishToMavenLocal :app:assemble${VARIANT}Debug"
           case "$PART" in
             lint) tasks=$lint ;;
+            lint-tv) tasks=$lint_tv ;;
             test) tasks=$test ;;
+            test-tv) tasks=$test_tv ;;
             apk) tasks=$apk ;;
-            all) tasks="$lint $test $apk" ;;
+            all) tasks="$lint $lint_tv $test $test_tv $apk" ;;
           esac
           # shellcheck disable=SC2086 # One word per task.
-          du -sh ~/.m2/repository/org/robolectric/*/* | sort -h | tail -30
+          touch /tmp/marker; sleep 1
           ./gradlew $tasks --no-build-cache
+          echo ROBO used:; find ~/.m2/repository/org/robolectric -name '*.jar' -anewer /tmp/marker | sort
+          echo ROBO all:; find ~/.m2/repository/org/robolectric -name '*.jar' | wc -l
 
       # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
       # files would stop the next run from reusing the cache.
