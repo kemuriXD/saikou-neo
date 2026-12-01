@@ -181,7 +181,8 @@ jobs:
             all) tasks="$lint $test $apk" ;;
           esac
           # shellcheck disable=SC2086 # One word per task.
-          ./gradlew $tasks
+          du -sh ~/.m2/repository/org/robolectric/*/* | sort -h | tail -30
+          ./gradlew $tasks --no-build-cache
 
       # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
       # files would stop the next run from reusing the cache.
