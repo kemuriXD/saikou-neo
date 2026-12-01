@@ -1,0 +1,40 @@
+{
+  "data": {
+    "Page": {
+      "pageInfo": {
+        "hasNextPage": true
+      },
+      "airingSchedules": [
+        {
+          "episode": 1150,
+          "media": {
+            "id": 21,
+            "title": {
+              "romaji": "ONE PIECE",
+              "english": "ONE PIECE",
+              "native": "ONE PIECE"
+            },
+            "synonyms": [
+              "OP"
+            ]
+          }
+        },
+        {
+          "episode": 7,
+          "media": {
+            "id": 198727,
+            "title": {
+              "romaji": "Chitose-kun wa Ramune Bin no Naka Part 2",
+              "english": "Chitose Is in the Ramune Bottle 2nd Cour",
+              "native": "千歳くんはラムネ瓶のなか 2クール"
+            },
+            "synonyms": [
+              "Chiramune",
+              "Chitose Is in the Ramune Bottle Part 2"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

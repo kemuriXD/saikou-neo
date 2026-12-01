@@ -18,7 +18,14 @@ public class PrefsPairedTvStore(
             List(array.length()) { index ->
                 val tv = array.getJSONObject(index)
                 // A TV paired before identity keys has none (ADR 0044).
-                PairedTv(tv.getString("id"), tv.getString("name"), tv.getLong("pairedAt"), tv.optString("key").let(::readKey))
+                PairedTv(
+                    tv.getString("id"),
+                    tv.getString("name"),
+                    tv.getLong("pairedAt"),
+                    tv.optString("key").let(::readKey),
+                    // Saved before the phone knew a TV could sign out (#602).
+                    tv.optBoolean("signedIn", true),
+                )
             }
         } catch (_: JSONException) {
             emptyList()
@@ -30,6 +37,7 @@ public class PrefsPairedTvStore(
         tvs.forEach { tv ->
             val json = JSONObject().put("id", tv.id).put("name", tv.name).put("pairedAt", tv.pairedAtEpochSeconds)
             tv.key?.let { json.put("key", encodeKey(it)) }
+            if (!tv.signedIn) json.put("signedIn", false)
             array.put(json)
         }
         preferences.edit().putString(TVS, array.toString()).commit()

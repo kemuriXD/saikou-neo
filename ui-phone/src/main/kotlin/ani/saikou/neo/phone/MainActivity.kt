@@ -123,13 +123,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Reports sent from a TV wait there until this phone collects them (ADR 0063), then show on Home (#255).
+    // Reports sent from a TV wait there until this phone collects them (ADR 0063), then show on Home (#255). Each TV
+    // reached also says whether it's signed in, for Your TVs (#602).
     private val waiting: ReportsFromTvsViewModel by viewModels {
         viewModelFactory {
             initializer {
                 ReportsFromTvsViewModel(
                     PrefsReportsFromTvsStore(applicationContext),
-                    { collectReportsFromTvs(applicationContext) },
+                    { pairing.showSignIns(collectReportsFromTvs(applicationContext).signedIn) },
                     Dispatchers.IO,
                 )
             }

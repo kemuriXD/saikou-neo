@@ -93,7 +93,7 @@ internal class FakePlayback : Playback {
     override var positionMs by mutableLongStateOf(724_000L)
     override val durationMs = 1_420_000L
     override var playing by mutableStateOf(true)
-    override val audio = listOf(TrackOption(0, 0, "Japanese", selected = true), TrackOption(1, 0, null, selected = false))
+    override var audio by mutableStateOf(listOf(TrackOption(0, 0, "Japanese", selected = true), TrackOption(1, 0, null, selected = false)))
     override var subtitles by mutableStateOf(
         listOf(TrackOption(2, 0, "English", selected = true), TrackOption(3, 0, "French", selected = false)),
     )
@@ -538,6 +538,20 @@ class PlayerControlsTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf("track null"), playback.calls)
+    }
+
+    // #603: a stream with no audio tracks to pick has no Audio column for Left to land in.
+    @Test
+    fun withNoAudioToPickThereIsNoAudioColumn() {
+        playback.audio = emptyList()
+        show()
+        press(Key.Menu)
+
+        assertEquals(0, compose.onAllNodesWithText("Audio · ", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("English").assertIsFocused()
+        press(Key.DirectionLeft)
+        compose.onNodeWithText("English").assertIsFocused()
+        assertEquals(emptyList<String>(), playback.calls)
     }
 
     @Test

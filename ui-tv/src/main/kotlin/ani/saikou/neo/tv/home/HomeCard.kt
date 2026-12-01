@@ -32,6 +32,7 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.placeholder
@@ -121,7 +122,7 @@ internal fun WideCard(
 internal fun AnimeCard.displayTitle(): String = title.displayTitle()
 
 /** The English title, else the romaji, else the native one. */
-internal fun AnimeTitle.displayTitle(): String = english ?: romaji ?: native.orEmpty()
+internal fun AnimeTitle.displayTitle(): String = preferred().orEmpty()
 
 /** Format, year and episode count, such as "TV · 2026 · 12 episodes". */
 @Composable

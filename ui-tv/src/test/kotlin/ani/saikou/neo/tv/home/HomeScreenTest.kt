@@ -754,6 +754,22 @@ class HomeScreenTest {
         compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
     }
 
+    // After the first sign-in, Continue watching gets its cards once Home is on screen, above Trending (#597).
+    @Test
+    fun aRowAddedAboveTheTopRowShowsAndOneDownReachesIt() {
+        var state by mutableStateOf(loaded)
+        compose.setContent { NeoTheme { HomeScreen(state) } }
+
+        state = continuing
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Continue watching").assertIsDisplayed()
+        enterRows()
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertIsFocused()
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+    }
+
     // Four wide cards fit beside the rail, so four shows need no See more.
     @Test
     fun continueWatchingHasNoSeeMoreWhileItsShowsFit() {

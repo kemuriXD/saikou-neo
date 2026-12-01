@@ -335,14 +335,19 @@ private fun YourTvs(
     }
 }
 
-/** A paired TV: its name, and that it's signed in with the day it was paired. The row and its menu open its options. */
+/** Whether [tv] is signed in, as it said when the phone last reached it, and the day it was paired. */
+@Composable
+private fun tvState(tv: PairedTv): String =
+    stringResource(if (tv.signedIn) R.string.home_tv_paired else R.string.home_tv_signed_out, pairedDay(tv.pairedAtEpochSeconds))
+
+/** A paired TV: its name, and whether it's signed in with the day it was paired. The row and its menu open its options. */
 @Composable
 private fun TvRow(
     tv: PairedTv,
     onOptions: () -> Unit,
 ) {
     ListItem(
-        supportingContent = { Text(stringResource(R.string.home_tv_paired, pairedDay(tv.pairedAtEpochSeconds))) },
+        supportingContent = { Text(tvState(tv)) },
         leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
         trailingContent = {
             IconButton(onClick = onOptions) {
@@ -383,7 +388,7 @@ private fun TvOptions(
                 Column {
                     Text(tv.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     Text(
-                        stringResource(R.string.home_tv_paired, pairedDay(tv.pairedAtEpochSeconds)),
+                        tvState(tv),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

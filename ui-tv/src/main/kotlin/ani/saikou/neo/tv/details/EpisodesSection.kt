@@ -286,11 +286,20 @@ internal fun EpisodesSection(
                             .remembersFocus(episodeTag(episode.number))
                             .testTag(episodeTag(episode.number))
                     if (rich) {
-                        EpisodeRow(episode, backdrop, mark, kind, rowModifier, onClick = { onPick(episode) }, onLongClick = menu)
+                        EpisodeRow(
+                            episode,
+                            backdrop,
+                            mark,
+                            kind,
+                            list.isUpcoming(episode.number),
+                            rowModifier,
+                            onClick = { onPick(episode) },
+                            onLongClick = menu,
+                        )
                     } else {
                         TextRow(
                             title = episode.title ?: stringResource(R.string.details_episode_number, episode.number),
-                            meta = withSaved(mark, episode.meta(list.film)),
+                            meta = withSaved(mark, episode.meta(list.film, list.isUpcoming(episode.number))),
                             modifier = rowModifier,
                             mark = mark,
                             kind = kind,
@@ -408,6 +417,7 @@ private fun EpisodeRow(
     backdrop: String?,
     mark: EpisodeMark?,
     kind: EpisodeKind?,
+    upcoming: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
@@ -444,7 +454,7 @@ private fun EpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                withSaved(mark, episode.meta(film = false))?.let { Meta(it) }
+                withSaved(mark, episode.meta(film = false, upcoming))?.let { Meta(it) }
                 episode.synopsis?.let {
                     Text(
                         text = it,
@@ -606,15 +616,21 @@ private fun withSaved(
     return listOfNotNull(saved, meta).joinToString(" · ")
 }
 
-/** Such as "23 min · Aired 4 Oct 2006", or "Released" for a film. */
+/**
+ * Such as "23 min · Aired 4 Oct 2006", or "Released" for a film. Only an [upcoming] episode, one that isn't out yet,
+ * says when it airs, so one already out never does, whatever its date (#599).
+ */
 @Composable
-internal fun AniZipEpisode.meta(film: Boolean): String? {
+internal fun AniZipEpisode.meta(
+    film: Boolean,
+    upcoming: Boolean,
+): String? {
     val date =
         airDate?.let {
             val res =
                 when {
                     film -> R.string.details_released_on
-                    it.isFuture() -> R.string.details_airs_on
+                    upcoming -> R.string.details_airs_on
                     else -> R.string.details_aired_on
                 }
             stringResource(res, it.format())
@@ -632,7 +648,5 @@ internal fun duration(minutes: Int): String =
     }
 
 private fun AirDate.calendar(): Calendar = Calendar.getInstance().apply { set(year, month - 1, day, 0, 0, 0) }
-
-private fun AirDate.isFuture() = calendar().after(Calendar.getInstance())
 
 private fun AirDate.format(): String = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(calendar().time)

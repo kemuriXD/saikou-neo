@@ -32,7 +32,12 @@ public data class EpisodeList(
     val aired: Int = count,
     /** MAL's filler and recap episodes by number. Empty until MAL answers, and for a show it doesn't know. */
     val kinds: Map<Int, EpisodeKind> = emptyMap(),
+    /** The episodes that aren't out yet, by number, whether or not [episodes] lists them. */
+    val upcoming: Set<Int> = emptySet(),
 ) {
+    /** Whether [episode] isn't out yet, so its date says when it airs. One already out never does (#599). */
+    public fun isUpcoming(episode: Int): Boolean = episode in upcoming
+
     /** Whether there's another episode to go to from the one playing. */
     val canSwitch: Boolean get() = episodes.size > 1
 }
@@ -51,9 +56,10 @@ public fun episodeCount(
         ?: 0
 
 /**
- * The Episodes tab's list: AniList's count, with whatever [aniZip] knows of each episode. Where AniZip has no date or
- * length, AniList's airing schedule and episode length fill in, its dates read on a clock [zoneOffsetSeconds] ahead of
- * UTC. A film takes AniList's start date instead. AniList's next episode and those after it haven't aired.
+ * The Episodes tab's list: AniList's count, with whatever [aniZip] knows of each episode. AniList's airing schedule
+ * gives the dates where it has them, since AniZip's can run days behind (#599), read on a clock [zoneOffsetSeconds]
+ * ahead of UTC. Where AniZip has no length, AniList's fills in. A film takes AniList's start date where AniZip has
+ * none. AniList's next episode and those after it haven't aired.
  * Without one, an episode dated after [today] hasn't. Unless [showUpcoming], the list leaves out the episodes that
  * haven't aired, though its count and how many have aired stay the same.
  */
@@ -71,11 +77,12 @@ public fun episodeList(
         (1..count).map { number ->
             val episode = known[number] ?: AniZipEpisode(number, null, null, null, null, null)
             // A film's schedule has its first showing in Japan, which can fall the day before the release AniList lists.
-            val scheduled = details.airingAt[number]?.let { AirDate.at(it, zoneOffsetSeconds) }
-            val aired = if (film) details.startDate ?: scheduled else scheduled
-            episode.copy(airDate = episode.airDate ?: aired, minutes = episode.minutes ?: details.episodeMinutes)
+            val airingAt = details.airingAt[number] ?: details.nextEpisode?.takeIf { it.number == number }?.airingAtEpochSeconds
+            val scheduled = airingAt?.let { AirDate.at(it, zoneOffsetSeconds) }
+            val airDate = if (film) episode.airDate ?: details.startDate ?: scheduled else scheduled ?: episode.airDate
+            episode.copy(airDate = airDate, minutes = episode.minutes ?: details.episodeMinutes)
         }
-    val aired = episodes.filter { it.hasAired(today, details.nextEpisode?.number) }
+    val (aired, upcoming) = episodes.partition { it.hasAired(today, details.nextEpisode?.number) }
     return EpisodeList(
         count = count,
         countSoFar = details.card.episodes == null,
@@ -83,6 +90,7 @@ public fun episodeList(
         episodes = if (showUpcoming) episodes else aired,
         extras = if (film) aniZip?.extras.orEmpty() else emptyList(),
         aired = aired.size,
+        upcoming = upcoming.map { it.number }.toSet(),
     )
 }
 

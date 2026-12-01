@@ -61,9 +61,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -97,6 +99,7 @@ import ani.saikou.neo.shared.sources.canPick
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoConfirmButtons
 import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
@@ -155,6 +158,13 @@ internal class SourcesUi {
     val addSource = FocusRequester()
     val fromPhone = FocusRequester()
     val checkAll = FocusRequester()
+
+    /** Whether Add a source is to take focus once it shows, until it has. */
+    var toAdd by mutableStateOf(false)
+
+    /** Sends focus to Add a source while it's still to take it. Whether it did. */
+    fun enterAdd(): Boolean = toAdd && runCatching { addSource.requestFocus() }.getOrDefault(false)
+
     val checks = mutableStateMapOf<String, FocusRequester>()
 
     /** The source whose check is open, and the one whose Check takes focus once it closes. */
@@ -261,6 +271,7 @@ internal fun SourcesPane(
         ui.focusCheck = null
     }
     val installed = state.installed ?: return
+    LaunchedEffect(Unit) { if (ui.toAdd) ui.addSource.requestFocus() }
     // Focus moves at once, so it never falls back to the categories, and again once a removed source has gone.
     LaunchedEffect(ui.focusNext, installed) {
         val next = ui.focusNext ?: return@LaunchedEffect
@@ -285,13 +296,14 @@ internal fun SourcesPane(
             Text(stringResource(R.string.settings_sources_intro), style = Body, color = colors.textMuted)
         }
         val openAdd = { ui.panel = SourcePanel.Add }
+        val added = Modifier.onFocusChanged { if (it.isFocused) ui.toAdd = false }
         if (empty) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AddSource(true, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource))
+                AddSource(true, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
                 FromPhoneEntry(true, actions.onFromPhone, Modifier.focusRequester(ui.fromPhone))
             }
         } else {
-            AddSource(false, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource))
+            AddSource(false, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
             FromPhoneEntry(false, actions.onFromPhone, toCategory.focusRequester(ui.fromPhone))
         }
         if (empty) {
@@ -885,8 +897,8 @@ private class PreviousCloses(
 }
 
 /**
- * Choose sources: the sources a list names, with the first you can pick focused, and Add for the ticked ones. Rows you
- * can't pick say why, and focus skips them. While sources are added, Add says how far it has got and keeps focus, so a
+ * Choose sources: the sources a list names, with the first you can pick focused, and Add for the ticked ones, which
+ * asks for one with none ticked. Rows you can't pick say why, and focus skips them. While sources are added, Add says how far it has got and keeps focus, so a
  * row that changes can't take it away, and Back waits for them.
  */
 @Composable
@@ -929,13 +941,22 @@ private fun BoxScope.ChoosePanel(
                 }
             }
         }
+        // Add with none ticked says to tick one, and keeps focus, so it's never a button that does nothing (#607).
+        if (choosing.tickOne) {
+            Text(
+                stringResource(R.string.sources_tick_one),
+                style = Body,
+                color = colors.warning,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         NeoButton(
             when {
                 progress != null -> stringResource(R.string.sources_adding, progress.done + 1, progress.total)
                 ticked == 0 -> stringResource(R.string.sources_add_none)
                 else -> pluralStringResource(R.plurals.sources_add_count, ticked, ticked)
             },
-            onClick = { if (ticked > 0 && progress == null) actions.onAddTicked() },
+            onClick = { if (progress == null) actions.onAddTicked() },
             modifier = (if (firstId == null) Modifier.focusRequester(first) else Modifier).padding(top = 4.dp),
         )
     }
@@ -1057,15 +1078,16 @@ private fun BoxScope.RemovePanel(
     onKeep: () -> Unit,
     modifier: Modifier,
 ) {
-    val keep = remember { FocusRequester() }
-    LaunchedEffect(Unit) { keep.requestFocus() }
     val title = stringResource(R.string.sources_remove_title, source.name)
     SidePanel(title, SourcePanelWidth, active, onKeep, modifier) {
         Text(title, style = PaneTitle, color = NeoTheme.colors.paper, modifier = Modifier.padding(bottom = 8.dp))
-        NeoDialogButtons {
-            NeoDialogButton(stringResource(R.string.sources_remove), onClick = onRemove, icon = NeoIcons.Remove)
-            NeoDialogButton(stringResource(R.string.sources_keep), onClick = onKeep, modifier = Modifier.focusRequester(keep))
-        }
+        NeoConfirmButtons(
+            stringResource(R.string.sources_keep),
+            onKeep,
+            stringResource(R.string.sources_remove),
+            onRemove,
+            riskyIcon = NeoIcons.Remove,
+        )
     }
 }
 

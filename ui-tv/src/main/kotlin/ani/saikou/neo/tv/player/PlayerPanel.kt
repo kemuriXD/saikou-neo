@@ -287,7 +287,7 @@ private fun tabName(tab: PanelTab) =
         },
     )
 
-/** Audio and subtitles, side by side. Focus starts on the picked subtitle, or Off. */
+/** Audio and subtitles, side by side, or subtitles alone when there's no audio to pick. Focus starts on the picked subtitle, or Off. */
 @Composable
 private fun Tracks(
     apartAudio: List<Choice>,
@@ -300,14 +300,17 @@ private fun Tracks(
     val audio = apartAudio.ifEmpty { playback.audio.mapIndexed { index, track -> track.choice(index) { playback.selectTrack(track) } } }
     val subtitles = playback.subtitles
     Row(horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
-        ChoiceList(
-            stringResource(R.string.player_panel_audio, audio.size),
-            audio,
-            focus = null,
-            up = tabs,
-            height = rowsHeight(ROWS_SHOWN),
-            modifier = Modifier.weight(1f).sideKeys(left = { move(-1) }, right = null),
-        )
+        // With no audio track to pick, an empty Audio column only adds noise, so subtitles take the whole width.
+        if (audio.isNotEmpty()) {
+            ChoiceList(
+                stringResource(R.string.player_panel_audio, audio.size),
+                audio,
+                focus = null,
+                up = tabs,
+                height = rowsHeight(ROWS_SHOWN),
+                modifier = Modifier.weight(1f).sideKeys(left = { move(-1) }, right = null),
+            )
+        }
         val off = Choice(stringResource(R.string.player_panel_off), subtitles.none { it.selected }, playback::subtitlesOff)
         ChoiceList(
             stringResource(R.string.player_panel_subtitles, subtitles.size + 1),

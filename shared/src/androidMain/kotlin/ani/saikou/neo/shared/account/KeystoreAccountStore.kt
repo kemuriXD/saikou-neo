@@ -83,6 +83,12 @@ public class KeystoreAccountStore internal constructor(
         changes.update { it + 1 }
     }
 
+    /**
+     * Whether an account is saved, without decrypting it. Paired phones ask this often (#602), so it must never sign
+     * the TV out the way a failed [readAccount] does.
+     */
+    public fun hasAccount(): Boolean = preferences.contains(ACCOUNT)
+
     override fun clearAccount() {
         preferences.edit().remove(ACCOUNT).commit()
         changes.update { it + 1 }

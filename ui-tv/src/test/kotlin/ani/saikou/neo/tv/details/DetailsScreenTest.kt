@@ -447,6 +447,14 @@ class DetailsScreenTest {
         compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertTextEquals("Episodes")
     }
 
+    // AniList's place alone is the next episode from its start, never opened here, so it's Play (#608).
+    @Test
+    fun detailsOpensOnPlayForAnEpisodeNeverStarted() {
+        show(DetailsState.Loaded(details, listed = ListedProgress(details.card.id, 3, 500, 24)))
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+    }
+
     @Test
     fun detailsOpensOnResumeWithProgress() {
         show(DetailsState.Loaded(details, progress = WatchProgress(7, 12.minutes, 24.minutes, null)))
@@ -825,6 +833,18 @@ class DetailsScreenTest {
         compose.onNodeWithText("A notebook falls from the sky.").assertExists()
         // AniZip doesn't know the second, so it has only its number.
         compose.onNodeWithText("Episode 2").assertExists()
+    }
+
+    // Episode 1 is out, so it says Aired whatever its date. Only one that isn't out yet says Airs (#599).
+    @Test
+    fun onlyAnEpisodeNotOutYetSaysWhenItAirs() {
+        val later = AirDate(2099, 12, 4)
+        val dated = AniZipEpisodes(listOf(1, 2).map { AniZipEpisode(it, null, null, null, later, 23) }, emptyList())
+        val list = episodeList(details, dated, today).copy(upcoming = setOf(2))
+        showEpisodes(DetailsState.Loaded(details, episodes = list))
+
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("23 min · Aired 4 Dec 2099"))
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("23 min · Airs 4 Dec 2099"))
     }
 
     @Test
@@ -1757,9 +1777,34 @@ class DetailsScreenTest {
 
     @Test
     fun aFailedLoadSaysSo() {
-        show(DetailsState.Failed)
+        show(DetailsState.Failed())
 
         compose.onNodeWithText("Couldn't load this anime.").assertExists()
+        compose.onNodeWithText("Tries again by itself every 30 s.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedLoadCanBeTriedAgain() {
+        var retried = 0
+        compose.setContent { NeoTheme { DetailsScreen(DetailsState.Failed(), onRetry = { retried++ }) } }
+
+        compose.onNodeWithText("Try again").assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun offlineItSaysThereIsNoConnectionAndTriesAgainWhileShown() {
+        val inView = mutableListOf<Boolean>()
+        var failed by mutableStateOf<DetailsState>(DetailsState.Failed(offline = true))
+        compose.setContent { NeoTheme { DetailsScreen(failed, onFailedInView = { inView += it }) } }
+
+        compose.onNodeWithText("No internet connection, so this anime couldn’t load.").assertExists()
+        compose.onNodeWithText("Tries again by itself every 30 s.").assertExists()
+        compose.runOnIdle { assertEquals(listOf(true), inView) }
+        failed = DetailsState.Loading
+        compose.runOnIdle { assertEquals(listOf(true, false), inView) }
     }
 
     private companion object {

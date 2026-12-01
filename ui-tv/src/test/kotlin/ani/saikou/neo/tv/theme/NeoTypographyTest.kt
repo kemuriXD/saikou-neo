@@ -23,6 +23,14 @@ class NeoTypographyTest {
         }
     }
 
+    // #604: Bricolage Grotesque's Q and 6 and 9 are hard to read in sign-in, pairing and report codes. Atkinson
+    // Hyperlegible Next draws every letter and digit apart, with a slashed zero and a Q whose tail crosses the bowl.
+    @Test
+    fun codesUseAtkinsonHyperlegibleNext() {
+        assertEquals(NeoFonts.atkinsonHyperlegibleNext, type.code.fontFamily)
+        assertStyle(type.code, 28, 34, FontWeight.Bold)
+    }
+
     // Atkinson Hyperlegible Next has a smaller x-height than Inter had, so text styles are 1 sp
     // above the boards, on the same line heights
     // where the larger text still fits.

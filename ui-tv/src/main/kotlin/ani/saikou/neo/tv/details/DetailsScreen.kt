@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -206,6 +209,8 @@ fun DetailsScreen(
     list: ListButtonState = ListButtonState.Hidden,
     onListChange: (ListStatus?) -> Unit = {},
     onMark: (episode: Int, watched: Boolean) -> Unit = { _, _ -> },
+    onRetry: () -> Unit = {},
+    onFailedInView: (Boolean) -> Unit = {},
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -222,6 +227,8 @@ fun DetailsScreen(
         list,
         onListChange,
         onMark,
+        onRetry,
+        onFailedInView,
     )
 }
 
@@ -241,6 +248,8 @@ private fun DetailsPage(
     list: ListButtonState,
     onListChange: (ListStatus?) -> Unit,
     onMark: (episode: Int, watched: Boolean) -> Unit,
+    onRetry: () -> Unit,
+    onFailedInView: (Boolean) -> Unit,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -325,11 +334,19 @@ private fun DetailsPage(
             }
 
             is DetailsState.Loaded -> {
-                Box(Modifier.fillMaxSize().offset { IntOffset(0, lift.roundToPx()) }) {
+                // The rest of the page stays composed under an episode's streams, out of sight. Focus coming in from
+                // nowhere, as when a request made while the last screen fades out is lost, goes to the streams (#606).
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .offset { IntOffset(0, lift.roundToPx()) }
+                        .focusProperties { onEnter = { if (streamsFor != null && streams != null) streamsFocus.requestFocus() } }
+                        .focusGroup(),
+                ) {
                     Hero(
                         details = state.details,
                         logo = state.logo,
-                        progress = state.upNext,
+                        progress = state.resume,
                         // The main button plays, asking first where to pick up if AniList and this TV disagree, and
                         // Episodes goes to them. Without any episodes, there's nothing for either to do.
                         onMain =
@@ -482,15 +499,8 @@ private fun DetailsPage(
                 }
             }
 
-            DetailsState.Failed -> {
-                Column(margin.onTheTabs(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.details_failed),
-                        style = NeoTheme.typography.bodyLarge,
-                        color = NeoTheme.colors.paper,
-                    )
-                    ReportThisButton(ReportCategory.OTHER)
-                }
+            is DetailsState.Failed -> {
+                LoadFailed(state.offline, onRetry, onFailedInView, margin.onTheTabs())
             }
         }
         // Over the page rather than instead of it, so the page keeps its place underneath.
@@ -637,6 +647,44 @@ private fun Hero(
                 }
                 list?.let { ListButton(it, onClick = onList, modifier = Modifier.focusRequester(listFocus).remembersFocus("list")) }
             }
+        }
+    }
+}
+
+/**
+ * What Details shows when the show didn't load: Try again, which has focus, calls [onRetry]. [offline] says there's no
+ * connection, and that Details tries again by itself. [onInView] is called with true while it's shown and false once it
+ * isn't (#598).
+ */
+@Composable
+private fun LoadFailed(
+    offline: Boolean,
+    onRetry: () -> Unit,
+    onInView: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val retry = remember { FocusRequester() }
+    LaunchedEffect(Unit) { retry.requestFocus() }
+    DisposableEffect(Unit) {
+        onInView(true)
+        onDispose { onInView(false) }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = stringResource(if (offline) R.string.details_offline else R.string.details_failed),
+            style = NeoTheme.typography.bodyLarge,
+            color = NeoTheme.colors.paper,
+        )
+        NeoButtonRow {
+            NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
+            ReportThisButton(ReportCategory.OTHER)
+        }
+        if (offline) {
+            Text(
+                text = stringResource(R.string.details_offline_retrying),
+                style = NeoTheme.typography.body,
+                color = NeoTheme.colors.textFaint,
+            )
         }
     }
 }

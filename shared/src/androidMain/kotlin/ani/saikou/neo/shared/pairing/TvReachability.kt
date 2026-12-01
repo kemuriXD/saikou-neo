@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
 import android.content.Context
+import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
 import kotlinx.coroutines.CancellationException
@@ -18,12 +19,14 @@ private const val TAG = "Pairing"
 /**
  * Lets paired phones reach this TV while the app is open (ADR 0044): listens on the TV's local network address and
  * advertises the port under the TV's ID. Call [start] when the app comes to the foreground and [stop] when it leaves.
- * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063); its
- * connection closes when [onPhone] returns.
+ * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063) and
+ * tells it whether this TV is signed in (#602); its connection closes when [onPhone] returns.
  */
 public class TvReachability(
     context: Context,
-    private val onPhone: suspend (ReachedPhone) -> Unit = { serveReports(it, reportsForPhones(context)) },
+    private val onPhone: suspend (ReachedPhone) -> Unit = {
+        serveReports(it, reportsForPhones(context)) { KeystoreAccountStore(context.applicationContext).hasAccount() }
+    },
 ) {
     private val context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -93,10 +96,10 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 
 /**
  * Reaches each of Your TVs that has a saved key, one after another, and saves the reports waiting there for this phone
- * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time. Never throws but for
- * cancellation, as it runs whenever the app comes to the foreground.
+ * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, and whether each TV reached
+ * is signed in (#602). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
  */
-public suspend fun collectReportsFromTvs(context: Context): List<ReportFromTv> {
+public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
     return withContext(Dispatchers.IO) {
         collectFrom(PrefsPairedTvStore(app).readTvs(), PrefsReportsFromTvsStore(app)) { reachTv(app, it) }
@@ -108,22 +111,28 @@ internal suspend fun collectFrom(
     tvs: List<PairedTv>,
     inbox: ReportsFromTvsStore,
     reach: suspend (PairedTv) -> PairingChannel,
-): List<ReportFromTv> =
-    tvs.filter { it.key != null }.flatMap { tv ->
-        val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
-        try {
-            collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }.map(fromTv)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: PairingException) {
-            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
-            emptyList()
-        } catch (e: Exception) {
-            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
-            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
-            emptyList()
+): CollectedFromTvs {
+    val signedIn = mutableMapOf<String, Boolean>()
+    val reports =
+        tvs.filter { it.key != null }.flatMap { tv ->
+            val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
+            try {
+                val collected = collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }
+                collected.signedIn?.let { signedIn[tv.id] = it }
+                collected.reports.map(fromTv)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PairingException) {
+                AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+                emptyList()
+            } catch (e: Exception) {
+                // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+                AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+                emptyList()
+            }
         }
-    }
+    return CollectedFromTvs(reports, signedIn)
+}
 
 /** Add details on my phone on this TV: keeps a sent report's code for its paired phones (#560, ADR 0063). */
 public class PairedPhoneHandOffs(

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ani.saikou.neo.phone.theme.PhoneCodeType
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairingStop
@@ -64,6 +65,7 @@ internal class PairTvActions(
     val scanNew: () -> Unit,
     val done: () -> Unit,
     val signInAgain: () -> Unit,
+    val typeAgain: () -> Unit,
 )
 
 /** 3.4 to 3.8: connecting, checking the codes match, and how pairing ended. */
@@ -108,6 +110,20 @@ internal fun PairTvScreen(
                 }
                 Actions {
                     Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+                    SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
+                }
+            }
+        }
+
+        PairTvState.WrongCode -> {
+            PairFrame(actions.close) {
+                Status(Modifier.weight(1f), R.string.pair_wrong_code, R.string.pair_wrong_code_body) {
+                    Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+                }
+                Actions {
+                    Button(onClick = actions.typeAgain, modifier = BIG_BUTTON) {
+                        ButtonLabel(R.string.pair_type_again, R.drawable.icon_keyboard)
+                    }
                     SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
                 }
             }
@@ -186,9 +202,7 @@ internal fun ColumnScope.CheckCode(
         ) {
             Text(
                 code.chunked(3).joinToString(" "),
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
-                fontSize = 56.sp,
-                lineHeight = 64.sp,
+                style = PhoneCodeType.check,
                 maxLines = 1,
             )
         }

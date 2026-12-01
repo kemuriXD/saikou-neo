@@ -385,7 +385,7 @@ internal fun CodeCharacter(character: Char) {
             .border(1.5.dp, colors.line, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(character.toString(), style = NeoTheme.typography.headline.copy(fontSize = 28.sp, lineHeight = 34.sp), color = colors.paper)
+        Text(character.toString(), style = NeoTheme.typography.code, color = colors.paper)
     }
 }
 
@@ -461,4 +461,4 @@ internal val CodeOverline
     @Composable get() = NeoTheme.typography.overline.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.96.sp)
 
 internal val CheckCode
-    @Composable get() = NeoTheme.typography.display.copy(fontSize = 64.sp, lineHeight = 76.sp, letterSpacing = 2.56.sp)
+    @Composable get() = NeoTheme.typography.code.copy(fontSize = 64.sp, lineHeight = 76.sp, letterSpacing = 2.56.sp)

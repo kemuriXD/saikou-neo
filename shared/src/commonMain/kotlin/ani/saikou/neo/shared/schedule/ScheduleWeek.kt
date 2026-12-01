@@ -81,7 +81,8 @@ internal fun scheduleRows(episodes: List<TimetableEpisode>): List<ScheduleRow> =
 private fun TimetableEpisode.toRow(dubAt: Instant?) =
     ScheduleRow(
         route = route,
-        title = title ?: english ?: romaji ?: route,
+        // English first, like the rest of the app. A show on your list gets AniList's own title later.
+        title = english ?: romaji ?: title ?: route,
         imageUrl = imageUrl,
         episodeNumber = episodeNumber,
         release = airType,
@@ -130,6 +131,18 @@ internal fun weekOf(
     now: Instant,
     zone: ScheduleZone,
 ): Long = mondayOf(localDay(now, zone))
+
+/**
+ * The times, in epoch seconds, to ask AniList for the airings of the week starting [monday] in [zone]. It starts a day
+ * early, since an episode subbed on Monday may have aired in Japan the day before.
+ */
+internal fun airingWindow(
+    monday: Long,
+    zone: ScheduleZone,
+): Pair<Long, Long> {
+    fun startOf(day: Long): Long = (day * SECONDS_PER_DAY).let { it - zone.offsetSecondsAt(Instant.fromEpochSeconds(it)) }
+    return startOf(monday - 1) to startOf(monday + DAYS_IN_WEEK)
+}
 
 private fun localDay(
     instant: Instant,

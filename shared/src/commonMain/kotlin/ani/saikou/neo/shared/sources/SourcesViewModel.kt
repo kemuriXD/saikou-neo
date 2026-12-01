@@ -84,11 +84,12 @@ public sealed interface Adding {
 
     /**
      * The link led to a list. Sources you can pick come first, then installed ones you can add again, then installed
-     * ones, then ones you can't use.
+     * ones, then ones you can't use. [tickOne] is set when Add was pressed with none ticked, until one is.
      */
     public data class Choosing(
         val choices: List<Choice>,
         val progress: Progress? = null,
+        val tickOne: Boolean = false,
     ) : Adding
 
     /** Every ticked source in a list was added. */
@@ -197,14 +198,22 @@ public class SourcesViewModel(
         adding.value =
             choosing.copy(
                 choices = choosing.choices.map { if (it.source.id == id && it.status.canPick) it.copy(ticked = !it.ticked) else it },
+                tickOne = false,
             )
     }
 
-    /** Adds the ticked sources one at a time. A source that fails stays ticked, with why; the rest are installed. */
+    /**
+     * Adds the ticked sources one at a time. A source that fails stays ticked, with why; the rest are installed. With
+     * none ticked, it asks for one to be.
+     */
     public fun addTicked() {
         val choosing = adding.value as? Adding.Choosing ?: return
         val ticked = choosing.choices.filter { it.ticked }
-        if (choosing.progress != null || ticked.isEmpty()) return
+        if (choosing.progress != null) return
+        if (ticked.isEmpty()) {
+            adding.value = choosing.copy(tickOne = true)
+            return
+        }
         check?.cancel()
         val list = listLink
         check =

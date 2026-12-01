@@ -197,6 +197,7 @@ internal fun BoxScope.PlayerEpisodes(
                 EpisodeRow(
                     episode,
                     list.lineFor(episode.number, request.episode, request.progress),
+                    list.isUpcoming(episode.number),
                     playing,
                     request.backdrop,
                     watched,
@@ -214,6 +215,7 @@ internal fun BoxScope.PlayerEpisodes(
 private fun EpisodeRow(
     episode: AniZipEpisode,
     line: EpisodeLine,
+    upcoming: Boolean,
     playing: Boolean,
     backdrop: String?,
     watched: Float,
@@ -273,7 +275,7 @@ private fun EpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                lineText(episode, line)?.let {
+                lineText(episode, line, upcoming)?.let {
                     val tint =
                         when {
                             focused -> colors.onFocusMuted
@@ -303,6 +305,7 @@ private fun EpisodeRow(
 private fun lineText(
     episode: AniZipEpisode,
     line: EpisodeLine,
+    upcoming: Boolean,
 ): String? =
     when (line) {
         EpisodeLine.Playing -> {
@@ -318,7 +321,7 @@ private fun lineText(
         }
 
         EpisodeLine.Plain -> {
-            episode.meta(film = false)
+            episode.meta(film = false, upcoming)
         }
     }
 

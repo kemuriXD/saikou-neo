@@ -41,6 +41,41 @@ class AniListClientTest {
         }
 
     @Test
+    fun airingReadsEveryPageBetweenTheTwoTimes() =
+        runTest {
+            val engine = QueryEngine(default = "airing-last", byQuery = mapOf("\"page\":1," to "airing-first"))
+
+            val episodes = clientFor(engine).airing(from = 1_795_000_000, to = 1_795_604_800).success()
+
+            assertEquals(listOf(21, 198727, 154587), episodes.map { it.id })
+            assertEquals(
+                AiringEpisode(
+                    id = 198727,
+                    title =
+                        AnimeTitle(
+                            romaji = "Chitose-kun wa Ramune Bin no Naka Part 2",
+                            english = "Chitose Is in the Ramune Bottle 2nd Cour",
+                            native = "千歳くんはラムネ瓶のなか 2クール",
+                        ),
+                    synonyms = listOf("Chiramune", "Chitose Is in the Ramune Bottle Part 2"),
+                    episode = 7,
+                ),
+                episodes[1],
+            )
+            assertEquals(emptyList(), episodes[2].synonyms)
+            assertEquals(2, engine.requestBodies.size)
+            assertTrue("\"page\":2," in engine.requestBodies[1])
+            assertTrue("\"from\":1795000000" in engine.requestBodies[0])
+            assertTrue("\"to\":1795604800" in engine.requestBodies[0])
+        }
+
+    @Test
+    fun aFailedAiringPageFailsTheWholeAnswer() =
+        runTest {
+            assertIs<AniListResult.Failure>(clientFor(OfflineEngine).airing(from = 0, to = 1))
+        }
+
+    @Test
     fun popularSortsByPopularityAcrossAllSeasons() =
         runTest {
             val engine = RecordedEngine("browse-trending")

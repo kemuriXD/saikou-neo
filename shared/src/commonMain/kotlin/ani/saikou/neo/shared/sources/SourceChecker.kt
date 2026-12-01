@@ -17,8 +17,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
@@ -61,20 +65,23 @@ public data class StepResult(
 )
 
 // How long one step can take before it counts as no answer. Reaching the site can include its browser check, which a
-// slow TV can take over a minute to pass (#356).
+// slow TV can take over a minute to pass (#356). A refused visit waits for a check still running and then visits again,
+// which can run a check of its own (#600).
 internal val STEP_LIMIT = 30.seconds
-private val SITE_STEP_LIMIT = SITE_CHECK_LIMIT + STEP_LIMIT
+private val SITE_STEP_LIMIT = SITE_CHECK_LIMIT + (SITE_CHECK_LIMIT + STEP_LIMIT) * 2
 
 /**
  * Checks an installed source from loading to stream, without playing anything. It walks the path playback takes and
  * stops at the first step that fails. [load] gives the source with [host] already attached, as playback does, and the
  * site is requested through [host] so a Cloudflare check doesn't make a working site look down. Sources run in [work].
+ * [siteChecking] says while a site's browser check runs, so a refused visit can wait for it before calling the site blocked.
  */
 public class SourceChecker(
     private val load: suspend (InstalledSource) -> SourceExtension?,
     private val host: HostServices,
     private val work: CoroutineContext = EmptyCoroutineContext,
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val siteChecking: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     /** Checks [source], handing each step to [onStep] as it finishes, and returns them all. */
     public suspend fun check(
@@ -131,15 +138,28 @@ public class SourceChecker(
     private suspend fun visit(site: String) {
         // Only a web address is requested, whatever the source names.
         if (!site.startsWith("https://") && !site.startsWith("http://")) throw SourceFailure(FailReason.SourceDown)
-        val reason =
+        var reason = reach(site) ?: return
+        if (reason == FailReason.Blocked) {
+            // A visit can be refused before a browser check has finished, as on a fresh install (#600). Wait for any
+            // check still running, then visit once more, so the site counts as blocked only if it still is.
+            withTimeoutOrNull(SITE_CHECK_LIMIT) { siteChecking.first { !it } }
+            reason = reach(site) ?: return
+        }
+        throw SourceFailure(reason)
+    }
+
+    /** Why [site] didn't answer, or null when it did. */
+    private suspend fun reach(site: String): FailReason? =
+        try {
             when (host.http(HostRequest(site)).status) {
-                in 200..399 -> return
+                in 200..399 -> null
                 403 -> FailReason.Blocked
                 429 -> FailReason.RateLimited(null)
                 else -> FailReason.SourceDown
             }
-        throw SourceFailure(reason)
-    }
+        } catch (e: SourceException.Blocked) {
+            FailReason.Blocked
+        }
 
     // A source can miss one show, so it counts as not found only when every show comes back empty.
     private suspend fun findServers(extension: SourceExtension): List<Server> {

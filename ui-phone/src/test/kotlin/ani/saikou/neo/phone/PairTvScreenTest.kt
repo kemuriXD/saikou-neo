@@ -39,6 +39,7 @@ class PairTvScreenTest {
             scanNew = { taps += "scan" },
             done = { taps += "done" },
             signInAgain = { taps += "sign in" },
+            typeAgain = { taps += "type" },
         )
 
     private fun show(state: PairTvState) = compose.setContent { PhoneTheme { PairTvScreen(state, actions) } }
@@ -96,6 +97,18 @@ class PairTvScreenTest {
         compose.onNodeWithText("Scan a new code").performClick()
 
         assertEquals(listOf("retry", "scan"), taps)
+    }
+
+    @Test
+    fun aWrongCodeSaysSoAndOffersTypingItAgain() {
+        show(PairTvState.WrongCode)
+
+        compose.onNodeWithText("No TV is showing that code").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t reach the TV").assertDoesNotExist()
+        compose.onNodeWithText("Type it again").performClick()
+        compose.onNodeWithText("Scan a new code").performClick()
+
+        assertEquals(listOf("type", "scan"), taps)
     }
 
     @Test
@@ -168,5 +181,16 @@ class PairTvScreenTest {
         compose.onNode(hasClickAction() and hasAnyDescendant(hasText("Pair a TV")), useUnmergedTree = true).performClick()
 
         assertEquals(1, scans)
+    }
+
+    @Test
+    fun homeShowsATvThatSignedOut() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        Locale.setDefault(Locale.UK)
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, signedIn = false))
+        compose.setContent { PhoneTheme { HomeScreen(AniListProfile(1, "Kemuri", null), onAccount = {}, tvs = tvs, onScan = {}) } }
+
+        compose.onNodeWithText("Signed out · Paired 31 Oct").assertIsDisplayed()
+        compose.onNodeWithText("Signed in · Paired 31 Oct").assertDoesNotExist()
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.PastReport
@@ -203,7 +204,12 @@ private fun PastRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.report.code, style = RowTitle, color = colors.paper, maxLines = 1)
+            Text(
+                row.report.code,
+                style = NeoTheme.typography.code.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                color = colors.paper,
+                maxLines = 1,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val sent = row.status == PastReportStatus.SENT
                 Icon(

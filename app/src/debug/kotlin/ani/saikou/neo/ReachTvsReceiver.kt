@@ -33,7 +33,7 @@ class ReachTvsReceiver : BroadcastReceiver() {
                     val collected = collectReportsFromTvs(context)
                     Log.i(
                         TAG,
-                        "Collected ${collected.map { it.code }}, kept ${PrefsReportsFromTvsStore(
+                        "Collected ${collected.reports.map { it.code }}, signed in ${collected.signedIn}, kept ${PrefsReportsFromTvsStore(
                             context,
                         ).read().map { "${it.code} from ${it.tvName}" }}",
                     )

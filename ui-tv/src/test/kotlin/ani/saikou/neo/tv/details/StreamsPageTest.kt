@@ -1,13 +1,17 @@
 package ani.saikou.neo.tv.details
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,9 +94,10 @@ class StreamsPageTest {
     private var retries = 0
     private var opens = 0
     private var addedSource = false
+    private val fromMain = mutableStateOf<Int?>(null)
 
-    private fun show() {
-        compose.setContent {
+    private fun show(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
+        setContent {
             NeoTheme {
                 DetailsScreen(
                     DetailsState.Loaded(details, episodes = episodeList(details, episodes, AirDate(2026, 10, 26))),
@@ -115,6 +120,8 @@ class StreamsPageTest {
                             modifier = modifier,
                         )
                     },
+                    openStreams = fromMain.value,
+                    onStreamsOpened = { fromMain.value = null },
                 )
             }
         }
@@ -123,8 +130,8 @@ class StreamsPageTest {
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
     /** From Episodes beside the main button into the list, then Select on episode 2. */
-    private fun openEpisodeTwo() {
-        show()
+    private fun openEpisodeTwo(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
+        show(setContent)
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
         press(Key.DirectionDown)
@@ -326,6 +333,45 @@ class StreamsPageTest {
         press(Key.DirectionCenter)
 
         assertEquals(true, addedSource)
+    }
+
+    @Test
+    fun focusComingBackFromNowhereGoesToTheStreams() {
+        // Coming back from Settings, Details' own request for focus can be lost while Settings fades out. Focus then
+        // comes in from nowhere with the next key, and the hidden page under the streams mustn't take it (#606).
+        state.value = servers
+        lateinit var focusManager: FocusManager
+        show { content ->
+            compose.setContent {
+                focusManager = LocalFocusManager.current
+                content()
+            }
+        }
+        compose.waitForIdle()
+        fromMain.value = 2
+        compose.waitForIdle()
+        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+
+        compose.runOnIdle { focusManager.clearFocus(force = true) }
+        press(Key.DirectionDown)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+    }
+
+    @Test
+    fun backFromAddingASourceFocusesTheFirstSource() {
+        // Add a source opens Settings, and Details comes back once one is added, with its servers already found (#606).
+        state.value = ServersState(emptyList(), ready = true)
+        val restoration = StateRestorationTester(compose)
+        openEpisodeTwo(restoration::setContent)
+        compose.onNodeWithTag(STREAMS_ADD_SOURCE_TAG).assertIsFocused()
+
+        state.value = servers
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
     }
 
     @Test

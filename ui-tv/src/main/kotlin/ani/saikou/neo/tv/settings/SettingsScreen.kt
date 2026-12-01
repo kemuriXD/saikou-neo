@@ -282,11 +282,12 @@ private fun SettingsPage(
     val categories = remember { SettingsCategory.entries.associateWith { FocusRequester() } }
     val rows = remember { Setting.entries.associateWith { FocusRequester() } }
     val tickRows = remember { TickList.entries.associateWith { FocusRequester() } }
-    val sourcesUi = remember { SourcesUi() }
+    // Opened on Sources, as from an episode with no sources, focus goes straight to Add a source (#606).
+    val sourcesUi = remember { SourcesUi().apply { toAdd = shown == SettingsCategory.SOURCES } }
     val subtitlesEntry = remember { FocusRequester() }
     val accountUi = remember { AccountUi() }
     val reportUi = remember { ReportUi() }
-    LaunchedEffect(Unit) { focus.restoreOr { categories.getValue(shown).requestFocus() } }
+    LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
         closed = null
@@ -308,7 +309,7 @@ private fun SettingsPage(
             Modifier
                 .padding(start = dimensions.gridMargin, top = PaneTop)
                 .width(CategoryWidth)
-                .focusProperties { onEnter = { categories.getValue(shown).requestFocus() } }
+                .focusProperties { onEnter = { if (!sourcesUi.enterAdd()) categories.getValue(shown).requestFocus() } }
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(CategoryGap),
         ) {

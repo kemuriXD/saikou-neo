@@ -33,12 +33,12 @@ class ReportsLinkTest {
 
     private fun linked(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000) { block() } }
 
-    private fun CoroutineScope.tv(): ReconnectListener {
+    private fun CoroutineScope.tv(signedIn: Boolean = true): ReconnectListener {
         val server = ServerSocket(0, 50, loopback).also { servers += it }
         val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
         launch {
             try {
-                listener.serve { serveReports(it, reports) }
+                listener.serve { serveReports(it, reports) { signedIn } }
             } catch (_: PairingException) {
                 // Closed at the end of the test.
             }
@@ -58,7 +58,7 @@ class ReportsLinkTest {
 
             val got = collectReports(phone(listener)) { saved += it }
 
-            assertEquals(listOf(CODE), got.map { it.code })
+            assertEquals(listOf(CODE), got.reports.map { it.code })
             assertEquals(listOf(CollectedReport(CODE, SECRET, 1_000_000L)), saved)
             withContext(Dispatchers.IO) { waitUntil { reports.waitingFor(PHONE_ID).isEmpty() } }
             listener.close()
@@ -69,9 +69,29 @@ class ReportsLinkTest {
         linked {
             val listener = tv()
 
-            assertTrue(collectReports(phone(listener)) {}.isEmpty())
+            assertTrue(collectReports(phone(listener)) {}.reports.isEmpty())
             listener.close()
         }
+
+    @Test
+    fun thePhoneHearsWhetherTheTvIsSignedIn() =
+        linked {
+            val signedIn = tv(signedIn = true)
+            assertEquals(true, collectReports(phone(signedIn)) {}.signedIn)
+            signedIn.close()
+
+            val signedOut = tv(signedIn = false)
+            assertEquals(false, collectReports(phone(signedOut)) {}.signedIn)
+            signedOut.close()
+        }
+
+    @Test
+    fun anAnswerFromATvBeforeSignInStateSaysNothingAboutIt() {
+        val text = """{"v":1,"type":"reports","reports":[]}"""
+
+        assertNull(ReportMessages.readSignedIn(text.encodeToByteArray()))
+        assertNull(ReportMessages.readSignedIn("""{"v":1,"type":"reports","reports":[],"signedIn":"no"}""".encodeToByteArray()))
+    }
 
     @Test
     fun aCodeThePhoneCouldNotSaveKeepsWaiting() =
@@ -147,8 +167,9 @@ class ReportsLinkTest {
                     }
                 }
 
-            assertEquals(listOf(ReportFromTv(CODE, SECRET, 1_000_000L, TV_ID, "Living room")), got)
-            assertEquals(got, inbox.read())
+            assertEquals(listOf(ReportFromTv(CODE, SECRET, 1_000_000L, TV_ID, "Living room")), got.reports)
+            assertEquals(got.reports, inbox.read())
+            assertEquals(mapOf(TV_ID to true), got.signedIn)
             listener.close()
         }
 
@@ -186,8 +207,9 @@ class ReportsLinkTest {
         assertEquals(listOf(CODE), ReportMessages.readGotReports(ReportMessages.gotReports(listOf(CODE))))
         assertEquals(
             listOf(CollectedReport(CODE, SECRET, 9)),
-            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, SECRET, 9, setOf(PHONE_ID))))),
+            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, SECRET, 9, setOf(PHONE_ID))), signedIn = true)),
         )
+        assertEquals(false, ReportMessages.readSignedIn(ReportMessages.reports(emptyList(), signedIn = false)))
     }
 
     private fun waitUntil(check: () -> Boolean) {

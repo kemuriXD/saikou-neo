@@ -61,12 +61,16 @@ public data class PairedTvReply(
     val key: IdentityKey? = null,
 )
 
-/** A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044). */
+/**
+ * A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044).
+ * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602).
+ */
 public data class PairedTv(
     val id: String,
     val name: String,
     val pairedAtEpochSeconds: Long,
     val key: IdentityKey? = null,
+    val signedIn: Boolean = true,
 )
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
@@ -76,19 +80,32 @@ public interface PairedTvStore {
     public fun saveTvs(tvs: List<PairedTv>)
 }
 
+/** Other TVs answered on the network, but none is showing the typed code (#601). */
+public class WrongTvCodeException : PairingException("No TV is showing that code")
+
 /**
- * Connects to the TV in [request]. A typed code is found with [lookup] first; null means no TV on this network is
- * showing it. [connect] makes the encrypted connection (on Android, [connectToTv]), for signing in or sending sources.
+ * Connects to the TV in [request]. A typed code is found with [lookup] first: it throws [WrongTvCodeException] when
+ * other TVs answer but none shows the code, and [PairingException] when no TV answers. [connect] makes the encrypted
+ * connection (on Android, [connectToTv]), for signing in or sending sources.
  */
 public suspend fun <L> connectForPairing(
     request: PairingRequest,
-    lookup: suspend (code: String) -> PairingInvite?,
+    lookup: suspend (code: String) -> CodeLookup,
     connect: suspend (host: String, port: Int, publicKey: ByteArray, sessionId: ByteArray) -> L,
 ): L {
     val invite =
         when (request) {
-            is PairingRequest.Scanned -> request.invite
-            is PairingRequest.Typed -> lookup(request.code) ?: throw PairingException("No TV is showing that code")
+            is PairingRequest.Scanned -> {
+                request.invite
+            }
+
+            is PairingRequest.Typed -> {
+                when (val found = lookup(request.code)) {
+                    is CodeLookup.Found -> found.invite
+                    CodeLookup.WrongCode -> throw WrongTvCodeException()
+                    CodeLookup.NoTv -> throw PairingException("No TV answered on this network")
+                }
+            }
         }
     return connect(invite.host, invite.port, invite.publicKey, invite.sessionId)
 }
@@ -114,6 +131,9 @@ public sealed interface PairTvState {
 
     /** 3.7 Couldn't reach the TV, or it dropped the connection. */
     public data object Unreachable : PairTvState
+
+    /** The typed code: TVs answered, but none is showing it (#601). */
+    public data object WrongCode : PairTvState
 
     /**
      * 3.8a to 3.8d: pairing stopped at the check code, and why. [PairingStop.NoMatch] is It doesn't match on this
@@ -171,6 +191,10 @@ public class PairTvViewModel(
                         connect(request)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: WrongTvCodeException) {
+                        AppLog.i(TAG, "No TV is showing the typed code")
+                        mutableState.value = PairTvState.WrongCode
+                        return@launch
                     } catch (e: Exception) {
                         AppLog.w(TAG, "Couldn't connect to the TV", e)
                         mutableState.value = PairTvState.Unreachable
@@ -258,6 +282,26 @@ public class PairTvViewModel(
                 // No answer in time, or nothing to send.
                 tv.close()
             }
+    }
+
+    /**
+     * Shows in Your TVs whether each TV in [states], by ID, is signed in, as it said when the phone last reached it
+     * (#602). IDs that aren't in Your TVs are left out.
+     */
+    public fun showSignIns(states: Map<String, Boolean>) {
+        viewModelScope.launch {
+            val before = mutableTvs.value
+            val after = before.map { tv -> states[tv.id]?.let { tv.copy(signedIn = it) } ?: tv }
+            if (after == before) return@launch
+            try {
+                withContext(io) { store.saveTvs(after) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Couldn't save whether Your TVs are signed in", e)
+            }
+            mutableTvs.value = after
+        }
     }
 
     /**

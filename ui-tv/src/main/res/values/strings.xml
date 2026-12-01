@@ -142,6 +142,9 @@
     <!-- Where AniList's synopsis came from, such as "Source: Crunchyroll". -->
     <string name="details_source">Source: %1$s</string>
     <string name="details_failed">Couldn\'t load this anime.</string>
+    <!-- Instead of details_failed when the TV isn't online. -->
+    <string name="details_offline">No internet connection, so this anime couldn’t load.</string>
+    <string name="details_offline_retrying">Tries again by itself every 30 s.</string>
     <!-- The mean of a show's ratings, such as "Rated 8.6 out of 10", for screen readers. -->
     <string name="details_rating">Rated %1$s out of 10</string>
     <!-- After the mean rating, such as the "/10" in "8.6/10". -->
@@ -414,6 +417,7 @@
     <string name="sources_does_not_work">Doesn\'t work with this version of the app</string>
     <string name="sources_failed">Couldn\'t add this source. Try again.</string>
     <string name="sources_add_none">Add sources</string>
+    <string name="sources_tick_one">Tick a source first</string>
     <plurals name="sources_add_count">
         <item quantity="one">Add %d source</item>
         <item quantity="other">Add %d sources</item>

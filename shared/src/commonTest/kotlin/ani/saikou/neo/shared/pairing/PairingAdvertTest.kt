@@ -3,6 +3,7 @@ package ani.saikou.neo.shared.pairing
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
@@ -60,36 +61,110 @@ class PairingAdvertTest {
         assertNull(advert(attributes = good + ("extra" to "x")).toInvite())
     }
 
+    private fun named(name: String) = TvSighting.Named(name)
+
+    private fun resolved(advert: AdvertisedTv) = TvSighting.Resolved(advert)
+
     @Test
     fun theTvShowingTheCodeIsFound() =
         runTest {
-            val found = findAdvertisedTv("K74Q9M", flowOf(advert(name = "ABC234"), advert()))
-            assertEquals(invite, found)
+            val sightings = flowOf(named("ABC234"), resolved(advert(name = "ABC234")), named("K74Q9M"), resolved(advert()))
+            assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
         }
 
     @Test
     fun anImpostorOffTheNetworkIsSkippedForTheRealTv() =
         runTest {
-            val found = findAdvertisedTv("K74Q9M", flowOf(advert(host = "8.8.8.8"), advert()))
-            assertEquals(invite, found)
+            val sightings = flowOf(named("K74Q9M"), resolved(advert(host = "8.8.8.8")), resolved(advert()))
+            assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
         }
 
     @Test
-    fun aCodeNoTvIsShowingGivesUpAfterEightSeconds() =
+    fun aCodeNoTvIsShowingGivesUpAfterEightSecondsWhenNoTvAnswers() =
         runTest {
-            val search = async { findAdvertisedTv("K74Q9M", flow { awaitCancellation() }) }
+            val search = async { findTvByCode("K74Q9M", flow { awaitCancellation() }) }
             advanceTimeBy(7_999)
             runCurrent()
             assertFalse(search.isCompleted)
             advanceTimeBy(2)
             runCurrent()
-            assertNull(search.await())
+            assertEquals(CodeLookup.NoTv, search.await())
         }
 
     @Test
-    fun aSearchThatEndsWithoutTheCodeFindsNothing() =
+    fun aWrongCodeIsToldApartWithinTwoSecondsOfSeeingAnotherTv() =
         runTest {
-            assertNull(findAdvertisedTv("K74Q9M", flowOf(advert(name = "ABC234"))))
+            val search =
+                async {
+                    findTvByCode(
+                        "K74Q9M",
+                        flow {
+                            emit(named("ABC234"))
+                            awaitCancellation()
+                        },
+                    )
+                }
+            advanceTimeBy(1_499)
+            runCurrent()
+            assertFalse(search.isCompleted)
+            advanceTimeBy(2)
+            runCurrent()
+            assertEquals(CodeLookup.WrongCode, search.await())
+        }
+
+    @Test
+    fun theTvShowingTheCodeStillWinsWhenItAnswersAfterAnother() =
+        runTest {
+            val sightings =
+                flow {
+                    emit(named("9f0c2a51-tv-id"))
+                    delay(1_000)
+                    emit(named("K74Q9M"))
+                    delay(3_000)
+                    emit(resolved(advert()))
+                    awaitCancellation()
+                }
+            assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
+        }
+
+    // A TV that's open advertises its ID too, and on a slow network that can come in well before its code does.
+    @Test
+    fun aTvIdIsNotTakenForAnotherTvsCode() =
+        runTest {
+            val sightings =
+                flow {
+                    emit(named("9f0c2a51-7d3e-4b8a-9c11-2f6e8d4a1b70"))
+                    delay(2_500)
+                    emit(named("K74Q9M"))
+                    delay(1_000)
+                    emit(resolved(advert()))
+                    awaitCancellation()
+                }
+            assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
+        }
+
+    @Test
+    fun aCodeThatIsSeenButNeverResolvesIsNotCalledWrong() =
+        runTest {
+            val sightings =
+                flow {
+                    emit(named("ABC234"))
+                    emit(named("k74q9m"))
+                    awaitCancellation()
+                }
+            assertEquals(CodeLookup.NoTv, findTvByCode("K74Q9M", sightings))
+        }
+
+    @Test
+    fun aSearchThatEndsWithOnlyOtherTvsIsAWrongCode() =
+        runTest {
+            assertEquals(CodeLookup.WrongCode, findTvByCode("K74Q9M", flowOf(named("ABC234"))))
+        }
+
+    @Test
+    fun aSearchThatEndsWithNothingFindsNoTv() =
+        runTest {
+            assertEquals(CodeLookup.NoTv, findTvByCode("K74Q9M", flowOf()))
         }
 
     private fun reachable(

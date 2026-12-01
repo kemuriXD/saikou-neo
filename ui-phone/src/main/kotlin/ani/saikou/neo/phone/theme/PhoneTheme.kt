@@ -51,18 +51,20 @@ internal data class Accent(
 }
 
 // Static font files, since variable font settings need API 26. The TV uses the same files from brand/res.
-private val bricolageGrotesque =
-    FontFamily(
-        Font(R.font.bricolage_grotesque_medium, FontWeight.Medium),
-        Font(R.font.bricolage_grotesque_bold, FontWeight.Bold),
-    )
+internal object PhoneFonts {
+    val bricolageGrotesque =
+        FontFamily(
+            Font(R.font.bricolage_grotesque_medium, FontWeight.Medium),
+            Font(R.font.bricolage_grotesque_bold, FontWeight.Bold),
+        )
 
-private val atkinsonHyperlegibleNext =
-    FontFamily(
-        Font(R.font.atkinson_hyperlegible_next_regular, FontWeight.Normal),
-        Font(R.font.atkinson_hyperlegible_next_medium, FontWeight.Medium),
-        Font(R.font.atkinson_hyperlegible_next_bold, FontWeight.Bold),
-    )
+    val atkinsonHyperlegibleNext =
+        FontFamily(
+            Font(R.font.atkinson_hyperlegible_next_regular, FontWeight.Normal),
+            Font(R.font.atkinson_hyperlegible_next_medium, FontWeight.Medium),
+            Font(R.font.atkinson_hyperlegible_next_bold, FontWeight.Bold),
+        )
+}
 
 private fun style(
     family: FontFamily,
@@ -75,18 +77,33 @@ private fun style(
 /** Material's type roles in our fonts (the design's Phone text styles): Bricolage for display to title large. */
 private val phoneTypography =
     Typography(
-        displaySmall = style(bricolageGrotesque, FontWeight.Bold, 36, 44),
-        headlineMedium = style(bricolageGrotesque, FontWeight.Bold, 28, 36),
-        headlineSmall = style(bricolageGrotesque, FontWeight.Bold, 24, 32),
-        titleLarge = style(bricolageGrotesque, FontWeight.Bold, 22, 28),
-        titleMedium = style(atkinsonHyperlegibleNext, FontWeight.Bold, 16, 24, 0.15f),
-        titleSmall = style(atkinsonHyperlegibleNext, FontWeight.Bold, 14, 20, 0.1f),
-        bodyLarge = style(atkinsonHyperlegibleNext, FontWeight.Normal, 16, 24, 0.5f),
-        bodyMedium = style(atkinsonHyperlegibleNext, FontWeight.Normal, 14, 20, 0.25f),
-        bodySmall = style(atkinsonHyperlegibleNext, FontWeight.Normal, 12, 16, 0.4f),
-        labelLarge = style(atkinsonHyperlegibleNext, FontWeight.Bold, 14, 20, 0.1f),
-        labelMedium = style(atkinsonHyperlegibleNext, FontWeight.Medium, 12, 16, 0.5f),
+        displaySmall = style(PhoneFonts.bricolageGrotesque, FontWeight.Bold, 36, 44),
+        headlineMedium = style(PhoneFonts.bricolageGrotesque, FontWeight.Bold, 28, 36),
+        headlineSmall = style(PhoneFonts.bricolageGrotesque, FontWeight.Bold, 24, 32),
+        titleLarge = style(PhoneFonts.bricolageGrotesque, FontWeight.Bold, 22, 28),
+        titleMedium = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 16, 24, 0.15f),
+        titleSmall = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 14, 20, 0.1f),
+        bodyLarge = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Normal, 16, 24, 0.5f),
+        bodyMedium = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Normal, 14, 20, 0.25f),
+        bodySmall = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Normal, 12, 16, 0.4f),
+        labelLarge = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 14, 20, 0.1f),
+        labelMedium = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Medium, 12, 16, 0.5f),
     )
+
+/**
+ * Pairing and report codes, the same font as the TV's codes. Atkinson Hyperlegible Next keeps Q, O, 0, 6, 9 and the rest
+ * apart, so a code reads the same on both screens.
+ */
+internal object PhoneCodeType {
+    /** A character typed into the code boxes. */
+    val typed = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 24, 32)
+
+    /** The check code to compare with the TV's. */
+    val check = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 56, 64, 4f)
+
+    /** The code shown after sending a report. */
+    val report = style(PhoneFonts.atkinsonHyperlegibleNext, FontWeight.Bold, 45, 52)
+}
 
 /**
  * Material 3 with every colour role bound to our tokens, as the design's kit frames are: surface is ink, primary is

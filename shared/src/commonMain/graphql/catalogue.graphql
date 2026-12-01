@@ -175,3 +175,25 @@ query AnimeRelations($id: Int!) {
     }
   }
 }
+
+# One page of the episodes airing between two times, with each show's titles. Schedule uses it to title its rows the
+# way AniList does.
+query AiringWeek($page: Int!, $from: Int!, $to: Int!) {
+  Page(page: $page, perPage: 50) {
+    pageInfo {
+      hasNextPage
+    }
+    airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) {
+      episode
+      media {
+        id
+        title {
+          romaji
+          english
+          native
+        }
+        synonyms
+      }
+    }
+  }
+}

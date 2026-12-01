@@ -243,6 +243,8 @@ private fun SignedIn(
 
     when (screen) {
         PhoneScreen.Home -> {
+            // Back on Home, ask Your TVs again, so a TV that signed out meanwhile shows it (#602).
+            LaunchedEffect(Unit) { models.waiting.refresh() }
             HomeScreen(
                 account.profile,
                 onAccount = { open(PhoneScreen.Account) },
@@ -353,6 +355,11 @@ private fun SignedIn(
                     signInAgain = {
                         pairing.cancel()
                         signOut()
+                    },
+                    typeAgain = {
+                        pairing.cancel()
+                        codes.clearCode()
+                        replace(listOf(PhoneScreen.Home, PhoneScreen.Type))
                     },
                 ),
             )

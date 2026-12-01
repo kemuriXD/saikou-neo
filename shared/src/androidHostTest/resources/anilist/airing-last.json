@@ -1,0 +1,23 @@
+{
+  "data": {
+    "Page": {
+      "pageInfo": {
+        "hasNextPage": false
+      },
+      "airingSchedules": [
+        {
+          "episode": 5,
+          "media": {
+            "id": 154587,
+            "title": {
+              "romaji": "Sousou no Frieren",
+              "english": "Frieren: Beyond Journey's End",
+              "native": "葬送のフリーレン"
+            },
+            "synonyms": null
+          }
+        }
+      ]
+    }
+  }
+}

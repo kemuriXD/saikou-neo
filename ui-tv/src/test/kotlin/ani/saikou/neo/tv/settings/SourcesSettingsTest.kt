@@ -128,6 +128,35 @@ class SourcesSettingsTest {
     }
 
     @Test
+    fun openedOnSourcesWithNoneFocusesAddASource() {
+        // As from an episode with no sources to play it (#606).
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = { _, _ -> }, sources = SourcesState(emptyList()), start = SettingsCategory.SOURCES)
+            }
+        }
+        compose.waitForIdle()
+
+        addSource().assertIsFocused()
+    }
+
+    @Test
+    fun openedOnSourcesBeforeTheyAreReadFocusesAddASourceOnceTheyAre() {
+        val sources = mutableStateOf(SourcesState(installed = null))
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = { _, _ -> }, sources = sources.value, start = SettingsCategory.SOURCES)
+            }
+        }
+        compose.waitForIdle()
+
+        sources.value = SourcesState(emptyList())
+        compose.waitForIdle()
+
+        addSource().assertIsFocused()
+    }
+
+    @Test
     fun listsEachSourceWithItsVersionUnderAddASource() {
         show(SourcesState(listOf(example, demo)))
 
@@ -380,7 +409,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        press(Key.DirectionUp)
+        // #609: Keep is on top, so Remove is below it.
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         update { copy(installed = listOf(example)) }
 
@@ -394,7 +424,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        press(Key.DirectionUp)
+        // #609: Keep is on top, so Remove is below it.
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         update { copy(installed = emptyList()) }
 
@@ -469,13 +500,18 @@ class SourcesSettingsTest {
     }
 
     @Test
-    fun withNothingTickedAddDoesNothing() {
+    fun withNothingTickedAddAsksToTickOne() {
         openList()
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionCenter)
 
-        assertEquals(0, addedTicked)
+        // The view model says to tick one, and the button keeps focus (#607).
+        assertEquals(1, addedTicked)
+        compose.onNodeWithText("Tick a source first").assertDoesNotExist()
+        update { copy(adding = choosing().copy(tickOne = true)) }
+        compose.onNodeWithText("Tick a source first").assertIsDisplayed()
+        compose.onNodeWithText("Add sources").assertIsFocused()
     }
 
     @Test
