@@ -25,7 +25,7 @@ private const val TAG = "Pairing"
 public class TvReachability(
     context: Context,
     private val onPhone: suspend (ReachedPhone) -> Unit = {
-        serveReports(it, reportsForPhones(context)) { KeystoreAccountStore(context.applicationContext).readAccount() != null }
+        serveReports(it, reportsForPhones(context)) { KeystoreAccountStore(context.applicationContext).hasAccount() }
     },
 ) {
     private val context = context.applicationContext

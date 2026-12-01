@@ -103,7 +103,7 @@ public suspend fun findTvByCode(
                         if (sighting.name.equals(code, ignoreCase = true)) {
                             named = true
                             wrongCode?.cancel()
-                        } else if (!named && wrongCode == null) {
+                        } else if (!named && wrongCode == null && sighting.name.isTvCodeShaped()) {
                             wrongCode =
                                 launch {
                                     delay(wrongCodeMillis)
@@ -122,6 +122,9 @@ public suspend fun findTvByCode(
             }
         }.firstOrNull()
     } ?: CodeLookup.NoTv
+
+/** Only a TV showing a code advertises a name like this. An open TV also advertises its ID, which is longer. */
+private fun String.isTvCodeShaped(): Boolean = length == TV_CODE_LENGTH && all { it.isLetterOrDigit() }
 
 /**
  * The TXT attributes a TV advertises while paired phones can reach it (ADR 0044). The service is named by the TV's ID

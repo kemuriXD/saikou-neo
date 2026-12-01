@@ -58,6 +58,16 @@ class KeystoreAccountStoreTest {
         assertNull(KeystoreAccountStore(context, FlipCipher).readAccount())
     }
 
+    // Paired phones ask whether the TV is signed in often (#602). A Keystore hiccup then mustn't sign the TV out.
+    @Test
+    fun askingWhetherSignedInNeverDecryptsOrForgets() {
+        assertFalse(KeystoreAccountStore(context, ProviderFailCipher).hasAccount())
+        KeystoreAccountStore(context, FlipCipher).saveAccount(SignedInAccount(kemuri, AniListToken("the-token", 5_000)))
+
+        assertTrue(KeystoreAccountStore(context, ProviderFailCipher).hasAccount())
+        assertEquals(kemuri, KeystoreAccountStore(context, FlipCipher).readAccount()?.profile)
+    }
+
     @Test
     fun clearingForgetsTheAccount() {
         val store = KeystoreAccountStore(context, FlipCipher)

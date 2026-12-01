@@ -127,6 +127,22 @@ class PairingAdvertTest {
             assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
         }
 
+    // A TV that's open advertises its ID too, and on a slow network that can come in well before its code does.
+    @Test
+    fun aTvIdIsNotTakenForAnotherTvsCode() =
+        runTest {
+            val sightings =
+                flow {
+                    emit(named("9f0c2a51-7d3e-4b8a-9c11-2f6e8d4a1b70"))
+                    delay(2_500)
+                    emit(named("K74Q9M"))
+                    delay(1_000)
+                    emit(resolved(advert()))
+                    awaitCancellation()
+                }
+            assertEquals(CodeLookup.Found(invite), findTvByCode("K74Q9M", sightings))
+        }
+
     @Test
     fun aCodeThatIsSeenButNeverResolvesIsNotCalledWrong() =
         runTest {
