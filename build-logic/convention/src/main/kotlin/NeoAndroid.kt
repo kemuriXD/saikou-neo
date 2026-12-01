@@ -17,6 +17,12 @@ internal fun Project.sdkLevel(name: String): Int =
         .toInt()
 
 /**
+ * How many JVMs a module's unit tests run in on a machine with [cores] cores: half of them, from one to four. Each
+ * Robolectric fork takes about a CPU, and other modules build alongside it.
+ */
+internal fun unitTestForks(cores: Int): Int = (cores / 2).coerceIn(1, 4)
+
+/**
  * What the app and its UI modules share: SDK levels, the release channels, and warnings as errors for
  * both Kotlin and lint. Each module gets the same channels, so the app picks the matching UI variant.
  */
@@ -45,6 +51,8 @@ internal fun Project.configureNeoAndroid(android: CommonExtension) {
     android.testOptions.unitTests.all {
         // Robolectric's Android 17 image reaches into jdk.internal.access.
         it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+        // Robolectric tests are slow in a single JVM: two forks on CI's four cores, up to four locally.
+        it.maxParallelForks = unitTestForks(Runtime.getRuntime().availableProcessors())
     }
 
     android.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
