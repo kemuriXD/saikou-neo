@@ -732,7 +732,16 @@ class MainActivity :
         val sourcesScreen = viewModel { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) }
         val sources by sourcesScreen.state.collectAsStateWithLifecycle()
         val checksScreen =
-            viewModel { SourceChecksViewModel(SourceChecker(app.sources::extension, app.sourceHost.services, sourceThreads)) }
+            viewModel {
+                SourceChecksViewModel(
+                    SourceChecker(
+                        app.sources::extension,
+                        app.sourceHost.services,
+                        sourceThreads,
+                        siteChecking = app.sourceHost.siteChecking,
+                    ),
+                )
+            }
         val checks by checksScreen.checks.collectAsStateWithLifecycle()
         val updatesState by updates.state.collectAsStateWithLifecycle()
         val subtitlesScreen = viewModel { SubtitleSettingsViewModel(app.settingsStore.subtitles, app.settingsStore::updateSubtitles) }

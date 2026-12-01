@@ -22,6 +22,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -179,6 +181,44 @@ class SourceCheckerTest {
         }
 
     @Test
+    fun aSiteBlockedWhileItsBrowserCheckRunsPassesOnceTheCheckEnds() =
+        runTest {
+            // On a fresh install the first visit can be refused before the site's browser check has finished (#600).
+            val siteChecking = MutableStateFlow(true)
+            val host =
+                object : HostServices by FakeHost() {
+                    var visits = 0
+
+                    override suspend fun http(request: HostRequest): HostResponse {
+                        visits++
+                        if (visits == 1) throw SourceException.Blocked()
+                        return HostResponse(if (siteChecking.value) 403 else 200)
+                    }
+                }
+            launch {
+                delay(47.seconds)
+                siteChecking.value = false
+            }
+
+            val steps = checker(FakeSource(), host, siteChecking).check(installed)
+
+            assertEquals(SITE to StepOutcome.Passed, steps.outcomes()[1])
+            assertEquals(47.seconds, steps[1].took)
+            assertEquals(2, host.visits)
+        }
+
+    @Test
+    fun aSiteStillBlockedAfterTheBrowserCheckIsBlocked() =
+        runTest {
+            val host = FakeHost(status = 403)
+
+            val steps = checker(FakeSource(), host).check(installed)
+
+            assertEquals(SITE to failed(FailReason.Blocked), steps.outcomes().last())
+            assertEquals(2, host.asked.size)
+        }
+
+    @Test
     fun eachStepRecordsHowLongItTook() =
         runTest {
             val source =
@@ -220,7 +260,8 @@ class SourceCheckerTest {
     private fun TestScope.checker(
         source: SourceExtension,
         host: HostServices = FakeHost(),
-    ) = SourceChecker({ source }, host, timeSource = testScheduler.timeSource)
+        siteChecking: StateFlow<Boolean> = MutableStateFlow(false),
+    ) = SourceChecker({ source }, host, timeSource = testScheduler.timeSource, siteChecking = siteChecking)
 
     private fun failed(reason: FailReason) = StepOutcome.Failed(reason)
 
