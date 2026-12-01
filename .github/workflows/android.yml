@@ -183,8 +183,7 @@ jobs:
           du -sh ~/.gradle/caches/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -12 || true
           echo "DIAG transforms after: $(ls ~/.gradle/caches/*/transforms | wc -l) entries"
           cd ~/.gradle/caches/9.7.1/transforms
-          du -s --block-size=1M * | sort -n | tail -40 | while read -r size dir; do echo "DIAG $size MB $(ls "$dir/transformed" | head -2 | tr '
-' ' ') $(stat -c %y "$dir" | cut -c1-16)"; done
+          du -s --block-size=1M * | sort -n | tail -40 | while read -r size dir; do echo "DIAG $size MB $(ls "$dir/transformed" | head -2 | tr '\n' ' ') $(stat -c %y "$dir" | cut -c1-16)"; done
           for d in */transformed; do ls "$d"; done | sed -E 's/-[0-9][0-9.]*.*$//' | sort | uniq -c | sort -n | tail -15 | sed 's/^/DIAG kind /'
 
       - name: Save Gradle cache
