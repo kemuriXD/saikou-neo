@@ -61,9 +61,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -895,8 +897,8 @@ private class PreviousCloses(
 }
 
 /**
- * Choose sources: the sources a list names, with the first you can pick focused, and Add for the ticked ones. Rows you
- * can't pick say why, and focus skips them. While sources are added, Add says how far it has got and keeps focus, so a
+ * Choose sources: the sources a list names, with the first you can pick focused, and Add for the ticked ones, which
+ * asks for one with none ticked. Rows you can't pick say why, and focus skips them. While sources are added, Add says how far it has got and keeps focus, so a
  * row that changes can't take it away, and Back waits for them.
  */
 @Composable
@@ -939,13 +941,22 @@ private fun BoxScope.ChoosePanel(
                 }
             }
         }
+        // Add with none ticked says to tick one, and keeps focus, so it's never a button that does nothing (#607).
+        if (choosing.tickOne) {
+            Text(
+                stringResource(R.string.sources_tick_one),
+                style = Body,
+                color = colors.warning,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         NeoButton(
             when {
                 progress != null -> stringResource(R.string.sources_adding, progress.done + 1, progress.total)
                 ticked == 0 -> stringResource(R.string.sources_add_none)
                 else -> pluralStringResource(R.plurals.sources_add_count, ticked, ticked)
             },
-            onClick = { if (ticked > 0 && progress == null) actions.onAddTicked() },
+            onClick = { if (progress == null) actions.onAddTicked() },
             modifier = (if (firstId == null) Modifier.focusRequester(first) else Modifier).padding(top = 4.dp),
         )
     }

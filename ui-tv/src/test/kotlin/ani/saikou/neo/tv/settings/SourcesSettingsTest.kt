@@ -500,13 +500,18 @@ class SourcesSettingsTest {
     }
 
     @Test
-    fun withNothingTickedAddDoesNothing() {
+    fun withNothingTickedAddAsksToTickOne() {
         openList()
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionCenter)
 
-        assertEquals(0, addedTicked)
+        // The view model says to tick one, and the button keeps focus (#607).
+        assertEquals(1, addedTicked)
+        compose.onNodeWithText("Tick a source first").assertDoesNotExist()
+        update { copy(adding = choosing().copy(tickOne = true)) }
+        compose.onNodeWithText("Tick a source first").assertIsDisplayed()
+        compose.onNodeWithText("Add sources").assertIsFocused()
     }
 
     @Test

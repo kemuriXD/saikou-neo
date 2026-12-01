@@ -419,6 +419,20 @@ class SourcesViewModelTest {
         }
 
     @Test
+    fun nothingTickedAsksForOneUntilOneIsTicked() =
+        test {
+            val viewModel = viewModel()
+            viewModel.add("https://example.com/two.json")
+            assertEquals(false, viewModel.choosing.tickOne)
+
+            viewModel.addTicked()
+            assertEquals(true, viewModel.choosing.tickOne)
+
+            viewModel.toggle(demo.id)
+            assertEquals(false, viewModel.choosing.tickOne)
+        }
+
+    @Test
     fun whileAddingItSaysHowFarItHasGot() =
         test {
             val store = FakeStore()
