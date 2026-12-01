@@ -71,4 +71,6 @@ data class NeoTypography(
     val overline: TextStyle = text(13, 18, FontWeight.Medium, 0.6f),
     // Tabular figures so the player clock doesn't jitter.
     val timecode: TextStyle = text(14, 18, FontWeight.Medium).copy(fontFeatureSettings = "tnum"),
+    // Sign-in, pairing and report codes. Atkinson Hyperlegible Next keeps Q, O, 0, 6, 9 and the rest apart from the sofa.
+    val code: TextStyle = text(28, 34, FontWeight.Bold),
 )

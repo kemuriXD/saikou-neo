@@ -456,7 +456,7 @@ private fun Code(code: String) {
     ) {
         code.forEach { character ->
             if (character == '-') {
-                Text("-", style = NeoTheme.typography.headline, color = NeoTheme.colors.textMuted)
+                Text("-", style = NeoTheme.typography.code, color = NeoTheme.colors.textMuted)
             } else {
                 CodeCharacter(character)
             }
