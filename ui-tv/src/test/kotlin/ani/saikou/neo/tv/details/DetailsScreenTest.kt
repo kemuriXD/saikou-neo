@@ -835,6 +835,18 @@ class DetailsScreenTest {
         compose.onNodeWithText("Episode 2").assertExists()
     }
 
+    // Episode 1 is out, so it says Aired whatever its date. Only one that isn't out yet says Airs (#599).
+    @Test
+    fun onlyAnEpisodeNotOutYetSaysWhenItAirs() {
+        val later = AirDate(2099, 12, 4)
+        val dated = AniZipEpisodes(listOf(1, 2).map { AniZipEpisode(it, null, null, null, later, 23) }, emptyList())
+        val list = episodeList(details, dated, today).copy(upcoming = setOf(2))
+        showEpisodes(DetailsState.Loaded(details, episodes = list))
+
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("23 min · Aired 4 Dec 2099"))
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("23 min · Airs 4 Dec 2099"))
+    }
+
     @Test
     fun episodesSayWhichAreWatchedAndHowMuchIsLeft() {
         val progress = WatchProgress(3, 12.minutes, 24.minutes, null)

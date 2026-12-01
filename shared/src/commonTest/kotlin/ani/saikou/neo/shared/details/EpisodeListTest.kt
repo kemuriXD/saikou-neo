@@ -76,9 +76,49 @@ class EpisodeListTest {
 
     @Test
     fun aniZipsDetailsComeBeforeAniLists() {
-        val list = episodeList(details(episodes = 37, schedule = mapOf(1 to 1790323200L), minutes = 30), aniZip, today)
+        val list = episodeList(details(episodes = 37, minutes = 30), aniZip, today)
 
         assertEquals(rebirth, list.episodes[0])
+    }
+
+    // AniZip's dates can run days behind, so AniList's airing schedule gives the date where it has one (#599).
+    @Test
+    fun aniListsScheduleGivesTheDateOverAniZips() {
+        val list = episodeList(details(episodes = 37, schedule = mapOf(1 to 1790323200L), minutes = 30), aniZip, today)
+
+        assertEquals(rebirth.copy(airDate = AirDate(2026, 9, 25)), list.episodes[0])
+    }
+
+    // AniList, the aired count and the Schedule have episode 10 out on 29 Nov and 11 on 6 Dec. AniZip is 5 days behind.
+    @Test
+    fun whereTheSourcesDisagreeTheDatesAndWhatsOutFollowAniList() {
+        val schedule = mapOf(10 to 1795964400L, 11 to 1796569200L)
+        val behind = airing(*Array(9) { AirDate(2026, 10, 1) }, AirDate(2026, 12, 4), AirDate(2026, 12, 11))
+        val list = episodeList(details(episodes = 12, next = 11, schedule = schedule), behind, AirDate(2026, 12, 1))
+
+        assertEquals(AirDate(2026, 11, 29), list.episodes[9].airDate)
+        assertEquals(AirDate(2026, 12, 6), list.episodes[10].airDate)
+        assertFalse(list.isUpcoming(10))
+        assertTrue(list.isUpcoming(11))
+        assertTrue(list.isUpcoming(12))
+    }
+
+    // Episode 10 is out by AniList's count though AniZip, with no schedule for it, dates it after today.
+    @Test
+    fun anEpisodeAniListHasOutIsNeverUpcoming() {
+        val behind = airing(*Array(9) { AirDate(2026, 10, 1) }, AirDate(2026, 12, 4))
+        val list = episodeList(details(episodes = 12, next = 11), behind, AirDate(2026, 12, 1))
+
+        assertFalse(list.isUpcoming(10))
+        assertTrue(list.isUpcoming(11))
+    }
+
+    @Test
+    fun withoutAniListsNextEpisodeOnlyThoseAfterTodayAreUpcoming() {
+        val list = episodeList(details(episodes = 3), airing(AirDate(2026, 10, 19), today, AirDate(2026, 11, 2)), today)
+
+        assertFalse(list.isUpcoming(2))
+        assertTrue(list.isUpcoming(3))
     }
 
     @Test

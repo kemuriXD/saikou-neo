@@ -672,7 +672,9 @@ class DetailsViewModelTest {
             val viewModel = detailsViewModel(episodes = AniZipClient(OfflineEngine, main))
 
             val loaded = viewModel.state.first { (it as? DetailsState.Loaded)?.episodes != null } as DetailsState.Loaded
-            assertTrue(loaded.episodes!!.episodes.all { it.title == null && it.airDate == null })
+            val next = loaded.details.nextEpisode?.number
+            // Only AniList's next episode has a date, from when it airs.
+            assertTrue(loaded.episodes!!.episodes.all { it.title == null && (it.airDate == null) == (it.number != next) })
             assertEquals(loaded.details.card.episodes, loaded.episodes.episodes.size)
         }
 
