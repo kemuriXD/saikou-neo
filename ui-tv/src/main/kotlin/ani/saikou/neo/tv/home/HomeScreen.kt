@@ -261,6 +261,12 @@ fun HomeScreen(
         shownRows
             .firstOrNull { (state.rows[it] as? RowState.Loaded)?.items?.isNotEmpty() == true }
             ?.let { rowEntries.getValue(it) }
+    // A row that gets its cards once Home is on screen, as Continue watching does after the first sign-in, comes in above
+    // the top row. The list would keep the old top row in place and leave the new one out of sight, where Down from the
+    // spotlight can't reach it, so while the spotlight has focus the list goes back to its top (#597).
+    LaunchedEffect(shownRows.firstOrNull()) {
+        if (!inRows) columnState.scrollToItem(0)
+    }
     // A row that failed after recreation can shift the restored scroll, so bring the target's row on screen first.
     LaunchedEffect(target?.row) {
         val row = target?.row ?: return@LaunchedEffect
