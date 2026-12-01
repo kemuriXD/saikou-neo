@@ -132,6 +132,18 @@ internal fun weekOf(
     zone: ScheduleZone,
 ): Long = mondayOf(localDay(now, zone))
 
+/**
+ * The times, in epoch seconds, to ask AniList for the airings of the week starting [monday] in [zone]. It starts a day
+ * early, since an episode subbed on Monday may have aired in Japan the day before.
+ */
+internal fun airingWindow(
+    monday: Long,
+    zone: ScheduleZone,
+): Pair<Long, Long> {
+    fun startOf(day: Long): Long = (day * SECONDS_PER_DAY).let { it - zone.offsetSecondsAt(Instant.fromEpochSeconds(it)) }
+    return startOf(monday - 1) to startOf(monday + DAYS_IN_WEEK)
+}
+
 private fun localDay(
     instant: Instant,
     zone: ScheduleZone,

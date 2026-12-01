@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.catalogue
 
+import ani.saikou.neo.shared.catalogue.anilist.AiringWeekQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardsQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeDetailsQuery
@@ -222,6 +223,51 @@ public class AniListClient internal constructor(
             }
         }
 
+    /**
+     * Every episode airing after [from] and before [to], in epoch seconds, with its show's titles. AniList gives 50 a
+     * page, so a week takes a few requests. Any failed page fails the whole answer.
+     */
+    public suspend fun airing(
+        from: Long,
+        to: Long,
+    ): AniListResult<List<AiringEpisode>> {
+        val episodes = mutableListOf<AiringEpisode>()
+        for (page in 1..MAX_AIRING_PAGES) {
+            val result =
+                fetch(AiringWeekQuery(page = page, from = from.toInt(), to = to.toInt())) { data ->
+                    data.Page?.let { result ->
+                        val found =
+                            result.airingSchedules.orEmpty().mapNotNull { airing ->
+                                val media = airing?.media ?: return@mapNotNull null
+                                AiringEpisode(
+                                    id = media.id,
+                                    title =
+                                        AnimeTitle(
+                                            romaji = media.title?.romaji,
+                                            english = media.title?.english,
+                                            native = media.title?.native,
+                                        ),
+                                    synonyms = media.synonyms.orEmpty().filterNotNull(),
+                                    episode = airing.episode,
+                                )
+                            }
+                        found to (result.pageInfo?.hasNextPage == true)
+                    }
+                }
+            when (result) {
+                is AniListResult.Failure -> {
+                    return result
+                }
+
+                is AniListResult.Success -> {
+                    episodes += result.value.first
+                    if (!result.value.second) break
+                }
+            }
+        }
+        return AniListResult.Success(episodes)
+    }
+
     private suspend fun browse(
         page: Int,
         perPage: Int,
@@ -280,6 +326,9 @@ public class AniListClient internal constructor(
     private companion object {
         const val ANILIST_URL = "https://graphql.anilist.co"
         const val DEFAULT_PER_PAGE = 20
+
+        // 500 episodes, far more than a week has.
+        const val MAX_AIRING_PAGES = 10
         val seriesRelations = listOf(MediaRelation.PARENT, MediaRelation.PREQUEL, MediaRelation.SEQUEL, MediaRelation.ALTERNATIVE)
     }
 }

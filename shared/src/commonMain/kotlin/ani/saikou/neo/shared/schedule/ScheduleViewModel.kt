@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +111,9 @@ public class ScheduleViewModel(
     private var filter: ScheduleFilter? = null
     private var loading: Job? = null
 
+    /** AniList's titles for the week's shows it matched, by route. Empty until they arrive, or when they can't. */
+    private var aniListTitles: Map<String, AnimeTitle> = emptyMap()
+
     init {
         // The week loaded stays; a changed setting only filters it again.
         settings
@@ -156,25 +160,37 @@ public class ScheduleViewModel(
     private fun load() {
         loading?.cancel()
         episodes = null
+        aniListTitles = emptyMap()
         mutableState.value = ScheduleState.Loading
         loading =
             viewModelScope.launch {
-                val account = withContext(io) { accounts.readAccount() }
-                val week =
-                    when (val result = source.week(zone)) {
-                        is AnimeScheduleResult.Success -> result.episodes
-                        is AnimeScheduleResult.Failure -> return@launch fail(result.error)
-                    }
-                yourList =
-                    when (val list = account?.let { yourList(it) }) {
-                        null, ListResult.Refused -> null
-                        is ListResult.Failed -> return@launch fail(list.problem)
-                        is ListResult.Matched -> list.routes
-                    }
-                filter = if (yourList == null) null else withContext(io) { filters.readFilter() } ?: ScheduleFilter.YOUR_LIST
-                episodes = week
+                // AniList's titles load beside the week. The week shows first, and without them if they fail.
+                val airing = async { source.airing(zone) }
+                val week = loadWeek() ?: return@launch airing.cancel()
+                val shows = (airing.await() as? AniListResult.Success)?.value ?: return@launch
+                aniListTitles = withContext(io) { aniListTitles(week, shows, source::savedAniListId) }
                 publish()
             }
+    }
+
+    /** Loads and shows the week with your list, or shows why it can't and returns null. */
+    private suspend fun loadWeek(): List<TimetableEpisode>? {
+        val account = withContext(io) { accounts.readAccount() }
+        val week =
+            when (val result = source.week(zone)) {
+                is AnimeScheduleResult.Success -> result.episodes
+                is AnimeScheduleResult.Failure -> return null.also { fail(result.error) }
+            }
+        yourList =
+            when (val list = account?.let { yourList(it) }) {
+                null, ListResult.Refused -> null
+                is ListResult.Failed -> return null.also { fail(list.problem) }
+                is ListResult.Matched -> list.routes
+            }
+        filter = if (yourList == null) null else withContext(io) { filters.readFilter() } ?: ScheduleFilter.YOUR_LIST
+        episodes = week
+        publish()
+        return week
     }
 
     private data class ListedShow(
@@ -224,13 +240,10 @@ public class ScheduleViewModel(
         val episodes = episodes ?: return
         val settings = shown ?: return
         val list = yourList
-        // A show on your list takes its title from AniList, so it matches Home and Details.
+        // A show AniList is matched to takes its title from there, so it matches Home and Details.
         val rows =
             scheduleRows(episodes.shownWith(settings)).map { row ->
-                list
-                    ?.get(row.route)
-                    ?.title
-                    ?.preferred()
+                (list?.get(row.route)?.title?.preferred() ?: aniListTitles[row.route]?.preferred())
                     ?.let { row.copy(title = it) } ?: row
             }
         val listed = if (filter == ScheduleFilter.YOUR_LIST && list != null) rows.filter { it.route in list } else rows

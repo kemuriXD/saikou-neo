@@ -10,6 +10,14 @@ public data class AnimeTitle(
 /** The title the app shows everywhere: English, then romaji, then native. AniList's casing is kept. */
 public fun AnimeTitle.preferred(): String? = english ?: romaji ?: native
 
+/** An episode AniList says airs in a given time, with its show's titles. */
+public data class AiringEpisode(
+    val id: Int,
+    val title: AnimeTitle,
+    val synonyms: List<String>,
+    val episode: Int,
+)
+
 /** What a catalogue row needs to show one anime. */
 public data class AnimeCard(
     val id: Int,

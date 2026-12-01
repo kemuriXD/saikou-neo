@@ -218,3 +218,14 @@ class ScheduleWeekTest {
         assertEquals(null, day().nowIndex(Instant.parse("2026-11-18T12:00:00Z")))
     }
 }
+
+class AiringWindowTest {
+    @Test
+    fun theWindowRunsFromTheDayBeforeMondayToTheEndOfSundayInTheZone() {
+        // Monday 16 November 2026, nine hours ahead of UTC.
+        val (from, to) = airingWindow(monday = 20_773, zone = TestZone(9))
+
+        assertEquals(Instant.parse("2026-11-14T15:00:00Z").epochSeconds, from)
+        assertEquals(Instant.parse("2026-11-22T15:00:00Z").epochSeconds, to)
+    }
+}

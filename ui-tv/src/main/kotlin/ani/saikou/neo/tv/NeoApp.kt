@@ -9,6 +9,7 @@ import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.account.ListNotices
 import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
+import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AnimeScheduleClient
 import ani.saikou.neo.shared.catalogue.PrefsShowMatchStore
 import ani.saikou.neo.shared.catalogue.ShowMatcher
@@ -221,10 +222,10 @@ open class NeoApp :
     /** What answering Details' "where to pick up" changes on this TV and AniList (ADR 0050). */
     val pickUpSides by lazy { SyncedSides(history, sync, yourList) }
 
-    /** This week's timetable and show matches for Schedule (ADR 0041). The week it fetched lasts 15 minutes. */
+    /** This week's timetable, AniList airings and show matches for Schedule (ADR 0041). The week it fetched lasts 15 minutes. */
     val schedule by lazy {
         val client = AnimeScheduleClient(BuildConfig.ANIMESCHEDULE_TOKEN.ifBlank { null })
-        AnimeScheduleSource(client, ShowMatcher(client, PrefsShowMatchStore(this)), AniListAccountClient())
+        AnimeScheduleSource(client, ShowMatcher(client, PrefsShowMatchStore(this)), AniListAccountClient(), AniListClient())
     }
 
     private companion object {

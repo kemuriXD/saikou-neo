@@ -62,6 +62,9 @@ public class ShowMatcher internal constructor(
         return lookup
     }
 
+    /** The AniList id saved for [route] by an earlier lookup, without asking AnimeSchedule. Blocks. */
+    public fun savedAniListId(route: String): Int? = store.aniListId(route)?.value
+
     private fun saveMatch(
         aniListId: Int,
         route: String,

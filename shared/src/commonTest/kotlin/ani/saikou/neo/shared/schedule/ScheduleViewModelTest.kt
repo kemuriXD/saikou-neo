@@ -8,6 +8,7 @@ import ani.saikou.neo.shared.account.SignedInAccount
 import ani.saikou.neo.shared.account.WatchListShow
 import ani.saikou.neo.shared.account.WatchListStatus
 import ani.saikou.neo.shared.catalogue.AirType
+import ani.saikou.neo.shared.catalogue.AiringEpisode
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeScheduleError
@@ -17,6 +18,7 @@ import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.ShowLookup
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Settings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +65,10 @@ class ScheduleViewModelTest {
         val routesAsked = mutableListOf<Int>()
         val idsAsked = mutableListOf<String>()
         var weeksAsked = 0
+        var airing: AniListResult<List<AiringEpisode>> = AniListResult.Success(emptyList())
+        var airingArrives: CompletableDeferred<Unit>? = null
+        var airingAsked = 0
+        val saved = mutableMapOf<String, Int>()
 
         override suspend fun week(zone: ScheduleZone): AnimeScheduleResult {
             weeksAsked++
@@ -80,6 +86,14 @@ class ScheduleViewModelTest {
             idsAsked += route
             return ids[route] ?: ShowLookup.NoMatch
         }
+
+        override suspend fun airing(zone: ScheduleZone): AniListResult<List<AiringEpisode>> {
+            airingAsked++
+            airingArrives?.await()
+            return airing
+        }
+
+        override fun savedAniListId(route: String): Int? = saved[route]
     }
 
     private class Accounts(
@@ -120,6 +134,8 @@ class ScheduleViewModelTest {
     private fun ScheduleViewModel.ready() = assertIs<ScheduleState.Ready>(state.value)
 
     private fun ScheduleState.Ready.routes() = days.flatMap { day -> day.rows.map { it.route } }
+
+    private fun ScheduleState.Ready.titles() = days.flatMap { day -> day.rows.map { it.route to it.title } }.toMap()
 
     @Test
     fun signedOutShowsAllShowsWithoutAToggle() =
@@ -307,6 +323,75 @@ class ScheduleViewModelTest {
             advanceUntilIdle()
             val all = model.ready().days.flatMap { day -> day.rows.map { it.route to it.title } }
             assertEquals(listOf("frieren" to "Frieren: Beyond Journey's End", "one-piece" to "ONE PIECE", "psyren" to "Psyren"), all)
+        }
+
+    @Test
+    fun aShowNotOnYourListTakesAniListsTitleAndCasing() =
+        runTest(main) {
+            source.airing = AniListResult.Success(listOf(airing(21, english = "ONE PIECE", episode = 1100)))
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+
+            assertEquals("ONE PIECE", model.ready().titles()["one-piece"])
+            assertEquals("Psyren", model.ready().titles()["psyren"])
+        }
+
+    @Test
+    fun aSavedMatchGivesARowItsAniListTitle() =
+        runTest(main) {
+            source.saved["psyren"] = 9
+            source.airing = AniListResult.Success(listOf(airing(9, english = "Psyren: The Other Side")))
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+
+            assertEquals("Psyren: The Other Side", model.ready().titles()["psyren"])
+        }
+
+    @Test
+    fun aTitleTwoShowsShareKeepsTheTimetableTitle() =
+        runTest(main) {
+            source.airing =
+                AniListResult.Success(listOf(airing(9, english = "PSYREN", episode = 5), airing(10, english = "PSYREN", episode = 6)))
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+
+            assertEquals("Psyren", model.ready().titles()["psyren"])
+        }
+
+    @Test
+    fun aFailedAiringScheduleStillShowsTheWeek() =
+        runTest(main) {
+            source.airing = AniListResult.Failure(AniListError.Network(null))
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+
+            assertEquals("One-piece", model.ready().titles()["one-piece"])
+        }
+
+    @Test
+    fun theWeekShowsBeforeAniListsTitlesArrive() =
+        runTest(main) {
+            val arrives = CompletableDeferred<Unit>()
+            source.airingArrives = arrives
+            source.airing = AniListResult.Success(listOf(airing(21, english = "ONE PIECE", episode = 1100)))
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+            assertEquals("One-piece", model.ready().titles()["one-piece"])
+
+            arrives.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("ONE PIECE", model.ready().titles()["one-piece"])
+        }
+
+    @Test
+    fun theAiringScheduleIsAskedForOncePerLoad() =
+        runTest(main) {
+            val model = model(signedIn = true)
+            advanceUntilIdle()
+            model.showFilter(ScheduleFilter.ALL_SHOWS)
+            advanceUntilIdle()
+
+            assertEquals(1, source.airingAsked)
         }
 
     @Test
