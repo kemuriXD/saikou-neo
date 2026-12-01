@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import ani.saikou.neo.phone.theme.PhoneCodeType
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.pairing.PairCodeState
 import ani.saikou.neo.shared.pairing.TV_CODE_LENGTH
@@ -228,7 +229,7 @@ private fun TypedChar(
     LaunchedEffect(appear) { appear.animateTo(1f, tween(CHAR_IN_MILLIS)) }
     Text(
         char.toString(),
-        style = MaterialTheme.typography.headlineSmall,
+        style = PhoneCodeType.typed,
         modifier =
             Modifier.graphicsLayer {
                 val grow = CHAR_START_SCALE + (1f - CHAR_START_SCALE) * appear.value

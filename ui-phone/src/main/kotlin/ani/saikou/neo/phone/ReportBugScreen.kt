@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ani.saikou.neo.phone.theme.PhoneCodeType
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.report.NotSentReason
 import ani.saikou.neo.shared.report.PhoneReportState
@@ -438,7 +439,7 @@ private fun ReportSentScreen(
                         .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(sent.code, style = MaterialTheme.typography.displayMedium)
+                    Text(sent.code, style = PhoneCodeType.report)
                 }
                 Text(
                     stringResource(if (sent.details) R.string.report_details_body else R.string.report_sent_body),

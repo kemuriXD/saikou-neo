@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ani.saikou.neo.phone.theme.PhoneCodeType
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairingStop
@@ -201,9 +202,7 @@ internal fun ColumnScope.CheckCode(
         ) {
             Text(
                 code.chunked(3).joinToString(" "),
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
-                fontSize = 56.sp,
-                lineHeight = 64.sp,
+                style = PhoneCodeType.check,
                 maxLines = 1,
             )
         }
