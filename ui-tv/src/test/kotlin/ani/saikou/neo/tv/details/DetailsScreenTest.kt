@@ -447,6 +447,14 @@ class DetailsScreenTest {
         compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertTextEquals("Episodes")
     }
 
+    // AniList's place alone is the next episode from its start, never opened here, so it's Play (#608).
+    @Test
+    fun detailsOpensOnPlayForAnEpisodeNeverStarted() {
+        show(DetailsState.Loaded(details, listed = ListedProgress(details.card.id, 3, 500, 24)))
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+    }
+
     @Test
     fun detailsOpensOnResumeWithProgress() {
         show(DetailsState.Loaded(details, progress = WatchProgress(7, 12.minutes, 24.minutes, null)))

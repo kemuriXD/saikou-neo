@@ -329,7 +329,7 @@ private fun DetailsPage(
                     Hero(
                         details = state.details,
                         logo = state.logo,
-                        progress = state.upNext,
+                        progress = state.resume,
                         // The main button plays, asking first where to pick up if AniList and this TV disagree, and
                         // Episodes goes to them. Without any episodes, there's nothing for either to do.
                         onMain =

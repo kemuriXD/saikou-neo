@@ -191,6 +191,36 @@ class DetailsViewModelTest {
             assertEquals(WatchProgress(4, Duration.ZERO, 24.minutes, null), loaded.upNext)
         }
 
+    // The next episode was never opened, so the button plays it rather than resuming it (#608).
+    @Test
+    fun nothingResumesWhenTheEpisodeUpNextWasNeverStarted() =
+        runTest(main) {
+            val viewModel = detailsViewModel(progress = flowOf(WatchProgress(3, 24.minutes, 24.minutes, null)))
+
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.settled())
+            assertEquals(4, loaded.upNext?.episode)
+            assertNull(loaded.resume)
+        }
+
+    @Test
+    fun nothingResumesFromAniListsPlaceAlone() =
+        runTest(main) {
+            val viewModel = detailsViewModel(listed = ListedProgress(195516, 3, 500, 24))
+
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.settled())
+            assertEquals(4, loaded.upNext?.episode)
+            assertNull(loaded.resume)
+        }
+
+    @Test
+    fun anEpisodeWithSavedProgressResumes() =
+        runTest(main) {
+            val saved = WatchProgress(3, 12.minutes, 24.minutes, null)
+            val viewModel = detailsViewModel(progress = flowOf(saved))
+
+            assertEquals(saved, assertIs<DetailsState.Loaded>(viewModel.settled()).resume)
+        }
+
     @Test
     fun nothingIsUpNextOnceEveryAiredEpisodeIsWatched() =
         runTest(main) {

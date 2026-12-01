@@ -83,6 +83,12 @@ public sealed interface DetailsState {
 
         /** Where to carry on: [place], or the next episode once it's watched to the end. Null with nothing left that's out. */
         val upNext: WatchProgress? get() = place?.upNext(airedEpisodes(details.card.episodes, details.nextEpisode?.number))
+
+        /**
+         * [upNext] while there's saved progress in it to resume, so the main button says Resume. An episode never started,
+         * such as the one after AniList's place or after one watched to the end, plays from its start instead (#608).
+         */
+        val resume: WatchProgress? get() = upNext?.takeIf { it.resumeAtMs(it.episode) != null }
     }
 
     public data object Failed : DetailsState
