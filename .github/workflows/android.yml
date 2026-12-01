@@ -57,10 +57,11 @@ jobs:
           if echo "$changed" | grep -qvE "$docs"; then build=true; else build=false; fi
           echo "build=$build" | tee -a "$GITHUB_OUTPUT"
 
-  # A PR runs lint, the unit tests and the debug APK build on three runners at
-  # once, because one runner's four cores are full with any one of them. Other
-  # runs do everything on one runner, so the cache main saves holds what all
-  # three need (ADR 0075).
+  # A PR runs lint, the unit tests and the debug APK build on five runners at
+  # once, because one runner's four cores are full with any one of them. The
+  # TV module's lint and tests are the slowest, so each gets its own runner.
+  # Other runs do everything on one runner, so the cache main saves holds what
+  # every part needs (ADR 0075).
   checks:
     name: ${{ matrix.name }}
     needs: changes
@@ -185,10 +186,7 @@ jobs:
             all) tasks="$lint $lint_tv $test $test_tv $apk" ;;
           esac
           # shellcheck disable=SC2086 # One word per task.
-          touch /tmp/marker; sleep 1
-          ./gradlew $tasks --no-build-cache
-          echo ROBO used:; find ~/.m2/repository/org/robolectric -name '*.jar' -anewer /tmp/marker | sort
-          echo ROBO all:; find ~/.m2/repository/org/robolectric -name '*.jar' | wc -l
+          ./gradlew $tasks
 
       # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
       # files would stop the next run from reusing the cache.
