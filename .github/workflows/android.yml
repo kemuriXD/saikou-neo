@@ -92,11 +92,27 @@ jobs:
             gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle.properties', '**/*.gradle.kts') }}-
             gradle-${{ runner.os }}-
 
-      # Anything in the cache that this run doesn't use is removed before main
-      # saves it, so the entry stays the size of one build (ADR 0074).
-      - name: Note cache start time
+      # On main, Gradle removes everything this run doesn't use when the build
+      # ends: old dependency versions, their transforms, build outputs for code
+      # that has changed and old Gradle versions. The init script tells it to
+      # (ADR 0074), so the saved entry stays the size of one build.
+      - name: Set up cache cleanup
         if: github.event_name != 'pull_request'
-        run: echo "CACHE_START=$(date +%s%3N)" >> "$GITHUB_ENV"
+        run: |
+          start=$(date +%s%3N)
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/cache-cleanup.gradle <<EOF
+          beforeSettings { settings ->
+              settings.caches {
+                  cleanup = Cleanup.ALWAYS
+                  releasedWrappers.removeUnusedEntriesOlderThan = ${start}L
+                  snapshotWrappers.removeUnusedEntriesOlderThan = ${start}L
+                  downloadedResources.removeUnusedEntriesOlderThan = ${start}L
+                  createdResources.removeUnusedEntriesOlderThan = ${start}L
+                  buildCache.removeUnusedEntriesOlderThan = ${start}L
+              }
+          }
+          EOF
 
       # The active release channel comes from the CHANNEL repository variable
       # (ADR 0008). Changing it moves CI to another channel.
@@ -146,45 +162,26 @@ jobs:
           :ui-phone:lint${VARIANT}Debug :ui-phone:test${VARIANT}DebugUnitTest
           :app:lint${VARIANT}Debug :app:test${VARIANT}DebugUnitTest :app:assemble${VARIANT}Debug
 
-      # Gradle removes everything this run didn't use: old dependency versions,
-      # their transforms, build outputs for code that has changed and old Gradle
-      # versions. Lock files would stop the next run from reusing the cache.
+      # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
+      # files would stop the next run from reusing the cache.
       - name: Prepare Gradle cache
         if: success() && github.event_name != 'pull_request'
         run: |
           before=$(du -sh ~/.gradle/caches | cut -f1)
-          echo "DIAG transforms before: $(ls ~/.gradle/caches/*/transforms | wc -l) entries, $(du -sh ~/.gradle/caches/*/transforms | cut -f1)"
+          echo "DIAG transforms before: $(ls ~/.gradle/caches/*/transforms | wc -l) entries"
           ./gradlew --stop
           # The daemon can still be deleting old cache folders after --stop returns.
-          for _ in $(seq 60); do
+          for _ in $(seq 120); do
             pgrep -f GradleDaemon > /dev/null || break
             sleep 1
           done
-          cleanup="$RUNNER_TEMP/gradle-cache-cleanup"
-          mkdir -p "$cleanup"
-          echo 'rootProject.name = "gradle-cache-cleanup"' > "$cleanup/settings.gradle"
-          cat > "$cleanup/init.gradle" <<EOF
-          beforeSettings { settings ->
-              settings.caches {
-                  cleanup = Cleanup.ALWAYS
-                  releasedWrappers.removeUnusedEntriesOlderThan = ${CACHE_START}L
-                  snapshotWrappers.removeUnusedEntriesOlderThan = ${CACHE_START}L
-                  downloadedResources.removeUnusedEntriesOlderThan = ${CACHE_START}L
-                  createdResources.removeUnusedEntriesOlderThan = ${CACHE_START}L
-                  buildCache.removeUnusedEntriesOlderThan = ${CACHE_START}L
-              }
-          }
-          EOF
-          ./gradlew -p "$cleanup" -I "$cleanup/init.gradle" --no-daemon --build-cache --no-configuration-cache help
+          rm ~/.gradle/init.d/cache-cleanup.gradle
           rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
           find ~/.gradle/caches -ignore_readdir_race -name '*.lock' -delete
           after=$(du -sh ~/.gradle/caches | cut -f1)
           echo "Gradle caches: $before before cleanup, $after after." | tee -a "$GITHUB_STEP_SUMMARY"
-          du -sh ~/.gradle/caches/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -12 || true
+          du -sh ~/.gradle/caches/* ~/.gradle/caches/*/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -8 || true
           echo "DIAG transforms after: $(ls ~/.gradle/caches/*/transforms | wc -l) entries"
-          cd ~/.gradle/caches/9.7.1/transforms
-          du -s --block-size=1M * | sort -n | tail -40 | while read -r size dir; do echo "DIAG $size MB $(ls "$dir/transformed" | head -2 | tr '\n' ' ') $(stat -c %y "$dir" | cut -c1-16)"; done
-          for d in */transformed; do ls "$d"; done | sed -E 's/-[0-9][0-9.]*.*$//' | sort | uniq -c | sort -n | tail -15 | sed 's/^/DIAG kind /'
 
       - name: Save Gradle cache
         if: success() && github.ref == 'refs/heads/main'
