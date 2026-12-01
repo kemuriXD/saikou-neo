@@ -284,6 +284,32 @@ class ScheduleViewModelTest {
         }
 
     @Test
+    fun aShowOnYourListUsesItsAniListTitle() =
+        runTest(main) {
+            source.list =
+                AniListResult.Success(
+                    listOf(
+                        show(
+                            154587,
+                            airing = true,
+                            AnimeTitle(romaji = "Sousou no Frieren", english = "Frieren: Beyond Journey's End", native = null),
+                        ),
+                        show(21, airing = true, AnimeTitle(romaji = "ONE PIECE", english = null, native = null)),
+                    ),
+                )
+            val model = model(signedIn = true)
+            advanceUntilIdle()
+
+            val titles = model.ready().days.flatMap { day -> day.rows.map { it.route to it.title } }
+            assertEquals(listOf("frieren" to "Frieren: Beyond Journey's End", "one-piece" to "ONE PIECE"), titles)
+
+            model.showFilter(ScheduleFilter.ALL_SHOWS)
+            advanceUntilIdle()
+            val all = model.ready().days.flatMap { day -> day.rows.map { it.route to it.title } }
+            assertEquals(listOf("frieren" to "Frieren: Beyond Journey's End", "one-piece" to "ONE PIECE", "psyren" to "Psyren"), all)
+        }
+
+    @Test
     fun aRowOnYourListOpensWithoutAskingAgain() =
         runTest(main) {
             val model = model(signedIn = true)
@@ -347,4 +373,5 @@ class ScheduleViewModelTest {
 private fun show(
     id: Int,
     airing: Boolean,
-) = WatchListShow(id, AnimeTitle(romaji = "Show $id", english = null, native = null), null, WatchListStatus.WATCHING, airing)
+    title: AnimeTitle = AnimeTitle(romaji = "Show $id", english = null, native = null),
+) = WatchListShow(id, title, null, WatchListStatus.WATCHING, airing)

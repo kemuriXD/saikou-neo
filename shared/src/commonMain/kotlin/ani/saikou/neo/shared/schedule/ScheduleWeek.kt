@@ -81,7 +81,8 @@ internal fun scheduleRows(episodes: List<TimetableEpisode>): List<ScheduleRow> =
 private fun TimetableEpisode.toRow(dubAt: Instant?) =
     ScheduleRow(
         route = route,
-        title = title ?: english ?: romaji ?: route,
+        // English first, like the rest of the app. A show on your list gets AniList's own title later.
+        title = english ?: romaji ?: title ?: route,
         imageUrl = imageUrl,
         episodeNumber = episodeNumber,
         release = airType,

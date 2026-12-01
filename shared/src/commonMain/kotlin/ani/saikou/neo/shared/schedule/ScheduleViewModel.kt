@@ -8,9 +8,11 @@ import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeScheduleError
 import ani.saikou.neo.shared.catalogue.AnimeScheduleResult
+import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.ShowLookup
 import ani.saikou.neo.shared.catalogue.TimetableEpisode
+import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.shared.catalogue.problem
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Settings
@@ -103,8 +105,8 @@ public class ScheduleViewModel(
     /** Which shows to leave out, or null until the settings are read. */
     private var shown: ScheduleSettings? = null
 
-    /** Routes of the airing shows on your list, with their AniList ids. Null when signed out. */
-    private var yourList: Map<String, Int>? = null
+    /** Routes of the airing shows on your list, with their AniList ids and titles. Null when signed out. */
+    private var yourList: Map<String, ListedShow>? = null
     private var filter: ScheduleFilter? = null
     private var loading: Job? = null
 
@@ -136,7 +138,7 @@ public class ScheduleViewModel(
     public fun open(row: ScheduleRow) {
         viewModelScope.launch {
             val event =
-                yourList?.get(row.route)?.let { ScheduleEvent.OpenDetails(it) }
+                yourList?.get(row.route)?.let { ScheduleEvent.OpenDetails(it.id) }
                     ?: when (val lookup = source.aniListIdFor(row.route)) {
                         is ShowLookup.Found -> ScheduleEvent.OpenDetails(lookup.value)
                         ShowLookup.NoMatch -> ScheduleEvent.CantOpen(tryAgain = false)
@@ -175,9 +177,14 @@ public class ScheduleViewModel(
             }
     }
 
+    private data class ListedShow(
+        val id: Int,
+        val title: AnimeTitle,
+    )
+
     private sealed interface ListResult {
         data class Matched(
-            val routes: Map<String, Int>,
+            val routes: Map<String, ListedShow>,
         ) : ListResult
 
         /** AniList refused the token, so Schedule acts as if signed out. */
@@ -196,9 +203,9 @@ public class ScheduleViewModel(
             }
 
             is AniListResult.Success -> {
-                val routes = mutableMapOf<String, Int>()
+                val routes = mutableMapOf<String, ListedShow>()
                 for (show in list.value.filter { it.airing }) {
-                    (source.routeFor(show.id) as? ShowLookup.Found)?.let { routes[it.value] = show.id }
+                    (source.routeFor(show.id) as? ShowLookup.Found)?.let { routes[it.value] = ListedShow(show.id, show.title) }
                 }
                 ListResult.Matched(routes)
             }
@@ -217,7 +224,15 @@ public class ScheduleViewModel(
         val episodes = episodes ?: return
         val settings = shown ?: return
         val list = yourList
-        val rows = scheduleRows(episodes.shownWith(settings))
+        // A show on your list takes its title from AniList, so it matches Home and Details.
+        val rows =
+            scheduleRows(episodes.shownWith(settings)).map { row ->
+                list
+                    ?.get(row.route)
+                    ?.title
+                    ?.preferred()
+                    ?.let { row.copy(title = it) } ?: row
+            }
         val listed = if (filter == ScheduleFilter.YOUR_LIST && list != null) rows.filter { it.route in list } else rows
         val week = scheduleWeek(listed, zone, now())
         val selected = (state.value as? ScheduleState.Ready)?.selectedDay ?: week.today

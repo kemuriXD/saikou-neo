@@ -20,12 +20,15 @@ internal fun episode(
     format: ShowFormat? = ShowFormat.TV,
     lengthMinutes: Int? = 24,
     donghua: Boolean = false,
+    title: String? = route.replaceFirstChar { it.uppercase() },
+    romaji: String? = null,
+    english: String? = null,
 ): TimetableEpisode =
     TimetableEpisode(
         route = route,
-        title = route.replaceFirstChar { it.uppercase() },
-        romaji = null,
-        english = null,
+        title = title,
+        romaji = romaji,
+        english = english,
         episodeNumber = number,
         airType = type,
         episodeDate = Instant.parse(at),
@@ -50,6 +53,28 @@ internal class TestZone(
 }
 
 class ScheduleWeekTest {
+    @Test
+    fun aRowPrefersTheEnglishTitleThenRomajiLikeTheRestOfTheApp() {
+        val rows =
+            scheduleRows(
+                listOf(
+                    episode(
+                        "frieren",
+                        5,
+                        AirType.SUB,
+                        "2026-11-18T15:00:00Z",
+                        title = "SOUSOU NO FRIEREN",
+                        romaji = "Sousou no Frieren",
+                        english = "Frieren: Beyond Journey's End",
+                    ),
+                    episode("psyren", 2, AirType.SUB, "2026-11-18T16:00:00Z", title = "PSYREN", romaji = "Psyren"),
+                    episode("kaiju", 3, AirType.SUB, "2026-11-18T17:00:00Z", title = "Kaiju No. 8"),
+                ),
+            )
+
+        assertEquals(listOf("Frieren: Beyond Journey's End", "Psyren", "Kaiju No. 8"), rows.map { it.title })
+    }
+
     @Test
     fun aRowUsesTheSubTimeAndShowsTheSameEpisodesDub() {
         val rows =
