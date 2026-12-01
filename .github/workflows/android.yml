@@ -25,7 +25,7 @@ concurrency:
 jobs:
   # Decides whether the app needs building. A PR that only changes docs,
   # licences or GitHub templates doesn't. "Build and Test" is a required check,
-  # so it's skipped rather than left out: a skipped job counts as passing.
+  # so it still runs and passes without building anything.
   changes:
     name: Changes
     runs-on: ubuntu-24.04
@@ -57,12 +57,20 @@ jobs:
           if echo "$changed" | grep -qvE "$docs"; then build=true; else build=false; fi
           echo "build=$build" | tee -a "$GITHUB_OUTPUT"
 
-  build:
-    name: Build and Test
+  # A PR runs lint, the unit tests and the debug APK build on three runners at
+  # once, because one runner's four cores are full with any one of them. Other
+  # runs do everything on one runner, so the cache main saves holds what all
+  # three need (ADR 0075).
+  checks:
+    name: ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"part":"lint","name":"Lint"},{"part":"test","name":"Unit Tests"},{"part":"apk","name":"Debug APK"}]' || '[{"part":"all","name":"Build and Save Cache"}]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,26 +153,35 @@ jobs:
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
 
-      # Runs spotless, lint and the JVM tests (the build logic's too), and builds the debug APK for
-      # testing, all for the active channel only. `check` and `assembleDebug`
-      # would cover every channel and take much longer. The fanart.tv, TMDB and
-      # OMDb keys (ADR 0011, ADR 0012, ADR 0014), the AnimeSchedule.net token
-      # (ADR 0041) and the AniList client ID are
-      # only built into the APKs; tests and PRs without them still pass.
+      # Spotless, lint and the JVM tests (the build logic's too), and the debug
+      # APK for testing, all for the active channel only. `check` and
+      # `assembleDebug` would cover every channel and take much longer. The
+      # fanart.tv, TMDB and OMDb keys (ADR 0011, ADR 0012, ADR 0014), the
+      # AnimeSchedule.net token (ADR 0041) and the AniList client ID are only
+      # built into the APKs; tests and PRs without them still pass. Every part
+      # gets them, so each compiles the same code and can share build outputs.
       # Publishing the extension API to the local Maven folder checks its
       # release setup.
       - name: Build
         env:
+          PART: ${{ matrix.part }}
           FANART_TV_API_KEY: ${{ secrets.FANART_TV_API_KEY }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
-        run: >-
-          ./gradlew spotlessCheck :build-logic:convention:test :shared:check :extension-api:check :extension-api:publishToMavenLocal
-          :ui-tv:lint${VARIANT}Debug :ui-tv:test${VARIANT}DebugUnitTest
-          :ui-phone:lint${VARIANT}Debug :ui-phone:test${VARIANT}DebugUnitTest
-          :app:lint${VARIANT}Debug :app:test${VARIANT}DebugUnitTest :app:assemble${VARIANT}Debug
+        run: |
+          lint="spotlessCheck :shared:lint :extension-api:lint :ui-tv:lint${VARIANT}Debug :ui-phone:lint${VARIANT}Debug :app:lint${VARIANT}Debug"
+          test=":build-logic:convention:test :shared:allTests :extension-api:allTests :ui-tv:test${VARIANT}DebugUnitTest :ui-phone:test${VARIANT}DebugUnitTest :app:test${VARIANT}DebugUnitTest"
+          apk=":extension-api:publishToMavenLocal :app:assemble${VARIANT}Debug"
+          case "$PART" in
+            lint) tasks=$lint ;;
+            test) tasks=$test ;;
+            apk) tasks=$apk ;;
+            all) tasks="$lint $test $apk" ;;
+          esac
+          # shellcheck disable=SC2086 # One word per task.
+          ./gradlew $tasks
 
       # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
       # files would stop the next run from reusing the cache.
@@ -223,15 +240,34 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: reports-${{ matrix.part }}
           path: "**/build/reports/"
           retention-days: 7
 
       # One APK for TVs and phones (ADR 0038).
       - name: Upload debug APK
+        if: matrix.part == 'apk' || matrix.part == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: saikou-neo-${{ env.CHANNEL }}-debug
           path: app/build/outputs/apk/${{ env.CHANNEL }}/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  # The required check. It passes when every part above passed, or when the
+  # change needed no build.
+  build:
+    name: Build and Test
+    needs: [changes, checks]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "Changes: $CHANGES. Checks: $CHECKS."
+          [ "$CHANGES" = success ] || exit 1
+          [ "$CHECKS" = success ] || [ "$CHECKS" = skipped ]
