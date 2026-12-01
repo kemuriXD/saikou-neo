@@ -1,19 +1,13 @@
 name: Android
 
-# PRs must be up to date with main before merging, so a run after the merge
-# would repeat a tested tree. Main only builds when the build setup changes,
-# plus once a week, to refresh the cache that PRs restore (ADR 0010). PRs that
-# only change docs skip the build but still report (ADR 0015).
+# Main builds after every merge that changes more than docs, and once a week,
+# to save the cache that PRs restore. A PR then only rebuilds what it changes
+# (ADR 0074). PRs that only change docs skip the build but still report
+# (ADR 0015).
 on:
   pull_request:
   push:
     branches: [main]
-    paths:
-      - gradle/**
-      - gradle.properties
-      - "**/*.gradle.kts"
-      - build-logic/**
-      - .github/workflows/android.yml
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
@@ -21,9 +15,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its older run. Runs on main queue instead, so a
+# docs-only merge can't cancel the build that saves the cache for the merge
+# before it.
 concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Decides whether the app needs building. A PR that only changes docs,
@@ -36,9 +33,10 @@ jobs:
     outputs:
       build: ${{ steps.files.outputs.build }}
     steps:
-      # The PR's merge commit and its first parent, the tip of main.
+      # The PR's merge commit and its first parent, the tip of main. On main,
+      # the merged commit and the one before it.
       - name: Check out repository
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -49,7 +47,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -84,7 +82,7 @@ jobs:
       # Restores dependencies, compiled build logic, the build cache and
       # Robolectric's Android jars. The key changes with the build setup, and
       # the restore keys fall back to the newest entry when it does. Only main
-      # saves, so every PR can read the entry.
+      # saves, so every PR can read the entry and PRs never push it out.
       - name: Restore Gradle cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -96,6 +94,29 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle.properties', '**/*.gradle.kts') }}-
             gradle-${{ runner.os }}-
+
+      # On main, Gradle removes everything this run doesn't use when the build
+      # ends: old dependency versions, build outputs for code that has changed
+      # and old Gradle versions. The init script tells it to (ADR 0074), so the
+      # saved entry stays the size of one build. Transforms are only marked for
+      # deletion; "Prepare Gradle cache" deletes them.
+      - name: Set up cache cleanup
+        if: github.event_name != 'pull_request'
+        run: |
+          start=$(date +%s%3N)
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/cache-cleanup.gradle <<EOF
+          beforeSettings { settings ->
+              settings.caches {
+                  cleanup = Cleanup.ALWAYS
+                  releasedWrappers.removeUnusedEntriesOlderThan = ${start}L
+                  snapshotWrappers.removeUnusedEntriesOlderThan = ${start}L
+                  downloadedResources.removeUnusedEntriesOlderThan = ${start}L
+                  createdResources.removeUnusedEntriesOlderThan = ${start}L
+                  buildCache.removeUnusedEntriesOlderThan = ${start}L
+              }
+          }
+          EOF
 
       # The active release channel comes from the CHANNEL repository variable
       # (ADR 0008). Changing it moves CI to another channel.
@@ -145,30 +166,34 @@ jobs:
           :ui-phone:lint${VARIANT}Debug :ui-phone:test${VARIANT}DebugUnitTest
           :app:lint${VARIANT}Debug :app:test${VARIANT}DebugUnitTest :app:assemble${VARIANT}Debug
 
-      # Release builds go through R8, which can break a build that debug
-      # builds miss. PRs skip this to stay quick; main runs catch it.
-      - name: Build release APK
-        if: github.event_name != 'pull_request'
-        env:
-          FANART_TV_API_KEY: ${{ secrets.FANART_TV_API_KEY }}
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-          ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
-          ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
-        run: ./gradlew :app:assemble${VARIANT}Release
-
-      # Lock files would stop the next run from reusing the cache.
+      # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
+      # files would stop the next run from reusing the cache.
       - name: Prepare Gradle cache
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.event_name != 'pull_request'
         run: |
+          before=$(du -sh ~/.gradle/caches | cut -f1)
           ./gradlew --stop
           # The daemon can still be deleting old cache folders after --stop returns.
-          for _ in $(seq 60); do
+          for _ in $(seq 120); do
             pgrep -f GradleDaemon > /dev/null || break
             sleep 1
           done
+          rm ~/.gradle/init.d/cache-cleanup.gradle
+          # Gradle only marks unused transforms with a soft.deleted file and
+          # deletes them on a cleanup six hours later, which a CI runner never
+          # reaches. Delete them now, with their gc folder and lock, as Gradle
+          # would.
+          marked=$(find ~/.gradle/caches -path '*/.internal/gc/*/soft.deleted' -printf '%h\n')
+          for gc in $marked; do
+            base=${gc%/.internal/gc/*}
+            key=${gc##*/}
+            rm -rf "${base:?}/${key:?}" "$gc" "$base/.internal/locks/$key.lock"
+          done
           rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
           find ~/.gradle/caches -ignore_readdir_race -name '*.lock' -delete
+          after=$(du -sh ~/.gradle/caches | cut -f1)
+          echo "Gradle caches: $before before cleanup, $after after; $(echo "$marked" | grep -c .) unused transforms deleted." | tee -a "$GITHUB_STEP_SUMMARY"
+          du -sh ~/.gradle/caches/* ~/.gradle/caches/*/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -8 || true
 
       - name: Save Gradle cache
         if: success() && github.ref == 'refs/heads/main'
@@ -179,6 +204,20 @@ jobs:
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle.properties', '**/*.gradle.kts') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Release builds go through R8, which can break a build that debug
+      # builds miss. PRs skip this to stay quick; main runs catch it. It runs
+      # after the save, so release outputs that PRs never use stay out of the
+      # cache.
+      - name: Build release APK
+        if: github.event_name != 'pull_request'
+        env:
+          FANART_TV_API_KEY: ${{ secrets.FANART_TV_API_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+          ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
+          ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
+        run: ./gradlew :app:assemble${VARIANT}Release
 
       - name: Upload lint and test reports
         if: failure()

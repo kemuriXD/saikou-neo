@@ -1,0 +1,838 @@
+package ani.saikou.neo.tv.details
+
+import android.graphics.Color
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.dp
+import ani.saikou.neo.shared.account.ListButtonState
+import ani.saikou.neo.shared.account.ListStatus
+import ani.saikou.neo.shared.catalogue.AirDate
+import ani.saikou.neo.shared.catalogue.AniZipEpisode
+import ani.saikou.neo.shared.catalogue.AniZipEpisodes
+import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.details.AniListWatched
+import ani.saikou.neo.shared.details.DetailsSection
+import ani.saikou.neo.shared.details.DetailsState
+import ani.saikou.neo.shared.details.Ratings
+import ani.saikou.neo.shared.details.episodeList
+import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.shared.home.WatchProgress
+import ani.saikou.neo.tv.home.card
+import ani.saikou.neo.tv.home.loaded
+import ani.saikou.neo.tv.theme.NeoColors
+import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
+import ani.saikou.neo.tv.ui.LIST_PANEL_TAG
+import ani.saikou.neo.tv.ui.LIST_REMOVE_TAG
+import ani.saikou.neo.tv.ui.listStatusTag
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration.Companion.minutes
+
+/** Recreation, recommendations, the watch order, the lifted header and title, loading and the list button. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DetailsScreenMoreTest : DetailsScreenTestBase() {
+    @Test
+    fun theSectionShownSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NeoTheme { DetailsScreen(DetailsState.Loaded(details, episodes = episodeList(details, null, today))) } }
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertIsSelected()
+    }
+
+    /** Shows [state], runs [before], then recreates Details as after the app was killed: loading first, then [reloaded]. */
+    private fun recreate(
+        state: DetailsState,
+        reloaded: DetailsState = state,
+        before: () -> Unit,
+    ) {
+        val restoration = StateRestorationTester(compose)
+        var compositions = 0
+        restoration.setContent {
+            // remember starts over in the recreated composition, so only that one loads again.
+            val first = remember { compositions++ == 0 }
+            var shown by remember { mutableStateOf(if (first) state else DetailsState.Loading) }
+            if (!first) LaunchedEffect(Unit) { shown = reloaded }
+            NeoTheme { DetailsScreen(shown) }
+        }
+        before()
+        compose.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun focusStaysOnTheEpisodeAfterRecreation() {
+        recreate(DetailsState.Loaded(details, episodes = episodeList(details, null, today))) {
+            toTheEpisodes()
+            press(Key.DirectionDown)
+            press(Key.DirectionDown)
+            compose.onNodeWithTag(episodeTag(3)).assertIsFocused()
+        }
+
+        compose.onNodeWithTag(episodeTag(3)).assertIsFocused()
+    }
+
+    @Test
+    fun focusStaysOnASectionTabAfterRecreation() {
+        recreate(DetailsState.Loaded(franchise)) {
+            press(Key.DirectionDown)
+            press(Key.DirectionRight)
+            press(Key.DirectionRight)
+        }
+
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsFocused()
+    }
+
+    @Test
+    fun focusStaysOnAWatchOrderStepAfterRecreation() {
+        recreate(DetailsState.Loaded(franchise)) {
+            press(Key.DirectionDown)
+            press(Key.DirectionRight)
+            press(Key.DirectionRight)
+            press(Key.DirectionDown)
+            press(Key.DirectionLeft)
+        }
+
+        compose.onNodeWithTag(watchOrderTag(7)).assertIsFocused()
+    }
+
+    // The show reloaded without its related shows, so the step that had focus isn't there to take it back.
+    @Test
+    fun focusStartsAsUsualWhenWhatHadItIsGoneAfterRecreation() {
+        recreate(DetailsState.Loaded(franchise), reloaded = DetailsState.Loaded(details)) {
+            press(Key.DirectionDown)
+            press(Key.DirectionRight)
+            press(Key.DirectionRight)
+            press(Key.DirectionDown)
+            compose.onNodeWithTag(watchOrderTag(9)).assertIsFocused()
+        }
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun theFirstRecommendationHasRoomToGrowOnTheLeft() {
+        show(DetailsState.Loaded(recommended))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+
+        compose.onNodeWithTag(DETAILS_POSTER_ROW_TAG).assertLeftPositionInRootIsEqualTo(0.dp)
+        compose.onNodeWithTag(detailsPosterTag(10)).assertLeftPositionInRootIsEqualTo(58.dp)
+    }
+
+    // The Recommendations tab sits over the second poster, but the row starts at its first.
+    @Test
+    fun downFromTheTabsLandsOnTheFirstPoster() {
+        show(DetailsState.Loaded(recommended))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+
+        press(Key.DirectionDown)
+
+        compose.onNodeWithTag(detailsPosterTag(10)).assertIsFocused()
+    }
+
+    @Test
+    fun backFromAnotherShowInTheWatchOrderReturnsToItsStep() {
+        showFromHome(DetailsState.Loaded(franchise))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+
+        back()
+
+        compose.onNodeWithTag(watchOrderTag(9)).assertIsFocused()
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(76.dp)
+    }
+
+    // Down in a section, Back brings the page back to the top before it leaves Details.
+    @Test
+    fun backOnALiftedPageGoesToTheTopFirst() {
+        showFromHome(DetailsState.Loaded(details))
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        back()
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(352.dp)
+
+        back()
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
+    }
+
+    // Back from another show finds the first one on its step, then takes it to the top, then leaves.
+    @Test
+    fun backAfterAnotherShowStepsUpThenOut() {
+        showFromHome(DetailsState.Loaded(franchise))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+
+        back()
+        back()
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(352.dp)
+    }
+
+    /** Details with its Watch order tab chosen, and focus on the tab. */
+    private fun showWatchOrder(
+        state: DetailsState,
+        onOpen: (Int) -> Unit = {},
+    ) {
+        show(state, onOpen = onOpen)
+        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionRight) }
+    }
+
+    @Test
+    fun watchOrderNumbersTheSeriesInReleaseOrderAndSaysWhereYouAre() {
+        showWatchOrder(DetailsState.Loaded(franchise, progress = WatchProgress(3, 10.minutes, 24.minutes, null)))
+
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected()
+        compose.onNodeWithText("Release order from AniList relations.").assertExists()
+        // The prequel came out in 2025, before this show and its film in 2026.
+        val left = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot().left }
+        assertTrue(left(8) < left(7))
+        assertTrue(left(7) < left(9))
+        compose.onNodeWithText("YOU ARE HERE").assertExists()
+        compose.onNodeWithText("E3 · TV · 12 eps").assertExists()
+        compose.onNodeWithText("Movie · 12 eps").assertExists()
+        // The others say how they're related to this show.
+        compose.onNodeWithText("PREQUEL").assertExists()
+        compose.onNodeWithText("SIDE STORY").assertExists()
+    }
+
+    // Shows in a franchise often share the start of their titles, so a title has two lines, and every title the room
+    // for them, so the lines under the titles stay level.
+    @Test
+    fun watchOrderTitlesTakeTwoLinesAndTheLinesUnderThemStayLevel() {
+        val long = card(9).copy(title = AnimeTitle(null, "Show 9: The Movie of the Long Title That Goes On", null), format = "MOVIE")
+        showWatchOrder(
+            DetailsState.Loaded(
+                franchise.copy(
+                    related =
+                        franchise.related.map {
+                            if (it.card.id ==
+                                9
+                            ) {
+                                it.copy(card = long)
+                            } else {
+                                it
+                            }
+                        },
+                ),
+            ),
+        )
+
+        val top = { text: String -> compose.onAllNodesWithText(text)[0].getUnclippedBoundsInRoot().top }
+        assertEquals(top("TV · 12 eps"), top("Movie · 12 eps"))
+        assertTrue(compose.onNodeWithText(long.title.english!!).getUnclippedBoundsInRoot().let { it.bottom - it.top } > 30.dp)
+    }
+
+    // A focused poster grows, so its label sits 16 dp below it to stay clear.
+    @Test
+    fun aWatchOrderLabelSitsClearOfItsPoster() {
+        showWatchOrder(DetailsState.Loaded(franchise))
+
+        val poster = compose.onNodeWithTag(watchOrderTag(9)).getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("SIDE STORY").getUnclippedBoundsInRoot()
+        assertEquals(16f, (label.top - poster.bottom).value, 0.5f)
+    }
+
+    @Test
+    fun downIntoTheWatchOrderLandsOnTheStepAfterThisShow() {
+        var opened: Int? = null
+        showWatchOrder(DetailsState.Loaded(franchise), onOpen = { opened = it })
+
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(watchOrderTag(9)).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(9, opened)
+    }
+
+    @Test
+    fun theLineFillsUpToTheStepFocusIsOn() {
+        showWatchOrder(DetailsState.Loaded(franchise))
+        val pink = NeoColors().pink
+
+        // A dot's colour just inside its ring, clear of its number.
+        fun dot(id: Int) =
+            compose
+                .onNodeWithTag(watchOrderDotTag(id))
+                .captureToImage()
+                .toPixelMap()
+                .let { it[it.width / 5, it.height / 2] }
+
+        fun filled(id: Int) = (dot(id).red - pink.red).let { it * it } < 0.01f && (dot(id).green - pink.green).let { it * it } < 0.01f
+        // From the tabs, the line runs up to this show.
+        assertTrue(filled(8))
+        assertTrue(filled(7))
+        assertTrue(!filled(9))
+        // On the film after it, it runs on to the film.
+        press(Key.DirectionDown)
+        compose.waitForIdle()
+        assertTrue(filled(9))
+    }
+
+    @Test
+    fun selectingThisShowInTheWatchOrderStaysHere() {
+        var opened: Int? = null
+        showWatchOrder(DetailsState.Loaded(franchise), onOpen = { opened = it })
+
+        press(Key.DirectionDown)
+        press(Key.DirectionLeft)
+        compose.onNodeWithTag(watchOrderTag(7)).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(null, opened)
+    }
+
+    @Test
+    fun recommendationsShowPostersThenSeeMore() {
+        var seeMore = 0
+        show(DetailsState.Loaded(recommended), onRecommendations = { seeMore++ })
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.RECOMMENDATIONS)).assertIsSelected()
+        compose.onNodeWithText("Show 10").assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(DETAILS_SEE_MORE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, seeMore)
+    }
+
+    @Test
+    fun withNoMoreRecommendationsThereIsNoSeeMore() {
+        show(DetailsState.Loaded(recommended.copy(moreRecommendations = false)))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+
+        compose.onNodeWithText("Show 10").assertExists()
+        compose.onNodeWithTag(DETAILS_SEE_MORE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun backFromAllTheRecommendationsReturnsToSeeMore() {
+        showFromHome(DetailsState.Loaded(recommended))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+        compose.onNodeWithText("All the recommendations").assertExists()
+
+        back()
+
+        compose.onNodeWithTag(DETAILS_SEE_MORE_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun theLiftedHeaderSaysWhatTheShowIs() {
+        show(
+            DetailsState.Loaded(
+                details,
+                logo = Logo.None,
+                ratings = Ratings(aniList = 84),
+                progress = WatchProgress(7, 12.minutes, 24.minutes, null),
+            ),
+        )
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).assertTextEquals("Show 7")
+        compose.onNodeWithText("★ 8.4/10 · TV · 2026 · 12 eps").assertExists()
+        // The title is already in the row, so there's no line under it.
+        compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertDoesNotExist()
+        // Nothing could move focus up to a button there, so it has none.
+        compose.onNode(hasText("Resume", substring = true) and hasAnyAncestor(hasTestTag(DETAILS_HEADER_TAG))).assertDoesNotExist()
+    }
+
+    // A long title takes the room the header has, rather than half of it.
+    @Test
+    fun aLongTitleUsesTheHeadersRoom() {
+        val name = "Frieren: Beyond Journey's End, the Complete Second Season and Its Specials"
+        val long = details.copy(card = card(7).copy(title = card(7).title.copy(english = name)))
+        show(DetailsState.Loaded(long, logo = Logo.None))
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        // Everything but the meta: 854 dp across, less about 200 for it.
+        val title = compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).getUnclippedBoundsInRoot()
+        assertTrue(title.right - title.left > 450.dp)
+    }
+
+    @Test
+    fun theLiftedHeaderShowsTheLogo() {
+        imagesAre(800, 310)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        compose
+            .onNodeWithTag(DETAILS_HEADER_LOGO_TAG)
+            .assertContentDescriptionEquals("Show 7")
+            .assertHeightIsEqualTo(40.dp)
+        compose.onNode(hasText("Play") and hasAnyAncestor(hasTestTag(DETAILS_HEADER_TAG))).assertDoesNotExist()
+        // A logo can be hard to read small, so the title follows it in words, under the header's row.
+        compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertTextEquals("Show 7").assertTopPositionInRootIsEqualTo(74.dp)
+        assertTabsSitUnderTheHeaderTitle()
+    }
+
+    /** The lifted tabs make room for the title under the logo, 12 dp below it. */
+    private fun assertTabsSitUnderTheHeaderTitle() {
+        val title = compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).getUnclippedBoundsInRoot()
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(title.bottom + 12.dp)
+    }
+
+    // A long title wraps inside the title block's width, rather than running across the screen, and the tabs make room.
+    @Test
+    fun aLongTitleUnderTheLogoWraps() {
+        imagesAre(800, 310)
+        val name = "Frieren: Beyond Journey's End, the Complete Second Season and Its Specials"
+        val long = details.copy(card = card(7).copy(title = card(7).title.copy(english = name)))
+        show(DetailsState.Loaded(long, logo = Logo.Image(LOGO)))
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        // Two lines, as tall as the label's two lines: 19.5 dp for the first, 20 for the next.
+        val title = compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertHeightIsEqualTo(39.5.dp).getUnclippedBoundsInRoot()
+        assertTrue(title.right - title.left <= 440.dp)
+        assertTabsSitUnderTheHeaderTitle()
+    }
+
+    // A logo's title line pushes the lifted tabs down, and the list must end on the screen all the same.
+    @Test
+    fun theLastEpisodeShowsInFull() {
+        assertTheLastEpisodeShowsInFull(episodes = 8, last = 8, downs = 7, ranges = false)
+    }
+
+    @Test
+    fun theLastEpisodeOfARangeShowsInFull() {
+        assertTheLastEpisodeShowsInFull(episodes = 22, last = 12, downs = 11, ranges = true)
+    }
+
+    /** Down to episode [last] of a show with [episodes], under a logo: its row ends the list's 16 dp above the screen's foot. */
+    private fun assertTheLastEpisodeShowsInFull(
+        episodes: Int,
+        last: Int,
+        downs: Int,
+        ranges: Boolean,
+    ) {
+        imagesAre(800, 310)
+        val show = details.copy(card = details.card.copy(episodes = episodes))
+        val told =
+            AniZipEpisodes(
+                (1..episodes).map { AniZipEpisode(it, "Title $it", "What happens in $it.", null, AirDate(2006, 10, 4), 23) },
+                emptyList(),
+            )
+        show(DetailsState.Loaded(show, logo = Logo.Image(LOGO), episodes = episodeList(show, told, today)))
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        if (ranges) press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+
+        repeat(downs) { press(Key.DirectionDown) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(episodeTag(last)).assertIsFocused()
+        val row = compose.onNodeWithTag(episodeTag(last)).getUnclippedBoundsInRoot()
+        assertEquals(540f - 16f, row.bottom.value, 0.5f)
+    }
+
+    @Test
+    fun theTitleIsTheLogoWhenThereIsOne() {
+        imagesAre(800, 310)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        compose
+            .onNodeWithTag(DETAILS_LOGO_TAG)
+            .assertContentDescriptionEquals("Show 7")
+            .assertHeightIsEqualTo(80.dp)
+        assertButtonsSitOverTheTabs()
+    }
+
+    // Spirited Away's logo is almost ten times as wide as it is tall, so it's drawn 360 × 37.
+    @Test
+    fun aWideLogosSpaceIsOnlyAsTallAsItIsDrawn() {
+        imagesAre(3600, 370)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertWidthIsEqualTo(360.dp).assertHeightIsEqualTo(37.dp)
+        assertTitleGaps(DETAILS_LOGO_TAG)
+    }
+
+    // Tensei Kizoku's logo is 0.8:1, so it's drawn 64 × 80.
+    @Test
+    fun aTallLogoTakesTheFullHeight() {
+        imagesAre(600, 750)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertWidthIsEqualTo(64.dp).assertHeightIsEqualTo(80.dp)
+        assertTitleGaps(DETAILS_LOGO_TAG)
+    }
+
+    @Test
+    fun aTitleInWordsHasTheSameGaps() {
+        show(DetailsState.Loaded(details, logo = Logo.None))
+
+        assertTitleGaps(DETAILS_TITLE_TAG)
+    }
+
+    /** As on the spotlight, the title comes first and its genres and episodes sit 10 dp under it. */
+    private fun assertTitleGaps(titleTag: String) {
+        val title = compose.onNodeWithTag(titleTag).getUnclippedBoundsInRoot()
+        val meta = compose.onNodeWithTag(DETAILS_META_TAG).getUnclippedBoundsInRoot()
+        assertEquals(10f, (meta.top - title.bottom).value, 0.01f)
+    }
+
+    // :shared picks logos from the sizes the artwork sites report, so the TV app shows any shape it's given.
+    @Test
+    fun aSquareLogoIsShown() {
+        imagesAre(680, 680)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertExists()
+    }
+
+    @Test
+    fun aSolidLogoIsShown() {
+        imagesAre(800, 310, color = Color.DKGRAY)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertExists()
+    }
+
+    // A first visit downloads the logo once Details has its art. The title waits unseen for it a moment.
+    @Test
+    fun aLogoThatLoadsWithinTheWaitIsShown() {
+        val ready = CompletableDeferred<Unit>()
+        imagesAre(800, 310, ready = ready)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag(DETAILS_HERO_TAG).assert(hidden)
+        ready.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertExists()
+        compose.onNodeWithTag(DETAILS_HERO_TAG).assert(!hidden)
+    }
+
+    // If it isn't ready in time, the title stays in words for the visit rather than swapping in front of the viewer.
+    @Test
+    fun aLogoThatIsNotReadyInTimeLeavesTheTitleInWordsForTheVisit() {
+        val ready = CompletableDeferred<Unit>()
+        imagesAre(800, 310, ready = ready)
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.mainClock.advanceTimeBy(1_600)
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertTextEquals("Show 7")
+        compose.onNodeWithTag(DETAILS_HERO_TAG).assert(!hidden)
+        ready.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertTextEquals("Show 7")
+    }
+
+    @Test
+    fun theTitleIsInWordsWhileTheLogoLoads() {
+        imagesNeverArrive()
+        show(DetailsState.Loaded(details, logo = Logo.Image(LOGO)))
+
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertTextEquals("Show 7").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTitleIsInWordsWhileTheArtIsFound() {
+        show(DetailsState.Loaded(details, logo = Logo.Loading))
+
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertTextEquals("Show 7")
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutALogoTheTitleIsInWords() {
+        show(DetailsState.Loaded(details, logo = Logo.None))
+
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertTextEquals("Show 7")
+        compose.onNodeWithTag(DETAILS_LOGO_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadingShowsPlaceholdersInsteadOfText() {
+        show(DetailsState.Loading)
+
+        compose.onNodeWithTag(DETAILS_LOADING_TAG).assertExists()
+        compose.onNodeWithText("Show 7").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedLoadSaysSo() {
+        show(DetailsState.Failed())
+
+        compose.onNodeWithText("Couldn't load this anime.").assertExists()
+        compose.onNodeWithText("Tries again by itself every 30 s.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedLoadCanBeTriedAgain() {
+        var retried = 0
+        compose.setContent { NeoTheme { DetailsScreen(DetailsState.Failed(), onRetry = { retried++ }) } }
+
+        compose.onNodeWithText("Try again").assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun offlineItSaysThereIsNoConnectionAndTriesAgainWhileShown() {
+        val inView = mutableListOf<Boolean>()
+        var failed by mutableStateOf<DetailsState>(DetailsState.Failed(offline = true))
+        compose.setContent { NeoTheme { DetailsScreen(failed, onFailedInView = { inView += it }) } }
+
+        compose.onNodeWithText("No internet connection, so this anime couldn’t load.").assertExists()
+        compose.onNodeWithText("Tries again by itself every 30 s.").assertExists()
+        compose.runOnIdle { assertEquals(listOf(true), inView) }
+        failed = DetailsState.Loading
+        compose.runOnIdle { assertEquals(listOf(true, false), inView) }
+    }
+
+    @Test
+    fun signedOutThereIsNoListButton() {
+        show(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today)))
+
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theListPanelOpensOnTheShowsStatusAndOffersToRemoveIt() {
+        val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today))
+        compose.setContent { NeoTheme { DetailsScreen(loaded, list = ListButtonState.Shown(ListStatus.PAUSED, 37)) } }
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasText("Paused"))
+
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(listStatusTag(ListStatus.PAUSED)).assertIsFocused()
+        compose.onNodeWithTag(listStatusTag(ListStatus.COMPLETED)).assert(hasText("Marks all 37 episodes watched"))
+        compose.onNodeWithTag(LIST_REMOVE_TAG).assertIsDisplayed()
+    }
+
+    // One with no episodes out yet can still be planned: focus starts on the tabs, and Up finds the button.
+    @Test
+    fun aShowNotOnTheListCanBeAddedBeforeItsEpisodesAreOut() {
+        val unaired = details.copy(card = details.card.copy(episodes = null), nextEpisode = null)
+        val changes = mutableListOf<ListStatus?>()
+        compose.setContent {
+            NeoTheme {
+                DetailsScreen(DetailsState.Loaded(unaired), list = ListButtonState.Shown(null, null), onListChange = { changes += it })
+            }
+        }
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasText("Add to list"))
+
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(LIST_REMOVE_TAG).assertDoesNotExist()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf<ListStatus?>(ListStatus.PLANNING), changes)
+    }
+
+    @Test
+    fun backClosesTheListPanelWithNothingChanged() {
+        var changed = false
+        compose.setContent {
+            NeoTheme {
+                DetailsScreen(DetailsState.Loaded(details), list = ListButtonState.Shown(ListStatus.WATCHING, 37), onListChange = {
+                    changed =
+                        true
+                })
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        back()
+
+        compose.onNodeWithTag(LIST_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
+        assertFalse(changed)
+    }
+
+    // The actions can run past the hero, as in the design, so a long Resume doesn't squeeze the list button.
+    @Test
+    fun theListButtonKeepsItsWidthBesideALongResume() {
+        val progress = WatchProgress(21, 1.minutes, 25.minutes, null)
+        val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), progress = progress)
+        compose.setContent { NeoTheme { DetailsScreen(loaded, list = ListButtonState.Shown(ListStatus.WATCHING, 37)) } }
+
+        val width = compose.onNodeWithTag(LIST_BUTTON_TAG).getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertTrue("$width", width > 100.dp)
+    }
+
+    private fun showMarks(
+        aniList: AniListWatched?,
+        onMark: (Int, Boolean) -> Unit = { _, _ -> },
+    ) {
+        val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), aniList = aniList)
+        compose.setContent { NeoTheme { DetailsScreen(loaded, onMark = onMark) } }
+        // Episodes goes to the first one.
+        toTheEpisodes()
+    }
+
+    // ADR 0052: signed in, the marks come from AniList's progress, and a hint says how to change them.
+    @Test
+    fun signedInTheEpisodesUpToAniListsProgressAreWatched() {
+        showMarks(AniListWatched(userId = 1, progress = 2))
+
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched"))
+        compose.onNodeWithTag(episodeTag(3)).assert(!hasText("Watched"))
+        compose.onNodeWithText("to mark watched").assertExists()
+    }
+
+    @Test
+    fun signedOutThereIsNoHintOrMenu() {
+        showMarks(aniList = null)
+
+        press(Key.Menu)
+
+        compose.onNodeWithText("to mark watched").assertDoesNotExist()
+        compose.onNodeWithTag(EPISODE_MENU_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun anUnwatchedEpisodesMenuMarksItWatchedUpToThere() {
+        val marked = mutableListOf<Pair<Int, Boolean>>()
+        showMarks(AniListWatched(userId = 1, progress = 0)) { episode, watched -> marked += episode to watched }
+
+        press(Key.Menu)
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused().assert(hasText("AniList moves to episode 1"))
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(1 to true), marked)
+        compose.onNodeWithTag(EPISODE_MENU_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+    }
+
+    @Test
+    fun aWatchedEpisodesMenuMarksItUnwatched() {
+        val marked = mutableListOf<Pair<Int, Boolean>>()
+        showMarks(AniListWatched(userId = 1, progress = 3)) { episode, watched -> marked += episode to watched }
+
+        // Focus lands on the first episode, watched.
+        press(Key.Menu)
+        compose.onNodeWithTag(MARK_UNWATCHED_TAG).assertIsFocused().assert(hasText("AniList goes back to none watched"))
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(1 to false), marked)
+    }
+
+    // Letting go of the OK held to open the menu doesn't pick the row it opens on.
+    @Test
+    fun holdingOkOpensTheMenuWithoutMarkingAnything() {
+        val marked = mutableListOf<Pair<Int, Boolean>>()
+        showMarks(AniListWatched(userId = 1, progress = 0)) { episode, watched -> marked += episode to watched }
+
+        compose.onRoot().performKeyInput {
+            keyDown(Key.DirectionCenter)
+            advanceEventTime(1_500)
+            keyUp(Key.DirectionCenter)
+        }
+
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused()
+        assertEquals(emptyList<Pair<Int, Boolean>>(), marked)
+        // The page stays lifted under the menu, so the row it opened beside stays put.
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(76.dp)
+        press(Key.DirectionCenter)
+        assertEquals(listOf(1 to true), marked)
+    }
+
+    @Test
+    fun backClosesTheEpisodeMenuWithNothingMarked() {
+        val marked = mutableListOf<Pair<Int, Boolean>>()
+        showMarks(AniListWatched(userId = 1, progress = 0)) { episode, watched -> marked += episode to watched }
+
+        press(Key.Menu)
+        back()
+
+        compose.onNodeWithTag(EPISODE_MENU_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+        assertEquals(emptyList<Pair<Int, Boolean>>(), marked)
+    }
+}
