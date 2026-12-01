@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.account.ListedProgress
 import ani.saikou.neo.shared.account.WatchedEpisodes
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniListClient
+import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AniZipClient
 import ani.saikou.neo.shared.catalogue.AnimeDetails
@@ -16,6 +17,7 @@ import ani.saikou.neo.shared.catalogue.art
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.home.PickUpSides
+import ani.saikou.neo.shared.home.RETRY_EVERY
 import ani.saikou.neo.shared.home.USUAL_EPISODE
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.home.airedEpisodes
@@ -28,7 +30,9 @@ import ani.saikou.neo.shared.playback.NextPlay
 import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.sources.InstalledSource
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -91,7 +95,10 @@ public sealed interface DetailsState {
         val resume: WatchProgress? get() = upNext?.takeIf { it.resumeAtMs(it.episode) != null }
     }
 
-    public data object Failed : DetailsState
+    /** AniList's details didn't load, [offline] when that was for the network. */
+    public data class Failed(
+        val offline: Boolean = false,
+    ) : DetailsState
 }
 
 /** How many episodes of the show [userId] has watched on AniList: 0 when it isn't on their list. */
@@ -111,6 +118,8 @@ public data class AniListWatched(
  * [progress] is how far this TV got in the show, if anywhere, and again each time the player saves more.
  * Opening it calls [warmSources], so the sources' sites are ready by the time an episode is played.
  * The main button plays on the show's [lastServer], while its source is among those [installed] and usable (#499).
+ * If the details fail to load, [retry] loads them again. Failed for the network, Details tries again by itself every 30
+ * seconds while the failure is on screen, as Home does (#598).
  */
 public class DetailsViewModel(
     private val client: AniListClient,
@@ -141,8 +150,39 @@ public class DetailsViewModel(
             PlayServer(source, FoundServer("", last.name, last.edition, null), 1) to last.audio
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private var failedInView = false
+    private var retrying: Job? = null
+
     init {
         warmSources()
+        load()
+    }
+
+    /** Loads the details again after they failed. */
+    public fun retry() {
+        if (state.value !is DetailsState.Failed) return
+        mutableState.value = DetailsState.Loading
+        load()
+    }
+
+    /** Call with true while the failure is shown, and false once it isn't, so Details only tries again while seen. */
+    public fun watchFailed(inView: Boolean) {
+        failedInView = inView
+        retryLater()
+    }
+
+    /** Starts the 30 second timer over, if Details failed for the network and that's on screen. */
+    private fun retryLater() {
+        retrying?.cancel()
+        if (!failedInView || (state.value as? DetailsState.Failed)?.offline != true) return
+        retrying =
+            viewModelScope.launch {
+                delay(RETRY_EVERY)
+                retry()
+            }
+    }
+
+    private fun load() {
         val details = viewModelScope.async { client.details(animeId) }
         // A film's title is only needed when TMDB can't find it by its IMDb id.
         val art =
@@ -153,7 +193,8 @@ public class DetailsViewModel(
             val result = details.await()
             if (result !is AniListResult.Success) {
                 art.cancel()
-                mutableState.value = DetailsState.Failed
+                mutableState.value = DetailsState.Failed(offline = (result as? AniListResult.Failure)?.error is AniListError.Network)
+                retryLater()
                 return@launch
             }
             // The episodes and ratings can come before or after Details shows, so they're kept here as well as in the state.

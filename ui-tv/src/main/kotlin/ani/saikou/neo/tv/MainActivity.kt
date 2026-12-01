@@ -336,6 +336,8 @@ class MainActivity :
                                 val listState by list.state.collectAsStateWithLifecycle()
                                 DetailsScreen(
                                     state,
+                                    onRetry = details::retry,
+                                    onFailedInView = details::watchFailed,
                                     onOpen = openDetails,
                                     onRecommendations = { openRecommendations(animeId) },
                                     streams = { episode, back, modifier ->

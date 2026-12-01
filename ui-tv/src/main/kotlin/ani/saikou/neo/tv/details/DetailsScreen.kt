@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -206,6 +207,8 @@ fun DetailsScreen(
     list: ListButtonState = ListButtonState.Hidden,
     onListChange: (ListStatus?) -> Unit = {},
     onMark: (episode: Int, watched: Boolean) -> Unit = { _, _ -> },
+    onRetry: () -> Unit = {},
+    onFailedInView: (Boolean) -> Unit = {},
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -222,6 +225,8 @@ fun DetailsScreen(
         list,
         onListChange,
         onMark,
+        onRetry,
+        onFailedInView,
     )
 }
 
@@ -241,6 +246,8 @@ private fun DetailsPage(
     list: ListButtonState,
     onListChange: (ListStatus?) -> Unit,
     onMark: (episode: Int, watched: Boolean) -> Unit,
+    onRetry: () -> Unit,
+    onFailedInView: (Boolean) -> Unit,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -482,15 +489,8 @@ private fun DetailsPage(
                 }
             }
 
-            DetailsState.Failed -> {
-                Column(margin.onTheTabs(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.details_failed),
-                        style = NeoTheme.typography.bodyLarge,
-                        color = NeoTheme.colors.paper,
-                    )
-                    ReportThisButton(ReportCategory.OTHER)
-                }
+            is DetailsState.Failed -> {
+                LoadFailed(state.offline, onRetry, onFailedInView, margin.onTheTabs())
             }
         }
         // Over the page rather than instead of it, so the page keeps its place underneath.
@@ -637,6 +637,44 @@ private fun Hero(
                 }
                 list?.let { ListButton(it, onClick = onList, modifier = Modifier.focusRequester(listFocus).remembersFocus("list")) }
             }
+        }
+    }
+}
+
+/**
+ * What Details shows when the show didn't load: Try again, which has focus, calls [onRetry]. [offline] says there's no
+ * connection, and that Details tries again by itself. [onInView] is called with true while it's shown and false once it
+ * isn't (#598).
+ */
+@Composable
+private fun LoadFailed(
+    offline: Boolean,
+    onRetry: () -> Unit,
+    onInView: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val retry = remember { FocusRequester() }
+    LaunchedEffect(Unit) { retry.requestFocus() }
+    DisposableEffect(Unit) {
+        onInView(true)
+        onDispose { onInView(false) }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = stringResource(if (offline) R.string.details_offline else R.string.details_failed),
+            style = NeoTheme.typography.bodyLarge,
+            color = NeoTheme.colors.paper,
+        )
+        NeoButtonRow {
+            NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
+            ReportThisButton(ReportCategory.OTHER)
+        }
+        if (offline) {
+            Text(
+                text = stringResource(R.string.details_offline_retrying),
+                style = NeoTheme.typography.body,
+                color = NeoTheme.colors.textFaint,
+            )
         }
     }
 }

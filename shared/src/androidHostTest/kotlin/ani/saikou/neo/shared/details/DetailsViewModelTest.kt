@@ -40,6 +40,7 @@ import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.shared.sources.SourceProblem
 import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
+import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -806,15 +807,81 @@ class DetailsViewModelTest {
         runTest(main) {
             val viewModel = detailsViewModel(RecordedEngine("details-not-found"))
 
-            assertEquals(DetailsState.Failed, viewModel.settled())
+            assertEquals(DetailsState.Failed(offline = false), viewModel.settled())
         }
 
     @Test
-    fun noConnectionFails() =
+    fun noConnectionFailsAsOffline() =
         runTest(main) {
             val viewModel = detailsViewModel(OfflineEngine)
 
-            assertEquals(DetailsState.Failed, viewModel.settled())
+            assertEquals(DetailsState.Failed(offline = true), viewModel.settled())
+        }
+
+    @Test
+    fun tryingAgainOnceOnlineLoadsDetails() =
+        runTest(main) {
+            val engine = SwitchableEngine(RecordedEngine("details"))
+            val viewModel = detailsViewModel(engine)
+            assertEquals(DetailsState.Failed(offline = true), viewModel.settled())
+
+            engine.online = true
+            viewModel.retry()
+
+            assertEquals(DetailsState.Loading, viewModel.state.value)
+            assertIs<DetailsState.Loaded>(viewModel.settled())
+        }
+
+    @Test
+    fun whileOfflineDetailsTriesAgainEveryThirtySeconds() =
+        runTest(main) {
+            val engine = SwitchableEngine(RecordedEngine("details"))
+            val viewModel = detailsViewModel(engine)
+            viewModel.settled()
+            viewModel.watchFailed(true)
+
+            advanceTimeBy(30_001)
+            assertEquals(DetailsState.Failed(offline = true), viewModel.state.value)
+            val tries = engine.requests
+            assertTrue(tries > 1)
+            engine.online = true
+            advanceTimeBy(29_999)
+            assertIs<DetailsState.Failed>(viewModel.state.value)
+            advanceTimeBy(2)
+
+            assertIs<DetailsState.Loaded>(viewModel.settled())
+            viewModel.watchFailed(false)
+        }
+
+    @Test
+    fun detailsOnlyTriesAgainWhileTheFailureIsShown() =
+        runTest(main) {
+            val engine = SwitchableEngine(RecordedEngine("details"))
+            val viewModel = detailsViewModel(engine)
+            viewModel.settled()
+            val tries = engine.requests
+            viewModel.watchFailed(true)
+            viewModel.watchFailed(false)
+
+            engine.online = true
+            advanceTimeBy(60_000)
+
+            assertEquals(tries, engine.requests)
+            assertEquals(DetailsState.Failed(offline = true), viewModel.state.value)
+        }
+
+    // A show AniList doesn't know won't load however often it's asked, so only the button tries again.
+    @Test
+    fun detailsDoesNotTryAgainByItselfWhenOnline() =
+        runTest(main) {
+            val viewModel = detailsViewModel(RecordedEngine("details-not-found"))
+            viewModel.settled()
+            viewModel.watchFailed(true)
+
+            advanceTimeBy(60_000)
+
+            assertEquals(DetailsState.Failed(offline = false), viewModel.state.value)
+            viewModel.watchFailed(false)
         }
 
     @Test
@@ -963,6 +1030,24 @@ private class GatedEngine(
 
     override suspend fun execute(request: HttpRequest): HttpResponse {
         open.await()
+        return engine.execute(request)
+    }
+
+    override fun close() {}
+}
+
+/** Fails every request as if offline, until [online], then answers from [engine]. Counts the requests that failed. */
+private class SwitchableEngine(
+    private val engine: HttpEngine,
+) : HttpEngine {
+    var online = false
+    var requests = 0
+
+    override suspend fun execute(request: HttpRequest): HttpResponse {
+        if (!online) {
+            requests++
+            throw ApolloNetworkException("Unable to resolve host")
+        }
         return engine.execute(request)
     }
 
