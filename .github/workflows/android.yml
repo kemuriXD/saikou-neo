@@ -60,8 +60,8 @@ jobs:
   # A PR runs lint, the unit tests and the debug APK build on five runners at
   # once, because one runner's four cores are full with any one of them. The
   # TV module's lint and tests are the slowest, so each gets its own runner.
-  # Other runs do everything on one runner, so the cache main saves holds what
-  # every part needs (ADR 0075).
+  # Other runs do all of that on one runner, so the cache main saves holds
+  # what every part needs, and build the release APK on a second (ADR 0075).
   checks:
     name: ${{ matrix.name }}
     needs: changes
@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"part":"lint","name":"Lint"},{"part":"lint-tv","name":"Lint (TV)"},{"part":"test","name":"Unit Tests"},{"part":"test-tv","name":"Unit Tests (TV)"},{"part":"apk","name":"Debug APK"}]' || '[{"part":"all","name":"Build and Save Cache"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"part":"lint","name":"Lint"},{"part":"lint-tv","name":"Lint (TV)"},{"part":"test","name":"Unit Tests"},{"part":"test-tv","name":"Unit Tests (TV)"},{"part":"apk","name":"Debug APK"}]' || '[{"part":"all","name":"Build and Save Cache"},{"part":"release","name":"Release APK"}]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,7 +115,7 @@ jobs:
       # the cleanup would delete it for every PR. So the restored build outputs
       # are deleted first, and the run saves its own.
       - name: Set up cache cleanup
-        if: github.event_name != 'pull_request'
+        if: matrix.part == 'all'
         run: |
           start=$(date +%s%3N)
           rm -rf ~/.gradle/caches/build-cache-1
@@ -168,6 +168,11 @@ jobs:
       # gets them, so each compiles the same code and can share build outputs.
       # Publishing the extension API to the local Maven folder checks its
       # release setup.
+      #
+      # Release builds go through R8, which can break a build that debug
+      # builds miss. PRs skip the release APK to stay quick; main runs catch
+      # it. It has its own runner and never saves, so release outputs that
+      # PRs never use stay out of the cache.
       - name: Build
         env:
           PART: ${{ matrix.part }}
@@ -189,6 +194,7 @@ jobs:
             test-tv) tasks=$test_tv ;;
             apk) tasks=$apk ;;
             all) tasks="$lint $lint_tv $test $test_tv $apk" ;;
+            release) tasks=":app:assemble${VARIANT}Release" ;;
           esac
           # shellcheck disable=SC2086 # One word per task.
           ./gradlew $tasks
@@ -196,7 +202,7 @@ jobs:
       # Stopping the daemon closes Gradle's caches, which runs the cleanup. Lock
       # files would stop the next run from reusing the cache.
       - name: Prepare Gradle cache
-        if: success() && github.event_name != 'pull_request'
+        if: success() && matrix.part == 'all'
         run: |
           before=$(du -sh ~/.gradle/caches | cut -f1)
           ./gradlew --stop
@@ -223,7 +229,7 @@ jobs:
           du -sh ~/.gradle/caches/* ~/.gradle/caches/*/* ~/.gradle/wrapper ~/.m2/repository/org/robolectric 2> /dev/null | sort -h | tail -8 || true
 
       - name: Save Gradle cache
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && matrix.part == 'all' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -231,20 +237,6 @@ jobs:
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
           key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle.properties', '**/*.gradle.kts') }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # Release builds go through R8, which can break a build that debug
-      # builds miss. PRs skip this to stay quick; main runs catch it. It runs
-      # after the save, so release outputs that PRs never use stay out of the
-      # cache.
-      - name: Build release APK
-        if: github.event_name != 'pull_request'
-        env:
-          FANART_TV_API_KEY: ${{ secrets.FANART_TV_API_KEY }}
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-          ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
-          ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
-        run: ./gradlew :app:assemble${VARIANT}Release
 
       - name: Upload lint and test reports
         if: failure()
