@@ -163,6 +163,13 @@ jobs:
       # gets them, so each compiles the same code and can share build outputs.
       # Publishing the extension API to the local Maven folder checks its
       # release setup.
+      - name: Debug cache keys
+        if: matrix.part == 'apk' || matrix.part == 'all'
+        run: |
+          ./gradlew :shared:generateAnilistApolloOptions -Dorg.gradle.caching.debug=true > /tmp/dbg.txt 2>&1 || true
+          grep -nE "generateAnilistApolloOptions|Build cache key|input property|Appending|implementation" /tmp/dbg.txt | tail -60
+          exit 1
+
       - name: Build
         env:
           PART: ${{ matrix.part }}
