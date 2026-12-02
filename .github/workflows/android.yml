@@ -109,10 +109,16 @@ jobs:
       # and old Gradle versions. The init script tells it to (ADR 0074), so the
       # saved entry stays the size of one build. Transforms are only marked for
       # deletion; "Prepare Gradle cache" deletes them.
+      #
+      # The run must build everything itself for that to be safe. If it took
+      # tests or lint from the build cache, it wouldn't use what they need, and
+      # the cleanup would delete it for every PR. So the restored build outputs
+      # are deleted first, and the run saves its own.
       - name: Set up cache cleanup
         if: github.event_name != 'pull_request'
         run: |
           start=$(date +%s%3N)
+          rm -rf ~/.gradle/caches/build-cache-1
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/cache-cleanup.gradle <<EOF
           beforeSettings { settings ->
@@ -122,7 +128,6 @@ jobs:
                   snapshotWrappers.removeUnusedEntriesOlderThan = ${start}L
                   downloadedResources.removeUnusedEntriesOlderThan = ${start}L
                   createdResources.removeUnusedEntriesOlderThan = ${start}L
-                  buildCache.removeUnusedEntriesOlderThan = ${start}L
               }
           }
           EOF
@@ -163,23 +168,6 @@ jobs:
       # gets them, so each compiles the same code and can share build outputs.
       # Publishing the extension API to the local Maven folder checks its
       # release setup.
-      - name: Debug cache keys
-        if: matrix.part == 'apk' || matrix.part == 'all'
-        run: |
-          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
-          mv ~/.gradle/init.d /tmp/init.d.off 2> /dev/null || true
-          echo "== without init script"
-          ./gradlew :shared:generateAnilistApolloSources --console=plain | grep -E "Task :shared|actionable"
-          ./gradlew --stop
-          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
-          mv /tmp/init.d.off ~/.gradle/init.d 2> /dev/null || true
-          echo "== with init script (if any): $(ls ~/.gradle/init.d 2> /dev/null)"
-          ./gradlew :extension-api:compileAndroidMain --console=plain | grep -E "Task :extension-api|actionable"
-          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
-          ./gradlew --stop
-          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
-          exit 1
-
       - name: Build
         env:
           PART: ${{ matrix.part }}
