@@ -166,8 +166,12 @@ jobs:
       - name: Debug cache keys
         if: matrix.part == 'apk' || matrix.part == 'all'
         run: |
-          ./gradlew :shared:generateAnilistApolloOptions -Dorg.gradle.caching.debug=true > /tmp/dbg.txt 2>&1 || true
-          cat /tmp/dbg.txt
+          echo "== with init script (if any): $(ls ~/.gradle/init.d 2> /dev/null)"
+          ./gradlew :extension-api:compileAndroidMain --console=plain | grep -E "Task :extension-api|actionable"
+          ./gradlew --stop
+          mv ~/.gradle/init.d /tmp/init.d.off 2> /dev/null || true
+          echo "== without init script"
+          ./gradlew :shared:generateAnilistApolloSources --console=plain | grep -E "Task :shared|actionable"
           exit 1
 
       - name: Build
