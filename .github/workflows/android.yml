@@ -167,7 +167,7 @@ jobs:
         if: matrix.part == 'apk' || matrix.part == 'all'
         run: |
           ./gradlew :shared:generateAnilistApolloOptions -Dorg.gradle.caching.debug=true > /tmp/dbg.txt 2>&1 || true
-          grep -nE "generateAnilistApolloOptions|Build cache key|input property|Appending|implementation" /tmp/dbg.txt | tail -60
+          cat /tmp/dbg.txt
           exit 1
 
       - name: Build
