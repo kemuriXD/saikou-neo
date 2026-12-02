@@ -166,12 +166,18 @@ jobs:
       - name: Debug cache keys
         if: matrix.part == 'apk' || matrix.part == 'all'
         run: |
-          echo "== with init script (if any): $(ls ~/.gradle/init.d 2> /dev/null)"
-          ./gradlew :extension-api:compileAndroidMain --console=plain | grep -E "Task :extension-api|actionable"
-          ./gradlew --stop
+          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
           mv ~/.gradle/init.d /tmp/init.d.off 2> /dev/null || true
           echo "== without init script"
           ./gradlew :shared:generateAnilistApolloSources --console=plain | grep -E "Task :shared|actionable"
+          ./gradlew --stop
+          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
+          mv /tmp/init.d.off ~/.gradle/init.d 2> /dev/null || true
+          echo "== with init script (if any): $(ls ~/.gradle/init.d 2> /dev/null)"
+          ./gradlew :extension-api:compileAndroidMain --console=plain | grep -E "Task :extension-api|actionable"
+          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
+          ./gradlew --stop
+          du -sh ~/.gradle/caches/build-cache-1; ls ~/.gradle/caches/build-cache-1 | wc -l
           exit 1
 
       - name: Build
