@@ -17,6 +17,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
@@ -155,6 +156,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val updateActions: PhoneUpdates by lazy {
+        val updates = appUpdates
+        if (updates == null) {
+            PhoneUpdates()
+        } else {
+            PhoneUpdates(
+                onCheck = updates::checkNow,
+                onInstall = updates::install,
+                onCancel = updates::cancel,
+                onOpenPermission = updates::openPermission,
+                onFollow = updates::followChannel,
+            )
+        }
+    }
+
     private val reports: PhoneReports by lazy {
         val bugReports = (applicationContext as ReportsOwner).bugReports
         PhoneReports(
@@ -199,7 +215,8 @@ class MainActivity : ComponentActivity() {
                     ::openInBrowser,
                     waiting,
                     reports,
-                    appUpdates,
+                    appUpdates?.state?.collectAsStateWithLifecycle()?.value,
+                    updateActions,
                 )
             }
         }

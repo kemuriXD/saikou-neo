@@ -40,7 +40,7 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesState
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
-import ani.saikou.neo.shared.update.AppUpdateViewModel
+import ani.saikou.neo.shared.update.AppUpdateState
 import kotlinx.coroutines.launch
 
 /**
@@ -78,7 +78,8 @@ internal fun PhoneApp(
     openInBrowser: (url: String) -> Unit,
     waiting: ReportsFromTvsViewModel,
     reports: PhoneReports,
-    appUpdates: AppUpdateViewModel? = null,
+    appUpdate: AppUpdateState? = null,
+    updates: PhoneUpdates = PhoneUpdates(),
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts) { accounts.browser.collect(openInBrowser) }
@@ -120,7 +121,8 @@ internal fun PhoneApp(
                     }
                     SignedIn(
                         current,
-                        PhoneModels(pairing, sources, settings, waiting, reports, appUpdates),
+                        PhoneModels(pairing, sources, settings, waiting, reports),
+                        PhoneUpdateModel(appUpdate, updates),
                         screens.last(),
                         version,
                         openInBrowser,
@@ -185,14 +187,19 @@ private class PhoneModels(
     val settings: SettingsViewModel,
     val waiting: ReportsFromTvsViewModel,
     val reports: PhoneReports,
-    // Null in builds that don't check for updates (#642).
-    val appUpdates: AppUpdateViewModel?,
+)
+
+/** In-app updates (#642): where they are, null in builds that don't check, and what Updates does. */
+private class PhoneUpdateModel(
+    val state: AppUpdateState?,
+    val actions: PhoneUpdates,
 )
 
 @Composable
 private fun SignedIn(
     account: AccountState.SignedIn,
     models: PhoneModels,
+    updates: PhoneUpdateModel,
     screen: PhoneScreen,
     version: String,
     openInBrowser: (url: String) -> Unit,
@@ -208,11 +215,7 @@ private fun SignedIn(
     val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }
     val tvs by pairing.tvs.collectAsStateWithLifecycle()
     val waiting by models.waiting.reports.collectAsStateWithLifecycle()
-    val appUpdate =
-        models.appUpdates
-            ?.state
-            ?.collectAsStateWithLifecycle()
-            ?.value
+    val appUpdate = updates.state
     // Each report gets a model of its own, so a new one starts empty. Finish names the TV report by its code.
     var reportRun by rememberSaveable { mutableIntStateOf(0) }
     var finishing by rememberSaveable { mutableStateOf("") }
@@ -309,28 +312,13 @@ private fun SignedIn(
                 onCrashReports = { settings.choose(Setting.CRASH_REPORTS, it) },
                 onReportBug = reportBug.takeIf { reports.canSend },
                 updates = appUpdate?.available?.let { stringResource(R.string.phone_updates_available, releaseName(it)) },
-                onUpdates = { open(PhoneScreen.Updates) }.takeIf { models.appUpdates != null },
+                onUpdates = { open(PhoneScreen.Updates) }.takeIf { appUpdate != null },
             )
         }
 
         PhoneScreen.Updates -> {
-            val updates = models.appUpdates
-            if (updates == null || appUpdate == null) {
-                // A build that doesn't check has nothing to show here.
-                LaunchedEffect(Unit) { back() }
-            } else {
-                UpdatesScreen(
-                    appUpdate,
-                    PhoneUpdates(
-                        onCheck = updates::checkNow,
-                        onInstall = updates::install,
-                        onCancel = updates::cancel,
-                        onOpenPermission = updates::openPermission,
-                        onFollow = updates::followChannel,
-                    ),
-                    onBack = back,
-                )
-            }
+            // Only builds that check for updates open it (#642).
+            appUpdate?.let { UpdatesScreen(it, updates.actions, onBack = back) }
         }
 
         PhoneScreen.Scan -> {
