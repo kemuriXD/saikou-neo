@@ -67,6 +67,7 @@ import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.ReportFromTv
+import ani.saikou.neo.shared.update.AppRelease
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -74,7 +75,7 @@ import java.util.Locale
 /**
  * 2.1 Home with no TVs yet: Pair your first TV, with Scan the TV code and Type the code instead, and an empty Your
  * TVs. Once a TV is paired, 2.2: Your TVs lists each one, and Pair a TV opens the scanner. Reports sent from a TV
- * show above as Waiting for you, to finish here or dismiss (#255).
+ * show above as Waiting for you, to finish here or dismiss (#255). A newer build of the app shows above them all (#642).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +90,8 @@ internal fun HomeScreen(
     waiting: List<ReportFromTv> = emptyList(),
     onFinishReport: (ReportFromTv) -> Unit = {},
     onDismissReport: (ReportFromTv) -> Unit = {},
+    update: AppRelease? = null,
+    onOpenUpdate: () -> Unit = {},
 ) {
     // 2.3 the options sheet and 2.4 the confirm dialog, by TV ID; 2.5 the snackbar once one is removed.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,6 +176,7 @@ internal fun HomeScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
+                update?.let { UpdateReady(it, onOpenUpdate) }
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
                 YourTvs(tvs) { optionsFor = it.id }
@@ -252,6 +256,42 @@ private fun Step(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/** 8.1 A newer build is out: See update opens Updates. */
+@Composable
+private fun UpdateReady(
+    release: AppRelease,
+    onOpen: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(PhoneColors.surface, RoundedCornerShape(16.dp))
+            .border(1.dp, PhoneColors.pink, RoundedCornerShape(16.dp))
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.icon_download), contentDescription = null, Modifier.size(24.dp), tint = PhoneColors.pink)
+            Text(
+                stringResource(R.string.phone_update_ready, releaseName(release)),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Text(
+            stringResource(if (release.channel.isPreview) R.string.phone_update_ready_body else R.string.phone_update_ready_body_stable),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(
+                onClick = onOpen,
+                colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
+            ) { Text(stringResource(R.string.phone_update_see)) }
+        }
     }
 }
 

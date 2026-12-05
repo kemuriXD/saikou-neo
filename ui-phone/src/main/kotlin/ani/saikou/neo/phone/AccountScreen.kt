@@ -60,6 +60,8 @@ internal fun AccountScreen(
     crashReports: Boolean = true,
     onCrashReports: (Boolean) -> Unit = {},
     onReportBug: (() -> Unit)? = null,
+    updates: String? = null,
+    onUpdates: (() -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking) SignOutDialog(onDismiss = { asking = false }, onSignOut = onSignOut)
@@ -86,7 +88,7 @@ internal fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Profile(profile)
-                About(profile, version, onOpen, crashReports, onCrashReports, onReportBug)
+                About(profile, version, onOpen, crashReports, onCrashReports, onReportBug, updates, onUpdates)
                 OutlinedButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
                     Spacer(Modifier.size(8.dp))
@@ -127,6 +129,8 @@ private fun About(
     crashReports: Boolean,
     onCrashReports: (Boolean) -> Unit,
     onReportBug: (() -> Unit)?,
+    updates: String?,
+    onUpdates: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -152,6 +156,17 @@ private fun About(
                     label = stringResource(R.string.account_report_bug),
                     body = stringResource(R.string.account_report_bug_body),
                     modifier = Modifier.clickable(onClick = report),
+                    trailing = {
+                        Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
+                    },
+                )
+            }
+            // Only in builds that check for updates (#642). It says when one is out.
+            onUpdates?.let { open ->
+                AboutRow(
+                    label = stringResource(R.string.account_updates),
+                    body = updates ?: stringResource(R.string.account_updates_up_to_date),
+                    modifier = Modifier.clickable(onClick = open),
                     trailing = {
                         Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
                     },

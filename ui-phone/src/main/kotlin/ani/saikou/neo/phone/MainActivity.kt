@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
@@ -49,6 +50,8 @@ import ani.saikou.neo.shared.sources.SendSourcesViewModel
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceDownloads
 import ani.saikou.neo.shared.sources.readLinkForTv
+import ani.saikou.neo.shared.update.AppUpdateViewModel
+import ani.saikou.neo.shared.update.AppUpdatesOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -137,6 +140,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // In-app updates (#642), in builds that check. The app makes the model, as it knows where updates come from.
+    private val appUpdates: AppUpdateViewModel? by lazy {
+        val owner = applicationContext as AppUpdatesOwner
+        if (owner.checksForUpdates) {
+            ViewModelProvider(
+                this,
+                viewModelFactory {
+                    initializer { owner.newAppUpdates() }
+                },
+            )[AppUpdateViewModel::class.java]
+        } else {
+            null
+        }
+    }
+
     private val reports: PhoneReports by lazy {
         val bugReports = (applicationContext as ReportsOwner).bugReports
         PhoneReports(
@@ -169,13 +187,34 @@ class MainActivity : ComponentActivity() {
         }
         takeCallback(intent)
         val version = appVersion(versionName(), BuildConfig.FLAVOR)
-        setContent { PhoneTheme { PhoneApp(accounts, pairing, sources, settings, closed, version, ::openInBrowser, waiting, reports) } }
+        setContent {
+            PhoneTheme {
+                PhoneApp(
+                    accounts,
+                    pairing,
+                    sources,
+                    settings,
+                    closed,
+                    version,
+                    ::openInBrowser,
+                    waiting,
+                    reports,
+                    appUpdates,
+                )
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
         // Reports sent from a TV wait there until this phone collects them (ADR 0063).
         waiting.refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // When the app starts, and again on coming back after 6 hours, as on the TV.
+        appUpdates?.checkIfDue()
     }
 
     override fun onNewIntent(intent: Intent) {
