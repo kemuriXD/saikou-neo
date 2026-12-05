@@ -26,6 +26,10 @@ android {
             }
         }
     defaultConfig {
+        // A preview build installs the stable app beside itself (#638), and needs to see it to know its version.
+        val stableAppId = checkNotNull(applicationId)
+        buildConfigField("String", "STABLE_APP_ID", "\"$stableAppId\"")
+        manifestPlaceholders["stableAppId"] = stableAppId
         buildConfigField(
             "String",
             "UPDATES_URL",

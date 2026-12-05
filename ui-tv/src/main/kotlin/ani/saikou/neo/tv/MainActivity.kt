@@ -888,9 +888,10 @@ class MainActivity :
                     AppUpdates(
                         appUpdates?.state?.collectAsStateWithLifecycle()?.value,
                         onCheck = { appUpdates?.checkNow() },
-                        onInstall = { appUpdates?.install() },
+                        onInstall = { release -> appUpdates?.install(release) },
                         onCancel = { appUpdates?.cancel() },
                         onOpenPermission = { appUpdates?.openPermission() },
+                        onFollow = { channel -> appUpdates?.followChannel(channel) },
                     ),
             )
         }

@@ -504,6 +504,22 @@ private fun SettingsPage(
                 modifier = motion,
             )
         }
+        SlidingPanel(appUpdates.state?.followed?.takeIf { updatesUi.choosingChannel }) { followed, active, motion ->
+            val close = {
+                updatesUi.choosingChannel = false
+                updatesUi.backToChannel = true
+            }
+            UpdateChannelPanel(
+                followed,
+                onChoose = { channel ->
+                    appUpdates.onFollow(channel)
+                    close()
+                },
+                onClose = close,
+                active = active,
+                modifier = motion,
+            )
+        }
         SourcesPanels(sources, sourcesUi, sourceActions, checks)
         FromPhonePanel(fromPhone)
         if (fromPhone.state?.onBoard == true) FromPhoneBoard(fromPhone)
@@ -704,7 +720,7 @@ private fun SettingRow(
 
 /** A row with a [title] and [help] under it, and its [value] with an arrow on the right. */
 @Composable
-private fun NavRow(
+internal fun NavRow(
     title: String,
     help: String,
     value: String,

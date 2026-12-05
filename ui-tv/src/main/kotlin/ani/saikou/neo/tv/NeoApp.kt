@@ -93,6 +93,9 @@ open class NeoApp :
     /** Where in-app updates look for releases (#78), which the app module knows. Null in builds that don't check. */
     protected open val updatesUrl: String? = null
 
+    /** The stable app's ID, which a preview build installs beside itself from Other versions (#638). */
+    protected open val stableAppId: String? = null
+
     /** Whether the TV screens open on this device, which the app module decides. Called off the main thread. */
     protected open fun opensTvScreens(): Boolean = true
 
@@ -185,7 +188,16 @@ open class NeoApp :
         // Only a test build pointed at a list on this computer reads plain http.
         val download = UpdateDownload(allowHttp = url.startsWith("http://"))
         val file = File(cacheDir, "update.apk").toOkioPath()
-        return AppUpdateViewModel(AppReleases(url), download, SessionInstaller(this), version, channel, file, FileSystem.SYSTEM)
+        return AppUpdateViewModel(
+            AppReleases(url),
+            download,
+            SessionInstaller(this, stableAppId),
+            version,
+            channel,
+            settingsStore,
+            file,
+            FileSystem.SYSTEM,
+        )
     }
 
     val recentSearches by lazy { RecentSearchesStore.at(File(filesDir, "recent_searches.preferences_pb").absolutePath, scope) }

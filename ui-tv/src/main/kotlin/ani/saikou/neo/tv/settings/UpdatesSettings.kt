@@ -5,13 +5,21 @@ import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -24,10 +32,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.shared.update.AppRelease
 import ani.saikou.neo.shared.update.AppUpdateState
+import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.shared.update.UpdateStep
 import ani.saikou.neo.shared.update.plainNotes
 import ani.saikou.neo.tv.R
@@ -40,23 +50,35 @@ import java.util.Locale
 
 /**
  * Settings > Updates (#78): its [state], or null in builds that don't check, which hide it. Check now calls [onCheck],
- * Install and Try again [onInstall], Cancel [onCancel], and Open settings [onOpenPermission].
+ * Install and Try again [onInstall] with the build, Cancel [onCancel], Open settings [onOpenPermission], and picking
+ * the update channel on a preview build [onFollow] (#638).
  */
 class AppUpdates(
     val state: AppUpdateState? = null,
     val onCheck: () -> Unit = {},
-    val onInstall: () -> Unit = {},
+    val onInstall: (AppRelease) -> Unit = {},
     val onCancel: () -> Unit = {},
     val onOpenPermission: () -> Unit = {},
+    val onFollow: (ReleaseChannel) -> Unit = {},
 )
 
 internal const val UPDATE_CHECK_TAG = "update-check"
 internal const val UPDATE_ACTION_TAG = "update-action"
+internal const val UPDATE_CHANNEL_TAG = "update-channel"
 
-/** Where focus goes in Updates. */
+internal fun otherVersionTag(release: AppRelease) = "update-other-${release.tag}"
+
+internal fun updateChannelChoiceTag(channel: ReleaseChannel) = "update-channel-${channel.name.lowercase()}"
+
+/** Where focus goes in Updates, and whether the update channel panel is open. */
 internal class UpdatesUi {
     val check = FocusRequester()
     val action = FocusRequester()
+    val channel = FocusRequester()
+    var choosingChannel by mutableStateOf(false)
+
+    // Set as the channel panel closes, so focus goes back to its row.
+    var backToChannel by mutableStateOf(false)
 
     /** Where Right from the category goes: the new version's button when there is one, else Check now. */
     fun entry(updates: AppUpdates): FocusRequester = if (updates.state?.available != null) action else check
@@ -76,7 +98,12 @@ internal fun UpdatesPane(
     val colors = NeoTheme.colors
     val toCategory = Modifier.focusProperties { left = category }
     val channel = state.channel.name.lowercase()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LaunchedEffect(ui.backToChannel) {
+        if (ui.backToChannel) ui.channel.requestFocus()
+        ui.backToChannel = false
+    }
+    // Other versions can reach past the bottom of the screen, so the pane scrolls with focus and leaves room under the last card.
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.settings_updates_intro), style = Body, color = colors.textMuted)
         UpdateCard(colors.surface) {
             val last = state.lastChecked
@@ -98,32 +125,132 @@ internal fun UpdatesPane(
                 RowPill(text, NeoIcons.Reset, text, updates.onCheck, toCategory.focusRequester(ui.check).testTag(UPDATE_CHECK_TAG))
             }
         }
-        val release = state.available ?: return@Column
-        val name = appVersion(release.version.toString(), release.channel.name.lowercase())
-        UpdateCard(colors.surfaceRaised) {
-            NewVersion(release, name, state.step, updates, toCategory.focusRequester(ui.action).testTag(UPDATE_ACTION_TAG))
+        if (state.channel.isPreview) {
+            NavRow(
+                stringResource(R.string.updates_channel),
+                stringResource(R.string.updates_channel_help),
+                stringResource(channelName(state.followed)),
+                UPDATE_CHANNEL_TAG,
+                onClick = { ui.choosingChannel = true },
+                modifier = toCategory.focusRequester(ui.channel),
+            )
+        }
+        // An install shows its steps on its own build's card.
+        val stepFor = { release: AppRelease ->
+            val target = state.target
+            if ((target == null && release == state.available) || target?.tag == release.tag) state.step else UpdateStep.Idle
+        }
+        state.available?.let { release ->
+            UpdateCard(colors.surfaceRaised) {
+                ReleaseCard(
+                    release,
+                    stepFor(release),
+                    updates,
+                    toCategory.focusRequester(ui.action).testTag(UPDATE_ACTION_TAG),
+                    R.string.updates_new_version,
+                )
+            }
+        }
+        if (state.others.isEmpty()) return@Column
+        Text(
+            stringResource(R.string.updates_other_versions).uppercase(),
+            style = Overline,
+            color = colors.textFaint,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        state.others.forEach { release ->
+            UpdateCard(colors.surface) {
+                ReleaseCard(release, stepFor(release), updates, toCategory.testTag(otherVersionTag(release)), overline = null)
+            }
         }
     }
 }
 
+/**
+ * The update channel's choices in a panel on the right, with focus on [followed]. Picking one calls [onChoose]; Back
+ * calls [onClose].
+ */
 @Composable
-private fun NewVersion(
-    release: AppRelease,
-    name: String,
-    step: UpdateStep,
-    updates: AppUpdates,
+internal fun BoxScope.UpdateChannelPanel(
+    followed: ReleaseChannel,
+    onChoose: (ReleaseChannel) -> Unit,
+    onClose: () -> Unit,
+    active: Boolean,
     modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
+    val choices = remember { CHANNELS.associateWith { FocusRequester() } }
+    LaunchedEffect(Unit) { choices[followed]?.requestFocus() }
+    val title = stringResource(R.string.updates_channel)
+    SidePanel(title, ChannelPanelWidth, active, onClose, modifier) {
+        Text(title, style = PaneTitle, color = colors.paper)
+        Text(
+            stringResource(R.string.updates_channel_panel_help),
+            style = NeoTheme.typography.caption.copy(lineHeight = 19.sp),
+            color = colors.textMuted,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        CHANNELS.forEach { channel ->
+            Choice(
+                stringResource(channelName(channel)),
+                stringResource(
+                    if (channel ==
+                        ReleaseChannel.ALPHA
+                    ) {
+                        R.string.updates_channel_alpha_detail
+                    } else {
+                        R.string.updates_channel_beta_detail
+                    },
+                ),
+                selected = channel == followed,
+                onClick = { onChoose(channel) },
+                modifier = Modifier.testTag(updateChannelChoiceTag(channel)).focusRequester(choices.getValue(channel)),
+            )
+        }
+    }
+}
+
+private val CHANNELS = listOf(ReleaseChannel.ALPHA, ReleaseChannel.BETA)
+private val ChannelPanelWidth = 360.dp
+
+private fun channelName(channel: ReleaseChannel) =
+    if (channel == ReleaseChannel.ALPHA) R.string.updates_channel_alpha else R.string.updates_channel_beta
+
+/**
+ * A build that can be installed, and where its install is. The offered one has an [overline] and its notes; one of the
+ * other versions has neither, and stable says it's a separate app.
+ */
+@Composable
+private fun ReleaseCard(
+    release: AppRelease,
+    step: UpdateStep,
+    updates: AppUpdates,
+    modifier: Modifier,
+    overline: Int?,
+) {
+    val separateApp = updates.state?.channel?.isPreview == true && !release.channel.isPreview
+    // Stable's version alone reads like another preview here, so it's named.
+    val name =
+        if (separateApp) {
+            stringResource(R.string.updates_stable_name, release.version.toString())
+        } else {
+            appVersion(release.version.toString(), release.channel.name.lowercase())
+        }
+    val colors = NeoTheme.colors
     val context = LocalContext.current
     val size = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
-    val install = Action(stringResource(R.string.updates_install), NeoIcons.Download, updates.onInstall)
-    val tryAgain = Action(stringResource(R.string.updates_try_again), NeoIcons.Reset, updates.onInstall)
+    val install = Action(stringResource(R.string.updates_install), NeoIcons.Download) { updates.onInstall(release) }
+    val tryAgain = Action(stringResource(R.string.updates_try_again), NeoIcons.Reset) { updates.onInstall(release) }
     val (title, caption, button) =
         when (step) {
             UpdateStep.Idle -> {
-                val released = stringResource(R.string.updates_released, date(release.publishedAt), size(release.apkSize))
-                Triple(stringResource(R.string.updates_available, name), released, install)
+                val released =
+                    if (separateApp) {
+                        stringResource(R.string.updates_separate_app)
+                    } else {
+                        stringResource(R.string.updates_released, date(release.publishedAt), size(release.apkSize))
+                    }
+                Triple(if (overline != null) stringResource(R.string.updates_available, name) else name, released, install)
             }
 
             is UpdateStep.Downloading -> {
@@ -159,7 +286,7 @@ private fun NewVersion(
             }
         }
     val warn = step == UpdateStep.Mismatch || step == UpdateStep.Failed
-    CardHead(R.string.updates_new_version, title, caption, if (warn) colors.warning else colors.textMuted) {
+    CardHead(overline, title, caption, if (warn) colors.warning else colors.textMuted) {
         RowPill(button.text, button.icon, button.text, button.onClick, modifier)
     }
     if (step is UpdateStep.Downloading) {
@@ -169,7 +296,7 @@ private fun NewVersion(
         }
     }
     val notes = plainNotes(release.notes)
-    if (step == UpdateStep.Idle && notes.isNotEmpty()) {
+    if (overline != null && step == UpdateStep.Idle && notes.isNotEmpty()) {
         Text(notes, style = Body, color = colors.textMuted, maxLines = NOTES_LINES)
     }
 }
@@ -199,7 +326,7 @@ private fun UpdateCard(
 /** An overline, a title and a caption on the left, with [button] on the right. */
 @Composable
 private fun CardHead(
-    overline: Int,
+    overline: Int?,
     title: String,
     caption: String?,
     captionColor: Color,
@@ -208,7 +335,7 @@ private fun CardHead(
     val colors = NeoTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(overline).uppercase(), style = Overline, color = colors.textFaint)
+            overline?.let { Text(stringResource(it).uppercase(), style = Overline, color = colors.textFaint) }
             Text(title, style = Body.copy(fontWeight = FontWeight.SemiBold), color = colors.paper)
             caption?.let { Text(it, style = Small, color = captionColor) }
         }
