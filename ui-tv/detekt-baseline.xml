@@ -1,0 +1,55 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CompositionLocalAllowlist:FocusMemory.kt:// The screen's memory, for remembersFocus to keep track in. Without one, items aren't remembered. private val LocalFocusMemory = compositionLocalOf&lt;FocusMemory?&gt; { null }</ID>
+    <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoColors = staticCompositionLocalOf { NeoColors() }</ID>
+    <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoDimensions = staticCompositionLocalOf { NeoDimensions() }</ID>
+    <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoTypography = staticCompositionLocalOf { NeoTypography() }</ID>
+    <ID>CompositionLocalAllowlist:ReportThis.kt:/** What Report this does, or null in builds that can't send reports, which leave it out. The activity gives it. */ val LocalReportThis = compositionLocalWithComputedDefaultOf { generateSequence(LocalContext.currentValue) { (it as? ContextWrapper)?.baseContext } .firstNotNullOfOrNull { (it as? ReportThisHost)?.reportThis } }</ID>
+    <ID>ContentSlotReused:NeoNavigation.kt:section: @Composable (section: Section, openSignIn: () -&gt; Unit) -&gt; Unit = { it, _ -&gt; SectionPlaceholder(it) }</ID>
+    <ID>ContentSlotReused:ShowTitle.kt:placeholder: @Composable () -&gt; Unit</ID>
+    <ID>ForbiddenImport:StreamMedia.kt:import okhttp3.Call</ID>
+    <ID>ForbiddenImport:StreamRequests.kt:import okhttp3.Call</ID>
+    <ID>ForbiddenImport:StreamRequestsTest.kt:import okhttp3.OkHttpClient</ID>
+    <ID>ForbiddenImport:StreamVideo.kt:import okhttp3.Call</ID>
+    <ID>InjectDispatcher:ApkSourceStore.kt:ApkSourceStore$IO</ID>
+    <ID>InjectDispatcher:ExtensionServerFinder.kt:IO</ID>
+    <ID>InjectDispatcher:MainActivity.kt:MainActivity$Default</ID>
+    <ID>InjectDispatcher:NeoApp.kt:NeoApp$IO</ID>
+    <ID>LambdaParameterInRestartableEffect:DetailsScreen.kt:onInView: (Boolean) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:DetailsScreen.kt:onStreamsOpened: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:EpisodesSection.kt:onToNext: (focused: Boolean) -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:HomeOffline.kt:onInView: (Boolean) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:HomeScreen.kt:onSpotlightInView: (inView: Boolean) -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:PlayerControls.kt:onSubtitlesAbove: (windowY: Float?) -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:PlayerPanel.kt:onFocused: (Boolean) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ScheduleScreen.kt:onShown: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ShowTitle.kt:onSettled: () -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:SourcesSettings.kt:onReset: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:StreamVideo.kt:online: () -&gt; Boolean = { true }</ID>
+    <ID>ModifierNotUsedAtRoot:AccountSettings.kt:modifier.testTag(SIGN_OUT_TAG)</ID>
+    <ID>ModifierNotUsedAtRoot:NeoButtons.kt:modifier = modifier.fillMaxHeight().semantics { role = Role.Tab }</ID>
+    <ID>ModifierNotUsedAtRoot:PastReports.kt:modifier</ID>
+    <ID>ModifierNotUsedAtRoot:PlayerLooks.kt:modifier = modifier .fillMaxWidth() .height(StepperHeight) .onFocusChanged { if (it.isFocused) onFocused() } .onKeyEvent { event -&gt; val by = when (event.key) { Key.DirectionLeft -&gt; -1 Key.DirectionRight -&gt; 1 else -&gt; return@onKeyEvent false } if (event.type == KeyEventType.KeyDown) step(by) true }.semantics { value?.let { stateDescription = it } } .testTag(tag)</ID>
+    <ID>ModifierNotUsedAtRoot:PosterCard.kt:modifier = modifier .size(size.width, size.height) .onFocusChanged { focused = it.isFocused }</ID>
+    <ID>ModifierNotUsedAtRoot:ScheduleScreen.kt:modifier = modifier.weight(1f).height(RowHeight)</ID>
+    <ID>ModifierNotUsedAtRoot:SourcesSettings.kt:modifier.testTag(checkTag(source.id))</ID>
+    <ID>ModifierNotUsedAtRoot:WatchOrderSection.kt:modifier = modifier</ID>
+    <ID>MutableStateParam:SettingsScreen.kt:shownState: MutableState&lt;SettingsCategory&gt;</ID>
+    <ID>TooGenericExceptionCaught:ApkSourceStore.kt:ApkSourceStore$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:ApkSourceStore.kt:ApkSourceStore$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ExtensionServerFinder.kt:ExtensionServerFinder$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ExtensionStreamFinder.kt:ExtensionStreamFinder$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:StreamRequests.kt:e: Throwable</ID>
+    <ID>ViewModelForwarding:PlayerControls.kt:Buttons( state.height(answered), request, state.next, actions.onNext, playback, controls, playPause, pills, ::openPanel, // With no other episode to go to, there's nothing for it to open. (::openEpisodes).takeIf { episodes != null }, episodesPill, Modifier.align(Alignment.BottomStart), )</ID>
+    <ID>ViewModelForwarding:PlayerControls.kt:PlayerPanel(panel, state, answered, request, actions, playback, controls, looks, shown.looks)</ID>
+    <ID>ViewModelForwarding:PlayerScreen.kt:PlayerControls(state, phase.answered, request, actions, playback, controls, looks) { subtitlesAbove = it }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val checksScreen = viewModel { SourceChecksViewModel( SourceChecker( app.sources::extension, app.sourceHost.services, sourceThreads, siteChecking = app.sourceHost.siteChecking, ), ) }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val fromPhoneHost = viewModel { FromPhoneHost() }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val report = viewModel(viewModelStoreOwner = host, key = "report-from-error-${open.id}") { ReportBugViewModel( open.context, preview = reports::preview, picked = open.category, phones = PairedPhoneHandOffs(app), ) { category, context -&gt; val jpeg = open.shot?.let { withContext(Dispatchers.Default) { reportJpeg(it) } } reports.send(category, "", screenshot = jpeg, context = context) } }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val settingsScreen = viewModel { SettingsViewModel(app.settingsStore) }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val sourcesScreen = viewModel { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val subtitlesScreen = viewModel { SubtitleSettingsViewModel(app.settingsStore.subtitles, app.settingsStore::updateSubtitles) }</ID>
+  </CurrentIssues>
+</SmellBaseline>

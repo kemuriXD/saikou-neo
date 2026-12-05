@@ -67,7 +67,7 @@ Before you push, run the formatter and the checks CI runs:
 
 ```bash
 ./gradlew spotlessApply
-./gradlew spotlessCheck :shared:check :extension-api:check :ui-tv:testAlphaDebugUnitTest :ui-phone:testAlphaDebugUnitTest :app:testAlphaDebugUnitTest
+./gradlew spotlessCheck detekt :shared:check :extension-api:check :ui-tv:testAlphaDebugUnitTest :ui-phone:testAlphaDebugUnitTest :app:testAlphaDebugUnitTest
 ```
 
 ## How work happens
@@ -103,6 +103,9 @@ title becomes the commit on `main`.
 - CI is green: the build and tests, and markdownlint for any Markdown.
 - The code is formatted. Run `./gradlew spotlessApply`. Spotless runs
   ktlint, and Kotlin warnings count as errors.
+- `./gradlew detekt` passes. It catches coroutine mistakes, catches that
+  swallow errors, and networking or storage code outside `:shared`. Existing
+  findings are in each module's `detekt-baseline.xml`; don't add new ones there.
 - User-facing text is in string resources, not in the code.
 - There are no secrets in the code. API keys go in `local.properties`, which
   is never committed. AniList and MyAnimeList use client IDs only.

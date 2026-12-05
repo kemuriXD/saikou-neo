@@ -11,6 +11,7 @@ dependencies {
     implementation(libs.maven.publish.gradle.plugin)
     implementation(libs.google.services.gradle.plugin)
     implementation(libs.firebase.crashlytics.gradle.plugin)
+    implementation(libs.detekt.gradle.plugin)
 
     testImplementation(libs.junit)
 }

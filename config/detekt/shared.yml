@@ -1,0 +1,9 @@
+# Added for :shared. Its code runs on every platform and logs through the app, so println is a leftover.
+
+style:
+  ForbiddenMethodCall:
+    methods:
+      - reason: 'runBlocking blocks the thread. Use a coroutine scope instead.'
+        value: 'kotlinx.coroutines.runBlocking'
+      - reason: 'Leftover debug output. Log through the app instead.'
+        value: 'kotlin.io.println'

@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>InjectDispatcher:ReachTvsReceiver.kt:ReachTvsReceiver$IO</ID>
+  </CurrentIssues>
+</SmellBaseline>

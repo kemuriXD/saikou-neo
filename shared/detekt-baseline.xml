@@ -1,0 +1,74 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ForbiddenMethodCall:CloudflareInterceptor.kt:CloudflareInterceptor$runBlocking { clearer.clear(url, sentAtMillis) }</ID>
+    <ID>InjectDispatcher:AppLog.kt:AppLog$IO</ID>
+    <ID>InjectDispatcher:BugReports.kt:BugReports$IO</ID>
+    <ID>InjectDispatcher:ChannelTvLink.kt:ChannelTvLink$IO</ID>
+    <ID>InjectDispatcher:PairingChannel.kt:IO</ID>
+    <ID>InjectDispatcher:PairingChannel.kt:PairingListener$IO</ID>
+    <ID>InjectDispatcher:Reconnect.kt:ReconnectListener$IO</ID>
+    <ID>InjectDispatcher:ReportsLink.kt:IO</ID>
+    <ID>InjectDispatcher:SourcesChannel.kt:ChannelSourcesPhone$IO</ID>
+    <ID>InjectDispatcher:SourcesChannel.kt:ChannelSourcesTv$IO</ID>
+    <ID>InjectDispatcher:TvPairing.kt:ChannelPhoneLink$IO</ID>
+    <ID>InjectDispatcher:TvPairing.kt:IO</ID>
+    <ID>InjectDispatcher:TvReachability.kt:IO</ID>
+    <ID>InjectDispatcher:TvReachability.kt:PairedPhoneHandOffs$IO</ID>
+    <ID>InjectDispatcher:TvReachability.kt:TvReachability$IO</ID>
+    <ID>SleepInsteadOfDelay:PairingChannelTest.kt:PairingChannelTest$sleep(100)</ID>
+    <ID>SleepInsteadOfDelay:PairingChannelTest.kt:PairingChannelTest$sleep(300)</ID>
+    <ID>SleepInsteadOfDelay:ReportsLinkTest.kt:ReportsLinkTest$sleep(300)</ID>
+    <ID>SuspendFunSwallowedCancellation:ArtLibraryTest.kt:ArtLibraryTest$runCatching</ID>
+    <ID>SuspendFunSwallowedCancellation:ChannelTvLinkTest.kt:ChannelTvLinkTest$runCatching</ID>
+    <ID>SuspendFunSwallowedCancellation:PairingChannel.kt:PairingListener$catch (e: CancellationException) { socket.close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:PairingChannel.kt:catch (e: CancellationException) { close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:PairingChannel.kt:catch (e: Throwable) { if (e !is CancellationException) AppLog.w(TAG, "Couldn't connect to the TV", e) socket.close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:PairingChannelTest.kt:PairingChannelTest$runCatching</ID>
+    <ID>SuspendFunSwallowedCancellation:PlayerViewModel.kt:PlayerViewModel$catch (_: CancellationException) { // Leaving the player cancels the call. A source's own timeout means it's down. ensureActive() return@launch stop(FailReason.SourceDown) }</ID>
+    <ID>SuspendFunSwallowedCancellation:PlayerViewModelTest.kt:FakeStreams$catch (e: kotlinx.coroutines.CancellationException) { cancelled = true throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:Reconnect.kt:ReconnectListener$catch (e: CancellationException) { socket.close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:Reconnect.kt:catch (e: Throwable) { if (e !is CancellationException) AppLog.w(TAG, "Couldn't reach the TV", e) socket.close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:ServersViewModel.kt:ServersViewModel$catch (_: CancellationException) { // Leaving the page cancels the search. A source's own timeout fails only that source. ensureActive() SourceAnswer.Failed(FailReason.SourceDown) }</ID>
+    <ID>SuspendFunSwallowedCancellation:SourceChecker.kt:SourceChecker$catch (e: CancellationException) { // A source can throw one while nothing is cancelled. Only a real stop ends the check quietly. currentCoroutineContext().ensureActive() StepOutcome.Failed(FailReason.SourceDown) }</ID>
+    <ID>SuspendFunSwallowedCancellation:SourceChecksViewModel.kt:SourceChecksViewModel$catch (e: CancellationException) { set(id) { it.copy(status = CheckStatus.STOPPED) } throw e }</ID>
+    <ID>SwallowedException:PlainThreadCallsTest.kt:PlainThreadCallsTest$e: java.util.concurrent.ExecutionException</ID>
+    <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: CancellationException</ID>
+    <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: SourceException.Blocked</ID>
+    <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: SourceException.NotFound</ID>
+    <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: TimeoutCancellationException</ID>
+    <ID>TooGenericExceptionCaught:AniListSync.kt:AniListSync$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BugReports.kt:BugReports$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CloudflareInterceptor.kt:CloudflareInterceptor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DeviceIdentity.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PairTvViewModel.kt:PairTvViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PairingChannel.kt:PairingListener$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PairingChannel.kt:e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PlainThreadCalls.kt:PlainThreadCall$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PlayerViewModel.kt:PlayerViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Reconnect.kt:ReconnectListener$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Reconnect.kt:e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SendSourcesViewModel.kt:SendSourcesViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ServersViewModel.kt:ServersViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SourceChecker.kt:SourceChecker$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SourcesChannel.kt:ChannelSourcesTv$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:SourcesFromPhoneViewModel.kt:SourcesFromPhoneViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TvReachability.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TvSignInViewModel.kt:TvSignInViewModel$e: Exception</ID>
+    <ID>UnsafeCallOnNullableType:AniZipClient.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:AniZipEpisodes.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:AnimeScheduleClient.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaFormat_ResponseAdapter.kt:MediaFormat_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaListStatus_ResponseAdapter.kt:MediaListStatus_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaRankType_ResponseAdapter.kt:MediaRankType_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaRelation_ResponseAdapter.kt:MediaRelation_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaSeason_ResponseAdapter.kt:MediaSeason_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaSort_ResponseAdapter.kt:MediaSort_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaStatus_ResponseAdapter.kt:MediaStatus_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaType_ResponseAdapter.kt:MediaType_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:OmdbClient.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:TmdbClient.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:WebViewStreamExtractor.kt:request.script!!</ID>
+  </CurrentIssues>
+</SmellBaseline>
