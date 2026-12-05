@@ -19,6 +19,11 @@
         android:name="android.software.leanback"
         android:required="false" />
 
+    <!-- A preview build reads the stable app's version, to offer a newer one under Other versions (#638). -->
+    <queries>
+        <package android:name="${stableAppId}" />
+    </queries>
+
     <!--
         The icon, splash and theme have TV versions under the television qualifier. The banner is only shown on a TV.
         SaikouNeoApp is NeoApp, which keeps the TV's stores, plus the crash reporter. It replaces the NeoApp that :ui-tv

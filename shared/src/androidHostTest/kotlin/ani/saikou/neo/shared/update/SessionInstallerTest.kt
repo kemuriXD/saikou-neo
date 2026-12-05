@@ -29,6 +29,11 @@ class SessionInstallerTest {
     }
 
     @Test
+    fun acceptsTheStableAppWhenItIsntInstalled() {
+        assertTrue(isUpdateOf("ani.saikou.neo", 5, own = "ani.saikou.neo", ownCode = null))
+    }
+
+    @Test
     fun refusesAFileAndroidCantRead() {
         assertFalse(isUpdateOf(null, null, own = "ani.saikou.neo.preview", ownCode = 2))
     }

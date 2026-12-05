@@ -15,20 +15,25 @@ import okio.Path
 import java.io.File
 import java.io.IOException
 
-/** Whether an APK of [archive] at [archiveCode] updates [own] at [ownCode]: the same app, and a newer build. */
+/**
+ * Whether an APK of [archive] at [archiveCode] installs as [own], which is at [ownCode] or, for the stable app beside a
+ * preview one, null when it isn't installed yet: the same app, and a newer build.
+ */
 internal fun isUpdateOf(
     archive: String?,
     archiveCode: Long?,
     own: String,
-    ownCode: Long,
-): Boolean = archive == own && archiveCode != null && archiveCode > ownCode
+    ownCode: Long?,
+): Boolean = archive == own && archiveCode != null && (ownCode == null || archiveCode > ownCode)
 
 /**
  * Installs updates through a PackageInstaller session, so Android shows its own confirm screen. Before that, the APK
- * must be a newer build of this app: Android checks the signature itself.
+ * must be a newer build of this app, or of the [stablePackage] a preview build installs beside itself (#638): Android
+ * checks the signature itself.
  */
 public class SessionInstaller(
     context: Context,
+    private val stablePackage: String?,
 ) : UpdateInstaller {
     private val context = context.applicationContext
 
@@ -57,17 +62,21 @@ public class SessionInstaller(
         }
     }
 
-    override suspend fun install(apk: Path): Boolean {
+    override fun otherAppVersion(): String? = stablePackage?.let(::installed)?.versionName
+
+    override suspend fun install(
+        apk: Path,
+        separateApp: Boolean,
+    ): Boolean {
         val file = apk.toFile()
-        val manager = context.packageManager
-        val archive = manager.getPackageArchiveInfo(file.path, 0)
-        val own = manager.getPackageInfo(context.packageName, 0)
-        if (!isUpdateOf(archive?.packageName, archive?.code(), own.packageName, own.code())) {
-            AppLog.w(LOG_TAG, "The download isn't a newer build of this app")
+        val target = if (separateApp) stablePackage ?: return false else context.packageName
+        val archive = context.packageManager.getPackageArchiveInfo(file.path, 0)
+        if (!isUpdateOf(archive?.packageName, archive?.code(), target, installed(target)?.code())) {
+            AppLog.w(LOG_TAG, "The download isn't a newer build of $target")
             return false
         }
         return try {
-            commit(file)
+            commit(file, target)
             true
         } catch (e: IOException) {
             AppLog.w(LOG_TAG, "Couldn't start the install", e)
@@ -78,10 +87,16 @@ public class SessionInstaller(
         }
     }
 
-    private fun commit(file: File) {
+    // Null when it isn't installed, which Android says by throwing.
+    private fun installed(name: String): PackageInfo? = runCatching { context.packageManager.getPackageInfo(name, 0) }.getOrNull()
+
+    private fun commit(
+        file: File,
+        target: String,
+    ) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
+        params.setAppPackageName(target)
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             session.openWrite("update.apk", 0, file.length()).use { out ->

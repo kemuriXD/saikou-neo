@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import ani.saikou.neo.shared.account.ShowAnswers
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.sources.UpdateCheckTimes
+import ani.saikou.neo.shared.update.ReleaseChannel
+import ani.saikou.neo.shared.update.UpdateChannelChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,6 +35,7 @@ private val PrivateMode = booleanPreferencesKey("private_mode")
 private val StillWatchingKey = stringPreferencesKey("still_watching")
 private val CrashReportsKey = booleanPreferencesKey("crash_reports")
 private val SourcesCheckedKey = longPreferencesKey("sources_checked_at")
+private val UpdateChannelKey = stringPreferencesKey("update_channel")
 
 // Each "user:show=yes" or "user:show=no", one per show and user.
 private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
@@ -44,7 +47,8 @@ private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
 public class SettingsStore private constructor(
     private val dataStore: DataStore<Preferences>,
 ) : ShowAnswers,
-    UpdateCheckTimes {
+    UpdateCheckTimes,
+    UpdateChannelChoice {
     /** The settings now, and again each time one changes. A setting never changed reads as its default. */
     public val settings: Flow<Settings> =
         dataStore.data.map { it.toSettings() }
@@ -94,6 +98,13 @@ public class SettingsStore private constructor(
 
     override suspend fun checked(at: Long) {
         dataStore.edit { it[SourcesCheckedKey] = at }
+    }
+
+    override suspend fun updateChannel(): ReleaseChannel? =
+        dataStore.data.first()[UpdateChannelKey]?.let { saved -> ReleaseChannel.entries.firstOrNull { it.name == saved } }
+
+    override suspend fun saveUpdateChannel(channel: ReleaseChannel) {
+        dataStore.edit { it[UpdateChannelKey] = channel.name }
     }
 
     /** The subtitle settings now, and again each time one changes. They're kept apart from [settings]. */

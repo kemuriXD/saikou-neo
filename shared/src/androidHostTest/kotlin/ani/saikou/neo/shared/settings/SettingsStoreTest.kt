@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.update.ReleaseChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +79,19 @@ class SettingsStoreTest {
             val (second, _) = store()
 
             assertEquals(false, second.settings.first().crashReports)
+        }
+
+    @Test
+    fun theUpdateChannelIsKeptAfterARestart() =
+        runBlocking {
+            val (first, scope) = store()
+            assertNull(first.updateChannel())
+            first.saveUpdateChannel(ReleaseChannel.BETA)
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(ReleaseChannel.BETA, second.updateChannel())
         }
 
     @Test

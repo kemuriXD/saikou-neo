@@ -56,9 +56,10 @@ class UpdatesSettingsTest {
                         AppUpdates(
                             state,
                             onCheck = { pressed += "check" },
-                            onInstall = { pressed += "install" },
+                            onInstall = { pressed += if (it == release) "install" else "install ${it.tag}" },
                             onCancel = { pressed += "cancel" },
                             onOpenPermission = { pressed += "permission" },
+                            onFollow = { pressed += "follow ${it.name}" },
                         ),
                 )
             }
@@ -78,14 +79,73 @@ class UpdatesSettingsTest {
         available: AppRelease? = release,
         step: UpdateStep = UpdateStep.Idle,
         checkFailed: Boolean = false,
+        channel: ReleaseChannel = ReleaseChannel.ALPHA,
+        others: List<AppRelease> = emptyList(),
+        target: AppRelease? = null,
     ) = AppUpdateState(
         ReleaseVersion(0, 1, 1),
-        ReleaseChannel.ALPHA,
+        channel,
         lastChecked = 0,
         available = available,
         step = step,
         checkFailed = checkFailed,
+        others = others,
+        target = target,
     )
+
+    private val beta = release.copy(tag = "v0.1.2-beta", channel = ReleaseChannel.BETA, version = ReleaseVersion(0, 1, 2))
+    private val stable = release.copy(tag = "v1.0.0", channel = ReleaseChannel.STABLE, version = ReleaseVersion(1, 0, 0))
+
+    private fun press(keys: List<Key>) {
+        keys.forEach { key ->
+            compose.onRoot().performKeyInput { pressKey(key) }
+            compose.waitForIdle()
+        }
+    }
+
+    @Test
+    fun aPreviewPicksItsUpdateChannel() {
+        show(state(available = null))
+        compose.onNodeWithText("Alpha and beta").assertExists()
+
+        press(listOf(Key.DirectionRight, Key.DirectionDown))
+        compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertIsFocused()
+        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithTag(updateChannelChoiceTag(ReleaseChannel.ALPHA)).assertIsFocused()
+        press(listOf(Key.DirectionDown, Key.DirectionCenter))
+
+        assertEquals(listOf("follow BETA"), pressed)
+        compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun stableHasNoChannelOrOtherVersions() {
+        show(state(available = stable, channel = ReleaseChannel.STABLE))
+
+        compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertDoesNotExist()
+        compose.onNodeWithText("Other versions", ignoreCase = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun otherVersionsInstallTheirOwnBuild() {
+        show(state(others = listOf(beta, stable)))
+
+        compose.onNodeWithText("0.1.2 Beta").assertExists()
+        compose.onNodeWithText("Sign-in and sources don’t carry over", substring = true).assertExists()
+        press(listOf(Key.DirectionRight, Key.DirectionDown))
+        compose.onNodeWithTag(otherVersionTag(beta)).assertIsFocused()
+        press(listOf(Key.DirectionDown, Key.DirectionCenter))
+
+        assertEquals(listOf("install v1.0.0"), pressed)
+    }
+
+    @Test
+    fun anInstallShowsOnItsOwnCard() {
+        show(state(others = listOf(stable), step = UpdateStep.Downloading(1, 2), target = stable))
+
+        compose.onNodeWithText("Downloading 1.0.0 Stable").assertExists()
+        compose.onNodeWithText("0.2.0 Alpha is out").assertExists()
+    }
 
     @Test
     fun anUpdateOffersInstallWithItsNotes() {
