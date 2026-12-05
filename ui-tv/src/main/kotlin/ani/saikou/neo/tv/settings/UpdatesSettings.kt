@@ -102,8 +102,8 @@ internal fun UpdatesPane(
         if (ui.backToChannel) ui.channel.requestFocus()
         ui.backToChannel = false
     }
-    // Other versions can reach past the bottom of the screen, so the pane scrolls with focus.
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Other versions can reach past the bottom of the screen, so the pane scrolls with focus and leaves room under the last card.
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.settings_updates_intro), style = Body, color = colors.textMuted)
         UpdateCard(colors.surface) {
             val last = state.lastChecked
