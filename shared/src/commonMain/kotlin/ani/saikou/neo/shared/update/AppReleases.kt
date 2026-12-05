@@ -88,6 +88,26 @@ public class AppReleases(
     }
 }
 
+private val LINK = Regex("""\[([^\]]*)]\([^)]*\)""")
+private val CHANGE = Regex("""^\* \[[0-9a-f]+]\([^)]*\): """)
+
+/**
+ * A release's [notes] as plain text for the TV: headings without their marks, each change as a bullet without its
+ * commit link, links as their words, and without the line naming the commit it was built from.
+ */
+public fun plainNotes(notes: String): String =
+    notes
+        .lines()
+        .filterNot { it.startsWith("Built from commit") }
+        .joinToString("\n") { line ->
+            line
+                .trimEnd()
+                .replace(CHANGE, "• ")
+                .removePrefix("### ")
+                .replace(LINK, "$1")
+        }.replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+
 private val TAG = Regex("""v(\d+\.\d+\.\d+)(?:-(alpha|beta))?""")
 
 internal fun JsonReader.readReleases(): List<AppRelease> {

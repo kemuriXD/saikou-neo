@@ -881,6 +881,38 @@
     <string name="closed_unexpectedly_try_again">Try again</string>
     <!-- Settings > Report a bug (#99) -->
     <string name="settings_report">Report a bug</string>
+
+    <!-- Settings > Updates (#78). %1$s is a version such as 0.2.0 Alpha. -->
+    <string name="settings_updates">Updates</string>
+    <string name="settings_updates_intro">Saikou Neo looks for a new build each time it opens, and again every 6 hours. Updates come from the app’s GitHub releases.</string>
+    <string name="updates_installed">Installed</string>
+    <string name="updates_new_version">New version</string>
+    <!-- %1$s says how long ago, such as 2 hours ago. -->
+    <string name="updates_checked">Checked %1$s</string>
+    <string name="updates_checked_up_to_date">Up to date. Checked %1$s.</string>
+    <string name="updates_checking">Checking for updates…</string>
+    <string name="updates_check_failed">Couldn’t check for updates. Check your connection and try again.</string>
+    <string name="updates_check_now">Check now</string>
+    <string name="updates_available">%1$s is out</string>
+    <!-- %1$s is the date, %2$s the size, such as 10.8 MB. -->
+    <string name="updates_released">Released %1$s · %2$s</string>
+    <string name="updates_install">Install</string>
+    <string name="updates_downloading">Downloading %1$s</string>
+    <!-- %1$s and %2$s are sizes, such as 4.6 MB and 10.8 MB. -->
+    <string name="updates_downloaded">%1$s of %2$s</string>
+    <string name="updates_cancel">Cancel</string>
+    <string name="updates_allow_title">Allow Saikou Neo to install apps</string>
+    <string name="updates_allow_body">Android asks once. Turn on Saikou Neo on the next screen, then come back and pick Install.</string>
+    <string name="updates_allow_open">Open settings</string>
+    <string name="updates_allow_steps">On this TV, go to Settings &gt; My Fire TV &gt; Developer options &gt; Install unknown apps, and turn on Saikou Neo. Then come back and pick Install.</string>
+    <string name="updates_installing">Installing %1$s</string>
+    <string name="updates_installing_body">Finish on Android’s install screen.</string>
+    <string name="updates_not_installed">%1$s didn’t install</string>
+    <string name="updates_mismatch">The download didn’t match the release, so nothing was installed.</string>
+    <string name="updates_failed">Couldn’t download the update. Check your connection and try again.</string>
+    <string name="updates_try_again">Try again</string>
+    <!-- On Home, top right, when a newer build is out. -->
+    <string name="home_update_available">Update available · %1$s</string>
     <string name="report_intro">Pick what went wrong. You’ll see what’s sent first.</string>
     <string name="report_playback">Won’t play or keeps stopping</string>
     <string name="report_playback_help">Loading, buffering or a server error</string>

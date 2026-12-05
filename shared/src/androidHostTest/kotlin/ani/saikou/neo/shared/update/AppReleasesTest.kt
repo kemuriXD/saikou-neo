@@ -79,6 +79,16 @@ class AppReleasesTest {
     }
 
     @Test
+    fun notesLoseTheirMarkdownAndBuildLine() {
+        val notes =
+            "### Features\n* [9e11f4a](https://github.com/o/r/commit/9e11f4a): Skip openings (#76)\n" +
+                "  Press Skip when it shows. See [the guide](https://x).\n\n\n" +
+                "Built from commit 9e11f4a (version code 2).\n"
+
+        assertEquals("Features\n• Skip openings (#76)\n  Press Skip when it shows. See the guide.", plainNotes(notes))
+    }
+
+    @Test
     fun channelsComeFromTheFlavor() {
         assertEquals(ReleaseChannel.ALPHA, ReleaseChannel.fromFlavor("alpha"))
         assertEquals(ReleaseChannel.STABLE, ReleaseChannel.fromFlavor("stable"))
