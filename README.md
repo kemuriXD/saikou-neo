@@ -45,12 +45,11 @@ separately.
 - **Alpha** is the newest build, out whenever there's something worth testing.
   Expect rough edges. It's for people who want to try new things first and
   report what breaks.
-- **Beta** comes once a milestone's features are all in, and only gets fixes
-  after that. It's for people who want new features with fewer surprises.
-- **Stable** is for everyone else. The first stable release is 1.0.0, at the
-  end of the
-  [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13)
-  milestone.
+- **Beta** comes once a run of alphas has all its features in, and only gets
+  fixes after that. The first beta is 0.9.0. It's for people who want new
+  features with fewer surprises.
+- **Stable** is for everyone else. The first stable release is 1.0.0, once
+  beta 0.9.0 has nothing left blocking it.
 
 Alpha and Beta share one preview app, so you can switch between them. A newer
 build of either installs over the one you have and keeps your sign-in and
@@ -85,8 +84,9 @@ If you use ADB, `adb install` with the APK works on either device.
 
 ## Status
 
-Saikou Neo is in alpha. The first public build is alpha 0.1.0, at the end of
-the v0.1.0 Sync milestone, and the first stable release is 1.0.0. Follow the
+Saikou Neo is in alpha. Each release before stable has its own milestone:
+alphas 0.2.0 to 0.8.0 add features, beta 0.9.0 takes only fixes, and stable
+1.0.0 comes after it. Follow the
 work on the [project board](https://github.com/users/kemuriXD/projects/2) or in
 the [milestones](https://github.com/kemuriXD/saikou-neo/milestones).
 
@@ -109,27 +109,27 @@ What it can do today:
 | [v0.0.3 Design v2](https://github.com/kemuriXD/saikou-neo/milestone/12) | A new TV look: a side rail, Home and Details led by full-screen artwork, and sections that fill the screen | Done |
 | [v0.0.4 Play](https://github.com/kemuriXD/saikou-neo/milestone/9) | The extension API, the source chooser and the player with resume | Done |
 | [v0.0.5 Sign in](https://github.com/kemuriXD/saikou-neo/milestone/10) | The phone companion, AniList sign-in on the phone and pairing with the TV | Done |
-| [v0.1.0 Sync](https://github.com/kemuriXD/saikou-neo/milestone/11) | Progress syncing to AniList and Continue watching from your list. Ends with the first public build, alpha 0.1.0 | ![v0.1.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/11?label=) |
-| [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | Player and list extras. Ends with the first stable release, 1.0.0 | ![v1.0.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/13?label=) |
+| [v0.1.0 Sync](https://github.com/kemuriXD/saikou-neo/milestone/11) | Progress syncing to AniList and Continue watching from your list. Ended with the first public build, alpha 0.1.0 | Done |
+| [Alpha Issues](https://github.com/kemuriXD/saikou-neo/milestone/15) | Problems found while testing alpha 0.1.0 | Done |
+| [v0.2.0 Skip](https://github.com/kemuriXD/saikou-neo/milestone/17) | Skip openings and endings, playback settings, and updates from inside the app | ![v0.2.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/17?label=) |
+| [v0.3.0 Player and episodes](https://github.com/kemuriXD/saikou-neo/milestone/18) | Episode details after a long pause, tools for long episode lists, and media keys during Up next | ![v0.3.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/18?label=) |
+| [v0.4.0 MyAnimeList](https://github.com/kemuriXD/saikou-neo/milestone/19) | An optional MyAnimeList account that mirrors AniList, and Home and Details that keep working when AniList is down | ![v0.4.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/19?label=) |
+| [v0.5.0 Profile](https://github.com/kemuriXD/saikou-neo/milestone/20) | Your profile with your AniList lists | ![v0.5.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/20?label=) |
+| [v0.6.0 Watch order](https://github.com/kemuriXD/saikou-neo/milestone/21) | The watch order of a whole series on Details | ![v0.6.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/21?label=) |
+| [v0.7.0 Discord](https://github.com/kemuriXD/saikou-neo/milestone/22) | What you're watching as your Discord status, set up from your phone | ![v0.7.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/22?label=) |
+| [v0.8.0 Setup and extensions](https://github.com/kemuriXD/saikou-neo/milestone/25) | Text size, a first-run setup, and a template and docs for building extensions | ![v0.8.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/25?label=) |
+| [v0.9.0 Beta](https://github.com/kemuriXD/saikou-neo/milestone/24) | Fixes only. Ends with the first beta, 0.9.0 | ![v0.9.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/24?label=) |
+| [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | The first stable release, 1.0.0, once the beta has nothing left blocking it | Not yet |
 | [Later](https://github.com/kemuriXD/saikou-neo/milestone/14) | Ideas with no date yet. They move into a milestone when they're picked up | ![Later progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/14?label=) |
-| [Alpha Issues](https://github.com/kemuriXD/saikou-neo/milestone/15) | Problems found while testing the alpha. Not a priority yet | ![Alpha Issues progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/15?label=) |
 
 ## Coming later
 
 These are the bigger plans with no date yet. Plans can change, and the
-[Later milestone](https://github.com/kemuriXD/saikou-neo/milestone/14) has the
-rest.
+[Later milestone](https://github.com/kemuriXD/saikou-neo/milestone/14) has
+any smaller ideas.
 
 - An iPhone companion that pairs with Android TV, Fire TV and Apple TV.
 - An Apple TV app.
-- What you're watching as your Discord status, built in rather than through a
-  separate app ([#408](https://github.com/kemuriXD/saikou-neo/issues/408)).
-- Updating the app from inside it
-  ([#78](https://github.com/kemuriXD/saikou-neo/issues/78)).
-- Text size and a first-run setup on the TV
-  ([#258](https://github.com/kemuriXD/saikou-neo/issues/258)).
-- Home and Details that keep working when AniList is down
-  ([#319](https://github.com/kemuriXD/saikou-neo/issues/319)).
 
 ## How it's built
 
