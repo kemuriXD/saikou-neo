@@ -55,6 +55,7 @@ import ani.saikou.neo.shared.playback.PlayerState
 import ani.saikou.neo.shared.playback.Segment
 import ani.saikou.neo.shared.playback.SegmentKind
 import ani.saikou.neo.shared.playback.ServerEdition
+import ani.saikou.neo.shared.playback.SkipOffer
 import ani.saikou.neo.shared.playback.UpNextEpisode
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.theme.NeoColors
@@ -210,6 +211,54 @@ class PlayerControlsTest {
     }
 
     private fun controlsShown() = compose.onAllNodes(hasTestTag(PLAYER_CONTROLS_TAG)).fetchSemanticsNodes().isNotEmpty()
+
+    // #76: Skip opening shows over the video on its own, and OK skips to the end of the opening without the controls.
+    @Test
+    fun skipOpeningShowsAndOkSkipsToItsEnd() {
+        var skip by mutableStateOf<SkipOffer?>(SkipOffer(SegmentKind.Opening, toMs = 150_000, secondsLeft = 5))
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(sub, PlayerPhase.Playing(answered), skip = skip),
+                    request,
+                    PlayerActions(onSkip = { skip?.toMs.also { skip = null } }),
+                    playback,
+                    controls,
+                    video = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Skip opening").assertExists()
+        compose.onNodeWithText("Press OK · leaves in 5 s").assertExists()
+        press(Key.DirectionCenter)
+
+        assertTrue("seek 150000" in playback.calls)
+        assertFalse(controlsShown())
+        compose.onNodeWithTag(PLAYER_SKIP_TAG).assertDoesNotExist()
+    }
+
+    // With the controls up, OK works them and the offer waits under them.
+    @Test
+    fun theControlsCoverSkipOpening() {
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(sub, PlayerPhase.Playing(answered), skip = SkipOffer(SegmentKind.Opening, 150_000, 5)),
+                    request,
+                    PlayerActions(onSkip = { error("Skipped with the controls up") }),
+                    playback,
+                    controls,
+                    video = {},
+                )
+            }
+        }
+        press(Key.DirectionDown)
+
+        assertTrue(controlsShown())
+        compose.onNodeWithTag(PLAYER_SKIP_TAG).assertDoesNotExist()
+    }
 
     private fun panelOpen() = compose.onAllNodes(hasTestTag(PLAYER_PANEL_TAG)).fetchSemanticsNodes().isNotEmpty()
 

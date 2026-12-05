@@ -23,6 +23,22 @@ object NeoIcons {
         }
     }
 
+    // Two arrows, for Skip opening and Skip ending.
+    val Skip: ImageVector by lazy {
+        icon("Skip", viewport = 16f) {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(2.667f, 3.333f)
+                lineTo(8.667f, 8f)
+                lineTo(2.667f, 12.667f)
+                close()
+                moveTo(8f, 3.333f)
+                lineTo(14f, 8f)
+                lineTo(8f, 12.667f)
+                close()
+            }
+        }
+    }
+
     val Add: ImageVector by lazy {
         icon("Add") {
             stroke(2.4f) {

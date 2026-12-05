@@ -349,9 +349,13 @@ public class PlayerViewModel<S>(
                 null
             }
 
-            SkipChoice.SkipOnItsOwn -> part.endMs
+            SkipChoice.SkipOnItsOwn -> {
+                part.endMs
+            }
 
-            SkipChoice.Never -> null
+            SkipChoice.Never -> {
+                null
+            }
         }
     }
 
