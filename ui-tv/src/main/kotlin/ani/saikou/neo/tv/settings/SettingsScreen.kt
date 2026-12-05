@@ -155,6 +155,9 @@ enum class SettingsCategory(
 
     // Sends a bug report (#99). Hidden in builds that can't send one.
     REPORT(R.string.settings_report, R.string.report_intro, emptyList()),
+
+    // In-app updates (#78). Hidden in builds that don't check.
+    UPDATES(R.string.settings_updates, R.string.settings_updates_intro, emptyList()),
 }
 
 // From the design, less the rail: the title sits on the safe area and both panes start 80 dp down. Categories are
@@ -207,7 +210,7 @@ private const val PANEL_SLIDE_PART = 4
  * selecting one calls [onTick] to tick or untick it. Sources lists the installed [sources], and adds and
  * removes them through [sourceActions], which also check them, with each source's check in [checks]. Subtitles opens
  * a page of its own for [subtitles], changed through [subtitleActions]. It opens on [start]. Sources shows how many
- * [updates] there are beside it.
+ * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78).
  */
 @Composable
 fun SettingsScreen(
@@ -224,6 +227,7 @@ fun SettingsScreen(
     account: AccountSettings = AccountSettings(),
     fromPhone: FromPhone = FromPhone(),
     report: ReportBug = ReportBug(),
+    appUpdates: AppUpdates = AppUpdates(),
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
@@ -248,6 +252,7 @@ fun SettingsScreen(
             account,
             fromPhone,
             report,
+            appUpdates,
         ) {
             subtitlesOpen = true
         }
@@ -269,6 +274,7 @@ private fun SettingsPage(
     account: AccountSettings,
     fromPhone: FromPhone,
     report: ReportBug,
+    appUpdates: AppUpdates,
     openSubtitles: () -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -287,6 +293,7 @@ private fun SettingsPage(
     val subtitlesEntry = remember { FocusRequester() }
     val accountUi = remember { AccountUi() }
     val reportUi = remember { ReportUi() }
+    val updatesUi = remember { UpdatesUi() }
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -313,10 +320,23 @@ private fun SettingsPage(
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(CategoryGap),
         ) {
-            SettingsCategory.entries.filter { it != SettingsCategory.REPORT || report.state != null }.forEach { category ->
+            val hidden =
+                setOfNotNull(
+                    SettingsCategory.REPORT.takeIf { report.state == null },
+                    SettingsCategory.UPDATES.takeIf {
+                        appUpdates.state ==
+                            null
+                    },
+                )
+            (SettingsCategory.entries - hidden).forEach { category ->
                 Category(
                     category,
-                    count = if (category == SettingsCategory.SOURCES) updates.updates else 0,
+                    count =
+                        when (category) {
+                            SettingsCategory.SOURCES -> updates.updates
+                            SettingsCategory.UPDATES -> if (appUpdates.state?.available != null) 1 else 0
+                            else -> 0
+                        },
                     selected = category == shown,
                     onFocused = { shown = category },
                     modifier =
@@ -336,6 +356,10 @@ private fun SettingsPage(
 
                                         SettingsCategory.REPORT -> {
                                             reportUi.entry(report)
+                                        }
+
+                                        SettingsCategory.UPDATES -> {
+                                            updatesUi.entry(appUpdates)
                                         }
 
                                         else -> {
@@ -369,6 +393,10 @@ private fun SettingsPage(
         ) { category ->
             if (category == SettingsCategory.REPORT) {
                 ReportPane(report, reportUi, categories.getValue(category))
+                return@AnimatedContent
+            }
+            if (category == SettingsCategory.UPDATES) {
+                UpdatesPane(appUpdates, updatesUi, categories.getValue(category))
                 return@AnimatedContent
             }
             if (category == SettingsCategory.SOURCES) {

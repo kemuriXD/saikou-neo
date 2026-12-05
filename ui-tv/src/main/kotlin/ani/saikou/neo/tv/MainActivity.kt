@@ -97,6 +97,7 @@ import ani.saikou.neo.shared.settings.PlayerSubtitlesViewModel
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitleSettingsViewModel
+import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.shared.sources.FromPhoneState
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceChecker
@@ -105,6 +106,7 @@ import ani.saikou.neo.shared.sources.SourceDownloads
 import ani.saikou.neo.shared.sources.SourceUpdatesViewModel
 import ani.saikou.neo.shared.sources.SourcesFromPhoneViewModel
 import ani.saikou.neo.shared.sources.SourcesViewModel
+import ani.saikou.neo.shared.update.AppUpdateViewModel
 import ani.saikou.neo.tv.details.DetailsScreen
 import ani.saikou.neo.tv.details.StreamsActions
 import ani.saikou.neo.tv.details.StreamsPage
@@ -126,6 +128,7 @@ import ani.saikou.neo.tv.schedule.ScheduleScreen
 import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AccountSettings
+import ani.saikou.neo.tv.settings.AppUpdates
 import ani.saikou.neo.tv.settings.FromPhone
 import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
@@ -227,6 +230,11 @@ class MainActivity :
             // TV left on for days still checks. Settings counts them.
             val sourceUpdates = viewModel { SourceUpdatesViewModel(app.sources, SourceDownloads(), app.settingsStore) }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { sourceUpdates.checkIfDue() }
+            // In-app updates (#78), in builds that check: when the app starts, and again on coming back after 6 hours.
+            // On resume, since Android TV shows the install permission as a side panel that only pauses the app.
+            val appUpdates = if (app.checksForUpdates) viewModel { app.newAppUpdates() } else null
+            val appUpdate = appUpdates?.state?.collectAsStateWithLifecycle()?.value
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appUpdates?.checkIfDue() }
             // The AniList notice (ADR 0056): Up next shows it in the player, and it shows over every other screen.
             val notice by app.notices.shown.collectAsStateWithLifecycle()
             val noticeActions = remember { NoticeActions(app.notices::undo, app.notices::undoFocused) }
@@ -280,6 +288,8 @@ class MainActivity :
                                     list = { listStates[it] ?: ListButtonState.Hidden },
                                     onListChange = { animeId, status -> lists[animeId]?.change(status) },
                                     privateMode = settings.privateMode && profile != null,
+                                    update = appUpdate?.available?.let { appVersion(it.version.toString(), it.channel.name.lowercase()) },
+                                    onOpenUpdate = navigation::updates,
                                 )
                             },
                             seeMore = { row, openDetails ->
@@ -513,13 +523,23 @@ class MainActivity :
                                 if (section ==
                                     Section.SETTINGS
                                 ) {
-                                    SettingsSection(SettingsCategory.BROWSING, openSignIn, profile, account::signOut, sourceUpdates)
+                                    SettingsSection(
+                                        SettingsCategory.BROWSING,
+                                        openSignIn,
+                                        profile,
+                                        account::signOut,
+                                        sourceUpdates,
+                                        appUpdates,
+                                    )
                                 } else {
                                     SectionPlaceholder(section)
                                 }
                             },
                             sources = { openSignIn ->
-                                SettingsSection(SettingsCategory.SOURCES, openSignIn, profile, account::signOut, sourceUpdates)
+                                SettingsSection(SettingsCategory.SOURCES, openSignIn, profile, account::signOut, sourceUpdates, appUpdates)
+                            },
+                            updates = { openSignIn ->
+                                SettingsSection(SettingsCategory.UPDATES, openSignIn, profile, account::signOut, sourceUpdates, appUpdates)
                             },
                             signedIn = { profile != null },
                             profile = profile,
@@ -717,7 +737,7 @@ class MainActivity :
 
     /**
      * Settings with the installed sources and their [updates], opened on [start]. Account opens Sign in with [openSignIn]
-     * and signs out with [onSignOut].
+     * and signs out with [onSignOut]. Updates shows [appUpdates], in builds that check.
      */
     @Composable
     private fun SettingsSection(
@@ -726,6 +746,7 @@ class MainActivity :
         profile: AniListProfile?,
         onSignOut: () -> Unit,
         updates: SourceUpdatesViewModel,
+        appUpdates: AppUpdateViewModel?,
     ) {
         val settingsScreen = viewModel { SettingsViewModel(app.settingsStore) }
         val state by settingsScreen.state.collectAsStateWithLifecycle()
@@ -862,6 +883,14 @@ class MainActivity :
                         onNoMatch = { fromPhoneBoard?.codesDontMatch() },
                         onInstall = { fromPhoneBoard?.install() },
                         onClose = closeFromPhone,
+                    ),
+                appUpdates =
+                    AppUpdates(
+                        appUpdates?.state?.collectAsStateWithLifecycle()?.value,
+                        onCheck = { appUpdates?.checkNow() },
+                        onInstall = { appUpdates?.install() },
+                        onCancel = { appUpdates?.cancel() },
+                        onOpenPermission = { appUpdates?.openPermission() },
                     ),
             )
         }

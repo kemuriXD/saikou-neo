@@ -8,7 +8,7 @@ import ani.saikou.neo.tv.NeoApp
 
 /**
  * The app's Application. It adds the crash reporter and bug report sender, which only builds with google-services.json
- * have, and tells reports the channel and whether the TV or phone screens open.
+ * have, and tells reports the channel and whether the TV or phone screens open. It says where updates come from (#78).
  */
 class SaikouNeoApp : NeoApp() {
     override fun crashReporter(): CrashReporter = newCrashReporter(this)
@@ -16,6 +16,8 @@ class SaikouNeoApp : NeoApp() {
     override fun bugReportSender(): BugReportSender = newBugReportSender(this)
 
     override val channel: String = BuildConfig.FLAVOR
+
+    override val updatesUrl: String? = BuildConfig.UPDATES_URL.ifEmpty { null }
 
     override fun opensTvScreens(): Boolean = deviceUi() == Ui.Tv
 }

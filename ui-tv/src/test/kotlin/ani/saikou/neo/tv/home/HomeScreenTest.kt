@@ -149,6 +149,26 @@ class HomeScreenTest {
         compose.onNodeWithText("Private mode", useUnmergedTree = true).assertExists()
     }
 
+    // #78: a newer build shows at the top right. Up from Play reaches it, and OK opens Settings > Updates.
+    @Test
+    fun anUpdateShowsAPillThatOpensUpdates() {
+        var opened = 0
+        compose.setContent { NeoTheme { HomeScreen(loaded, update = "0.2.0 Alpha", onOpenUpdate = { opened++ }) } }
+
+        compose.onNodeWithText("Update available · 0.2.0 Alpha", useUnmergedTree = true).assertExists()
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(HOME_UPDATE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun noUpdateNoPill() {
+        show()
+
+        compose.onNodeWithTag(HOME_UPDATE_TAG).assertDoesNotExist()
+    }
+
     @Test
     fun thereIsNoSignWithPrivateModeOff() {
         show()
