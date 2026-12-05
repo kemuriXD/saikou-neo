@@ -55,6 +55,9 @@ sealed interface Screen {
     /** Settings, on Sources, opened from an episode with no sources to play it. */
     data object Sources : Screen
 
+    /** Settings, on Updates, opened from Home's Update available (#78). */
+    data object Updates : Screen
+
     /** The most popular anime of one genre, opened from Search. */
     data class Genre(
         val genre: SearchGenre,
@@ -95,6 +98,7 @@ internal fun Screen.reportName(): String =
         is Screen.SeeMore -> "see_more"
         is Screen.Section -> section.name.lowercase()
         Screen.Sources -> "settings_sources"
+        Screen.Updates -> "settings_updates"
         is Screen.Genre -> "genre"
         is Screen.Details -> "details"
         is Screen.Recommendations -> "recommendations"
@@ -108,7 +112,7 @@ private fun nextVisit(stack: List<Screen>) = (stack.filterIsInstance<Screen.Visi
 
 // Home is implied, so only the screens above it are saved, each as a letter and numbers: See more as "s" and its row's
 // position, a section as "t" and its position, a genre as "g" and its position, Details as "d" and its anime id and visit, and recommendations as "r" and theirs.
-// Settings opened on Sources is "o". The player isn't saved, so the app comes back on Details.
+// Settings opened on Sources is "o", and on Updates "u". The player isn't saved, so the app comes back on Details.
 private val BackStackSaver =
     listSaver<SnapshotStateList<Screen>, String>(
         save = { stack ->
@@ -118,6 +122,7 @@ private val BackStackSaver =
                     is Screen.SeeMore -> "s${screen.row.ordinal}"
                     is Screen.Section -> "t${screen.section.ordinal}"
                     Screen.Sources -> "o"
+                    Screen.Updates -> "u"
                     is Screen.Genre -> "g${screen.genre.ordinal}"
                     is Screen.Details -> "d${screen.animeId}.${screen.visit}"
                     is Screen.Recommendations -> "r${screen.animeId}.${screen.visit}"
@@ -129,6 +134,7 @@ private val BackStackSaver =
                 addAll(
                     saved.map {
                         if (it == "o") return@map Screen.Sources
+                        if (it == "u") return@map Screen.Updates
                         val (number, visit) = it.drop(1).split('.').map(String::toInt) + 0
                         when (it.first()) {
                             's' -> Screen.SeeMore(HomeRow.entries[number])
@@ -146,14 +152,18 @@ private val BackStackSaver =
 /** Opens screens from outside [NeoNavigation], such as from a dialog over them. */
 class NavigationActions {
     internal var openSignIn: () -> Unit = {}
+    internal var openUpdates: () -> Unit = {}
 
     /** Opens Sign in with your phone. */
     fun signIn() = openSignIn()
+
+    /** Opens Settings on Updates. */
+    fun updates() = openUpdates()
 }
 
 /**
  * Moves between [home], a row's [seeMore] page and [details], which can open another show's Details or all of its
- * [recommendations], Settings on [sources], or the [player] for an episode. Settings opens [signIn], which leaves to where it was opened
+ * [recommendations], Settings on [sources], or the [player] for an episode. Home opens Settings on [updates] through [actions]. Settings opens [signIn], which leaves to where it was opened
  * from or goes Home. The rail down the left of Home opens each [section]; Back from a section goes to
  * Home. [search]
  * opens Details or a [genre]'s page, and [discover] and [schedule] open Details. Schedule can also go Home. Each screen
@@ -180,6 +190,7 @@ fun NeoNavigation(
         SectionPlaceholder(Section.SCHEDULE)
     },
     sources: @Composable (openSignIn: () -> Unit) -> Unit = { section(Section.SETTINGS, it) },
+    updates: @Composable (openSignIn: () -> Unit) -> Unit = { section(Section.SETTINGS, it) },
     signIn: @Composable (leave: () -> Unit, goHome: () -> Unit) -> Unit = { _, _ -> },
     // Asked when Profile is chosen: signed out, it opens [signedOutProfile] rather than the profile.
     signedIn: () -> Boolean = { true },
@@ -196,7 +207,13 @@ fun NeoNavigation(
     actions: NavigationActions = remember { NavigationActions() },
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
-    SideEffect { actions.openSignIn = { if (backStack.lastOrNull() != Screen.SignIn) backStack.add(Screen.SignIn) } }
+    SideEffect {
+        actions.openSignIn = { if (backStack.lastOrNull() != Screen.SignIn) backStack.add(Screen.SignIn) }
+        actions.openUpdates = {
+            beforeSettings()
+            backStack.add(Screen.Updates)
+        }
+    }
     // Crash reports say which screen was on show.
     val onShow = backStack.lastOrNull()?.reportName()
     LaunchedEffect(onShow) { onShow?.let(CrashContext::screen) }
@@ -288,6 +305,7 @@ fun NeoNavigation(
                     }
                 }
                 entry<Screen.Sources> { it.TakesKeysOnTop { sources(openSignIn) } }
+                entry<Screen.Updates> { it.TakesKeysOnTop { updates(openSignIn) } }
                 entry<Screen.SignedOutProfile> {
                     it.TakesKeysOnTop { signedOutProfile(openSignIn) { backStack.removeLastOrNull() } }
                 }

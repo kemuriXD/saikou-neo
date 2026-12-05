@@ -89,7 +89,11 @@ class AppUpdateViewModelTest {
 
             viewModel.checkIfDue()
 
-            assertEquals("v0.2.0-alpha", viewModel.state.value.available?.tag)
+            assertEquals(
+                "v0.2.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
             assertEquals(now, viewModel.state.value.lastChecked)
         }
 
@@ -103,11 +107,19 @@ class AppUpdateViewModelTest {
 
             now += 5 * HOUR
             viewModel.checkIfDue()
-            assertEquals("v0.2.0-alpha", viewModel.state.value.available?.tag)
+            assertEquals(
+                "v0.2.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
 
             now += 1 * HOUR
             viewModel.checkIfDue()
-            assertEquals("v0.3.0-alpha", viewModel.state.value.available?.tag)
+            assertEquals(
+                "v0.3.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
         }
 
     @Test
@@ -120,7 +132,11 @@ class AppUpdateViewModelTest {
 
             viewModel.checkNow()
 
-            assertEquals("v0.3.0-alpha", viewModel.state.value.available?.tag)
+            assertEquals(
+                "v0.3.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
         }
 
     @Test

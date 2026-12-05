@@ -320,7 +320,14 @@ private fun SettingsPage(
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(CategoryGap),
         ) {
-            val hidden = setOfNotNull(SettingsCategory.REPORT.takeIf { report.state == null }, SettingsCategory.UPDATES.takeIf { appUpdates.state == null })
+            val hidden =
+                setOfNotNull(
+                    SettingsCategory.REPORT.takeIf { report.state == null },
+                    SettingsCategory.UPDATES.takeIf {
+                        appUpdates.state ==
+                            null
+                    },
+                )
             (SettingsCategory.entries - hidden).forEach { category ->
                 Category(
                     category,

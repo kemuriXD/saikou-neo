@@ -114,8 +114,14 @@ public class UpdateStatusReceiver : BroadcastReceiver() {
                     context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> AppLog.i("Updates", "Update installed")
-            else -> AppLog.w("Updates", "Update didn't install: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+
+            PackageInstaller.STATUS_SUCCESS -> {
+                AppLog.i("Updates", "Update installed")
+            }
+
+            else -> {
+                AppLog.w("Updates", "Update didn't install: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            }
         }
     }
 }

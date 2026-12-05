@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,7 +61,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
@@ -196,6 +199,8 @@ fun HomeScreen(
     list: (animeId: Int) -> ListButtonState = { ListButtonState.Hidden },
     onListChange: (animeId: Int, status: ListStatus?) -> Unit = { _, _ -> },
     privateMode: Boolean = false,
+    update: String? = null,
+    onOpenUpdate: () -> Unit = {},
 ) {
     if (state.offline) {
         HomeOffline(onRetry, onNetworkSettings, onOfflineInView, modifier)
@@ -352,7 +357,15 @@ fun HomeScreen(
                 }
             }
         }
-        if (privateMode) PrivateModeSign(Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = NeoTheme.dimensions.safeX))
+        // At the top right: a newer build (#78), which Up from the spotlight reaches, and private mode's sign under it.
+        Column(
+            Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = NeoTheme.dimensions.safeX),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (update != null && !inRows) UpdatePill(update, onOpenUpdate)
+            if (privateMode) PrivateModeSign(Modifier)
+        }
         val listing = listFor
         val listed = listing?.let { list(it.id) } as? ListButtonState.Shown
         if (listing != null && listed != null) {
@@ -369,6 +382,43 @@ fun HomeScreen(
 }
 
 internal const val PRIVATE_MODE_SIGN_TAG = "home-private-mode"
+internal const val HOME_UPDATE_TAG = "home-update"
+
+/** "Update available · 0.2.0 Alpha", for [version], which opens Settings > Updates with [onOpen] (#78). */
+@Composable
+private fun UpdatePill(
+    version: String,
+    onOpen: () -> Unit,
+) {
+    val colors = NeoTheme.colors
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.testTag(HOME_UPDATE_TAG),
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = colors.surfaceScrim,
+                contentColor = colors.paper,
+                focusedContainerColor = colors.focus,
+                focusedContentColor = colors.onFocus,
+                pressedContainerColor = colors.focus,
+                pressedContentColor = colors.onFocus,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScaleButton),
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(8.dp).background(colors.pink, CircleShape))
+            Text(
+                stringResource(R.string.home_update_available, version),
+                style = NeoTheme.typography.caption.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            )
+        }
+    }
+}
 
 // From the design: 27 dp down, on the safe area's right edge.
 private val PrivateSignTop = 27.dp

@@ -16,6 +16,17 @@ android {
     }
     // The debug-only switch that forces TV or phone screens reads BuildConfig.DEBUG.
     buildFeatures { buildConfig = true }
+    // In-app updates (#78) read the release list here: GitHub's, except in debug builds, which check only when
+    // neo.updatesUrl points them at a list, such as a test one served from this computer. The property wins in all.
+    val updatesUrl = providers.gradleProperty("neo.updatesUrl").orNull
+    defaultConfig {
+        buildConfigField(
+            "String",
+            "UPDATES_URL",
+            "\"${updatesUrl ?: "https://api.github.com/repos/kemuriXD/saikou-neo/releases?per_page=50"}\"",
+        )
+    }
+    buildTypes.named("debug") { buildConfigField("String", "UPDATES_URL", "\"${updatesUrl.orEmpty()}\"") }
     // Robolectric needs the merged resources and assets.
     testOptions { unitTests.isIncludeAndroidResources = true }
     // The PNG icons are for TVs on Android 7 (Fire OS 6), where a square TV

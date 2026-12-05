@@ -78,7 +78,14 @@ class UpdatesSettingsTest {
         available: AppRelease? = release,
         step: UpdateStep = UpdateStep.Idle,
         checkFailed: Boolean = false,
-    ) = AppUpdateState(ReleaseVersion(0, 1, 1), ReleaseChannel.ALPHA, lastChecked = 0, available = available, step = step, checkFailed = checkFailed)
+    ) = AppUpdateState(
+        ReleaseVersion(0, 1, 1),
+        ReleaseChannel.ALPHA,
+        lastChecked = 0,
+        available = available,
+        step = step,
+        checkFailed = checkFailed,
+    )
 
     @Test
     fun anUpdateOffersInstallWithItsNotes() {

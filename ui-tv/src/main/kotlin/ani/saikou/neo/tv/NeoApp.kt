@@ -42,6 +42,12 @@ import ani.saikou.neo.shared.settings.SettingsStore
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.sources.SourceHost
 import ani.saikou.neo.shared.sources.SourceWarmUp
+import ani.saikou.neo.shared.update.AppReleases
+import ani.saikou.neo.shared.update.AppUpdateViewModel
+import ani.saikou.neo.shared.update.ReleaseChannel
+import ani.saikou.neo.shared.update.ReleaseVersion
+import ani.saikou.neo.shared.update.SessionInstaller
+import ani.saikou.neo.shared.update.UpdateDownload
 import ani.saikou.neo.tv.sources.ApkSourceStore
 import ani.saikou.neo.tv.sources.ExtensionServerFinder
 import ani.saikou.neo.tv.sources.ExtensionStreamFinder
@@ -56,6 +62,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.util.Calendar
 
@@ -81,6 +89,9 @@ open class NeoApp :
 
     /** The build's channel, which the app module knows. */
     protected open val channel: String = "unknown"
+
+    /** Where in-app updates look for releases (#78), which the app module knows. Null in builds that don't check. */
+    protected open val updatesUrl: String? = null
 
     /** Whether the TV screens open on this device, which the app module decides. Called off the main thread. */
     protected open fun opensTvScreens(): Boolean = true
@@ -156,6 +167,26 @@ open class NeoApp :
 
     /** The settings now, or null until they've been read. */
     val settings: StateFlow<Settings?> by lazy { settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, null) }
+
+    // The version and channel updates are checked for, or null when this build doesn't check (#78).
+    private val updateTarget by lazy {
+        val version = ReleaseVersion.parse(packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
+        val channel = ReleaseChannel.fromFlavor(channel)
+        if (updatesUrl != null && version != null && channel != null) version to channel else null
+    }
+
+    /** Whether this build checks for updates of itself (#78). */
+    val checksForUpdates: Boolean get() = updateTarget != null
+
+    /** In-app updates (#78), for a build that [checksForUpdates]. The APK waits in the cache until Android has it. */
+    fun newAppUpdates(): AppUpdateViewModel {
+        val url = checkNotNull(updatesUrl)
+        val (version, channel) = checkNotNull(updateTarget)
+        // Only a test build pointed at a list on this computer reads plain http.
+        val download = UpdateDownload(allowHttp = url.startsWith("http://"))
+        val file = File(cacheDir, "update.apk").toOkioPath()
+        return AppUpdateViewModel(AppReleases(url), download, SessionInstaller(this), version, channel, file, FileSystem.SYSTEM)
+    }
 
     val recentSearches by lazy { RecentSearchesStore.at(File(filesDir, "recent_searches.preferences_pb").absolutePath, scope) }
 

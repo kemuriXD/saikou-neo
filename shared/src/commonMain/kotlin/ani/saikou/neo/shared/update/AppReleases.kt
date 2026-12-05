@@ -169,7 +169,11 @@ private fun JsonReader.readApk(): Apk? {
             }
         }
         endObject()
-        if (apk == null && name.endsWith(".apk") && url.isNotEmpty()) apk = Apk(url, size, digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"))
+        if (apk == null && name.endsWith(".apk") &&
+            url.isNotEmpty()
+        ) {
+            apk = Apk(url, size, digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"))
+        }
     }
     endArray()
     return apk
