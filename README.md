@@ -120,7 +120,6 @@ What it can do today:
 | [v0.8.0 Setup and extensions](https://github.com/kemuriXD/saikou-neo/milestone/25) | Text size, a first-run setup, and a template and docs for building extensions | ![v0.8.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/25?label=) |
 | [v0.9.0 Beta](https://github.com/kemuriXD/saikou-neo/milestone/24) | Fixes only. Ends with the first beta, 0.9.0 | ![v0.9.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/24?label=) |
 | [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | The first stable release, 1.0.0, once the beta has nothing left blocking it | Not yet |
-| [Later](https://github.com/kemuriXD/saikou-neo/milestone/14) | Ideas with no date yet. They move into a milestone when they're picked up | ![Later progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/14?label=) |
 
 ## Coming later
 
