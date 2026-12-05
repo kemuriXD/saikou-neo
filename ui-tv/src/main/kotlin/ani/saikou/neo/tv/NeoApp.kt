@@ -24,6 +24,7 @@ import ani.saikou.neo.shared.home.WatchHistoryStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogSession
 import ani.saikou.neo.shared.log.installAppLog
+import ani.saikou.neo.shared.playback.AniSkipClient
 import ani.saikou.neo.shared.playback.WatchingRun
 import ani.saikou.neo.shared.report.BugReportSender
 import ani.saikou.neo.shared.report.BugReports
@@ -230,6 +231,9 @@ open class NeoApp :
 
     /** How far this TV got in each show. */
     val history by lazy { WatchHistoryStore.at(File(filesDir, "watch_history.preferences_pb").absolutePath, scope) }
+
+    /** Opening and ending times for the player (#76). */
+    val skipTimes by lazy { AniSkipClient() }
 
     /** How many episodes Up next has played on with no button pressed, which decides when it asks (ADR 0055). */
     val watchingRun by lazy { WatchingRun { settingsStore.settings.first().stillWatching } }

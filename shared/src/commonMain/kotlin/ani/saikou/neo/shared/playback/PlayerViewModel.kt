@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -160,8 +161,10 @@ public data class PlayerState<out S>(
     val load: Int = 0,
     /** Whether the next server is tried if this one fails before the video starts. */
     val willTryNext: Boolean = false,
-    /** The recap, opening, ending and preview, when their times are known. Nothing gives them yet (#76). */
+    /** The opening and ending, once their times are known for this stream (#76). */
     val segments: List<Segment> = emptyList(),
+    /** Skip opening or Skip ending, while it's offered. */
+    val skip: SkipOffer? = null,
     /** The height the viewer picked for this server, or null for the best. */
     val pickedHeight: Int? = null,
     /** Which of the stream's separate audio tracks plays. */
@@ -190,7 +193,8 @@ public data class PlayerState<out S>(
  * held, and the question is asked as the viewer leaves, or over Up next. Going on to the next episode asks [servers] for
  * it on the same source (ADR 0054). After a [run] of episodes with no button pressed, Up next asks instead of counting
  * down (ADR 0055). The server and audio that start playing are kept in [lastServers], for Details' main button to play
- * on next time (#499).
+ * on next time (#499). Opening and ending times come from [skipTimes] once the stream's length is known, and
+ * [skipChoice] says whether each is offered, skipped on its own or played (#76).
  */
 public class PlayerViewModel<S>(
     private val finder: StreamFinder<S>,
@@ -202,6 +206,8 @@ public class PlayerViewModel<S>(
     private val servers: ServerFinder? = null,
     private val run: WatchingRun? = null,
     private val lastServers: LastServers? = null,
+    private val skipTimes: SkipTimes? = null,
+    private val skipChoice: (SegmentKind) -> SkipChoice = { SkipChoice.Ask },
 ) : ViewModel() {
     // The servers to play, which a request to find the show's last server replaces once its source names it.
     private var listed = request.servers
@@ -242,6 +248,14 @@ public class PlayerViewModel<S>(
 
     // The episode's length, once the player knows it.
     private var lengthMs = 0L
+
+    // The length the skip times were looked up for, and the lookup.
+    private var timesFor: Long? = null
+    private var lookingUp: Job? = null
+
+    // The part the video is in that has been offered or skipped, so it's done once each way in.
+    private var skipDone: Segment? = null
+    private var offering: Job? = null
 
     private val resumeAt = request.progress?.resumeAtMs(request.episode)
 
@@ -309,6 +323,85 @@ public class PlayerViewModel<S>(
     ) {
         if (durationMs > 0) lengthMs = durationMs
         if (state.value.phase is PlayerPhase.Playing) save(positionMs)
+    }
+
+    /**
+     * The video is at [positionMs] of [durationMs], checked a few times a second while it plays. Looks the skip times up
+     * once the length is known, and offers to skip an opening or ending as it starts. Gives where to jump to when a part
+     * is skipped on its own.
+     */
+    public fun at(
+        positionMs: Long,
+        durationMs: Long,
+    ): Long? {
+        if (durationMs > 0) lookUpSkipTimes(durationMs)
+        val part = state.value.segments.skippableAt(positionMs)
+        if (part != skipDone) {
+            skipDone = null
+            dropOffer()
+        }
+        // With a next episode, Up next takes the ending (ADR 0054).
+        if (part == null || part == skipDone || (part.kind == SegmentKind.Ending && state.value.next != null)) return null
+        skipDone = part
+        return when (skipChoice(part.kind)) {
+            SkipChoice.Ask -> {
+                offer(part)
+                null
+            }
+
+            SkipChoice.SkipOnItsOwn -> {
+                part.endMs
+            }
+
+            SkipChoice.Never -> {
+                null
+            }
+        }
+    }
+
+    /** OK on Skip opening or Skip ending: where to jump to, or null when nothing is offered. */
+    public fun skip(): Long? {
+        val offer = state.value.skip ?: return null
+        dropOffer()
+        return offer.toMs
+    }
+
+    private fun offer(part: Segment) {
+        offering =
+            viewModelScope.launch {
+                for (left in SKIP_OFFER_SECONDS downTo 1) {
+                    mutableState.update { it.copy(skip = SkipOffer(part.kind, part.endMs, left)) }
+                    delay(1000)
+                }
+                mutableState.update { it.copy(skip = null) }
+            }
+    }
+
+    private fun dropOffer() {
+        offering?.cancel()
+        if (state.value.skip != null) mutableState.update { it.copy(skip = null) }
+    }
+
+    // Once per cut: a stream within AniSkip's window of the last length has the same times.
+    private fun lookUpSkipTimes(durationMs: Long) {
+        val malId = request.show.malId ?: return
+        val times = skipTimes ?: return
+        if (timesFor?.let { abs(it - durationMs) <= SAME_CUT_MS } == true) return
+        timesFor = durationMs
+        lookingUp?.cancel()
+        lookingUp =
+            viewModelScope.launch {
+                val found =
+                    try {
+                        times.skipTimes(malId, request.episode, durationMs).fitting(durationMs)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.w(PLAYER_LOG_TAG, "No skip times", e)
+                        emptyList()
+                    }
+                mutableState.update { it.copy(segments = found) }
+            }
     }
 
     // Only a spot the video reached is saved, so leaving before it starts keeps the one saved before.

@@ -580,6 +580,12 @@
     <string name="player_up_next">Up next</string>
     <string name="player_play_episode">Play E%1$d</string>
     <string name="player_watch_credits">Watch credits</string>
+    <string name="player_skip_opening">Skip opening</string>
+    <string name="player_skip_ending">Skip ending</string>
+    <plurals name="player_skip_hint">
+        <item quantity="one">Press OK · leaves in %1$d s</item>
+        <item quantity="other">Press OK · leaves in %1$d s</item>
+    </plurals>
     <string name="player_still_watching">Still watching?</string>
     <plurals name="player_still_watching_run">
         <item quantity="one">%1$d episode has played in a row. E%2$d waits until you press Play.</item>

@@ -294,7 +294,14 @@ internal fun BoxScope.PlayerControls(
                 if (shown.shown && !onBar && !scrubbing) return false
                 if (event.type == KeyEventType.KeyDown && native.repeatCount == 0) {
                     val target = controls.jump()
+                    // Hidden, with Skip opening or Skip ending up, OK presses it.
+                    val skipTo = if (!shown.shown && state.skip != null) actions.onSkip() else null
                     when {
+                        skipTo != null -> {
+                            playback.seekTo(skipTo)
+                            read()
+                        }
+
                         target != null -> {
                             playback.seekTo(target)
                             read()
@@ -425,6 +432,7 @@ internal fun BoxScope.PlayerControls(
             }
 
             shown.nudgeMs != null -> {
+                state.skip?.let { SkipButton(it) }
                 Nudge(
                     shown.nudgeMs ?: 0,
                     bars,
@@ -432,6 +440,10 @@ internal fun BoxScope.PlayerControls(
                     durationMs,
                     Modifier.align(Alignment.BottomStart).onGloballyPositioned { barTop = it.positionInWindow().y },
                 )
+            }
+
+            else -> {
+                state.skip?.let { SkipButton(it) }
             }
         }
     }

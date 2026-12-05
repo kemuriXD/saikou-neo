@@ -573,6 +573,7 @@ class MainActivity :
                                             servers = app.serverFinder,
                                             run = app.watchingRun,
                                             lastServers = app.history,
+                                            skipTimes = app.skipTimes,
                                         )
                                     }
                                 val state by player.state.collectAsStateWithLifecycle()
@@ -655,6 +656,8 @@ class MainActivity :
                                         onNext = player::playNext,
                                         onUpNext = player::reachedUpNext,
                                         onWatchCredits = player::watchCredits,
+                                        onAt = player::at,
+                                        onSkip = player::skip,
                                     ),
                                     playback,
                                     controls,

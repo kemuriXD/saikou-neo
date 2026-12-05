@@ -108,6 +108,10 @@ internal data class PlayerActions(
     // The video got to where Up next shows.
     val onUpNext: () -> Unit = {},
     val onWatchCredits: () -> Unit = {},
+    // Where the video is, a few times a second. Gives where to jump to when a part skips on its own (#76).
+    val onAt: (positionMs: Long, durationMs: Long) -> Long? = { _, _ -> null },
+    // OK on Skip opening or Skip ending: where to jump to.
+    val onSkip: () -> Long? = { null },
 )
 
 // From the design.
@@ -135,6 +139,7 @@ private val ResumeStillRadius = 14.dp
 private const val RESUME_SCRIM = 0.85f
 private const val SUBTITLE_ALPHA = 0.72f
 private const val UP_NEXT_CHECK_MS = 500L
+private const val SKIP_CHECK_MS = 500L
 
 // The art is blurred at this size and stretched to fill the screen, which stays soft and costs little.
 private const val BACKDROP_WIDTH = 320
@@ -171,6 +176,7 @@ internal fun PlayerScreen(
     if (next != null && state.phase is PlayerPhase.Playing) {
         WatchForUpNext(state, playback, actions.onUpNext)
     }
+    if (state.phase is PlayerPhase.Playing) WatchForSkip(playback, actions.onAt)
     Box(modifier.fillMaxSize().background(scrim)) {
         // One place for the video, so shrinking it for Up next keeps the same player view.
         Box(
@@ -248,6 +254,21 @@ private fun WatchForUpNext(
             val at = upNextAtMs(state.segments, playback.durationMs)
             if (at != null && playback.positionMs >= at) reached()
             delay(UP_NEXT_CHECK_MS)
+        }
+    }
+}
+
+/** Tells [onAt] where the video is a few times a second, and jumps where it says. */
+@Composable
+private fun WatchForSkip(
+    playback: Playback,
+    onAt: (positionMs: Long, durationMs: Long) -> Long?,
+) {
+    val at by rememberUpdatedState(onAt)
+    LaunchedEffect(Unit) {
+        while (true) {
+            at(playback.positionMs, playback.durationMs)?.let(playback::seekTo)
+            delay(SKIP_CHECK_MS)
         }
     }
 }
