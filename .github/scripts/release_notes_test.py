@@ -135,6 +135,13 @@ class NotesTest(unittest.TestCase):
         self.assertLessEqual(sum(len(t) for t in texts), 4000)
         self.assertTrue(texts[1].endswith("[See the full notes](https://rel)"))
 
+    def test_discord_keeps_the_summary_on_the_next_line(self):
+        notes = rn.build_notes([commit("a", "feat(tv): show qualities (#328)")], REPO, lambda n: "Shows each one.")
+        payload = rn.discord_payload(notes, "alpha", "0.2.0", "a", "https://rel")
+        body = payload["components"][0]["components"][2]["content"]
+        # GitHub and Discord both show this newline, so the summary sits on its own line.
+        self.assertIn("Show qualities (#328)\n  Shows each one.", body)
+
 
 class SummaryTest(unittest.TestCase):
     def test_first_paragraph_without_the_closes_line(self):
@@ -154,6 +161,11 @@ class SummaryTest(unittest.TestCase):
         text = rn.first_paragraph("word " * 200)
         self.assertLessEqual(len(text), rn.SUMMARY_LIMIT)
         self.assertTrue(text.endswith("..."))
+
+    def test_long_summaries_end_at_a_full_sentence(self):
+        first = "Settings > Playback now has the settings from the board, in its order. "
+        text = rn.first_paragraph(first * 3 + "Each opens a side panel of choices, and the list scrolls " * 5)
+        self.assertEqual(text, (first * 3).strip())
 
     def test_pr_number_comes_from_the_subject(self):
         self.assertEqual(rn.pr_number("feat(tv): x (#328)"), 328)

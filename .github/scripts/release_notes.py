@@ -46,6 +46,7 @@ TEXT_LIMIT = 4000
 BEHIND_THE_SCENES = "Behind the scenes"
 SUMMARY_LIMIT = 300
 PR_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 CLOSING = re.compile(r"^\s*(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+\S*#\d+\s*$", re.IGNORECASE)
 
 
@@ -74,9 +75,16 @@ def first_paragraph(body):
     if not paragraphs:
         return None
     text = " ".join(paragraphs[0])
-    if len(text) > SUMMARY_LIMIT:
-        text = text[: SUMMARY_LIMIT - 3].rstrip() + "..."
-    return text
+    if len(text) <= SUMMARY_LIMIT:
+        return text
+    # Whole sentences when at least one fits, so a summary doesn't stop mid-thought.
+    kept = ""
+    for sentence in SENTENCE_END.split(text):
+        longer = f"{kept} {sentence}".strip()
+        if len(longer) > SUMMARY_LIMIT:
+            break
+        kept = longer
+    return kept or text[: SUMMARY_LIMIT - 3].rstrip() + "..."
 
 
 def fetch_summary(repo, number, run=subprocess.run):
