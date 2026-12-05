@@ -346,7 +346,12 @@ private fun BoxScope.Starting(
             } else {
                 Step(
                     done = true,
-                    stringResource(R.string.player_answered, server.server.name, answered.height, editionName(server.server.edition)),
+                    stringResource(
+                        R.string.player_answered,
+                        server.server.name,
+                        state.height(answered),
+                        editionName(server.server.edition),
+                    ),
                 )
                 Step(done = false, stringResource(R.string.player_buffering))
             }
