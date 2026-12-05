@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.test")
     id("androidx.baselineprofile")
+    id("neo.detekt")
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")

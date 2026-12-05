@@ -3,6 +3,9 @@ plugins {
     id("neo.apollo")
 }
 
+// No println in shared code.
+detekt { config.from(rootProject.file("config/detekt/shared.yml")) }
+
 kotlin {
     android {
         namespace = "ani.saikou.neo.shared"

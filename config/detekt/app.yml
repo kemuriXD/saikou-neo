@@ -1,0 +1,60 @@
+# Added for :app, :ui-tv and :ui-phone. Networking and storage live in :shared, so the app modules don't import their
+# libraries. The Compose rules check composables in the modules that draw screens.
+
+style:
+  ForbiddenImport:
+    active: true
+    forbiddenImports:
+      - reason: 'Networking lives in :shared.'
+        value: 'okhttp3.*'
+      - reason: 'Networking lives in :shared.'
+        value: 'io.ktor.*'
+      - reason: 'Networking lives in :shared.'
+        value: 'com.apollographql.*'
+      - reason: 'Storage lives in :shared.'
+        value: 'androidx.datastore.*'
+      - reason: 'Storage lives in :shared.'
+        value: 'androidx.room.*'
+      - reason: 'Storage lives in :shared.'
+        value: 'android.content.SharedPreferences'
+
+# The Compose rules that catch bugs: lost state, effects that restart or never see new values, modifiers applied twice,
+# and ViewModels passed around. The naming and parameter-order rules stay off, like the style rules.
+Compose:
+  active: true
+  CompositionLocalAllowlist:
+    active: true
+  ComputedStateNeverEqualPolicy:
+    active: true
+  ComputedStateWrite:
+    active: true
+  ContentEmitterReturningValues:
+    active: true
+  ContentSlotReused:
+    active: true
+  InvalidReadOnlyComposable:
+    active: true
+  LambdaParameterInRestartableEffect:
+    active: true
+  ModifierComposed:
+    active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ModifierReused:
+    active: true
+  MutableParams:
+    active: true
+  MutableStateAutoboxing:
+    active: true
+  MutableStateParam:
+    active: true
+  RememberContentMissing:
+    active: true
+  RememberMissing:
+    active: true
+  StaleRememberUpdatedStateInRemember:
+    active: true
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true
