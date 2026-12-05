@@ -70,6 +70,17 @@ class AppUpdateViewModelTest {
         ) { now }
     }
 
+    // After an update installs, the app starts again with the old APK still in its cache.
+    @Test
+    fun aLeftoverApkIsDeletedAtStart() =
+        test {
+            FileSystem.SYSTEM.write(file) { writeUtf8(APK) }
+
+            viewModel()
+
+            assertFalse(FileSystem.SYSTEM.exists(file))
+        }
+
     @Test
     fun theFirstStartFindsTheUpdate() =
         test {

@@ -92,6 +92,11 @@ public class AppUpdateViewModel(
     private var check: Job? = null
     private var install: Job? = null
 
+    init {
+        // An update that installed leaves its APK behind, since the app stopped before it could clean up.
+        fs.delete(file)
+    }
+
     /**
      * Called each time the app comes to the front: checks when it's due, and clears an install step that ended outside
      * the app, such as Android's install screen closing or installs being allowed.

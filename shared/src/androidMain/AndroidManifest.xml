@@ -4,4 +4,14 @@
     <!-- Crash reports say which kind of network the device is on. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- In-app updates hand the new APK to Android's installer (#78). Android asks the person once. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <!-- Hears how an update install went, and opens Android's confirm screen. -->
+        <receiver
+            android:name="ani.saikou.neo.shared.update.UpdateStatusReceiver"
+            android:exported="false" />
+    </application>
+
 </manifest>
