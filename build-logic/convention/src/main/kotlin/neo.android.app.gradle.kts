@@ -5,7 +5,11 @@ import com.android.build.api.variant.HostTestBuilder
 
 plugins {
     id("com.android.application")
+    id("neo.detekt")
 }
+
+// Networking and storage stay in :shared, and the Compose rules check the screens.
+detekt { config.from(rootProject.file("config/detekt/app.yml")) }
 
 configureNeoAndroid(extensions.getByType<ApplicationExtension>())
 

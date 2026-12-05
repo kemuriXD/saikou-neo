@@ -1,0 +1,86 @@
+# The rules every module runs. Only these are on: the style and complexity rules stay off, because composables trip
+# them all the time without a real bug behind it. app.yml adds the app modules' rules and shared.yml the ones for
+# :shared. Rules marked "types" only run in the tasks with type resolution (detekt<Variant>, detektMainAndroid).
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+  # types
+  InjectDispatcher:
+    active: true
+    # Tests pick their own dispatchers.
+    excludes: &tests ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/androidHostTest/**', '**/testPreview/**', '**/testStable/**']
+    dispatcherNames:
+      - 'IO'
+      - 'Default'
+      - 'Unconfined'
+  # types
+  SleepInsteadOfDelay:
+    active: true
+  # types
+  SuspendFunSwallowedCancellation:
+    active: true
+  # types
+  SuspendFunWithFlowReturnType:
+    active: true
+  # types
+  RedundantSuspendModifier:
+    active: true
+
+exceptions:
+  active: true
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - 'InterruptedException'
+      - 'MalformedURLException'
+      - 'NumberFormatException'
+      - 'ParseException'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+  TooGenericExceptionCaught:
+    active: true
+    excludes: *tests
+    exceptionNames:
+      - 'Error'
+      - 'Exception'
+      - 'RuntimeException'
+      - 'Throwable'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+
+potential-bugs:
+  active: true
+  # types
+  UnsafeCallOnNullableType:
+    active: true
+    excludes: *tests
+  # types
+  IgnoredReturnValue:
+    active: true
+    restrictToConfig: true
+    returnValueAnnotations:
+      - 'CheckResult'
+      - '*.CheckResult'
+      - 'CheckReturnValue'
+      - '*.CheckReturnValue'
+    ignoreReturnValueAnnotations:
+      - 'CanIgnoreReturnValue'
+      - '*.CanIgnoreReturnValue'
+    returnValueTypes:
+      - 'kotlin.Function*'
+      - 'kotlin.sequences.Sequence'
+      - 'kotlinx.coroutines.flow.*Flow'
+      - 'java.util.stream.*Stream'
+  # types
+  UnnecessaryNotNullOperator:
+    active: true
+
+style:
+  active: true
+  # types. runBlocking blocks the thread it's called on, so only tests may use it. shared.yml adds println.
+  ForbiddenMethodCall:
+    active: true
+    excludes: *tests
+    methods:
+      - reason: 'runBlocking blocks the thread. Use a coroutine scope instead.'
+        value: 'kotlinx.coroutines.runBlocking'

@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
+    id("neo.detekt")
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")
