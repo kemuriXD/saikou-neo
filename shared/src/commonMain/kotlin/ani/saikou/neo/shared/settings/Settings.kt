@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.settings
 
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.playback.SkipChoice
 
 /** What the viewer chose in Settings. A new install starts with these defaults. */
 public data class Settings(
@@ -20,6 +21,20 @@ public data class Settings(
     val stillWatching: StillWatching = StillWatching.AFTER_2,
     /** Crash reports and a short log trail go to the developers. */
     val crashReports: Boolean = true,
+    /** What the player does as an opening starts. */
+    val skipOpenings: SkipChoice = SkipChoice.Ask,
+    /** What the player does as an ending starts, when there's no next episode for Up next to offer. */
+    val skipEndings: SkipChoice = SkipChoice.Ask,
+    /** How Up next goes on to the next episode. */
+    val nextEpisode: NextEpisode = NextEpisode.AFTER_10,
+    /** How far resuming goes back from where the episode stopped. */
+    val rewind: Rewind = Rewind.S5,
+    /** The audio an episode starts with. */
+    val audio: AudioDefault = AudioDefault.SERVER,
+    /** Whether an episode starts with subtitles on. */
+    val subtitles: SubtitlesDefault = SubtitlesDefault.ON,
+    /** The quality an episode starts at. */
+    val quality: QualityDefault = QualityDefault.BEST,
 )
 
 /** Up next asks after this many [episodes] in a row with no button pressed, or never. */

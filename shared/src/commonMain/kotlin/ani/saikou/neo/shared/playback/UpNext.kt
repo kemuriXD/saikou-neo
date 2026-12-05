@@ -6,7 +6,7 @@ import kotlin.time.Duration.Companion.seconds
 /** How long before the end Up next shows when no ending is marked (ADR 0054). */
 public val UP_NEXT_BEFORE_END: Duration = 30.seconds
 
-/** How long Up next counts down before the next episode plays. */
+/** How long Up next counts down before the next episode plays, unless Settings says otherwise. */
 public const val UP_NEXT_SECONDS: Int = 10
 
 /** The episode after the one playing, with what Details knows of it. */
@@ -18,13 +18,14 @@ public data class UpNextEpisode(
 )
 
 /**
- * Up next is showing, counting down [secondsLeft], or waiting while it's null: on an answer, or for the next server. After
- * a run of episodes with no button pressed it asks if you're still watching instead, saying how many [stillWatching]
- * played in a row (ADR 0055).
+ * Up next is showing, counting down [secondsLeft] of [totalSeconds], or waiting while it's null: on an answer, for the
+ * next server, or for Play with the next episode off. After a run of episodes with no button pressed it asks if you're
+ * still watching instead, saying how many [stillWatching] played in a row (ADR 0055).
  */
 public data class UpNext(
     val secondsLeft: Int?,
     val stillWatching: Int? = null,
+    val totalSeconds: Int = UP_NEXT_SECONDS,
 )
 
 /** Where moving on goes: the next episode's [request], or the servers page for [episode]. */

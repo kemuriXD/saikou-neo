@@ -32,6 +32,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.playback.SkipChoice
+import ani.saikou.neo.shared.settings.QualityDefault
 import ani.saikou.neo.shared.settings.ScheduleRelease
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Setting
@@ -164,6 +166,7 @@ class SettingsScreenTest {
             }
         }
         press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 3)
         setting(Setting.STILL_WATCHING).assertIsFocused()
         compose.onNodeWithText("After 2 episodes", useUnmergedTree = true).assertExists()
 
@@ -175,6 +178,53 @@ class SettingsScreenTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf(Setting.STILL_WATCHING to StillWatching.NEVER), chosen)
+    }
+
+    // #75: Playback starts with how openings are skipped, and a side panel offers Ask, Skip on its own or Never.
+    @Test
+    fun playbackChoosesHowOpeningsAreSkipped() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = { setting, value -> chosen += setting to value }, start = SettingsCategory.PLAYBACK)
+            }
+        }
+        press(Key.DirectionRight)
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
+
+        press(Key.DirectionCenter)
+        panel().assertIsDisplayed()
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Jumps to its end with nothing to press", useUnmergedTree = true).assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(Setting.SKIP_OPENINGS to SkipChoice.SkipOnItsOwn), chosen)
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
+    }
+
+    // #75: The player's defaults come last, under their own heading, and the list scrolls down to them.
+    @Test
+    fun playbackScrollsDownToThePlayerDefaults() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(
+                    Settings(quality = QualityDefault.P720),
+                    onChoose = { setting, value -> chosen += setting to value },
+                    start = SettingsCategory.PLAYBACK,
+                )
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 8)
+
+        setting(Setting.QUALITY).assertIsFocused().assertIsDisplayed()
+        compose.onNodeWithText("WHEN AN EPISODE STARTS").assertIsDisplayed()
+        compose.onNodeWithText("720p", useUnmergedTree = true).assertIsDisplayed()
+        press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(Setting.QUALITY to QualityDefault.P1080), chosen)
     }
 
     // Signed in, Account ends with Watching on this TV (ADR 0053). Update AniList opens its panel; Private mode
@@ -532,13 +582,13 @@ class SettingsScreenTest {
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        setting(Setting.STILL_WATCHING).assertIsFocused()
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
         press(Key.DirectionLeft)
 
         category(SettingsCategory.PLAYBACK).assertIsFocused()
     }
 
-    // Playback follows Schedule, as on the board, with Sub or Dub as its only setting so far.
+    // Playback follows Schedule, as on the board.
     @Test
     fun playbackHasSubOrDub() {
         show()
@@ -558,8 +608,8 @@ class SettingsScreenTest {
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        // Still watching? comes first (ADR 0055).
-        press(Key.DirectionDown)
+        // Skipping, the next episode and Still watching? come first (ADR 0055).
+        press(Key.DirectionDown, times = 4)
         press(Key.DirectionCenter)
 
         // Both is last and marked, with Dub and then Sub above it.
@@ -577,8 +627,8 @@ class SettingsScreenTest {
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        // Still watching? comes first (ADR 0055).
-        press(Key.DirectionDown)
+        // Skipping, the next episode and Still watching? come first (ADR 0055).
+        press(Key.DirectionDown, times = 4)
         press(Key.DirectionCenter)
         press(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -739,7 +789,7 @@ class SettingsScreenTest {
             press(Key.DirectionRight)
         }
 
-        setting(Setting.STILL_WATCHING).assertIsFocused()
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
     }
 
     @Test

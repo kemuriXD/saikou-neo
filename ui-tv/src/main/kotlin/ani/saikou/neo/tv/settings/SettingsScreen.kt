@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -74,6 +76,11 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.playback.SkipChoice
+import ani.saikou.neo.shared.settings.AudioDefault
+import ani.saikou.neo.shared.settings.NextEpisode
+import ani.saikou.neo.shared.settings.QualityDefault
+import ani.saikou.neo.shared.settings.Rewind
 import ani.saikou.neo.shared.settings.ScheduleRelease
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Setting
@@ -81,6 +88,7 @@ import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitleSettings
+import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.TickSummary
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -138,7 +146,18 @@ enum class SettingsCategory(
         listOf(Setting.CHINESE_ANIMATION, Setting.SHORT_EPISODES),
         listOf(TickList.RELEASES, TickList.FORMATS),
     ),
-    PLAYBACK(R.string.settings_playback, R.string.settings_playback_intro, listOf(Setting.STILL_WATCHING, Setting.SUB_OR_DUB)),
+    PLAYBACK(
+        R.string.settings_playback,
+        R.string.settings_playback_intro,
+        listOf(
+            Setting.SKIP_OPENINGS,
+            Setting.SKIP_ENDINGS,
+            Setting.NEXT_EPISODE,
+            Setting.STILL_WATCHING,
+            Setting.SUB_OR_DUB,
+            Setting.REWIND,
+        ),
+    ),
 
     // Opens its own page rather than listing settings.
     SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, emptyList()),
@@ -159,6 +178,9 @@ enum class SettingsCategory(
     // In-app updates (#78). Hidden in builds that don't check.
     UPDATES(R.string.settings_updates, R.string.settings_updates_intro, emptyList()),
 }
+
+// Playback lists these under "When an episode starts", after its other settings.
+private val PlayerDefaults = listOf(Setting.AUDIO, Setting.SUBTITLES, Setting.QUALITY)
 
 // From the design, less the rail: the title sits on the safe area and both panes start 80 dp down. Categories are
 // 220 dp wide from the margin, and the settings start 248 dp after it and run to the safe area.
@@ -421,26 +443,22 @@ private fun SettingsPage(
             if (category == SettingsCategory.ACCOUNT) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AccountPane(account, accountUi, categories.getValue(category))
-                    val overline: @Composable (Int) -> Unit = { text ->
-                        Text(
-                            stringResource(text).uppercase(),
-                            style = Overline,
-                            color = colors.textFaint,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
                     if (account.profile != null) {
-                        overline(R.string.settings_account_watching)
+                        SettingsOverline(R.string.settings_account_watching)
                         settingRows(category.settings - Setting.CRASH_REPORTS)
                     }
                     // Crash reports follow the app, not the AniList account, so they have their own heading and show
                     // signed out too.
-                    overline(R.string.settings_account_this_app)
+                    SettingsOverline(R.string.settings_account_this_app)
                     settingRows(listOf(Setting.CRASH_REPORTS))
                 }
                 return@AnimatedContent
             }
-            Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+            // Playback has more rows than fit, so the list scrolls to the focused one, which stays above the safe area.
+            Column(
+                Modifier.padding(bottom = dimensions.safeY).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(RowGap),
+            ) {
                 Text(stringResource(category.intro), style = Intro, color = colors.textMuted, modifier = Modifier.padding(bottom = 6.dp))
                 if (category == SettingsCategory.SUBTITLES) {
                     NavRow(
@@ -472,6 +490,10 @@ private fun SettingsPage(
                     )
                 }
                 settingRows(category.settings)
+                if (category == SettingsCategory.PLAYBACK) {
+                    SettingsOverline(R.string.settings_playback_start)
+                    settingRows(PlayerDefaults)
+                }
             }
         }
         SlidingPanel(open) { setting, active, motion ->
@@ -561,6 +583,17 @@ private fun SettingsPage(
         }
     }
 }
+
+/** A heading in capitals over a group of settings. */
+@Composable
+private fun SettingsOverline(
+    @StringRes text: Int,
+) = Text(
+    stringResource(text).uppercase(),
+    style = Overline,
+    color = NeoTheme.colors.textFaint,
+    modifier = Modifier.padding(top = 4.dp),
+)
 
 /**
  * A panel for [open] that fades in with the screen dimming behind it and slides a little way in from the right, and
@@ -887,6 +920,30 @@ private class SettingText(
 @Composable
 private fun SettingText.helpText() = if (helpCount == null) stringResource(help) else pluralStringResource(help, helpCount, helpCount)
 
+/** For skipping an opening or ending: Ask, Skip on its own or Never. */
+private fun skipText(
+    @StringRes title: Int,
+    @StringRes help: Int,
+    @StringRes panelHelp: Int,
+) = SettingText(
+    title,
+    help,
+    panelHelp = panelHelp,
+    detail = {
+        when (it as SkipChoice) {
+            SkipChoice.Ask -> R.string.settings_skip_ask_help
+            SkipChoice.SkipOnItsOwn -> R.string.settings_skip_on_its_own_help
+            SkipChoice.Never -> R.string.settings_skip_never_help
+        }
+    },
+) {
+    when (it as SkipChoice) {
+        SkipChoice.Ask -> R.string.settings_skip_ask
+        SkipChoice.SkipOnItsOwn -> R.string.settings_skip_on_its_own
+        SkipChoice.Never -> R.string.settings_skip_never
+    }
+}
+
 /** For a setting that's on or off, named [on] and [off]. */
 private fun switchText(
     @StringRes title: Int,
@@ -977,6 +1034,78 @@ private fun Setting.text() =
                 helpOn = R.string.settings_private_mode_on_help,
                 panel = false,
             ) { if (it == true) R.string.settings_on else R.string.settings_off }
+        }
+
+        Setting.SKIP_OPENINGS -> {
+            skipText(R.string.settings_skip_openings, R.string.settings_skip_openings_help, R.string.settings_skip_openings_panel_help)
+        }
+
+        Setting.SKIP_ENDINGS -> {
+            skipText(R.string.settings_skip_endings, R.string.settings_skip_endings_help, R.string.settings_skip_endings_panel_help)
+        }
+
+        Setting.NEXT_EPISODE -> {
+            SettingText(
+                R.string.settings_next_episode,
+                R.string.settings_next_episode_help,
+                panelHelp = R.string.settings_next_episode_panel_help,
+                detail = { if (it == NextEpisode.OFF) R.string.settings_next_episode_off_help else null },
+            ) {
+                when (it as NextEpisode) {
+                    NextEpisode.AFTER_5 -> R.string.settings_next_episode_5
+                    NextEpisode.AFTER_10 -> R.string.settings_next_episode_10
+                    NextEpisode.AFTER_15 -> R.string.settings_next_episode_15
+                    NextEpisode.OFF -> R.string.settings_off
+                }
+            }
+        }
+
+        Setting.REWIND -> {
+            SettingText(R.string.settings_rewind, R.string.settings_rewind_help, panelHelp = R.string.settings_rewind_panel_help) {
+                when (it as Rewind) {
+                    Rewind.OFF -> R.string.settings_off
+                    Rewind.S5 -> R.string.settings_rewind_5
+                    Rewind.S10 -> R.string.settings_rewind_10
+                    Rewind.S15 -> R.string.settings_rewind_15
+                }
+            }
+        }
+
+        Setting.AUDIO -> {
+            SettingText(R.string.settings_audio, R.string.settings_audio_help) {
+                when (it as AudioDefault) {
+                    AudioDefault.SERVER -> R.string.settings_audio_server
+                    AudioDefault.JAPANESE -> R.string.settings_audio_japanese
+                    AudioDefault.ENGLISH -> R.string.settings_audio_english
+                }
+            }
+        }
+
+        Setting.SUBTITLES -> {
+            SettingText(
+                R.string.settings_default_subtitles,
+                R.string.settings_default_subtitles_help,
+                detail = {
+                    if (it ==
+                        SubtitlesDefault.ON
+                    ) {
+                        R.string.settings_default_subtitles_on_help
+                    } else {
+                        R.string.settings_default_subtitles_off_help
+                    }
+                },
+            ) { if (it == SubtitlesDefault.ON) R.string.settings_on else R.string.settings_off }
+        }
+
+        Setting.QUALITY -> {
+            SettingText(R.string.settings_quality, R.string.settings_quality_help, panelHelp = R.string.settings_quality_panel_help) {
+                when (it as QualityDefault) {
+                    QualityDefault.BEST -> R.string.settings_quality_best
+                    QualityDefault.P1080 -> R.string.settings_quality_1080
+                    QualityDefault.P720 -> R.string.settings_quality_720
+                    QualityDefault.P480 -> R.string.settings_quality_480
+                }
+            }
         }
 
         Setting.STILL_WATCHING -> {

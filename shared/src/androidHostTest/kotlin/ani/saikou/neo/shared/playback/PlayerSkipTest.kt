@@ -3,6 +3,7 @@ package ani.saikou.neo.shared.playback
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -87,7 +88,7 @@ class PlayerSkipTest {
         OneStream,
         PlayRequest(show(malId), episode, null, listOf(PlayServer(demo, sub, 1)), 0),
         skipTimes = times,
-        skipChoice = choice,
+        settings = { Settings(skipOpenings = choice(SegmentKind.Opening), skipEndings = choice(SegmentKind.Ending)) },
     ).also { it.started() }
 
     private val PlayerViewModel<String>.skip get() = state.value.skip

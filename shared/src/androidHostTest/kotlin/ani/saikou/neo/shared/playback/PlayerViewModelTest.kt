@@ -680,7 +680,8 @@ class PlayerViewModelTest {
             player.resume()
 
             assertEquals(PlayerPhase.Starting(FoundStream("stream 1", 1080)), player.phase)
-            assertEquals(724_000, player.state.value.startAtMs)
+            // Five seconds before where it stopped, as the settings start.
+            assertEquals(719_000, player.state.value.startAtMs)
             assertEquals(listOf("1"), finder.asked)
         }
 

@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.settings
 
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.playback.SkipChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -177,6 +178,28 @@ class SettingsViewModelTest {
         assertEquals(false, settings[Setting.UPCOMING_EPISODES])
         assertEquals(true, settings[Setting.PRIVATE_MODE])
         assertEquals(SubOrDub.DUB, settings[Setting.SUB_OR_DUB])
+    }
+
+    @Test
+    fun playbackSettingsReadAndWriteTheirValue() {
+        val changed =
+            Settings()
+                .with(Setting.SKIP_OPENINGS, SkipChoice.Never)
+                .with(Setting.SKIP_ENDINGS, SkipChoice.SkipOnItsOwn)
+                .with(Setting.NEXT_EPISODE, NextEpisode.AFTER_5)
+                .with(Setting.REWIND, Rewind.OFF)
+                .with(Setting.AUDIO, AudioDefault.ENGLISH)
+                .with(Setting.SUBTITLES, SubtitlesDefault.OFF)
+                .with(Setting.QUALITY, QualityDefault.P1080)
+
+        assertEquals(SkipChoice.Never, changed[Setting.SKIP_OPENINGS])
+        assertEquals(SkipChoice.SkipOnItsOwn, changed[Setting.SKIP_ENDINGS])
+        assertEquals(NextEpisode.AFTER_5, changed[Setting.NEXT_EPISODE])
+        assertEquals(Rewind.OFF, changed[Setting.REWIND])
+        assertEquals(AudioDefault.ENGLISH, changed[Setting.AUDIO])
+        assertEquals(SubtitlesDefault.OFF, changed[Setting.SUBTITLES])
+        assertEquals(QualityDefault.P1080, changed[Setting.QUALITY])
+        assertEquals(listOf(SkipChoice.Ask, SkipChoice.SkipOnItsOwn, SkipChoice.Never), Setting.SKIP_OPENINGS.choices)
     }
 
     @Test

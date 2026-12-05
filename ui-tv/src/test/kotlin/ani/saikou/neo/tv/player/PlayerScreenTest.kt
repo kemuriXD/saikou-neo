@@ -339,6 +339,15 @@ class PlayerScreenTest {
         compose.onNodeWithText("Buffering").assertExists()
     }
 
+    // With Quality set lower than the best, the line names the height that will play.
+    @Test
+    fun theAnswerNamesTheQualityThatWillPlay() {
+        state.value = state.value.copy(phase = PlayerPhase.Starting(answered), pickedHeight = 480)
+        show()
+
+        compose.onNodeWithText("Server 1 answered · 480p Sub").assertExists()
+    }
+
     @Test
     fun theNoteGoesOnceTheNextServerWontBeTried() {
         state.value = state.value.copy(willTryNext = false)

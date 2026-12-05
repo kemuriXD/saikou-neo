@@ -36,6 +36,13 @@ private val StillWatchingKey = stringPreferencesKey("still_watching")
 private val CrashReportsKey = booleanPreferencesKey("crash_reports")
 private val SourcesCheckedKey = longPreferencesKey("sources_checked_at")
 private val UpdateChannelKey = stringPreferencesKey("update_channel")
+private val SkipOpeningsKey = stringPreferencesKey("skip_openings")
+private val SkipEndingsKey = stringPreferencesKey("skip_endings")
+private val NextEpisodeKey = stringPreferencesKey("next_episode")
+private val RewindKey = stringPreferencesKey("rewind_on_resume")
+private val AudioKey = stringPreferencesKey("default_audio")
+private val SubtitlesKey = stringPreferencesKey("default_subtitles")
+private val QualityKey = stringPreferencesKey("default_quality")
 
 // Each "user:show=yes" or "user:show=no", one per show and user.
 private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
@@ -70,6 +77,13 @@ public class SettingsStore private constructor(
             saved[PrivateMode] = changed.privateMode
             saved[StillWatchingKey] = changed.stillWatching.name
             saved[CrashReportsKey] = changed.crashReports
+            saved[SkipOpeningsKey] = changed.skipOpenings.name
+            saved[SkipEndingsKey] = changed.skipEndings.name
+            saved[NextEpisodeKey] = changed.nextEpisode.name
+            saved[RewindKey] = changed.rewind.name
+            saved[AudioKey] = changed.audio.name
+            saved[SubtitlesKey] = changed.subtitles.name
+            saved[QualityKey] = changed.quality.name
         }
     }
 
@@ -136,8 +150,21 @@ private fun Preferences.toSettings(): Settings {
         privateMode = this[PrivateMode] ?: defaults.privateMode,
         stillWatching = StillWatching.entries.firstOrNull { it.name == this[StillWatchingKey] } ?: defaults.stillWatching,
         crashReports = this[CrashReportsKey] ?: defaults.crashReports,
+        skipOpenings = read(SkipOpeningsKey, defaults.skipOpenings),
+        skipEndings = read(SkipEndingsKey, defaults.skipEndings),
+        nextEpisode = read(NextEpisodeKey, defaults.nextEpisode),
+        rewind = read(RewindKey, defaults.rewind),
+        audio = read(AudioKey, defaults.audio),
+        subtitles = read(SubtitlesKey, defaults.subtitles),
+        quality = read(QualityKey, defaults.quality),
     )
 }
+
+// The value saved by name under [key], or [default] when there's none or it's no longer a choice.
+private inline fun <reified E : Enum<E>> Preferences.read(
+    key: Preferences.Key<String>,
+    default: E,
+): E = enumValues<E>().firstOrNull { it.name == this[key] } ?: default
 
 private const val YES = "yes"
 private const val NO = "no"

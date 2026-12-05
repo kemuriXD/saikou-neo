@@ -138,7 +138,8 @@ class PlayerResumeTest {
             assertEquals(listOf(resumeSource.id to 5), servers.asked)
             assertEquals(PlayServer(resumeSource, dub, 3), player.state.value.server)
             assertEquals(PlayerPhase.Starting(FoundStream("stream e5-dub", 1080)), player.state.value.phase)
-            assertEquals(12.minutes.inWholeMilliseconds, player.state.value.startAtMs)
+            // A few seconds back, as the settings start.
+            assertEquals((12.minutes - 5.seconds).inWholeMilliseconds, player.state.value.startAtMs)
             assertNull(player.state.value.going)
         }
 

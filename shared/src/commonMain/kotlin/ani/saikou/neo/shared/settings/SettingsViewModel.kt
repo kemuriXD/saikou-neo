@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.playback.SkipChoice
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -21,6 +22,13 @@ public enum class Setting(
     UPDATE_ANILIST(UpdateAniList.entries),
     PRIVATE_MODE(OffOn),
     STILL_WATCHING(StillWatching.entries),
+    SKIP_OPENINGS(SkipChoice.entries),
+    SKIP_ENDINGS(SkipChoice.entries),
+    NEXT_EPISODE(NextEpisode.entries),
+    REWIND(Rewind.entries),
+    AUDIO(AudioDefault.entries),
+    SUBTITLES(SubtitlesDefault.entries),
+    QUALITY(QualityDefault.entries),
     CRASH_REPORTS(OffOn),
 }
 
@@ -35,6 +43,13 @@ public operator fun Settings.get(setting: Setting): Any =
         Setting.UPDATE_ANILIST -> updateAniList
         Setting.PRIVATE_MODE -> privateMode
         Setting.STILL_WATCHING -> stillWatching
+        Setting.SKIP_OPENINGS -> skipOpenings
+        Setting.SKIP_ENDINGS -> skipEndings
+        Setting.NEXT_EPISODE -> nextEpisode
+        Setting.REWIND -> rewind
+        Setting.AUDIO -> audio
+        Setting.SUBTITLES -> subtitles
+        Setting.QUALITY -> quality
         Setting.CRASH_REPORTS -> crashReports
     }
 
@@ -51,6 +66,13 @@ internal fun Settings.with(
         Setting.UPDATE_ANILIST -> copy(updateAniList = value as UpdateAniList)
         Setting.PRIVATE_MODE -> copy(privateMode = value as Boolean)
         Setting.STILL_WATCHING -> copy(stillWatching = value as StillWatching)
+        Setting.SKIP_OPENINGS -> copy(skipOpenings = value as SkipChoice)
+        Setting.SKIP_ENDINGS -> copy(skipEndings = value as SkipChoice)
+        Setting.NEXT_EPISODE -> copy(nextEpisode = value as NextEpisode)
+        Setting.REWIND -> copy(rewind = value as Rewind)
+        Setting.AUDIO -> copy(audio = value as AudioDefault)
+        Setting.SUBTITLES -> copy(subtitles = value as SubtitlesDefault)
+        Setting.QUALITY -> copy(quality = value as QualityDefault)
         Setting.CRASH_REPORTS -> copy(crashReports = value as Boolean)
     }
 
