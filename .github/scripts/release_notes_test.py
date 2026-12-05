@@ -70,19 +70,113 @@ class NotesTest(unittest.TestCase):
         titles = [line.split("): ", 1)[1] for line in notes.splitlines() if line.startswith("*")]
         self.assertEqual(titles, ["New thing", "First fix", "Tidy"])
 
-    def test_ci_docs_and_dependencies_are_left_out(self):
+    def test_behind_the_scenes_lists_ci_docs_tests_and_dependencies_by_title(self):
         notes = rn.build_notes(
             [
-                commit("a", "chore(ci): workflow"),
+                commit("a", "chore(ci): workflow (#1)"),
                 commit("b", "docs: readme"),
                 commit("c", "build(deps): bump"),
                 commit("d", "ci: lint"),
                 commit("e", "test(shared): more tests"),
                 commit("f", "Merge branch 'main'"),
+                commit("g", "style: format"),
             ],
             REPO,
+            summary_of=lambda number: "should not show",
         )
-        self.assertEqual(notes, "")
+        lines = notes.splitlines()
+        self.assertEqual(lines[0], "### Behind the scenes")
+        self.assertEqual(len(lines), 7)
+        self.assertNotIn("should not show", notes)
+        self.assertNotIn("Merge", notes)
+
+    def test_behind_the_scenes_comes_after_the_app_sections(self):
+        notes = rn.build_notes(
+            [commit("a", "ci: lint"), commit("b", "feat(tv): x"), commit("c", "fix: y")], REPO
+        )
+        headings = [line for line in notes.splitlines() if line.startswith("###")]
+        self.assertEqual(headings, ["### TV", "### Other", "### Behind the scenes"])
+
+    def test_no_behind_the_scenes_section_without_such_commits(self):
+        self.assertNotIn("Behind the scenes", rn.build_notes([commit("a", "feat(tv): x")], REPO))
+
+    def test_summary_goes_under_the_title(self):
+        asked = []
+
+        def summary_of(number):
+            asked.append(number)
+            return "Shows the quality of each server."
+
+        notes = rn.build_notes([commit("a", "feat(tv): show qualities (#328)")], REPO, summary_of)
+        self.assertEqual(asked, [328])
+        self.assertEqual(notes.splitlines()[2], "  Shows the quality of each server.")
+
+    def test_no_pr_number_or_no_summary_shows_the_title_alone(self):
+        notes = rn.build_notes(
+            [commit("a", "feat(tv): no number"), commit("b", "fix(tv): empty (#2)")],
+            REPO,
+            summary_of=lambda number: None,
+        )
+        self.assertEqual(len([line for line in notes.splitlines() if line.startswith("*")]), 2)
+        self.assertEqual(len(notes.splitlines()), 3)
+
+    def test_a_failing_lookup_shows_the_title_alone(self):
+        def boom(number):
+            raise RuntimeError("API down")
+
+        notes = rn.build_notes([commit("a", "feat(tv): x (#2)")], REPO, boom)
+        self.assertEqual(len(notes.splitlines()), 2)
+
+    def test_summaries_survive_the_discord_cut(self):
+        commits = [commit(str(i % 10), f"feat(tv): change {i} (#{i})") for i in range(1, 80)]
+        notes = rn.build_notes(commits, REPO, lambda number: "Does something useful. " * 5)
+        payload = rn.discord_payload(notes, "alpha", "0.2.0", "a", "https://rel")
+        texts = [c["content"] for c in payload["components"][0]["components"] if c["type"] == 10]
+        self.assertLessEqual(sum(len(t) for t in texts), 4000)
+        self.assertTrue(texts[1].endswith("[See the full notes](https://rel)"))
+
+
+class SummaryTest(unittest.TestCase):
+    def test_first_paragraph_without_the_closes_line(self):
+        body = "Closes #12\n\nShows each server's quality.\nIt also sorts them.\n\n## Testing\nRan it."
+        self.assertEqual(rn.first_paragraph(body), "Shows each server's quality. It also sorts them.")
+
+    def test_closes_line_in_the_same_paragraph_is_dropped(self):
+        self.assertEqual(rn.first_paragraph("Fixes the crash.\nCloses #3"), "Fixes the crash.")
+
+    def test_headings_and_empty_bodies_give_nothing(self):
+        self.assertIsNone(rn.first_paragraph(None))
+        self.assertIsNone(rn.first_paragraph(""))
+        self.assertIsNone(rn.first_paragraph("Closes #4\n"))
+        self.assertEqual(rn.first_paragraph("## What\n\nReal text."), "Real text.")
+
+    def test_long_summaries_are_shortened(self):
+        text = rn.first_paragraph("word " * 200)
+        self.assertLessEqual(len(text), rn.SUMMARY_LIMIT)
+        self.assertTrue(text.endswith("..."))
+
+    def test_pr_number_comes_from_the_subject(self):
+        self.assertEqual(rn.pr_number("feat(tv): x (#328)"), 328)
+        self.assertIsNone(rn.pr_number("feat(tv): x"))
+
+    def test_fetch_reads_the_body_with_gh_and_never_raises(self):
+        calls = []
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="Closes #1\n\nDoes a thing.\n", stderr="")
+
+        self.assertEqual(rn.fetch_summary(REPO, 7, run=run), "Does a thing.")
+        self.assertIn(f"repos/{REPO}/pulls/7", calls[0])
+
+        def fail(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd)
+
+        def missing(cmd, **kwargs):
+            raise OSError("no gh")
+
+        self.assertIsNone(rn.fetch_summary(REPO, 7, run=fail))
+        self.assertIsNone(rn.fetch_summary(REPO, 7, run=missing))
 
     def test_no_scope_or_unknown_scope_goes_in_other_last(self):
         notes = rn.build_notes(
