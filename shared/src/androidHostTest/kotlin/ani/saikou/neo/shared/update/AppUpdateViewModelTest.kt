@@ -177,6 +177,21 @@ class AppUpdateViewModelTest {
             assertEquals(file, installer.installed)
         }
 
+    // Android refused the archive (another app or an older version), so nothing is left behind.
+    @Test
+    fun aRefusedApkIsDeleted() =
+        test {
+            listWith()
+            installer.accepts = false
+            val viewModel = viewModel()
+            viewModel.checkNow()
+
+            viewModel.install()
+
+            assertEquals(UpdateStep.Failed, viewModel.state.value.step)
+            assertFalse(FileSystem.SYSTEM.exists(file))
+        }
+
     @Test
     fun withoutPermissionItAsksFirst() =
         test {
@@ -297,6 +312,7 @@ private class FakeInstaller : UpdateInstaller {
     var allowed = true
     var hasScreen = true
     var installed: Path? = null
+    var accepts = true
 
     override fun canInstall(): Boolean = allowed
 
@@ -304,7 +320,7 @@ private class FakeInstaller : UpdateInstaller {
 
     override suspend fun install(apk: Path): Boolean {
         installed = apk
-        return true
+        return accepts
     }
 }
 

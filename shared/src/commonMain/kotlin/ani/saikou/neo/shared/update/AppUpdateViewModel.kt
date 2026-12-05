@@ -148,9 +148,23 @@ public class AppUpdateViewModel(
                     }
                 val step =
                     when (result) {
-                        DownloadResult.Mismatch -> UpdateStep.Mismatch
-                        DownloadResult.Failed -> UpdateStep.Failed
-                        DownloadResult.Done -> if (withContext(io) { installer.install(file) }) UpdateStep.Installing else UpdateStep.Failed
+                        DownloadResult.Mismatch -> {
+                            UpdateStep.Mismatch
+                        }
+
+                        DownloadResult.Failed -> {
+                            UpdateStep.Failed
+                        }
+
+                        DownloadResult.Done -> {
+                            if (withContext(io) { installer.install(file) }) {
+                                UpdateStep.Installing
+                            } else {
+                                // Android refused it, so the file is no use.
+                                fs.delete(file)
+                                UpdateStep.Failed
+                            }
+                        }
                     }
                 _state.update { it.copy(step = step) }
             }

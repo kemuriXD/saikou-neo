@@ -6,6 +6,14 @@ import kotlin.test.assertTrue
 
 class SessionInstallerTest {
     @Test
+    fun opensOnlyAndroidsConfirmScreen() {
+        assertTrue(isInstallConfirm("android.content.pm.action.CONFIRM_INSTALL"))
+        assertTrue(isInstallConfirm("android.content.pm.action.CONFIRM_PERMISSIONS"))
+        assertFalse(isInstallConfirm("android.intent.action.VIEW"))
+        assertFalse(isInstallConfirm(null))
+    }
+
+    @Test
     fun acceptsANewerBuildOfThisApp() {
         assertTrue(isUpdateOf("ani.saikou.neo.preview", 3, own = "ani.saikou.neo.preview", ownCode = 2))
     }

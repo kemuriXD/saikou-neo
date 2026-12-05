@@ -18,7 +18,13 @@ android {
     buildFeatures { buildConfig = true }
     // In-app updates (#78) read the release list here: GitHub's, except in debug builds, which check only when
     // neo.updatesUrl points them at a list, such as a test one served from this computer. The property wins in all.
-    val updatesUrl = providers.gradleProperty("neo.updatesUrl").orNull
+    // Only https, or a test list on this computer reached through adb reverse, since the digest is read from it.
+    val updatesUrl =
+        providers.gradleProperty("neo.updatesUrl").orNull?.also {
+            require(it.startsWith("https://") || it.startsWith("http://127.0.0.1:")) {
+                "neo.updatesUrl must be https, or http://127.0.0.1 for a local test list: $it"
+            }
+        }
     defaultConfig {
         buildConfigField(
             "String",

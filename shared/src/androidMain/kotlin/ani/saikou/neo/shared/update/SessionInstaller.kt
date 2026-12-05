@@ -110,8 +110,12 @@ public class UpdateStatusReceiver : BroadcastReceiver() {
     ) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                intent.confirmScreen()?.let {
-                    context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // Only Android's own confirm screen, should anything else ever reach this receiver.
+                val screen = intent.confirmScreen()
+                if (screen != null && isInstallConfirm(screen.action)) {
+                    context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    AppLog.w("Updates", "Not opening ${screen?.action} as the install screen")
                 }
             }
 
@@ -125,6 +129,10 @@ public class UpdateStatusReceiver : BroadcastReceiver() {
         }
     }
 }
+
+/** Whether [action] is the confirm screen's: CONFIRM_PERMISSIONS up to Android 9, CONFIRM_INSTALL since 10, both hidden. */
+internal fun isInstallConfirm(action: String?): Boolean =
+    action == "android.content.pm.action.CONFIRM_INSTALL" || action == "android.content.pm.action.CONFIRM_PERMISSIONS"
 
 private fun Intent.confirmScreen(): Intent? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
