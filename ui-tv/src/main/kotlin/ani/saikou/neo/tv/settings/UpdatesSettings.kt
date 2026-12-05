@@ -217,11 +217,16 @@ private fun CardHead(
 }
 
 /** How long ago [seconds] since 1970 was, such as "2 hours ago". */
-private fun ago(seconds: Long): String =
-    DateUtils
-        .getRelativeTimeSpanString(seconds * MILLIS, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+@Composable
+private fun ago(seconds: Long): String {
+    val now = System.currentTimeMillis()
+    // Under a minute reads as "0 minutes ago" from the platform, so say it plainly.
+    if (now - seconds * MILLIS < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.updates_just_now)
+    return DateUtils
+        .getRelativeTimeSpanString(seconds * MILLIS, now, DateUtils.MINUTE_IN_MILLIS)
         .toString()
         .replaceFirstChar { it.lowercase() }
+}
 
 /** An ISO 8601 time from GitHub as a date in the TV's language, or as it came if it can't be read. */
 private fun date(iso: String): String =

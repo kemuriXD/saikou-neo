@@ -231,9 +231,10 @@ class MainActivity :
             val sourceUpdates = viewModel { SourceUpdatesViewModel(app.sources, SourceDownloads(), app.settingsStore) }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { sourceUpdates.checkIfDue() }
             // In-app updates (#78), in builds that check: when the app starts, and again on coming back after 6 hours.
+            // On resume, since Android TV shows the install permission as a side panel that only pauses the app.
             val appUpdates = if (app.checksForUpdates) viewModel { app.newAppUpdates() } else null
             val appUpdate = appUpdates?.state?.collectAsStateWithLifecycle()?.value
-            LifecycleEventEffect(Lifecycle.Event.ON_START) { appUpdates?.checkIfDue() }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appUpdates?.checkIfDue() }
             // The AniList notice (ADR 0056): Up next shows it in the player, and it shows over every other screen.
             val notice by app.notices.shown.collectAsStateWithLifecycle()
             val noticeActions = remember { NoticeActions(app.notices::undo, app.notices::undoFocused) }

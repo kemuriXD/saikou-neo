@@ -889,6 +889,7 @@
     <string name="updates_new_version">New version</string>
     <!-- %1$s says how long ago, such as 2 hours ago. -->
     <string name="updates_checked">Checked %1$s</string>
+    <string name="updates_just_now">just now</string>
     <string name="updates_checked_up_to_date">Up to date. Checked %1$s.</string>
     <string name="updates_checking">Checking for updates…</string>
     <string name="updates_check_failed">Couldn’t check for updates. Check your connection and try again.</string>
