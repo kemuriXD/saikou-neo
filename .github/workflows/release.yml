@@ -96,7 +96,6 @@ jobs:
       - name: Write release notes
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir notes
           python3 .github/scripts/release_notes.py notes "$TAG" --repo "$GITHUB_REPOSITORY" > notes/notes.md
