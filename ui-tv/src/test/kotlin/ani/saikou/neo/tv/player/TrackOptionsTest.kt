@@ -114,6 +114,19 @@ class TrackOptionsTest {
     }
 
     @Test
+    fun aServerStartsWithTheChosenTracks() {
+        val track = TrackGroup(text("English"))
+        val off = TrackSelectionParameters.DEFAULT.picking(track, 0).starting(subtitlesOn = false, audioLanguage = "ja")
+        assertTrue(C.TRACK_TYPE_TEXT in off.disabledTrackTypes)
+        assertTrue(off.overrides.isEmpty())
+        assertEquals(listOf("ja"), off.preferredAudioLanguages)
+
+        val on = off.starting(subtitlesOn = true, audioLanguage = null)
+        assertFalse(C.TRACK_TYPE_TEXT in on.disabledTrackTypes)
+        assertEquals(emptyList<String>(), on.preferredAudioLanguages)
+    }
+
+    @Test
     fun turningSubtitlesOffForgetsThePick() {
         val track = TrackGroup(text("English"))
 

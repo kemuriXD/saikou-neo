@@ -154,6 +154,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
+import ani.saikou.neo.shared.settings.Settings as NeoSettings
 
 class MainActivity :
     ComponentActivity(),
@@ -574,6 +575,8 @@ class MainActivity :
                                             run = app.watchingRun,
                                             lastServers = app.history,
                                             skipTimes = app.skipTimes,
+                                            // Read as each part, Up next or server comes, so a change applies straight away.
+                                            settings = { app.settings.value ?: NeoSettings() },
                                         )
                                     }
                                 val state by player.state.collectAsStateWithLifecycle()

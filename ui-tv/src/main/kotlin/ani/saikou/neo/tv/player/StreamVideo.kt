@@ -8,8 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -105,9 +107,15 @@ internal fun StreamVideo(
             if (end.check(player.currentPosition, player.duration, player.playWhenReady, SystemClock.elapsedRealtime())) ended()
         }
     }
+    // The server whose tracks were set, so a new quality or audio keeps what the viewer turned on since.
+    var tracksFor by remember { mutableIntStateOf(0) }
     // A new stream: a new server, the same one again, or a fresh link.
     LaunchedEffect(state.load) {
         val answered = (state.phase as? PlayerPhase.Starting)?.answered ?: return@LaunchedEffect
+        if (tracksFor != state.opened) {
+            tracksFor = state.opened
+            player.trackSelectionParameters = player.trackSelectionParameters.starting(state.subtitlesOn, state.audioLanguage)
+        }
         player.setMediaSource(
             answered.stream.mediaSource(context, edition, callFactory, state.pickedHeight, state.pickedAudio),
             state.startAtMs,

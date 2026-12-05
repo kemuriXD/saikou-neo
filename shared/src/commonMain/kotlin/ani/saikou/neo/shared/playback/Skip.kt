@@ -11,7 +11,7 @@ public fun List<Segment>.fitting(lengthMs: Long): List<Segment> =
 /** How long Skip opening or Skip ending stays up, unless its part ends first. */
 public const val SKIP_OFFER_SECONDS: Int = 8
 
-/** What the player does when an opening or ending starts. The settings to pick it per part are #75's. */
+/** What the player does when an opening or ending starts, as Settings > Playback picks it for each. */
 public enum class SkipChoice {
     /** Offers to skip it, for a few seconds. */
     Ask,

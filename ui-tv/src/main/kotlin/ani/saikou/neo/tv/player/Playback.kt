@@ -119,6 +119,17 @@ internal fun TrackSelectionParameters.withoutSubtitles(): TrackSelectionParamete
         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
         .build()
 
+/** A newly opened server's tracks: subtitles [subtitlesOn] or off, and audio in [audioLanguage] when it has a choice. */
+internal fun TrackSelectionParameters.starting(
+    subtitlesOn: Boolean,
+    audioLanguage: String?,
+): TrackSelectionParameters =
+    buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesOn)
+        .setPreferredAudioLanguage(audioLanguage)
+        .build()
+
 /** The screen's ExoPlayer, as the controls see it. */
 internal class ExoPlayback(
     val player: ExoPlayer,

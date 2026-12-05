@@ -39,7 +39,6 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.shared.playback.PlayRequest
-import ani.saikou.neo.shared.playback.UP_NEXT_SECONDS
 import ani.saikou.neo.shared.playback.UpNext
 import ani.saikou.neo.shared.playback.UpNextEpisode
 import ani.saikou.neo.tv.R
@@ -144,7 +143,7 @@ internal fun BoxScope.UpNextScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    upNext.secondsLeft?.let { Countdown(it) }
+                    upNext.secondsLeft?.let { Countdown(it, upNext.totalSeconds) }
                     Text(
                         stringResource(R.string.player_play_episode, next.number),
                         style = typography.label.copy(fontWeight = FontWeight.SemiBold),
@@ -199,16 +198,19 @@ internal fun Art(
     }
 }
 
-/** The seconds left, in a ring that empties as they run out. */
+/** The seconds left of [totalSeconds], in a ring that empties as they run out. */
 @Composable
-private fun Countdown(secondsLeft: Int) {
+private fun Countdown(
+    secondsLeft: Int,
+    totalSeconds: Int,
+) {
     val content = LocalContentColor.current
     val pink = NeoTheme.colors.pink
     Box(Modifier.size(Ring), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(Ring).padding(2.dp)) {
             val stroke = Stroke(width = 3.dp.toPx())
             drawArc(content.copy(alpha = RING_TRACK_ALPHA), 0f, 360f, useCenter = false, style = stroke)
-            drawArc(pink, -90f, 360f * secondsLeft / UP_NEXT_SECONDS, useCenter = false, style = stroke)
+            drawArc(pink, -90f, 360f * secondsLeft / totalSeconds, useCenter = false, style = stroke)
         }
         Text(
             secondsLeft.toString(),

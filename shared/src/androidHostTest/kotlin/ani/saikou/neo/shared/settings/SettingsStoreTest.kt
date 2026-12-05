@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.update.ReleaseChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,36 @@ class SettingsStoreTest {
                 Settings(showUnairedAnime = true, showUpcomingEpisodes = true, privateMode = true, subOrDub = SubOrDub.DUB),
                 second.settings.first(),
             )
+        }
+
+    @Test
+    fun playbackSettingsStartAsThePlayerDidAndKeepTheirChoice() =
+        runBlocking {
+            val defaults = Settings()
+            assertEquals(SkipChoice.Ask, defaults.skipOpenings)
+            assertEquals(SkipChoice.Ask, defaults.skipEndings)
+            assertEquals(NextEpisode.AFTER_10, defaults.nextEpisode)
+            assertEquals(Rewind.S5, defaults.rewind)
+            assertEquals(AudioDefault.SERVER, defaults.audio)
+            assertEquals(SubtitlesDefault.ON, defaults.subtitles)
+            assertEquals(QualityDefault.BEST, defaults.quality)
+            val (first, scope) = store()
+            val chosen =
+                defaults.copy(
+                    skipOpenings = SkipChoice.SkipOnItsOwn,
+                    skipEndings = SkipChoice.Never,
+                    nextEpisode = NextEpisode.OFF,
+                    rewind = Rewind.S15,
+                    audio = AudioDefault.JAPANESE,
+                    subtitles = SubtitlesDefault.OFF,
+                    quality = QualityDefault.P720,
+                )
+            first.update { chosen }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(chosen, second.settings.first())
         }
 
     @Test

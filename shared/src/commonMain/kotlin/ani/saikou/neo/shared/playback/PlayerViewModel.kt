@@ -10,6 +10,8 @@ import ani.saikou.neo.shared.details.EpisodeList
 import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -179,6 +181,12 @@ public data class PlayerState<out S>(
     val upNext: UpNext? = null,
     /** Where to go on to, once it's known. */
     val going: NextPlay? = null,
+    /** Goes up each time a server is opened, when the tracks below are set. A new quality or audio keeps the viewer's. */
+    val opened: Int = 0,
+    /** Whether the server starts with subtitles on. */
+    val subtitlesOn: Boolean = true,
+    /** The audio language the server starts with, when it has more than one, or null for its own pick. */
+    val audioLanguage: String? = null,
 ) {
     /** The height playing out of [answered]. */
     public fun height(answered: FoundStream<*>): Int = pickedHeight ?: answered.height
@@ -193,8 +201,9 @@ public data class PlayerState<out S>(
  * held, and the question is asked as the viewer leaves, or over Up next. Going on to the next episode asks [servers] for
  * it on the same source (ADR 0054). After a [run] of episodes with no button pressed, Up next asks instead of counting
  * down (ADR 0055). The server and audio that start playing are kept in [lastServers], for Details' main button to play
- * on next time (#499). Opening and ending times come from [skipTimes] once the stream's length is known, and
- * [skipChoice] says whether each is offered, skipped on its own or played (#76).
+ * on next time (#499). Opening and ending times come from [skipTimes] once the stream's length is known (#76).
+ * [settings] say whether each is offered, skipped on its own or played, how Up next goes on, how far resuming goes back,
+ * and the quality and audio each server starts with (#75).
  */
 public class PlayerViewModel<S>(
     private val finder: StreamFinder<S>,
@@ -207,7 +216,7 @@ public class PlayerViewModel<S>(
     private val run: WatchingRun? = null,
     private val lastServers: LastServers? = null,
     private val skipTimes: SkipTimes? = null,
-    private val skipChoice: (SegmentKind) -> SkipChoice = { SkipChoice.Ask },
+    private val settings: () -> Settings = { Settings() },
 ) : ViewModel() {
     // The servers to play, which a request to find the show's last server replaces once its source names it.
     private var listed = request.servers
@@ -273,7 +282,7 @@ public class PlayerViewModel<S>(
         CrashContext.playing(this, request.show.card.id, request.episode, request.servers[index].source)
         when {
             request.findServer -> findServer()
-            resumeAt == null || request.resume -> open(index, startAtMs = resumeAt ?: 0)
+            resumeAt == null || request.resume -> open(index, startAtMs = resumeAt?.let(::rewound) ?: 0)
         }
     }
 
@@ -297,7 +306,7 @@ public class PlayerViewModel<S>(
             val same = found?.firstOrNull { it.name == wanted.server.name && it.edition == wanted.server.edition }
             if (same == null) return@launch mutableState.update { it.copy(going = NextPlay.Choose(request.episode)) }
             listed = listOf(PlayServer(wanted.source, same, found.size))
-            open(0, startAtMs = resumeAt ?: 0)
+            open(0, startAtMs = resumeAt?.let(::rewound) ?: 0)
         }
     }
 
@@ -308,8 +317,11 @@ public class PlayerViewModel<S>(
     /** Carries on from where this TV stopped. */
     public fun resume() {
         val resume = state.value.phase as? PlayerPhase.Resume ?: return
-        open(index, resume.atMs)
+        open(index, rewound(resume.atMs))
     }
+
+    // A few seconds before [atMs], as the viewer chose, to pick the story up again.
+    private fun rewound(atMs: Long) = (atMs - settings().rewind.seconds * 1000L).coerceAtLeast(0)
 
     /** Plays the episode from the beginning. */
     public fun startOver() {
@@ -343,7 +355,8 @@ public class PlayerViewModel<S>(
         // With a next episode, Up next takes the ending (ADR 0054).
         if (part == null || part == skipDone || (part.kind == SegmentKind.Ending && state.value.next != null)) return null
         skipDone = part
-        return when (skipChoice(part.kind)) {
+        val choice = if (part.kind == SegmentKind.Opening) settings().skipOpenings else settings().skipEndings
+        return when (choice) {
             SkipChoice.Ask -> {
                 offer(part)
                 null
@@ -513,12 +526,14 @@ public class PlayerViewModel<S>(
             }
     }
 
+    // With the next episode off, Up next waits for Play.
     private fun countDown() {
         countdown?.cancel()
+        val seconds = settings().nextEpisode.seconds ?: return
         countdown =
             viewModelScope.launch {
-                for (left in UP_NEXT_SECONDS downTo 1) {
-                    mutableState.update { it.copy(upNext = UpNext(left)) }
+                for (left in seconds downTo 1) {
+                    mutableState.update { it.copy(upNext = UpNext(left, totalSeconds = seconds)) }
                     delay(1000)
                 }
                 run?.playedOn()
@@ -664,6 +679,7 @@ public class PlayerViewModel<S>(
         val server = listed[at]
         CrashContext.playing(this, request.show.card.id, request.episode, server.source)
         val willTryNext = !triedNext && listed.getOrNull(at + 1) != null
+        val chosen = settings()
         mutableState.update {
             it.copy(
                 server = server,
@@ -672,14 +688,21 @@ public class PlayerViewModel<S>(
                 willTryNext = willTryNext,
                 pickedHeight = null,
                 pickedAudio = 0,
+                opened = it.opened + 1,
+                subtitlesOn = chosen.subtitles == SubtitlesDefault.ON,
+                audioLanguage = chosen.audio.language,
             )
         }
-        ask(quiet = false) { finder.stream(server.source, server.server) }
+        ask(quiet = false, fresh = true) { finder.stream(server.source, server.server) }
     }
 
-    /** Waits for [call]'s stream, which the player is then given, or stops when it fails. */
+    /**
+     * Waits for [call]'s stream, which the player is then given, or stops when it fails. A [fresh] server starts at the
+     * quality and audio the settings pick.
+     */
     private fun ask(
         quiet: Boolean,
+        fresh: Boolean = false,
         call: suspend () -> FoundStream<S>,
     ) {
         asking?.cancel()
@@ -707,11 +730,13 @@ public class PlayerViewModel<S>(
                 val audio = wanted?.let { found.audio.indexOf(it) }
                 // The episode before played audio this stream doesn't have, so the viewer picks a server.
                 if (audio == -1) return@launch mutableState.update { it.copy(going = NextPlay.Choose(request.episode)) }
+                val chosen = settings()
                 mutableState.update {
                     it.copy(
                         phase = PlayerPhase.Starting(found, quiet),
                         load = it.load + 1,
-                        pickedAudio = audio ?: it.pickedAudio,
+                        pickedAudio = audio ?: chosen.audio.pick(found.audio)?.takeIf { fresh } ?: it.pickedAudio,
+                        pickedHeight = if (fresh) chosen.quality.pick(found.heights) else it.pickedHeight,
                     )
                 }
             }
