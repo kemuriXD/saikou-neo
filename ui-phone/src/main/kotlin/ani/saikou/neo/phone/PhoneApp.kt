@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ani.saikou.neo.shared.account.AccountState
@@ -39,14 +40,15 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.sources.SendSourcesState
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
+import ani.saikou.neo.shared.update.AppUpdateState
 import kotlinx.coroutines.launch
 
 /**
  * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
  * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
- * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV.
+ * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV. Updates is 8.3 to 8.8, from Home or Account.
  */
-internal enum class PhoneScreen { Home, Account, Scan, Type, Pair, SendScan, SendType, Send, Report, Finish }
+internal enum class PhoneScreen { Home, Account, Scan, Type, Pair, SendScan, SendType, Send, Report, Finish, Updates }
 
 /** The screen's name in crash reports: the account [state]'s screen, or the [top] one once signed in. */
 internal fun reportName(
@@ -76,6 +78,8 @@ internal fun PhoneApp(
     openInBrowser: (url: String) -> Unit,
     waiting: ReportsFromTvsViewModel,
     reports: PhoneReports,
+    appUpdate: AppUpdateState? = null,
+    updates: PhoneUpdates = PhoneUpdates(),
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts) { accounts.browser.collect(openInBrowser) }
@@ -118,6 +122,7 @@ internal fun PhoneApp(
                     SignedIn(
                         current,
                         PhoneModels(pairing, sources, settings, waiting, reports),
+                        PhoneUpdateModel(appUpdate, updates),
                         screens.last(),
                         version,
                         openInBrowser,
@@ -184,10 +189,17 @@ private class PhoneModels(
     val reports: PhoneReports,
 )
 
+/** In-app updates (#642): where they are, null in builds that don't check, and what Updates does. */
+private class PhoneUpdateModel(
+    val state: AppUpdateState?,
+    val actions: PhoneUpdates,
+)
+
 @Composable
 private fun SignedIn(
     account: AccountState.SignedIn,
     models: PhoneModels,
+    updates: PhoneUpdateModel,
     screen: PhoneScreen,
     version: String,
     openInBrowser: (url: String) -> Unit,
@@ -203,6 +215,7 @@ private fun SignedIn(
     val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }
     val tvs by pairing.tvs.collectAsStateWithLifecycle()
     val waiting by models.waiting.reports.collectAsStateWithLifecycle()
+    val appUpdate = updates.state
     // Each report gets a model of its own, so a new one starts empty. Finish names the TV report by its code.
     var reportRun by rememberSaveable { mutableIntStateOf(0) }
     var finishing by rememberSaveable { mutableStateOf("") }
@@ -263,6 +276,8 @@ private fun SignedIn(
                     open(PhoneScreen.Finish)
                 },
                 onDismissReport = { models.waiting.dismiss(it.code) },
+                update = appUpdate?.available,
+                onOpenUpdate = { open(PhoneScreen.Updates) },
             )
         }
 
@@ -296,7 +311,14 @@ private fun SignedIn(
                 crashReports = saved?.crashReports ?: true,
                 onCrashReports = { settings.choose(Setting.CRASH_REPORTS, it) },
                 onReportBug = reportBug.takeIf { reports.canSend },
+                updates = appUpdate?.available?.let { stringResource(R.string.phone_updates_available, releaseName(it)) },
+                onUpdates = { open(PhoneScreen.Updates) }.takeIf { appUpdate != null },
             )
+        }
+
+        PhoneScreen.Updates -> {
+            // Only builds that check for updates open it (#642).
+            appUpdate?.let { UpdatesScreen(it, updates.actions, onBack = back) }
         }
 
         PhoneScreen.Scan -> {
