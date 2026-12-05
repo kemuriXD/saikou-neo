@@ -8,7 +8,9 @@ import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AppReleasesTest {
     @Test
@@ -69,6 +71,45 @@ class AppReleasesTest {
     @Test
     fun nothingWhenTheInstalledBuildIsNewest() {
         assertNull(newestUpdate(RELEASES, ReleaseVersion(0, 4, 0), ReleaseChannel.ALPHA))
+    }
+
+    @Test
+    fun otherVersionsListTheNewestOfEachPreviewTrackAndStable() {
+        val offered = newestUpdate(RELEASES, ReleaseVersion(0, 1, 1), ReleaseChannel.ALPHA)
+
+        val others = otherVersions(RELEASES, ReleaseVersion(0, 1, 1), offered, stableInstalled = null)
+
+        assertEquals(listOf("v0.3.0-beta", "v1.0.0"), others.map { it.tag })
+    }
+
+    @Test
+    fun otherVersionsShowAnAlphaToABetaOnlyTv() {
+        val offered = newestUpdate(RELEASES, ReleaseVersion(0, 1, 1), ReleaseChannel.BETA)
+
+        val others = otherVersions(RELEASES, ReleaseVersion(0, 1, 1), offered, stableInstalled = null)
+
+        assertEquals(listOf("v0.4.0-alpha", "v1.0.0"), others.map { it.tag })
+    }
+
+    @Test
+    fun otherVersionsNeverListAnOlderBuild() {
+        val others = otherVersions(RELEASES, ReleaseVersion(0, 3, 0), offered = null, stableInstalled = ReleaseVersion(1, 0, 0))
+
+        assertEquals(listOf("v0.4.0-alpha"), others.map { it.tag })
+    }
+
+    @Test
+    fun aNewerStableIsListedOverAnOlderStableApp() {
+        val others = otherVersions(RELEASES, ReleaseVersion(0, 4, 0), offered = null, stableInstalled = ReleaseVersion(0, 0, 9))
+
+        assertEquals(listOf("v1.0.0"), others.map { it.tag })
+    }
+
+    @Test
+    fun onlyAlphaAndBetaArePreviews() {
+        assertTrue(ReleaseChannel.ALPHA.isPreview)
+        assertTrue(ReleaseChannel.BETA.isPreview)
+        assertFalse(ReleaseChannel.STABLE.isPreview)
     }
 
     @Test

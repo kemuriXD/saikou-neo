@@ -19,5 +19,7 @@ class SaikouNeoApp : NeoApp() {
 
     override val updatesUrl: String? = BuildConfig.UPDATES_URL.ifEmpty { null }
 
+    override val stableAppId: String = BuildConfig.STABLE_APP_ID
+
     override fun opensTvScreens(): Boolean = deviceUi() == Ui.Tv
 }

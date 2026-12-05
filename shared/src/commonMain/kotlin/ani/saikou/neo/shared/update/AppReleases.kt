@@ -18,6 +18,9 @@ public enum class ReleaseChannel {
     /** Whether a build of this channel is offered a release from [other]. Alpha follows betas too; beta and stable don't. */
     internal fun follows(other: ReleaseChannel): Boolean = other == this || (this == ALPHA && other == BETA)
 
+    /** Whether this is a preview channel: alpha and beta share the preview app, which installs next to stable. */
+    public val isPreview: Boolean get() = this != STABLE
+
     public companion object {
         /** The channel of a build's flavour, or null for one that isn't released. */
         public fun fromFlavor(flavor: String): ReleaseChannel? = entries.firstOrNull { it.name.equals(flavor, ignoreCase = true) }
@@ -70,6 +73,29 @@ public fun newestUpdate(
     releases
         .filter { channel.follows(it.channel) && it.version > installed }
         .maxByOrNull { it.version }
+
+/**
+ * What a preview build at [installed] lists under Other versions (#638): the newest newer build on each preview track
+ * that isn't the [offered] one, then the newest stable when it's newer than the stable app on the device
+ * ([stableInstalled], null when it isn't there). Nothing older is ever listed.
+ */
+public fun otherVersions(
+    releases: List<AppRelease>,
+    installed: ReleaseVersion,
+    offered: AppRelease?,
+    stableInstalled: ReleaseVersion?,
+): List<AppRelease> {
+    val previews =
+        listOf(ReleaseChannel.ALPHA, ReleaseChannel.BETA).mapNotNull { track ->
+            releases.filter { it.channel == track && it.version > installed }.maxByOrNull { it.version }
+        }
+    val stable =
+        releases
+            .filter { it.channel == ReleaseChannel.STABLE }
+            .maxByOrNull { it.version }
+            ?.takeIf { stableInstalled == null || it.version > stableInstalled }
+    return (previews.sortedByDescending { it.version } + listOfNotNull(stable)).filter { it.tag != offered?.tag }
+}
 
 /** Reads the app's releases from the GitHub releases list at [url]. */
 public class AppReleases(

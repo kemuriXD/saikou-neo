@@ -46,6 +46,7 @@ class AppUpdateViewModelTest {
     private var digest = APK.encodeUtf8().sha256().hex()
     private val pages = mutableMapOf<String, Pair<Int, String>>()
     private val installer = FakeInstaller()
+    private val choice = FakeChoice()
     private var now = 10_000L
 
     private fun listWith(version: String = "0.2.0") {
@@ -56,14 +57,26 @@ class AppUpdateViewModelTest {
         pages[APK_URL] = 200 to APK
     }
 
-    private fun viewModel(): AppUpdateViewModel {
+    /** A list of [tags], such as `v0.2.0-beta` or `v1.0.0`, each with an APK that downloads. */
+    private fun releasesOf(vararg tags: String) {
+        pages[LIST] = 200 to
+            tags.joinToString(",", "[", "]") { tag ->
+                val url = "https://example.com/$tag.apk"
+                pages[url] = 200 to APK
+                """{"tag_name": "$tag", "body": "", "published_at": "2026-12-05T10:00:00Z",
+                    "assets": [{"name": "$tag.apk", "size": ${APK.length}, "digest": "sha256:$digest", "browser_download_url": "$url"}]}"""
+            }
+    }
+
+    private fun viewModel(channel: ReleaseChannel = ReleaseChannel.ALPHA): AppUpdateViewModel {
         val engine = PagesEngine(pages)
         return AppUpdateViewModel(
             AppReleases(engine, LIST, main),
             UpdateDownload(engine, main),
             installer,
             ReleaseVersion(0, 1, 1),
-            ReleaseChannel.ALPHA,
+            channel,
+            choice,
             file,
             FileSystem.SYSTEM,
             main,
@@ -293,6 +306,139 @@ class AppUpdateViewModelTest {
             assertEquals(UpdateStep.Idle, viewModel.state.value.step)
         }
 
+    @Test
+    fun aPreviewStartsOnItsOwnChannelAndKeepsIt() =
+        test {
+            releasesOf("v0.3.0-alpha", "v0.2.0-beta")
+            val viewModel = viewModel(ReleaseChannel.BETA)
+
+            viewModel.checkNow()
+
+            assertEquals(ReleaseChannel.BETA, viewModel.state.value.followed)
+            assertEquals(
+                "v0.2.0-beta",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+            assertEquals(ReleaseChannel.BETA, choice.saved)
+        }
+
+    // An alpha install that took a beta still gets alphas.
+    @Test
+    fun aSavedChannelWinsOverTheBuilds() =
+        test {
+            releasesOf("v0.3.0-alpha", "v0.2.0-beta")
+            choice.saved = ReleaseChannel.ALPHA
+            val viewModel = viewModel(ReleaseChannel.BETA)
+
+            viewModel.checkNow()
+
+            assertEquals(
+                "v0.3.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+        }
+
+    @Test
+    fun switchingTheChannelChangesWhatsOffered() =
+        test {
+            releasesOf("v0.3.0-alpha", "v0.2.0-beta")
+            val viewModel = viewModel()
+            viewModel.checkNow()
+            assertEquals(
+                "v0.3.0-alpha",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+
+            viewModel.followChannel(ReleaseChannel.BETA)
+
+            assertEquals(ReleaseChannel.BETA, viewModel.state.value.followed)
+            assertEquals(
+                "v0.2.0-beta",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+            assertEquals(
+                listOf("v0.3.0-alpha"),
+                viewModel.state.value.others
+                    .map { it.tag },
+            )
+            assertEquals(ReleaseChannel.BETA, choice.saved)
+        }
+
+    @Test
+    fun stableBuildsHaveNoChoiceAndNoOtherVersions() =
+        test {
+            releasesOf("v0.3.0-alpha", "v1.0.0")
+            val viewModel = viewModel(ReleaseChannel.STABLE)
+
+            viewModel.checkNow()
+            viewModel.followChannel(ReleaseChannel.ALPHA)
+
+            assertEquals(ReleaseChannel.STABLE, viewModel.state.value.followed)
+            assertEquals(
+                "v1.0.0",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+            assertEquals(emptyList<AppRelease>(), viewModel.state.value.others)
+            assertNull(choice.saved)
+        }
+
+    @Test
+    fun otherVersionsLeaveOutAStableAppThatsUpToDate() =
+        test {
+            releasesOf("v0.2.0-beta", "v1.0.0")
+            installer.stable = "1.0.0"
+            val viewModel = viewModel()
+
+            viewModel.checkNow()
+
+            assertEquals(
+                "v0.2.0-beta",
+                viewModel.state.value.available
+                    ?.tag,
+            )
+            assertEquals(emptyList<AppRelease>(), viewModel.state.value.others)
+        }
+
+    @Test
+    fun stableInstallsAsTheSeparateApp() =
+        test {
+            releasesOf("v0.2.0-alpha", "v1.0.0")
+            val viewModel = viewModel()
+            viewModel.checkNow()
+            val stable =
+                viewModel.state.value.others
+                    .single()
+
+            viewModel.install(stable)
+
+            assertEquals(stable, viewModel.state.value.target)
+            assertEquals(UpdateStep.Installing, viewModel.state.value.step)
+            assertEquals(true, installer.separateApp)
+        }
+
+    // Beta only would never offer the next alpha, so picking one follows alphas again.
+    @Test
+    fun installingAnAlphaFollowsAlphas() =
+        test {
+            releasesOf("v0.3.0-alpha", "v0.2.0-beta")
+            choice.saved = ReleaseChannel.BETA
+            val viewModel = viewModel()
+            viewModel.checkNow()
+            val alpha =
+                viewModel.state.value.others
+                    .single()
+
+            viewModel.install(alpha)
+
+            assertEquals(ReleaseChannel.ALPHA, choice.saved)
+            assertEquals(false, installer.separateApp)
+        }
+
     private fun viewModelWaitingOn(gate: CompletableDeferred<Unit>): AppUpdateViewModel {
         val engine = PagesEngine(pages, wait = APK_URL to gate)
         return AppUpdateViewModel(
@@ -301,6 +447,7 @@ class AppUpdateViewModelTest {
             installer,
             ReleaseVersion(0, 1, 1),
             ReleaseChannel.ALPHA,
+            choice,
             file,
             FileSystem.SYSTEM,
             main,
@@ -312,15 +459,33 @@ private class FakeInstaller : UpdateInstaller {
     var allowed = true
     var hasScreen = true
     var installed: Path? = null
+    var separateApp: Boolean? = null
     var accepts = true
+    var stable: String? = null
 
     override fun canInstall(): Boolean = allowed
 
     override fun openPermissionScreen(): Boolean = hasScreen
 
-    override suspend fun install(apk: Path): Boolean {
+    override fun otherAppVersion(): String? = stable
+
+    override suspend fun install(
+        apk: Path,
+        separateApp: Boolean,
+    ): Boolean {
         installed = apk
+        this.separateApp = separateApp
         return accepts
+    }
+}
+
+private class FakeChoice : UpdateChannelChoice {
+    var saved: ReleaseChannel? = null
+
+    override suspend fun updateChannel(): ReleaseChannel? = saved
+
+    override suspend fun saveUpdateChannel(channel: ReleaseChannel) {
+        saved = channel
     }
 }
 

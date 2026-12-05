@@ -912,6 +912,16 @@
     <string name="updates_mismatch">The download didn’t match the release, so nothing was installed.</string>
     <string name="updates_failed">Couldn’t download the update. Check your connection and try again.</string>
     <string name="updates_try_again">Try again</string>
+    <string name="updates_channel">Update channel</string>
+    <string name="updates_channel_help">Which test builds this TV is offered</string>
+    <string name="updates_channel_panel_help">Saikou Neo offers the newest build on this channel. Other versions lists the rest.</string>
+    <string name="updates_channel_alpha">Alpha and beta</string>
+    <string name="updates_channel_alpha_detail">Every test build, as soon as it’s out</string>
+    <string name="updates_channel_beta">Beta only</string>
+    <string name="updates_channel_beta_detail">Fewer builds, once a release is nearly ready</string>
+    <string name="updates_other_versions">Other versions</string>
+    <string name="updates_stable_name">%1$s Stable</string>
+    <string name="updates_separate_app">A separate app. Sign-in and sources don’t carry over.</string>
     <!-- On Home, top right, when a newer build is out. -->
     <string name="home_update_available">Update available · %1$s</string>
     <string name="report_intro">Pick what went wrong. You’ll see what’s sent first.</string>
