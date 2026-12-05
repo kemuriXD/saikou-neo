@@ -45,6 +45,7 @@ import ani.saikou.neo.shared.sources.SourceHost
 import ani.saikou.neo.shared.sources.SourceWarmUp
 import ani.saikou.neo.shared.update.AppReleases
 import ani.saikou.neo.shared.update.AppUpdateViewModel
+import ani.saikou.neo.shared.update.AppUpdatesOwner
 import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.shared.update.ReleaseVersion
 import ani.saikou.neo.shared.update.SessionInstaller
@@ -75,7 +76,8 @@ import java.util.Calendar
 open class NeoApp :
     Application(),
     SettingsStoreOwner,
-    ReportsOwner {
+    ReportsOwner,
+    AppUpdatesOwner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Where crash reports go, set once the app is created. */
@@ -180,10 +182,10 @@ open class NeoApp :
     }
 
     /** Whether this build checks for updates of itself (#78). */
-    val checksForUpdates: Boolean get() = updateTarget != null
+    override val checksForUpdates: Boolean get() = updateTarget != null
 
     /** In-app updates (#78), for a build that [checksForUpdates]. The APK waits in the cache until Android has it. */
-    fun newAppUpdates(): AppUpdateViewModel {
+    override fun newAppUpdates(): AppUpdateViewModel {
         val url = checkNotNull(updatesUrl)
         val (version, channel) = checkNotNull(updateTarget)
         // Only a test build pointed at a list on this computer reads plain http.

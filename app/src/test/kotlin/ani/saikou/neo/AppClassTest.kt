@@ -1,6 +1,7 @@
 package ani.saikou.neo
 
 import ani.saikou.neo.shared.crash.NoCrashReporter
+import ani.saikou.neo.shared.update.AppUpdatesOwner
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,12 @@ class AppClassTest {
     @Test
     fun theAppRunsAsSaikouNeoApp() {
         assertTrue(app is SaikouNeoApp)
+    }
+
+    @Test
+    fun thePhoneCanReachInAppUpdates() {
+        // The phone layout only knows the app through the owners in :shared (#642).
+        assertTrue(app is AppUpdatesOwner)
     }
 
     @Test
