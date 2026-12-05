@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -88,12 +87,8 @@ public class SessionInstaller(
         }
     }
 
-    private fun installed(name: String): PackageInfo? =
-        try {
-            context.packageManager.getPackageInfo(name, 0)
-        } catch (e: PackageManager.NameNotFoundException) {
-            null
-        }
+    // Null when it isn't installed, which Android says by throwing.
+    private fun installed(name: String): PackageInfo? = runCatching { context.packageManager.getPackageInfo(name, 0) }.getOrNull()
 
     private fun commit(
         file: File,
