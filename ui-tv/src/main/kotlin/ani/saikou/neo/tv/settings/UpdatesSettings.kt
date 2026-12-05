@@ -112,7 +112,7 @@ private fun NewVersion(
     name: String,
     step: UpdateStep,
     updates: AppUpdates,
-    action: Modifier,
+    modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
     val context = LocalContext.current
@@ -160,7 +160,7 @@ private fun NewVersion(
         }
     val warn = step == UpdateStep.Mismatch || step == UpdateStep.Failed
     CardHead(R.string.updates_new_version, title, caption, if (warn) colors.warning else colors.textMuted) {
-        RowPill(button.text, button.icon, button.text, button.onClick, action)
+        RowPill(button.text, button.icon, button.text, button.onClick, modifier)
     }
     if (step is UpdateStep.Downloading) {
         val part = if (step.total > 0) (step.done.toFloat() / step.total).coerceIn(0f, 1f) else 0f

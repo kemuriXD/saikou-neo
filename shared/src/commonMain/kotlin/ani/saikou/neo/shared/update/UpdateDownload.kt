@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.update
 
+import ani.saikou.neo.shared.log.AppLog
 import com.apollographql.apollo.api.http.HttpMethod
 import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.exception.ApolloException
@@ -85,13 +86,17 @@ public class UpdateDownload(
                 }
             }
         } catch (e: ApolloException) {
+            AppLog.w(LOG_TAG, "Update download failed", e)
             DownloadResult.Failed
         } catch (e: IOException) {
+            // The connection dropped part way.
+            AppLog.w(LOG_TAG, "Update download failed", e)
             DownloadResult.Failed
         }
 
     private companion object {
         const val TIMEOUT_MILLIS = 30_000L
         const val CHUNK = 64 * 1024L
+        const val LOG_TAG = "Updates"
     }
 }
