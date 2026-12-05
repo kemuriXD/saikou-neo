@@ -38,3 +38,6 @@ tmp/
 
 # Optional local documentation tooling
 node_modules/
+
+# Python bytecode
+__pycache__/

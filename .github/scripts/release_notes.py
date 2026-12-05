@@ -3,8 +3,8 @@
 Discord post that shares them.
 
   release_notes.py notes <tag> --repo owner/name
-      Prints the notes for the commits since the channel's last release, with
-      each PR's first paragraph under its change (read with `gh`, GH_TOKEN).
+      Prints the notes for the commits since the channel's last release, one
+      line per change: the commit hash, the title and a link to its PR.
   release_notes.py discord --notes FILE --channel alpha --version 0.2.0 --repo owner/name [--dry-run]
       Posts the notes to the channel's Discord thread, or prints the message.
 
@@ -44,70 +44,12 @@ TEXT_LIMIT = 4000
 
 
 BEHIND_THE_SCENES = "Behind the scenes"
-SUMMARY_LIMIT = 300
 PR_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-CLOSING = re.compile(r"^\s*(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+\S*#\d+\s*$", re.IGNORECASE)
 
 
-def pr_number(subject):
-    """The PR number a squash commit subject ends with, or None."""
-    match = PR_NUMBER.search(subject)
-    return int(match[1]) if match else None
-
-
-def first_paragraph(body):
-    """The first paragraph of a PR description on one line, without the
-    `Closes #N` lines and headings. None when nothing is left."""
-    if not body:
-        return None
-    paragraphs, current = [], []
-    for line in body.splitlines():
-        if CLOSING.match(line) or line.lstrip().startswith("#"):
-            continue
-        if line.strip():
-            current.append(line.strip())
-        elif current:
-            paragraphs.append(current)
-            current = []
-    if current:
-        paragraphs.append(current)
-    if not paragraphs:
-        return None
-    text = " ".join(paragraphs[0])
-    if len(text) <= SUMMARY_LIMIT:
-        return text
-    # Whole sentences when at least one fits, so a summary doesn't stop mid-thought.
-    kept = ""
-    for sentence in SENTENCE_END.split(text):
-        longer = f"{kept} {sentence}".strip()
-        if len(longer) > SUMMARY_LIMIT:
-            break
-        kept = longer
-    return kept or text[: SUMMARY_LIMIT - 3].rstrip() + "..."
-
-
-def fetch_summary(repo, number, run=subprocess.run):
-    """The first paragraph of a PR's description, or None on any failure."""
-    try:
-        result = run(
-            ["gh", "api", f"repos/{repo}/pulls/{number}", "--jq", '.body // ""'],
-            check=True,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=30,
-        )
-        return first_paragraph(result.stdout)
-    except Exception as error:  # a missing summary must never fail the release
-        print(f"::warning::No summary for #{number}: {error}", file=sys.stderr)
-        return None
-
-
-def build_notes(commits, repo, summary_of=lambda number: None):
-    """Markdown notes for (sha, subject) pairs given newest first.
-
-    summary_of(pr_number) gives the text shown under a change, or None."""
+def build_notes(commits, repo):
+    """Markdown notes for (sha, subject) pairs given newest first. Each change
+    is one line: the commit hash, the title and a link to its PR."""
     sections = {}
     for sha, subject in commits:
         match = SUBJECT.match(subject)
@@ -121,15 +63,8 @@ def build_notes(commits, repo, summary_of=lambda number: None):
         else:
             names = [name for name, known in SECTIONS if known.intersection(scopes)] or [OTHER]
         title = match["title"][0].upper() + match["title"][1:]
+        title = PR_NUMBER.sub(lambda m: f"([#{m[1]}](https://github.com/{repo}/pull/{m[1]}))", title)
         line = f"* [{sha[:7]}](https://github.com/{repo}/commit/{sha}): {title}"
-        number = pr_number(subject)
-        if number and not left_out:
-            try:
-                summary = summary_of(number)
-            except Exception:
-                summary = None
-            if summary:
-                line += f"\n  {summary}"
         for name in names:
             sections.setdefault(name, []).append((TYPE_ORDER.get(kind, 2), line))
     blocks = []
@@ -260,10 +195,7 @@ def main(argv, env):
     if args.command == "notes":
         if not channel_of(args.tag):
             parser.error(f"{args.tag} isn't a version tag")
-        def summary_of(number):
-            return fetch_summary(args.repo, number)
-
-        print(build_notes(commits_for(args.tag), args.repo, summary_of) or NO_CHANGES)
+        print(build_notes(commits_for(args.tag), args.repo) or NO_CHANGES)
         return 0
     with open(args.notes, encoding="utf-8") as file:
         text = file.read().strip()
