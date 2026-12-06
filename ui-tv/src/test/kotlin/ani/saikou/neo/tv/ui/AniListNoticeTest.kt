@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,6 +23,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -30,11 +35,20 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListEntry
 import ani.saikou.neo.shared.account.ListNotice
+import ani.saikou.neo.shared.account.ListNotices
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.account.NoticeChange
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.tv.theme.NeoTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,9 +57,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration.Companion.milliseconds
 
 // ADR 0056: over every screen but the player, Undo shows focused as the notice comes, without taking focus from the
-// screen. OK presses it, and any D-pad key or Back takes the focus off it, leaving focus where it was.
+// screen. OK presses it, and any D-pad key or Back takes the focus off it, leaving focus where it was. Showing focused
+// doesn't keep the notice up: it goes on its own (#501).
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,6 +73,10 @@ class AniListNoticeTest {
     private val pressed = mutableListOf<String>()
     private val undoFocus = mutableListOf<Boolean>()
     private val planning = ListEntry(ListStatus.PLANNING, 0, hasStartDate = false)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After
+    fun stop() = scope.cancel()
 
     private fun notice(
         change: NoticeChange,
@@ -64,6 +84,32 @@ class AniListNoticeTest {
     ) = ShownNotice(ListNotice(101, 1, AnimeTitle("Romaji", "English", null), change, before))
 
     private fun show() {
+        screen { keys ->
+            NoticeOverScreens(
+                shown.value,
+                NoticeActions(onUndo = { pressed += "undo" }, onUndoFocused = { undoFocus += it }),
+                keys,
+            )
+        }
+        shown.value = notice(NoticeChange.Updated(ListStatus.WATCHING, 5, byEpisode = true))
+        compose.waitForIdle()
+    }
+
+    // The app's own notices, timer and all, with a short time on screen.
+    private fun showLive(undo: suspend (ListNotice) -> Boolean = { true }) {
+        val arrive = Channel<ListNotice>(Channel.UNLIMITED)
+        val notices = ListNotices(scope, arrive.receiveAsFlow(), SHOW_FOR, undo)
+        screen { keys ->
+            val now by notices.shown.collectAsState()
+            NoticeOverScreens(now, NoticeActions(notices::undo, notices::undoFocused), keys)
+        }
+        arrive.trySend(notice(NoticeChange.Updated(ListStatus.WATCHING, 1, byEpisode = true), before = null).notice)
+        compose.waitUntil(WAIT) { compose.onAllNodesWithTag(NOTICE_TAG).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitUntilGone() = compose.waitUntil(WAIT) { compose.onAllNodesWithTag(NOTICE_TAG).fetchSemanticsNodes().isEmpty() }
+
+    private fun screen(notice: @Composable (NoticeKeys) -> Unit) {
         compose.setContent {
             NeoTheme {
                 val keys = remember { NoticeKeys() }
@@ -80,16 +126,10 @@ class AniListNoticeTest {
                         NeoSurface({ pressed += "second" }, CircleShape, 1f, Modifier.testTag("second")) { Text("Second") }
                     }
                     LaunchedEffect(Unit) { first.requestFocus() }
-                    NoticeOverScreens(
-                        shown.value,
-                        NoticeActions(onUndo = { pressed += "undo" }, onUndoFocused = { undoFocus += it }),
-                        keys,
-                    )
+                    notice(keys)
                 }
             }
         }
-        compose.waitForIdle()
-        shown.value = notice(NoticeChange.Updated(ListStatus.WATCHING, 5, byEpisode = true))
         compose.waitForIdle()
     }
 
@@ -104,7 +144,34 @@ class AniListNoticeTest {
 
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertIsSelected()
         compose.onNodeWithTag("first").assertIsFocused()
-        assertEquals(true, undoFocus.last())
+        // Only real focus, in Up next, keeps the notice up.
+        assertEquals(emptyList<Boolean>(), undoFocus)
+    }
+
+    // #501: with nothing pressed, the notice still goes, and the remote's keys go back to the screen.
+    @Test
+    fun withNoKeyPressedTheNoticeGoesAndKeysGoBackToTheScreen() {
+        showLive()
+
+        waitUntilGone()
+
+        press(Key.DirectionRight)
+        compose.onNodeWithTag("second").assertIsFocused()
+    }
+
+    @Test
+    fun okWhileItShowsUndoesAndItStaysUntilTheUndoFinishes() {
+        val gate = CompletableDeferred<Boolean>()
+        showLive(undo = { gate.await() })
+
+        press(Key.DirectionCenter)
+        Thread.sleep(SHOW_FOR.inWholeMilliseconds * 3)
+        compose.waitForIdle()
+        compose.onNodeWithTag(NOTICE_TAG).assertExists()
+
+        gate.complete(false)
+        compose.waitUntil(WAIT) { compose.onAllNodesWithText("Couldn't undo English").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilGone()
     }
 
     @Test
@@ -128,7 +195,6 @@ class AniListNoticeTest {
         compose.onNodeWithTag("first").assertIsFocused()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertIsNotSelected()
         compose.onNodeWithTag(NOTICE_TAG).assertExists()
-        assertEquals(false, undoFocus.last())
 
         press(Key.DirectionRight)
         compose.onNodeWithTag("second").assertIsFocused()
@@ -239,3 +305,6 @@ class AniListNoticeTest {
         compose.onNodeWithText("It was Paused, episode 4").assertExists()
     }
 }
+
+private val SHOW_FOR = 300.milliseconds
+private const val WAIT = 5_000L

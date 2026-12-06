@@ -24,7 +24,7 @@ public data class ShownNotice(
 
 /**
  * The AniList notice with Undo (ADR 0056), for as long as the app runs, so it outlives the player that made it. One shows
- * at a time, for [showFor] or while Undo has focus. One from watching waits while the player is full screen. [undo] puts a
+ * at a time, for [showFor], or while Up next's Undo has focus. One from watching waits while the player is full screen. [undo] puts a
  * change back, and says whether it did.
  */
 public class ListNotices(
@@ -48,7 +48,7 @@ public class ListNotices(
         events.trySend(Event.Playing(fullScreen))
     }
 
-    /** Undo has focus, so the notice stays. */
+    /** Up next's Undo has real focus, so the notice stays. Over other screens Undo only shows focused, and it goes (#501). */
     public fun undoFocused(focused: Boolean) {
         events.trySend(Event.Focused(focused))
     }

@@ -20,7 +20,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -54,7 +53,7 @@ internal const val NOTICE_UNDO_TAG = "anilist-notice-undo"
 
 private const val UNDO_GLOW_ALPHA = 0.28f
 
-/** What the notice's Undo does, and how it tells the notice it has focus, so it stays. */
+/** What the notice's Undo does, and how Up next's Undo tells the notice it has real focus, so it stays. */
 internal data class NoticeActions(
     val onUndo: () -> Unit = {},
     val onUndoFocused: (Boolean) -> Unit = {},
@@ -63,7 +62,7 @@ internal data class NoticeActions(
 /**
  * Undo over every screen but the player. It never takes real focus, so focus can't get lost in the screen under it on
  * the way back. While Undo shows focused, the app hands every key here first: OK presses Undo, and any D-pad key or Back
- * only takes the focus off Undo, leaving focus where it was on the screen.
+ * only takes the focus off Undo, leaving focus where it was on the screen. Showing focused doesn't keep the notice up.
  */
 @Stable
 internal class NoticeKeys {
@@ -198,7 +197,8 @@ internal fun BoxScope.AniListNotice(
 
 /**
  * The notice over every screen but the player, where Up next shows it. Undo shows focused as it comes, and [keys] takes
- * the remote's keys while it is. It has a box of its own, so a parent that stretches its children, like the app's
+ * the remote's keys while it is. The notice still goes on its own time, and the keys go back to the screen with it
+ * (#501). It has a box of its own, so a parent that stretches its children, like the app's
  * Surface, doesn't stretch the notice.
  */
 @Composable
@@ -210,8 +210,6 @@ internal fun NoticeOverScreens(
     keys.onUndo = actions.onUndo
     val canUndo = shown?.canUndo == true
     LaunchedEffect(shown?.notice, canUndo) { keys.focused = canUndo }
-    // Undo showing focused keeps the notice up, as real focus would.
-    LaunchedEffect(keys) { snapshotFlow { keys.focused }.collect { actions.onUndoFocused(it) } }
     DisposableEffect(keys) { onDispose { keys.focused = false } }
     shown ?: return
     Box(Modifier.fillMaxSize()) { AniListNotice(shown, actions, undo = null, undoFocused = keys.focused) }
