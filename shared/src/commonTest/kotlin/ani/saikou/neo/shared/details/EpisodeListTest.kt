@@ -295,6 +295,40 @@ class EpisodeListTest {
     private fun airing(vararg dates: AirDate) =
         AniZipEpisodes(dates.mapIndexed { index, date -> AniZipEpisode(index + 1, null, null, null, date, 24) }, emptyList())
 
+    @Test
+    fun aShowInSeveralSeasonsGetsOneGroupForEach() {
+        val list = seasonal(1 to 1, 2 to 1, 3 to 2, 4 to 2, 5 to 3)
+
+        assertEquals(
+            listOf(EpisodeGroup(1..2, season = 1), EpisodeGroup(3..4, season = 2), EpisodeGroup(5..5, season = 3)),
+            episodeGroups(list),
+        )
+    }
+
+    @Test
+    fun anEpisodeWithNoSeasonJoinsTheOneBeforeIt() {
+        val list = seasonal(1 to 1, 2 to null, 3 to 2, 4 to 0)
+
+        assertEquals(listOf(EpisodeGroup(1..2, season = 1), EpisodeGroup(3..4, season = 2)), episodeGroups(list))
+    }
+
+    @Test
+    fun aShowInOneSeasonKeepsItsRanges() {
+        val list = seasonal(*Array(22) { it + 1 to 1 })
+
+        assertEquals(listOf(EpisodeGroup(1..12, season = null), EpisodeGroup(13..22, season = null)), episodeGroups(list))
+    }
+
+    @Test
+    fun aShortShowInOneSeasonHasNoGroups() {
+        assertEquals(emptyList(), episodeGroups(seasonal(1 to 1, 2 to 1)))
+    }
+
+    private fun seasonal(vararg seasons: Pair<Int, Int?>): EpisodeList {
+        val episodes = seasons.map { (number, season) -> AniZipEpisode(number, null, null, null, null, null, season) }
+        return EpisodeList(episodes.size, false, false, episodes, emptyList())
+    }
+
     private fun details(
         episodes: Int?,
         next: Int? = null,

@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,19 +75,23 @@ import ani.saikou.neo.shared.catalogue.AniZipEpisode
 import ani.saikou.neo.shared.catalogue.EpisodeKind
 import ani.saikou.neo.shared.details.EpisodeList
 import ani.saikou.neo.shared.details.EpisodeMark
+import ani.saikou.neo.shared.details.episodeGroups
 import ani.saikou.neo.shared.details.episodeMark
-import ani.saikou.neo.shared.details.episodeRanges
 import ani.saikou.neo.shared.details.nextToWatch
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
+import ani.saikou.neo.tv.ui.BlurTransformation
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
 import ani.saikou.neo.tv.ui.remembersFocus
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.transformations
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -97,6 +102,8 @@ internal fun episodeTag(number: Int) = "episode-$number"
 internal const val EPISODE_RANGES_TAG = "episode-ranges"
 
 internal const val EPISODE_THUMB_TAG = "episode-thumb"
+
+internal const val NEXT_ENTRY_TAG = "next-entry"
 
 private val RowThumbWidth = 128.dp
 private val RowThumbHeight = 72.dp
@@ -116,6 +123,12 @@ private const val TRACK = 0.3f
 private const val BADGE_FILL = 0.12f
 private const val BADGE_TEXT = 0.85f
 private const val RANGE_REST_MILLIS = 150L
+
+// A hidden still is loaded this small, blurred, then stretched to the tile, so it scales up soft.
+private const val BLUR_WIDTH = 64
+private const val BLUR_HEIGHT = 36
+private const val BLUR_RADIUS = 4
+private const val BLUR_PASSES = 3
 
 /**
  * The show's episodes: a line on how many there are, ranges to jump between, then a row for each. Rows have a still, a
@@ -146,9 +159,13 @@ internal fun EpisodesSection(
     onMenu: ((AniZipEpisode, Rect) -> Unit)? = null,
     toNext: Boolean = false,
     onToNext: (focused: Boolean) -> Unit = {},
+    hideSpoilers: Boolean = false,
+    nextEntry: Boolean = false,
+    onNextEntry: () -> Unit = {},
 ) {
     val dimensions = NeoTheme.dimensions
-    val ranges = remember(list.episodes.size) { episodeRanges(list.episodes.size) }
+    val groups = remember(list) { episodeGroups(list) }
+    val ranges = remember(groups) { groups.map { it.range } }
     val next = list.nextToWatch(progress)
     var range by rememberSaveable { mutableIntStateOf(ranges.indexOfFirst { next in it }.coerceAtLeast(0)) }
     // The range focus is on. It's marked as chosen at once, but its episodes show once focus rests there, so holding
@@ -207,7 +224,7 @@ internal fun EpisodesSection(
             )
             if (onMenu != null) MarkHint()
         }
-        if (ranges.isNotEmpty()) {
+        if (ranges.isNotEmpty() || nextEntry) {
             // Resting on a range shows it, with nothing to press. Up or down into them lands on the one shown.
             val chips = remember(ranges.size) { List(ranges.size) { FocusRequester() } }
             // The row runs to the screen's edges so focus can grow, but its chips keep to the margins: focus scrolls
@@ -231,16 +248,18 @@ internal fun EpisodesSection(
                             }.focusProperties {
                                 onEnter = {
                                     if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
-                                        chips[range].requestFocus()
+                                        chips.getOrNull(range)?.requestFocus()
                                     }
                                 }
                             }.focusGroup(),
                     contentPadding = PaddingValues(horizontal = dimensions.gridMargin, vertical = GlowRoom),
                     horizontalArrangement = Arrangement.spacedBy(dimensions.space2),
                 ) {
-                    itemsIndexed(ranges) { index, episodes ->
+                    itemsIndexed(groups) { index, group ->
                         NeoTab(
-                            text = stringResource(R.string.details_episode_range, episodes.first, episodes.last),
+                            text =
+                                group.season?.let { stringResource(R.string.details_episode_season, it) }
+                                    ?: stringResource(R.string.details_episode_range, group.range.first, group.range.last),
                             selected = index == (focusedRange ?: range),
                             onClick = {},
                             modifier =
@@ -250,6 +269,18 @@ internal fun EpisodesSection(
                                     .onFocusChanged { if (it.isFocused) focusedRange = index },
                             height = ChipHeight,
                         )
+                    }
+                    if (nextEntry) {
+                        item {
+                            NeoTab(
+                                text = stringResource(R.string.details_next_entry),
+                                selected = false,
+                                onClick = onNextEntry,
+                                // Resting here leaves the range as it was, so Down goes on to the list.
+                                modifier = Modifier.testTag(NEXT_ENTRY_TAG).onFocusChanged { if (it.isFocused) focusedRange = null },
+                                height = ChipHeight,
+                            )
+                        }
                     }
                 }
             }
@@ -292,7 +323,8 @@ internal fun EpisodesSection(
                             mark,
                             kind,
                             list.isUpcoming(episode.number),
-                            rowModifier,
+                            modifier = rowModifier,
+                            hidden = hideSpoilers && mark == null,
                             onClick = { onPick(episode) },
                             onLongClick = menu,
                         )
@@ -419,6 +451,7 @@ private fun EpisodeRow(
     kind: EpisodeKind?,
     upcoming: Boolean,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -437,17 +470,38 @@ private fun EpisodeRow(
                     .background(NeoTheme.colors.surfaceRaised)
                     .testTag(EPISODE_THUMB_TAG),
             ) {
+                // A real still of an episode not watched yet is loaded small and blurred, which works on every Android version,
+                // as Modifier.blur does nothing before Android 12.
+                val blurred = hidden && thumb?.dimmed == false
                 AsyncImage(
-                    model = thumb?.url,
+                    model =
+                        if (blurred) {
+                            ImageRequest
+                                .Builder(LocalPlatformContext.current)
+                                .data(thumb.url)
+                                .size(BLUR_WIDTH, BLUR_HEIGHT)
+                                .transformations(BlurTransformation(BLUR_RADIUS, BLUR_PASSES))
+                                .build()
+                        } else {
+                            thumb?.url
+                        },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    filterQuality = if (blurred) FilterQuality.High else FilterQuality.Medium,
                     modifier = Modifier.matchParentSize(),
                 )
                 if (thumb?.dimmed == true) Box(Modifier.matchParentSize().background(NeoTheme.colors.ink.copy(alpha = PLACEHOLDER_DIM)))
                 ThumbOverlay(mark)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val title = episode.title?.let { stringResource(R.string.details_episode_titled, episode.number, it) }
+                val title =
+                    episode.title?.takeUnless { hidden }?.let {
+                        stringResource(
+                            R.string.details_episode_titled,
+                            episode.number,
+                            it,
+                        )
+                    }
                 Text(
                     text = title ?: stringResource(R.string.details_episode_number, episode.number),
                     style = NeoTheme.typography.labelLarge,
@@ -455,7 +509,7 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 withSaved(mark, episode.meta(film = false, upcoming))?.let { Meta(it) }
-                episode.synopsis?.let {
+                episode.synopsis?.takeUnless { hidden }?.let {
                     Text(
                         text = it,
                         style = NeoTheme.typography.label.copy(fontWeight = FontWeight.Normal),

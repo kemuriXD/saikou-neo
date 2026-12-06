@@ -349,6 +349,7 @@ class MainActivity :
                                     state,
                                     onRetry = details::retry,
                                     onFailedInView = details::watchFailed,
+                                    hideSpoilers = settings.hideSpoilers,
                                     onOpen = openDetails,
                                     onRecommendations = { openRecommendations(animeId) },
                                     streams = { episode, back, modifier ->

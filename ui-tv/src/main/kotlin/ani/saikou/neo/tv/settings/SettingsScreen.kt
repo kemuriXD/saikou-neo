@@ -139,7 +139,11 @@ enum class SettingsCategory(
     val settings: List<Setting>,
     val tickLists: List<TickList> = emptyList(),
 ) {
-    BROWSING(R.string.settings_browsing, R.string.settings_browsing_intro, listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES)),
+    BROWSING(
+        R.string.settings_browsing,
+        R.string.settings_browsing_intro,
+        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS),
+    ),
     SCHEDULE(
         R.string.settings_schedule,
         R.string.settings_schedule_intro,
@@ -969,6 +973,15 @@ private fun Setting.text() =
                 R.string.settings_upcoming_episodes_help,
                 R.string.settings_shown,
                 R.string.settings_hidden,
+            )
+        }
+
+        Setting.HIDE_SPOILERS -> {
+            switchText(
+                R.string.settings_hide_spoilers,
+                R.string.settings_hide_spoilers_help,
+                R.string.settings_on,
+                R.string.settings_off,
             )
         }
 

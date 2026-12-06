@@ -47,6 +47,38 @@ class WatchOrderTest {
         assertEquals(listOf(Relation.PREQUEL, null, Relation.SEQUEL), details.watchOrder().map { it.relation })
     }
 
+    @Test
+    fun theNextEntryIsTheEarliestSequel() {
+        val details =
+            details(
+                card(1, 2025, AnimeSeason.WINTER),
+                RelatedAnime(card(4, 2027, AnimeSeason.WINTER), Relation.SEQUEL),
+                RelatedAnime(card(2, 2026, AnimeSeason.SPRING), Relation.SEQUEL),
+                RelatedAnime(card(3, 2025, AnimeSeason.FALL), Relation.SIDE_STORY),
+            )
+
+        assertEquals(2, details.nextEntry()?.id)
+    }
+
+    @Test
+    fun aSequelWithNoDateComesAfterOnesWithDates() {
+        val details =
+            details(
+                card(1, 2025, AnimeSeason.WINTER),
+                RelatedAnime(card(2, null, null), Relation.SEQUEL),
+                RelatedAnime(card(3, 2026, AnimeSeason.FALL), Relation.SEQUEL),
+            )
+
+        assertEquals(3, details.nextEntry()?.id)
+    }
+
+    @Test
+    fun noSequelMeansNoNextEntry() {
+        val details = details(card(1, 2025, null), RelatedAnime(card(2, 2024, null), Relation.PREQUEL))
+
+        assertEquals(null, details.nextEntry())
+    }
+
     private fun details(
         card: AnimeCard,
         vararg related: RelatedAnime,

@@ -19,6 +19,8 @@ public data class AniZipEpisode(
     val thumbnail: String?,
     val airDate: AirDate?,
     val minutes: Int?,
+    /** The season TheTVDB puts the episode in, when AniZip says. The season picker groups a long show by it. */
+    val season: Int? = null,
 )
 
 public data class AniZipExtra(
@@ -116,8 +118,9 @@ private class EpisodeFields(
     val thumbnail: String?,
     val airDate: AirDate?,
     val minutes: Int?,
+    val season: Int? = null,
 ) {
-    fun toEpisode(number: Int) = AniZipEpisode(number, title, synopsis, thumbnail, airDate, minutes)
+    fun toEpisode(number: Int) = AniZipEpisode(number, title, synopsis, thumbnail, airDate, minutes, season)
 }
 
 /** One episode's fields. TheTVDB's come first (`airDate`, `runtime`, `overview`), then AniDB's. */
@@ -157,6 +160,7 @@ private fun JsonReader.readEpisode(): EpisodeFields {
         thumbnail = fields["image"]?.takeIf { it.startsWith("https://") },
         airDate = (fields["airDate"] ?: fields["airdate"])?.toAirDate(),
         minutes = (fields["runtime"] ?: fields["length"])?.toIntOrNull()?.takeIf { it > 0 },
+        season = fields["seasonNumber"]?.toIntOrNull(),
     )
 }
 

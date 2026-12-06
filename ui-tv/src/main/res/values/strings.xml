@@ -103,6 +103,8 @@
     <string name="details_extras">Extras</string>
     <string name="details_episode_range">%1$d–%2$d</string>
     <string name="details_episode_number">Episode %1$d</string>
+    <string name="details_episode_season">Season %1$d</string>
+    <string name="details_next_entry">Next entry</string>
     <string name="details_episode_titled">%1$d · %2$s</string>
     <string name="details_minutes">%1$d min</string>
     <string name="details_hours_minutes">%1$d h %2$d min</string>
@@ -193,6 +195,8 @@
     <string name="settings_playback_intro">How episodes start, skip and carry on.</string>
     <string name="settings_unaired_anime">Anime that haven\'t aired</string>
     <string name="settings_unaired_anime_help">Shows them in rows and search before their first episode is out.</string>
+    <string name="settings_hide_spoilers">Hide spoilers</string>
+    <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
     <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
     <string name="settings_crash_reports">Send crash reports</string>

@@ -16,6 +16,7 @@ public enum class Setting(
 ) {
     UNAIRED_ANIME(OffOn),
     UPCOMING_EPISODES(OffOn),
+    HIDE_SPOILERS(OffOn),
     SUB_OR_DUB(SubOrDub.entries),
     CHINESE_ANIMATION(OffOn),
     SHORT_EPISODES(OffOn),
@@ -37,6 +38,7 @@ public operator fun Settings.get(setting: Setting): Any =
     when (setting) {
         Setting.UNAIRED_ANIME -> showUnairedAnime
         Setting.UPCOMING_EPISODES -> showUpcomingEpisodes
+        Setting.HIDE_SPOILERS -> hideSpoilers
         Setting.SUB_OR_DUB -> subOrDub
         Setting.CHINESE_ANIMATION -> schedule.chineseAnimation
         Setting.SHORT_EPISODES -> schedule.shortEpisodes
@@ -60,6 +62,7 @@ internal fun Settings.with(
     when (setting) {
         Setting.UNAIRED_ANIME -> copy(showUnairedAnime = value as Boolean)
         Setting.UPCOMING_EPISODES -> copy(showUpcomingEpisodes = value as Boolean)
+        Setting.HIDE_SPOILERS -> copy(hideSpoilers = value as Boolean)
         Setting.SUB_OR_DUB -> copy(subOrDub = value as SubOrDub)
         Setting.CHINESE_ANIMATION -> copy(schedule = schedule.withChineseAnimation(value as Boolean))
         Setting.SHORT_EPISODES -> copy(schedule = schedule.withShortEpisodes(value as Boolean))

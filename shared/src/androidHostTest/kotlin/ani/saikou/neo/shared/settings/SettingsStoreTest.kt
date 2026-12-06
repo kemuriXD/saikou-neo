@@ -322,6 +322,17 @@ class SettingsStoreTest {
             assertEquals(Settings(showUpcomingEpisodes = false), store.settings.first())
         }
 
+    @Test
+    fun spoilersStayShownUntilTheyAreHidden() =
+        runBlocking {
+            val (store, _) = store()
+            assertEquals(false, store.settings.first().hideSpoilers)
+
+            store.update { it.copy(hideSpoilers = true) }
+
+            assertEquals(Settings(hideSpoilers = true), store.settings.first())
+        }
+
     private companion object {
         val mine = LookStyle(TextColour.CYAN, Opacity.P50, SubtitleFont.CASUAL, false, Edge.SUNKEN, EdgeThickness.THICK, EdgeColour.WHITE)
 
