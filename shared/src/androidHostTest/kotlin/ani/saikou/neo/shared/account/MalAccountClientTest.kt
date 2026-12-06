@@ -99,7 +99,9 @@ class MalAccountClientTest {
             server.enqueue(
                 MockResponse(
                     code = 401,
-                    body = """{"error":"invalid_request","message":"The refresh token is invalid.","hint":"Cannot decrypt the refresh token"}""",
+                    body =
+                        """{"error":"invalid_request","message":"The refresh token is invalid.",""" +
+                            """"hint":"Cannot decrypt the refresh token"}""",
                 ),
             )
 
