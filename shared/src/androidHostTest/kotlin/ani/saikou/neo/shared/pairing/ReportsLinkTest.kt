@@ -2,6 +2,8 @@ package ani.saikou.neo.shared.pairing
 
 import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalAccountStore
+import ani.saikou.neo.shared.account.MalProfile
+import ani.saikou.neo.shared.account.MalToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,12 +37,16 @@ class ReportsLinkTest {
 
     private fun linked(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000) { block() } }
 
-    private fun CoroutineScope.tv(signedIn: Boolean = true): ReconnectListener {
+    private fun CoroutineScope.tv(
+        signedIn: Boolean = true,
+        aniListUser: Int? = null,
+        mal: MalAccountStore = NoMalAccount,
+    ): ReconnectListener {
         val server = ServerSocket(0, 50, loopback).also { servers += it }
         val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
         launch {
             try {
-                listener.serve { servePhone(it, reports, { signedIn }, { null }, NoMalAccount) { 0 } }
+                listener.serve { servePhone(it, reports, { signedIn }, { aniListUser }, mal) { 0 } }
             } catch (_: PairingException) {
                 // Closed at the end of the test.
             }
@@ -86,6 +92,30 @@ class ReportsLinkTest {
             assertEquals(false, collectReports(phone(signedOut)) {}.signedIn)
             signedOut.close()
         }
+
+    @Test
+    fun thePhoneHearsWhetherTheTvHasMyAnimeListForWhoIsSignedIn() =
+        linked {
+            val mal = OneMalAccount(MalAccount(MalProfile(3, "kemuri_ml"), MalToken("a", "r", 9_000), aniListUserId = 7))
+            val connected = tv(aniListUser = 7, mal = mal)
+            assertEquals(true, collectReports(phone(connected)) {}.myAnimeList)
+            connected.close()
+
+            // Kept for another AniList user, so it's no longer used.
+            val otherUser = tv(aniListUser = 8, mal = mal)
+            assertEquals(false, collectReports(phone(otherUser)) {}.myAnimeList)
+            otherUser.close()
+
+            val none = tv(aniListUser = 7)
+            assertEquals(false, collectReports(phone(none)) {}.myAnimeList)
+            none.close()
+        }
+
+    @Test
+    fun anAnswerFromATvBeforeMyAnimeListSaysNothingAboutIt() {
+        assertNull(ReportMessages.readMyAnimeList("""{"v":1,"type":"reports","reports":[],"signedIn":true}""".encodeToByteArray()))
+        assertNull(ReportMessages.readMyAnimeList("""{"v":1,"type":"reports","reports":[],"myAnimeList":"yes"}""".encodeToByteArray()))
+    }
 
     @Test
     fun anAnswerFromATvBeforeSignInStateSaysNothingAboutIt() {
@@ -172,6 +202,7 @@ class ReportsLinkTest {
             assertEquals(listOf(ReportFromTv(CODE, SECRET, 1_000_000L, TV_ID, "Living room")), got.reports)
             assertEquals(got.reports, inbox.read())
             assertEquals(mapOf(TV_ID to true), got.signedIn)
+            assertEquals(mapOf(TV_ID to false), got.myAnimeList)
             listener.close()
         }
 
@@ -209,9 +240,12 @@ class ReportsLinkTest {
         assertEquals(listOf(CODE), ReportMessages.readGotReports(ReportMessages.gotReports(listOf(CODE))))
         assertEquals(
             listOf(CollectedReport(CODE, SECRET, 9)),
-            ReportMessages.readReports(ReportMessages.reports(listOf(WaitingReport(CODE, SECRET, 9, setOf(PHONE_ID))), signedIn = true)),
+            ReportMessages.readReports(
+                ReportMessages.reports(listOf(WaitingReport(CODE, SECRET, 9, setOf(PHONE_ID))), signedIn = true, myAnimeList = false),
+            ),
         )
-        assertEquals(false, ReportMessages.readSignedIn(ReportMessages.reports(emptyList(), signedIn = false)))
+        assertEquals(false, ReportMessages.readSignedIn(ReportMessages.reports(emptyList(), signedIn = false, myAnimeList = false)))
+        assertEquals(true, ReportMessages.readMyAnimeList(ReportMessages.reports(emptyList(), signedIn = true, myAnimeList = true)))
     }
 
     private fun waitUntil(check: () -> Boolean) {
@@ -275,4 +309,15 @@ private object NoMalAccount : MalAccountStore {
     override fun saveMalAccount(account: MalAccount): Boolean = error("Not expected")
 
     override fun clearMalAccount() = Unit
+}
+
+/** A TV that keeps [account]. */
+private class OneMalAccount(
+    private val account: MalAccount,
+) : MalAccountStore {
+    override fun readMalAccount(): MalAccount = account
+
+    override fun saveMalAccount(account: MalAccount): Boolean = error("Not expected")
+
+    override fun clearMalAccount() = error("Not expected")
 }

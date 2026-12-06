@@ -32,6 +32,16 @@ public interface MalAccountStore {
 internal val malAccountWrites = Mutex()
 
 /**
+ * The MyAnimeList user this TV mirrors to, or null. An account kept for another AniList user than [aniListUser], or for
+ * none, isn't used, so it doesn't count.
+ */
+public fun MalAccountStore.connectedUser(aniListUser: Int?): MalProfile? =
+    readMalAccount()?.takeIf { aniListUser != null && it.aniListUserId == aniListUser }?.profile
+
+/** Remove MyAnimeList, and signing out of AniList: forgets the account, between any other check and write. */
+public suspend fun MalAccountStore.removeMalAccount(): Unit = malAccountWrites.withLock { clearMalAccount() }
+
+/**
  * The TV's MyAnimeList account for [MalMirror]. It's only used while the AniList user it was sent for is still signed in
  * ([aniListUser]); otherwise it's forgotten. It refreshes the token when less than a day is left, and when asked to
  * because MyAnimeList refused it. A refresh MyAnimeList refuses for good forgets the account; after one that fails

@@ -77,4 +77,53 @@ class TvAccountViewModelTest {
             assertNull(store.account)
             assertNull(model.profile.value)
         }
+
+    @Test
+    fun showsWhoMyAnimeListIsConnectedAs() =
+        runTest(main) {
+            var mal: String? = null
+            val model = TvAccountViewModel(OneAccount(), io = main, readMalUser = { mal })
+            advanceUntilIdle()
+            assertNull(model.malUser.value)
+
+            mal = "kemuri_ml"
+            model.refresh()
+            advanceUntilIdle()
+            assertEquals("kemuri_ml", model.malUser.value)
+        }
+
+    @Test
+    fun removeMyAnimeListForgetsItAndKeepsAniList() =
+        runTest(main) {
+            val store = OneAccount()
+            val hikari = AniListProfile(7, "Hikari", null)
+            store.saveAccount(SignedInAccount(hikari, AniListToken("t", 9_000)))
+            var mal: String? = "kemuri_ml"
+            val model = TvAccountViewModel(store, io = main, readMalUser = { mal }, removeMal = { mal = null })
+            advanceUntilIdle()
+
+            model.removeMal()
+            advanceUntilIdle()
+
+            assertNull(mal)
+            assertNull(model.malUser.value)
+            assertEquals(hikari, model.profile.value)
+        }
+
+    @Test
+    fun signOutRemovesMyAnimeListToo() =
+        runTest(main) {
+            val store = OneAccount()
+            store.saveAccount(SignedInAccount(AniListProfile(7, "Hikari", null), AniListToken("t", 9_000)))
+            var mal: String? = "kemuri_ml"
+            val model = TvAccountViewModel(store, io = main, readMalUser = { mal }, removeMal = { mal = null })
+            advanceUntilIdle()
+
+            model.signOut()
+            advanceUntilIdle()
+
+            assertNull(store.account)
+            assertNull(mal)
+            assertNull(model.malUser.value)
+        }
 }

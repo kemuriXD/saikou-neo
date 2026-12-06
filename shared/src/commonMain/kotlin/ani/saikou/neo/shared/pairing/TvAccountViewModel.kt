@@ -15,13 +15,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The AniList account this TV is signed in to, for Settings > Account. Null while signed out. */
+/**
+ * The AniList account this TV is signed in to, for Settings > Account. Null while signed out. With it, the MyAnimeList
+ * user the TV mirrors to (ADR 0082), read with [readMalUser] and forgotten with [removeMal].
+ */
 public class TvAccountViewModel(
     private val store: AccountStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val readMalUser: suspend () -> String? = { null },
+    private val removeMal: suspend () -> Unit = {},
 ) : ViewModel() {
     private val mutableProfile = MutableStateFlow<AniListProfile?>(null)
     public val profile: StateFlow<AniListProfile?> = mutableProfile.asStateFlow()
+
+    private val mutableMalUser = MutableStateFlow<String?>(null)
+
+    /** The MyAnimeList user name, or null when MyAnimeList isn't connected. */
+    public val malUser: StateFlow<String?> = mutableMalUser.asStateFlow()
 
     private var reading: Job? = null
 
@@ -29,19 +39,40 @@ public class TvAccountViewModel(
         refresh()
     }
 
-    /** Reads the account again, such as after Sign in. */
+    /** Reads the account again, such as after Sign in or when Settings opens. */
     public fun refresh() {
-        reading = viewModelScope.launch { mutableProfile.value = withContext(io) { store.readAccount() }?.profile }
+        reading =
+            viewModelScope.launch {
+                mutableProfile.value = withContext(io) { store.readAccount() }?.profile
+                mutableMalUser.value = withContext(io) { readMalUser() }
+            }
     }
 
-    /** Sign out in Settings > Account: forgets the account on this TV. The phone and other TVs stay signed in. */
+    /**
+     * Sign out in Settings > Account: forgets the account on this TV, and MyAnimeList with it. The phone and other TVs
+     * stay signed in.
+     */
     public fun signOut() {
+        forget {
+            store.clearAccount()
+            // AniList first, so a MyAnimeList sign-in a phone sends now is refused.
+            removeMal()
+            mutableProfile.value = null
+        }
+    }
+
+    /** Remove MyAnimeList: this TV stops mirroring. AniList stays signed in. */
+    public fun removeMal() {
+        forget { removeMal.invoke() }
+    }
+
+    private fun forget(work: suspend () -> Unit) {
         val running = reading
         viewModelScope.launch {
             // A read from before would show the account again.
             running?.cancelAndJoin()
-            withContext(io) { store.clearAccount() }
-            mutableProfile.value = null
+            withContext(io) { work() }
+            mutableMalUser.value = null
         }
     }
 }

@@ -160,8 +160,9 @@ class MainActivity : ComponentActivity() {
                         store = KeystoreMalConnectStore(applicationContext),
                         tvStore = PrefsPairedTvStore(applicationContext),
                         findTvs = {
-                            // Reaching each TV also collects its reports and says whether it's signed in, for Your TVs.
-                            collectReportsFromTvs(applicationContext).signedIn.also(pairing::showSignIns)
+                            // Reaching each TV also collects its reports and says whether it's signed in, for Your TVs,
+                            // and whether it still has MyAnimeList.
+                            collectReportsFromTvs(applicationContext).also { pairing.showSignIns(it.signedIn) }
                         },
                         exchange = { code, verifier ->
                             client.exchange(BuildConfig.MAL_CLIENT_ID, code, verifier, redirect, System.currentTimeMillis() / 1_000)

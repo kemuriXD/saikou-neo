@@ -41,10 +41,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
 import ani.saikou.neo.shared.account.AniListAccountClient
-import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.account.KeystoreAccountStore
+import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListButtonViewModel
+import ani.saikou.neo.shared.account.connectedUser
+import ani.saikou.neo.shared.account.removeMalAccount
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AniZipClient
@@ -225,8 +227,21 @@ class MainActivity :
             // The show, episode and server the player played last, for that episode's servers page to focus the server.
             var played by remember { mutableStateOf<Triple<Int, Int, PlayServer>?>(null) }
             // The AniList account on this TV, for Profile and Settings > Account. Read again once Sign in saves one.
-            val account = viewModel { TvAccountViewModel(KeystoreAccountStore(applicationContext)) }
+            // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in.
+            val account =
+                viewModel {
+                    val store = KeystoreAccountStore(applicationContext)
+                    val mal = KeystoreMalAccountStore(applicationContext)
+                    TvAccountViewModel(
+                        store,
+                        readMalUser = { mal.connectedUser(store.readAccount()?.profile?.id)?.name },
+                        removeMal = mal::removeMalAccount,
+                    )
+                }
             val profile by account.profile.collectAsStateWithLifecycle()
+            val malUser by account.malUser.collectAsStateWithLifecycle()
+            val accountSettings =
+                AccountSettings(profile, onSignOut = account::signOut, malUser = malUser, onRemoveMal = account::removeMal)
             // Sources are checked for updates each time the app comes to the front, at most every 12 hours (ADR 0046), so a
             // TV left on for days still checks. Settings counts them.
             val sourceUpdates = viewModel { SourceUpdatesViewModel(app.sources, SourceDownloads(), app.settingsStore) }
@@ -528,8 +543,7 @@ class MainActivity :
                                     SettingsSection(
                                         SettingsCategory.BROWSING,
                                         openSignIn,
-                                        profile,
-                                        account::signOut,
+                                        accountSettings,
                                         sourceUpdates,
                                         appUpdates,
                                     )
@@ -538,10 +552,10 @@ class MainActivity :
                                 }
                             },
                             sources = { openSignIn ->
-                                SettingsSection(SettingsCategory.SOURCES, openSignIn, profile, account::signOut, sourceUpdates, appUpdates)
+                                SettingsSection(SettingsCategory.SOURCES, openSignIn, accountSettings, sourceUpdates, appUpdates)
                             },
                             updates = { openSignIn ->
-                                SettingsSection(SettingsCategory.UPDATES, openSignIn, profile, account::signOut, sourceUpdates, appUpdates)
+                                SettingsSection(SettingsCategory.UPDATES, openSignIn, accountSettings, sourceUpdates, appUpdates)
                             },
                             signedIn = { profile != null },
                             profile = profile,
@@ -743,15 +757,14 @@ class MainActivity :
     }
 
     /**
-     * Settings with the installed sources and their [updates], opened on [start]. Account opens Sign in with [openSignIn]
-     * and signs out with [onSignOut]. Updates shows [appUpdates], in builds that check.
+     * Settings with the installed sources and their [updates], opened on [start]. Account shows [accountSettings] and
+     * opens Sign in with [openSignIn]. Updates shows [appUpdates], in builds that check.
      */
     @Composable
     private fun SettingsSection(
         start: SettingsCategory,
         openSignIn: () -> Unit,
-        profile: AniListProfile?,
-        onSignOut: () -> Unit,
+        accountSettings: AccountSettings,
         updates: SourceUpdatesViewModel,
         appUpdates: AppUpdateViewModel?,
     ) {
@@ -862,7 +875,7 @@ class MainActivity :
                         subtitlesScreen::clearShow,
                         subtitlesScreen::resetAll,
                     ),
-                account = AccountSettings(profile, openSignIn, onSignOut),
+                account = accountSettings.copy(onSignIn = openSignIn),
                 report =
                     ReportBug(
                         report,

@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.account
 
+import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.MalGrantResult
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
@@ -72,6 +73,7 @@ class MalConnectViewModelTest {
         saved: Saved = Saved(),
         tvs: Tvs = Tvs(listOf(livingRoom, bedroom)),
         reach: Map<String, Boolean> = mapOf("tv-1" to true),
+        myAnimeList: Map<String, Boolean> = emptyMap(),
         calls: Calls = Calls(),
         exchange: MalResult<MalToken> = MalResult.Success(token),
         profile: MalResult<MalProfile> = MalResult.Success(MalProfile(7, "kemuri_ml")),
@@ -83,7 +85,7 @@ class MalConnectViewModelTest {
         redirectUri = redirect,
         store = saved,
         tvStore = tvs,
-        findTvs = { reach },
+        findTvs = { CollectedFromTvs(emptyList(), reach, myAnimeList) },
         exchange = { code, verifier ->
             calls.exchanged = code to verifier
             calls.attemptWhenExchanging = saved.attempt
@@ -121,6 +123,42 @@ class MalConnectViewModelTest {
             assertEquals(listOf("kemuri_ml", null), rows.map { it.connectedAs })
             assertEquals(listOf(true, false), rows.map { it.inReach })
             assertEquals(false, model.state.value.finding)
+        }
+
+    @Test
+    fun aTvThatSaysItLostMyAnimeListShowsNotConnectedAndItsNameIsForgotten() =
+        runTest(main) {
+            val saved = Saved(connections = mapOf("tv-1" to "kemuri_ml", "tv-2" to "kemuri_ml"))
+            val model = model(saved = saved, myAnimeList = mapOf("tv-1" to false))
+
+            model.refresh()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(null, "kemuri_ml"),
+                model.state.value.tvs
+                    .map { it.connectedAs },
+            )
+            // The TV out of reach, or one too old to say, keeps the name it had.
+            assertEquals(mapOf("tv-2" to "kemuri_ml"), saved.connections)
+        }
+
+    @Test
+    fun aTvThatStillHasMyAnimeListKeepsItsName() =
+        runTest(main) {
+            val saved = Saved(connections = mapOf("tv-1" to "kemuri_ml"))
+            val model = model(saved = saved, myAnimeList = mapOf("tv-1" to true))
+
+            model.refresh()
+            advanceUntilIdle()
+
+            assertEquals(
+                "kemuri_ml",
+                model.state.value.tvs
+                    .first()
+                    .connectedAs,
+            )
+            assertEquals(mapOf("tv-1" to "kemuri_ml"), saved.connections)
         }
 
     @Test

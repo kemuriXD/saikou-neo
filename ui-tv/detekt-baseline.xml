@@ -28,7 +28,6 @@
     <ID>LambdaParameterInRestartableEffect:ShowTitle.kt:onSettled: () -&gt; Unit = {}</ID>
     <ID>LambdaParameterInRestartableEffect:SourcesSettings.kt:onReset: () -&gt; Unit</ID>
     <ID>LambdaParameterInRestartableEffect:StreamVideo.kt:online: () -&gt; Boolean = { true }</ID>
-    <ID>ModifierNotUsedAtRoot:AccountSettings.kt:modifier.testTag(SIGN_OUT_TAG)</ID>
     <ID>ModifierNotUsedAtRoot:NeoButtons.kt:modifier = modifier.fillMaxHeight().semantics { role = Role.Tab }</ID>
     <ID>ModifierNotUsedAtRoot:PastReports.kt:modifier</ID>
     <ID>ModifierNotUsedAtRoot:PlayerLooks.kt:modifier = modifier .fillMaxWidth() .height(StepperHeight) .onFocusChanged { if (it.isFocused) onFocused() } .onKeyEvent { event -&gt; val by = when (event.key) { Key.DirectionLeft -&gt; -1 Key.DirectionRight -&gt; 1 else -&gt; return@onKeyEvent false } if (event.type == KeyEventType.KeyDown) step(by) true }.semantics { value?.let { stateDescription = it } } .testTag(tag)</ID>

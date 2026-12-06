@@ -53,26 +53,33 @@ import ani.saikou.neo.tv.ui.remembersFocus
 
 /**
  * Settings > Account: the AniList [profile] this TV is signed in to, or null. [onSignIn] opens Sign in, and
- * [onSignOut] forgets the account on this TV once the user says so.
+ * [onSignOut] forgets the account on this TV once the user says so. [malUser] is the MyAnimeList user the TV mirrors to
+ * (ADR 0082), or null, and [onRemoveMal] forgets it once the user says so.
  */
-class AccountSettings(
+data class AccountSettings(
     val profile: AniListProfile? = null,
     val onSignIn: () -> Unit = {},
     val onSignOut: () -> Unit = {},
+    val malUser: String? = null,
+    val onRemoveMal: () -> Unit = {},
 )
 
 internal const val SIGN_IN_ENTRY_TAG = "settings-sign-in"
 internal const val SIGN_IN_LOGO_TAG = "settings-sign-in-logo"
 internal const val SIGN_OUT_TAG = "settings-sign-out"
 internal const val SIGN_OUT_DIALOG_TAG = "settings-sign-out-dialog"
+internal const val MAL_REMOVE_TAG = "settings-mal-remove"
+internal const val MAL_REMOVE_DIALOG_TAG = "settings-mal-remove-dialog"
 
-/** Where focus goes in Account, and whether Sign out is asking. */
+/** Where focus goes in Account, and whether Sign out or Remove MyAnimeList is asking. */
 internal class AccountUi {
     val signIn = FocusRequester()
     val signOut = FocusRequester()
+    val removeMal = FocusRequester()
     var asking by mutableStateOf(false)
+    var askingMal by mutableStateOf(false)
 
-    /** Where focus goes once the dialog closes: Sign in after signing out, Sign out after staying. */
+    /** Where focus goes once a dialog closes: Sign in after signing out, back to the pill after staying. */
     var focusNext by mutableStateOf<FocusRequester?>(null)
 }
 
@@ -90,7 +97,7 @@ internal fun AccountPane(
     val colors = NeoTheme.colors
     val profile = account.profile
     val signedOut = profile == null
-    LaunchedEffect(ui.focusNext, profile) {
+    LaunchedEffect(ui.focusNext, profile, account.malUser) {
         ui.focusNext?.requestFocus()
         ui.focusNext = null
     }
@@ -146,22 +153,69 @@ internal fun AccountPane(
                 color = colors.textFaint,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            SignedInRow(profile, onSignOut = { ui.asking = true }, modifier = toCategory.focusRequester(ui.signOut))
+            SignedInRow(
+                profile,
+                stringResource(R.string.settings_account_from_phone),
+                stringResource(R.string.settings_account_sign_out),
+                SIGN_OUT_TAG,
+                onPill = { ui.asking = true },
+                pillFocus = ui.signOut,
+                category = category,
+            )
+            MalSection(account.malUser, onRemove = { ui.askingMal = true }, pillFocus = ui.removeMal, category = category)
         }
     }
 }
 
-/** The account: its picture or initial, name, and how it got here, with a Sign out pill at the end. */
+/**
+ * MyAnimeList under the account (ADR 0082): who the TV mirrors to with Remove MyAnimeList, or how to connect it from
+ * the phone, as only the phone can.
+ */
+@Composable
+private fun MalSection(
+    malUser: String?,
+    onRemove: () -> Unit,
+    pillFocus: FocusRequester,
+    category: FocusRequester,
+) {
+    Text(
+        stringResource(R.string.settings_account_mal).uppercase(),
+        style = Overline,
+        color = NeoTheme.colors.textFaint,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    if (malUser == null) {
+        Text(stringResource(R.string.settings_account_mal_none), style = Body, color = NeoTheme.colors.textMuted)
+    } else {
+        SignedInRow(
+            AniListProfile(0, malUser, null),
+            stringResource(R.string.settings_account_mal_from_phone),
+            stringResource(R.string.settings_account_mal_remove),
+            MAL_REMOVE_TAG,
+            onPill = onRemove,
+            pillFocus = pillFocus,
+            category = category,
+        )
+    }
+}
+
+/**
+ * An account: its picture or initial, name, and [detail] on how it got here, with a [pill] at the end. MyAnimeList has
+ * no picture, so its row shows the initial. Left from the pill goes to [category].
+ */
 @Composable
 private fun SignedInRow(
     profile: AniListProfile,
-    onSignOut: () -> Unit,
-    modifier: Modifier,
+    detail: String,
+    pill: String,
+    pillTag: String,
+    onPill: () -> Unit,
+    pillFocus: FocusRequester,
+    category: FocusRequester,
 ) {
     val colors = NeoTheme.colors
     var focused by remember { mutableStateOf(false) }
     val lift by animateColorAsState(if (focused) colors.surfaceRaised else colors.surface, label = "row")
-    val detail = stringResource(R.string.settings_account_from_phone)
     Row(
         Modifier
             .fillMaxWidth()
@@ -177,8 +231,16 @@ private fun SignedInRow(
             Text(profile.name, style = RowTitle, color = colors.paper, maxLines = 1)
             Text(detail, style = Small, color = colors.textMuted)
         }
-        val signOut = stringResource(R.string.settings_account_sign_out)
-        RowPill(signOut, NeoIcons.SignOut, "${profile.name}, $detail. $signOut", onSignOut, modifier.testTag(SIGN_OUT_TAG))
+        RowPill(
+            pill,
+            NeoIcons.SignOut,
+            "${profile.name}, $detail. $pill",
+            onPill,
+            Modifier
+                .focusProperties { left = category }
+                .focusRequester(pillFocus)
+                .testTag(pillTag),
+        )
     }
 }
 
@@ -201,6 +263,25 @@ internal fun BoxScope.SignOutDialog(
         onStay = onStay,
         onGo = onSignOut,
         tag = SIGN_OUT_DIALOG_TAG,
+    )
+}
+
+/** Remove MyAnimeList? Like Sign out, with Keep MyAnimeList focused first, and Back keeps it. */
+@Composable
+internal fun BoxScope.RemoveMalDialog(
+    active: Boolean,
+    onKeep: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.settings_account_mal_remove_title),
+        body = stringResource(R.string.settings_account_mal_remove_body),
+        stay = stringResource(R.string.settings_account_mal_keep),
+        go = stringResource(R.string.settings_account_mal_remove),
+        active = active,
+        onStay = onKeep,
+        onGo = onRemove,
+        tag = MAL_REMOVE_DIALOG_TAG,
     )
 }
 
