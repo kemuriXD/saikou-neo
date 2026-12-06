@@ -81,7 +81,9 @@ internal class WebViewCloudflareClearer(
                                         cookies = CookieManager.getInstance().getCookie(url.toString()),
                                         // A page moving on can drop the answer, so an answer that never comes means ask again.
                                         onChallengePage =
-                                            withTimeoutOrNull(EVALUATE_LIMIT_MS) { webView.evaluate(ON_CHALLENGE_PAGE) } != "false",
+                                            challengeAnswerMeansChallenge(
+                                                withTimeoutOrNull(EVALUATE_LIMIT_MS) { webView.evaluate(ON_CHALLENGE_PAGE) },
+                                            ),
                                     )
                             }
                             if (found == null) delay(POLL_MILLIS)
@@ -129,11 +131,18 @@ internal class WebViewCloudflareClearer(
 
     private companion object {
         const val POLL_MILLIS = 250L
-
-        // Set by the challenge page in every language, and gone once Cloudflare sends the browser on to the real page.
-        const val ON_CHALLENGE_PAGE = "typeof window._cf_chl_opt !== 'undefined'"
     }
 }
+
+/**
+ * Whether the page is on the challenge. The marker is set by the challenge page in every language and is gone once
+ * Cloudflare sends the browser on to the real page. A document still loading counts as the challenge too: right
+ * after a reload starts it has run no script, so the marker isn't there yet, though the page is still being checked.
+ */
+internal const val ON_CHALLENGE_PAGE = "document.readyState === 'loading' || typeof window._cf_chl_opt !== 'undefined'"
+
+/** Only a definite "false" means the page has left the challenge; no answer means ask again. */
+internal fun challengeAnswerMeansChallenge(answer: String?): Boolean = answer != "false"
 
 /** Tells the waiting clearer that the page has loaded, or that it never will. */
 internal class ClearerWebClient(

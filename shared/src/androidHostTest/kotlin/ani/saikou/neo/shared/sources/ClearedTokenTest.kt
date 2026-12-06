@@ -3,6 +3,7 @@ package ani.saikou.neo.shared.sources
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ClearedTokenTest {
     @Test
@@ -21,5 +22,20 @@ class ClearedTokenTest {
         assertNull(clearedToken("a=b", onChallengePage = false))
         assertNull(clearedToken(null, onChallengePage = false))
         assertNull(clearedToken("cf_clearance=", onChallengePage = false))
+    }
+
+    @Test
+    fun aDocumentStillLoadingCountsAsTheChallengePage() {
+        // Just after a reload starts, the new document has run no script, so the challenge marker isn't there yet.
+        assertTrue("document.readyState === 'loading'" in ON_CHALLENGE_PAGE)
+        assertTrue("window._cf_chl_opt" in ON_CHALLENGE_PAGE)
+    }
+
+    @Test
+    fun aClearanceSeenDuringAReloadIsNotKept() {
+        // The script answers true for a loading document, and the answer true means still on the challenge.
+        assertNull(clearedToken("cf_clearance=refused", onChallengePage = challengeAnswerMeansChallenge("true")))
+        assertNull(clearedToken("cf_clearance=refused", onChallengePage = challengeAnswerMeansChallenge(null)))
+        assertEquals("ok", clearedToken("cf_clearance=ok", onChallengePage = challengeAnswerMeansChallenge("false")))
     }
 }
