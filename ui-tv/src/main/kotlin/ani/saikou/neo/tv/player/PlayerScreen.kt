@@ -32,6 +32,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -177,7 +183,12 @@ internal fun PlayerScreen(
         WatchForUpNext(state, playback, actions.onUpNext)
     }
     if (state.phase is PlayerPhase.Playing) WatchForSkip(playback, actions.onAt)
-    Box(modifier.fillMaxSize().background(scrim)) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(scrim)
+            .onKeyEvent { mediaKey(it, upNext != null && next != null, playback, controls, actions.onNext) },
+    ) {
         // One place for the video, so shrinking it for Up next keeps the same player view.
         Box(
             if (upNext == null) {
@@ -238,6 +249,35 @@ internal fun PlayerScreen(
             BackHandler { actions.onAnswer(null) }
         }
     }
+}
+
+private val MediaKeys = setOf(Key.MediaFastForward, Key.MediaRewind, Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause)
+
+/**
+ * The remote's media keys, for whatever the player screen under it didn't take. Left to fall through, Android sends them to
+ * another app's media button receiver (#497), so every one is taken here. With Up next showing, the seek keys seek the small
+ * video and Play or Play/Pause plays the next episode, as pressing Play does. Pause only keeps the key in the app.
+ */
+private fun mediaKey(
+    event: KeyEvent,
+    upNextShows: Boolean,
+    playback: Playback,
+    controls: ControlsViewModel,
+    onNext: () -> Unit,
+): Boolean {
+    if (event.key !in MediaKeys) return false
+    if (!upNextShows || event.type != KeyEventType.KeyDown) return true
+    when (event.key) {
+        Key.MediaFastForward, Key.MediaRewind -> {
+            val to = playback.positionMs + controls.nudge(event.key == Key.MediaFastForward)
+            playback.seekTo(to.coerceIn(0, playback.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE))
+        }
+
+        Key.MediaPlayPause, Key.MediaPlay -> {
+            if (event.nativeKeyEvent.repeatCount == 0) onNext()
+        }
+    }
+    return true
 }
 
 /** Tells [onReached] once the video gets to where Up next shows, checking a few times a second. */
