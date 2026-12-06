@@ -119,7 +119,7 @@ public object AniListSignIn {
 
 private const val UNRESERVED = "-._~"
 
-private fun encode(value: String): String =
+internal fun encode(value: String): String =
     buildString {
         value.encodeToByteArray().forEach { byte ->
             val char = byte.toInt().toChar()
@@ -132,7 +132,7 @@ private fun encode(value: String): String =
     }
 
 /** Percent-decodes [value]. A broken escape is kept as it is, which the checks then refuse. */
-private fun decode(value: String): String {
+internal fun decode(value: String): String {
     val bytes = ArrayList<Byte>(value.length)
     var index = 0
     while (index < value.length) {

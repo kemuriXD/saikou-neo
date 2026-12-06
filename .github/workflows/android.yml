@@ -163,7 +163,7 @@ jobs:
       # the debug APK for testing, all for the active channel only. `check` and
       # `assembleDebug` would cover every channel and take much longer. The
       # fanart.tv, TMDB and OMDb keys (ADR 0011, ADR 0012, ADR 0014), the
-      # AnimeSchedule.net token (ADR 0041) and the AniList client ID are only
+      # AnimeSchedule.net token (ADR 0041) and the AniList and MyAnimeList client IDs are only
       # built into the APKs; tests and PRs without them still pass. Every part
       # gets them, so each compiles the same code and can share build outputs.
       # Publishing the extension API to the local Maven folder checks its
@@ -181,6 +181,7 @@ jobs:
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
+          MAL_PREVIEW_CLIENT_ID: ${{ secrets.MAL_PREVIEW_CLIENT_ID }}
         run: |
           lint="spotlessCheck detekt :shared:lint :extension-api:lint :ui-phone:lint${VARIANT}Debug :app:lint${VARIANT}Debug"
           lint_tv=":ui-tv:lint${VARIANT}Debug"
