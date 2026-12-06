@@ -23,6 +23,15 @@ class AniZipEpisodesTest {
             assertEquals(listOf(1, 2, 3), episodes?.episodes?.map { it.number })
         }
 
+    // A long show's episodes carry the season TheTVDB puts them in, for the season picker. One with none has no season.
+    @Test
+    fun eachEpisodeKeepsItsSeasonWhenAniZipHasOne() =
+        runTest {
+            val episodes = AniZipClient(AniZipEngine("episodes-seasons")).episodes(21)
+
+            assertEquals(listOf(1, 1, 2, null), episodes?.episodes?.map { it.season })
+        }
+
     // OMDb finds the show's IMDb rating by it.
     @Test
     fun theImdbIdComesWithTheEpisodes() =

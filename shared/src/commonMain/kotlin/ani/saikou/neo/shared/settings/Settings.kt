@@ -19,6 +19,8 @@ public data class Settings(
     val privateMode: Boolean = false,
     /** How many episodes play on with no button pressed before Up next asks if you're still watching (ADR 0055). */
     val stillWatching: StillWatching = StillWatching.AFTER_2,
+    /** Details blurs the stills and hides the titles of episodes not watched yet (ADR 0081). */
+    val hideSpoilers: Boolean = false,
     /** Crash reports and a short log trail go to the developers. */
     val crashReports: Boolean = true,
     /** What the player does as an opening starts. */

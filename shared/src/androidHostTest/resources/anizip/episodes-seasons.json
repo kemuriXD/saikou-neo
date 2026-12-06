@@ -1,0 +1,9 @@
+{
+  "mappings": { "anilist_id": 21 },
+  "episodes": {
+    "1": { "seasonNumber": 1, "episodeNumber": 1, "absoluteEpisodeNumber": 1, "title": { "en": "One" }, "length": 24 },
+    "2": { "seasonNumber": 1, "episodeNumber": 2, "absoluteEpisodeNumber": 2, "title": { "en": "Two" }, "length": 24 },
+    "3": { "seasonNumber": 2, "episodeNumber": 1, "absoluteEpisodeNumber": 3, "title": { "en": "Three" }, "length": 24 },
+    "4": { "episodeNumber": 4, "title": { "en": "Four" }, "length": 24 }
+  }
+}

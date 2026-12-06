@@ -93,6 +93,7 @@ import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
 import ani.saikou.neo.shared.details.Ratings
+import ani.saikou.neo.shared.details.nextEntry
 import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.Logo
@@ -211,6 +212,7 @@ fun DetailsScreen(
     onMark: (episode: Int, watched: Boolean) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
     onFailedInView: (Boolean) -> Unit = {},
+    hideSpoilers: Boolean = false,
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -229,6 +231,7 @@ fun DetailsScreen(
         onMark,
         onRetry,
         onFailedInView,
+        hideSpoilers,
     )
 }
 
@@ -250,6 +253,7 @@ private fun DetailsPage(
     onMark: (episode: Int, watched: Boolean) -> Unit,
     onRetry: () -> Unit,
     onFailedInView: (Boolean) -> Unit,
+    hideSpoilers: Boolean,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -423,6 +427,14 @@ private fun DetailsPage(
                                         picked = picked,
                                         pickedFocus = pickedFocus,
                                         aniList = state.aniList?.progress,
+                                        hideSpoilers = hideSpoilers,
+                                        nextEntry = state.details.nextEntry() != null,
+                                        onNextEntry = {
+                                            state.details.nextEntry()?.let {
+                                                opened = true
+                                                onOpen(it.id)
+                                            }
+                                        },
                                         onMenu =
                                             if (state.aniList == null) {
                                                 null

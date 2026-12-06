@@ -114,6 +114,35 @@ public fun episodeRanges(count: Int): List<IntRange> {
     return ranges.dropLast(2) + listOf(ranges[ranges.size - 2].first..last.last)
 }
 
+/** A run of episodes the Episodes tab jumps to: a [season] of a long show, or else one of [episodeRanges]. */
+public data class EpisodeGroup(
+    val range: IntRange,
+    val season: Int?,
+)
+
+/**
+ * What the Episodes tab's chips jump between. A show whose episodes sit in more than one season, as AniZip numbers
+ * them, gets a group for each season. An episode without one, or in season 0, goes with the one before it. Any other
+ * show gets [episodeRanges].
+ */
+public fun episodeGroups(list: EpisodeList): List<EpisodeGroup> {
+    val episodes = list.episodes
+    val seasons = episodes.mapNotNull { it.season?.takeIf { season -> season > 0 } }.distinct()
+    if (seasons.size < 2) return episodeRanges(episodes.size).map { EpisodeGroup(it, season = null) }
+    var current = seasons.first()
+    val groups = mutableListOf<EpisodeGroup>()
+    for (episode in episodes) {
+        val season = episode.season?.takeIf { it > 0 } ?: current
+        if (groups.isEmpty() || season != groups.last().season) {
+            groups += EpisodeGroup(episode.number..episode.number, season)
+        } else {
+            groups[groups.lastIndex] = groups.last().copy(range = groups.last().range.first..episode.number)
+        }
+        current = season
+    }
+    return groups
+}
+
 /** How far this TV got in one episode. */
 public sealed interface EpisodeMark {
     public data object Watched : EpisodeMark
