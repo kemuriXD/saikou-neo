@@ -124,10 +124,24 @@ internal suspend fun serveMalGrant(
     val account = user?.let { MalGrantMessages.readGrant(request, now(), it) }
     val result =
         when {
-            user == null -> MalGrantResult.SIGNED_OUT
-            account == null -> MalGrantResult.REFUSED
-            malAccountWrites.withLock { store.saveMalAccount(account) } -> MalGrantResult.SAVED
-            else -> MalGrantResult.REFUSED
+            user == null -> {
+                MalGrantResult.SIGNED_OUT
+            }
+
+            account == null -> {
+                MalGrantResult.REFUSED
+            }
+
+            else -> {
+                malAccountWrites.withLock {
+                    // Sign out may have run since: it clears AniList, then MyAnimeList under this lock.
+                    when {
+                        aniListUser() != user -> MalGrantResult.SIGNED_OUT
+                        store.saveMalAccount(account) -> MalGrantResult.SAVED
+                        else -> MalGrantResult.REFUSED
+                    }
+                }
+            }
         }
     AppLog.i(TAG, "A paired phone sent a MyAnimeList sign-in: ${result.wire}")
     channel.send(MalGrantMessages.result(result))

@@ -117,7 +117,7 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 /**
  * Reaches each of Your TVs that has a saved key, one after another, and saves the reports waiting there for this phone
  * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, and whether each TV reached
- * is signed in (#602). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
+ * is signed in (#602) and has MyAnimeList (#663). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
  */
 public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
@@ -133,12 +133,14 @@ internal suspend fun collectFrom(
     reach: suspend (PairedTv) -> PairingChannel,
 ): CollectedFromTvs {
     val signedIn = mutableMapOf<String, Boolean>()
+    val myAnimeList = mutableMapOf<String, Boolean>()
     val reports =
         tvs.filter { it.key != null }.flatMap { tv ->
             val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
             try {
                 val collected = collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }
                 collected.signedIn?.let { signedIn[tv.id] = it }
+                collected.myAnimeList?.let { myAnimeList[tv.id] = it }
                 collected.reports.map(fromTv)
             } catch (e: CancellationException) {
                 throw e
@@ -151,7 +153,7 @@ internal suspend fun collectFrom(
                 emptyList()
             }
         }
-    return CollectedFromTvs(reports, signedIn)
+    return CollectedFromTvs(reports, signedIn, myAnimeList)
 }
 
 /** Add details on my phone on this TV: keeps a sent report's code for its paired phones (#560, ADR 0063). */

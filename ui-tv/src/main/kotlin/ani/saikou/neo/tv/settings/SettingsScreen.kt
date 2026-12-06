@@ -445,7 +445,11 @@ private fun SettingsPage(
                 }
             }
             if (category == SettingsCategory.ACCOUNT) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // With MyAnimeList under the account, the watching rows can pass the bottom, so it scrolls like Playback.
+                Column(
+                    Modifier.padding(bottom = dimensions.safeY).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     AccountPane(account, accountUi, categories.getValue(category))
                     if (account.profile != null) {
                         SettingsOverline(R.string.settings_account_watching)
@@ -582,6 +586,21 @@ private fun SettingsPage(
                     accountUi.asking = false
                     accountUi.focusNext = accountUi.signIn
                     account.onSignOut()
+                },
+            )
+        }
+        SlidingPanel(Unit.takeIf { accountUi.askingMal && account.profile != null && account.malUser != null }) { _, active, _ ->
+            RemoveMalDialog(
+                active,
+                onKeep = {
+                    accountUi.askingMal = false
+                    accountUi.focusNext = accountUi.removeMal
+                },
+                onRemove = {
+                    accountUi.askingMal = false
+                    // The pill goes with it, so focus moves up to Sign out.
+                    accountUi.focusNext = accountUi.signOut
+                    account.onRemoveMal()
                 },
             )
         }

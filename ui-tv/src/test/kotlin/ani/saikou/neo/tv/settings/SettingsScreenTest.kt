@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -404,6 +405,106 @@ class SettingsScreenTest {
         press(Key.DirectionCenter)
 
         assertEquals(1, signOuts)
+    }
+
+    private fun withMal(
+        malUser: String?,
+        onRemoveMal: () -> Unit = {},
+    ) {
+        val account = AccountSettings(AniListProfile(7, "Hikari", null), malUser = malUser, onRemoveMal = onRemoveMal)
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
+        }
+    }
+
+    // From the categories to Remove MyAnimeList: Sign in, Sign out, then it.
+    private fun toRemoveMal() {
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun accountShowsWhoMyAnimeListIsConnectedAsUnderTheAccount() {
+        withMal("kemuri_ml")
+
+        compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
+        // The row reads as one: who, how, and what the pill does.
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertContentDescriptionEquals("kemuri_ml, Connected from your phone. Remove MyAnimeList")
+        val account = compose.onNodeWithTag(SIGN_OUT_TAG).getUnclippedBoundsInRoot()
+        val mal = compose.onNodeWithTag(MAL_REMOVE_TAG).getUnclippedBoundsInRoot()
+        assertTrue(mal.top > account.bottom)
+        toRemoveMal()
+    }
+
+    @Test
+    fun withoutMyAnimeListAccountSaysHowToConnectIt() {
+        withMal(null)
+
+        compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.",
+            ).assertIsDisplayed()
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun signedOutAccountHasNoMyAnimeList() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = {
+                    _,
+                    _,
+                    ->
+                }, start = SettingsCategory.ACCOUNT, account = AccountSettings(malUser = "kemuri_ml"))
+            }
+        }
+
+        compose.onNodeWithText("MYANIMELIST").assertDoesNotExist()
+    }
+
+    @Test
+    fun removeMyAnimeListAsksFirstWithKeepFocused() {
+        var removed = 0
+        withMal("kemuri_ml") { removed++ }
+        toRemoveMal()
+
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Keep MyAnimeList").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(0, removed)
+        compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
+
+        press(Key.DirectionCenter)
+        back()
+        assertEquals(0, removed)
+        compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun removingMyAnimeListKeepsAniListAndFocusesSignOut() {
+        val account = mutableStateOf(AccountSettings())
+        account.value =
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                malUser = "kemuri_ml",
+                onRemoveMal = { account.value = account.value.copy(malUser = null) },
+            )
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
+        }
+        toRemoveMal()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SIGN_OUT_TAG).assertContentDescriptionEquals("Hikari, Signed in from your phone. Sign out")
+        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
     }
 
     // Signed out, Account is laid out like Sources with none: icon, title, a line on signing in, the button and a note,

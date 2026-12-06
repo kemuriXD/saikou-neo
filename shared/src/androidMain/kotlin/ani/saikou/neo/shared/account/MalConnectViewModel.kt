@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.MalGrantResult
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
@@ -89,14 +90,15 @@ public data class MalConnectState(
  * Connects MyAnimeList to one of Your TVs from the phone (ADR 0082). [connect] opens MyAnimeList's sign-in in [browser];
  * the browser comes back to [redirectUri], which the app passes to [finish]. The code is swapped for tokens, the user is
  * read, and the sign-in goes to the TV with [send]. Then the tokens are dropped: only the user name is kept, per TV.
- * [findTvs] reaches Your TVs and gives, by ID, whether each TV it reached is signed in to AniList.
+ * [findTvs] reaches Your TVs and gives, by ID, whether each TV it reached is signed in to AniList and has MyAnimeList.
+ * A TV that says it no longer has MyAnimeList, such as after Remove MyAnimeList there, shows as not connected (#663).
  */
 public class MalConnectViewModel(
     private val clientId: String,
     private val redirectUri: String,
     private val store: MalConnectStore,
     private val tvStore: PairedTvStore,
-    private val findTvs: suspend () -> Map<String, Boolean>,
+    private val findTvs: suspend () -> CollectedFromTvs,
     private val exchange: suspend (code: String, verifier: String) -> MalResult<MalToken>,
     private val profile: suspend (MalToken) -> MalResult<MalProfile>,
     private val send: suspend (PairedTv, MalProfile, MalToken) -> MalGrantResult,
@@ -135,7 +137,9 @@ public class MalConnectViewModel(
             viewModelScope.launch {
                 mutableState.update { it.copy(finding = true) }
                 try {
-                    reached = findTvs()
+                    val found = findTvs()
+                    reached = found.signedIn
+                    forgetLost(found.myAnimeList)
                     show()
                 } finally {
                     mutableState.update { it.copy(finding = false) }
@@ -232,6 +236,16 @@ public class MalConnectViewModel(
             return MalProblem.Failed
         } finally {
             mutableState.update { it.copy(connecting = null) }
+        }
+    }
+
+    /** Forgets the name of each TV that said it no longer has MyAnimeList. */
+    private suspend fun forgetLost(myAnimeList: Map<String, Boolean>) {
+        val lost = myAnimeList.filterValues { !it }.keys
+        if (lost.isEmpty()) return
+        withContext(io) {
+            val kept = store.readConnections()
+            if (kept.keys.any { it in lost }) store.saveConnections(kept - lost)
         }
     }
 

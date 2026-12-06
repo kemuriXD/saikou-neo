@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
 import ani.saikou.neo.shared.account.MalAccountStore
+import ani.saikou.neo.shared.account.connectedUser
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.REPORT_CODE
 import ani.saikou.neo.shared.report.REPORT_SECRET
@@ -25,25 +26,31 @@ public data class CollectedReport(
 }
 
 /**
- * What the phone got from one TV: the reports waiting there, and whether the TV is signed in. [signedIn] is null when the
- * TV's app is from before it said (#602).
+ * What the phone got from one TV: the reports waiting there, whether the TV is signed in, and whether it has MyAnimeList.
+ * [signedIn] is null when the TV's app is from before it said (#602), and [myAnimeList] likewise (#663).
  */
 public data class CollectedFromTv(
     val reports: List<CollectedReport>,
     val signedIn: Boolean?,
+    val myAnimeList: Boolean? = null,
 )
 
-/** What the phone got from Your TVs: the reports, and whether each TV it reached is signed in, by TV ID (#602). */
+/**
+ * What the phone got from Your TVs: the reports, and by TV ID, whether each TV it reached is signed in (#602) and has
+ * MyAnimeList (#663).
+ */
 public data class CollectedFromTvs(
     val reports: List<ReportFromTv>,
     val signedIn: Map<String, Boolean>,
+    val myAnimeList: Map<String, Boolean> = emptyMap(),
 )
 
 /**
  * Add details on my phone over the link from ADR 0044 (ADR 0063, ADR 0065). After the handshake the phone sends
  * `{"v":1,"type":"get-reports"}`, the TV answers
- * `{"v":1,"type":"reports","reports":[{"code":"SN-XXXXX","secret":"<43 chars>","sentAt":<s>}],"signedIn":true}` with
- * what waits for that phone and whether the TV is signed in (#602), and once the phone has saved them it sends
+ * `{"v":1,"type":"reports","reports":[{"code":"SN-XXXXX","secret":"<43 chars>","sentAt":<s>}],"signedIn":true,
+ * "myAnimeList":true}` with what waits for that phone, whether the TV is signed in (#602) and whether it mirrors to
+ * MyAnimeList (#663), never who as, and once the phone has saved them it sends
  * `{"v":1,"type":"got-reports","codes":[...]}`. Each side reads only a
  * well-formed message of the type it expects. A code must have the shape of a report code and a secret that of a report
  * secret, or that report is left out.
@@ -59,6 +66,7 @@ internal object ReportMessages {
     fun reports(
         reports: List<WaitingReport>,
         signedIn: Boolean,
+        myAnimeList: Boolean,
     ): ByteArray {
         val array = JSONArray()
         reports.takeLast(MAX_REPORTS).forEach {
@@ -68,6 +76,7 @@ internal object ReportMessages {
             .message("reports")
             .put("reports", array)
             .put("signedIn", signedIn)
+            .put("myAnimeList", myAnimeList)
             .toString()
             .encodeToByteArray()
     }
@@ -89,6 +98,9 @@ internal object ReportMessages {
 
     /** Whether the TV says it's signed in, or null if [bytes] isn't an answer or the TV didn't say. */
     fun readSignedIn(bytes: ByteArray): Boolean? = read(bytes, "reports")?.opt("signedIn") as? Boolean
+
+    /** Whether the TV says it has MyAnimeList, or null if [bytes] isn't an answer or the TV didn't say. */
+    fun readMyAnimeList(bytes: ByteArray): Boolean? = read(bytes, "reports")?.opt("myAnimeList") as? Boolean
 
     fun gotReports(codes: List<String>): ByteArray =
         PairingMessages
@@ -130,23 +142,29 @@ internal suspend fun servePhone(
     withContext(Dispatchers.IO) {
         val request = reached.channel.receive(REQUEST_MILLIS)
         when {
-            ReportMessages.isGetReports(request) -> serveReports(reached, reports, signedIn)
-            MalGrantMessages.isGrant(request) -> serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
+            ReportMessages.isGetReports(request) -> {
+                serveReports(reached, reports, signedIn) { malAccounts.connectedUser(aniListUser()) != null }
+            }
+
+            MalGrantMessages.isGrant(request) -> {
+                serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
+            }
         }
     }
 
 /**
- * Answers a phone's request for reports with the codes waiting for it and whether [signedIn], and stops keeping those
- * the phone says it saved.
+ * Answers a phone's request for reports with the codes waiting for it, whether [signedIn] and whether it has
+ * [myAnimeList], and stops keeping those the phone says it saved.
  */
 private fun serveReports(
     reached: ReachedPhone,
     reports: ReportsForPhones,
     signedIn: () -> Boolean,
+    myAnimeList: () -> Boolean,
 ) {
     val channel = reached.channel
     val waiting = reports.waitingFor(reached.phone.id)
-    channel.send(ReportMessages.reports(waiting, signedIn()))
+    channel.send(ReportMessages.reports(waiting, signedIn(), myAnimeList()))
     if (waiting.isEmpty()) return
     val got = ReportMessages.readGotReports(channel.receive(REQUEST_MILLIS)) ?: return
     val sent = waiting.map { it.code }.toSet()
@@ -176,7 +194,7 @@ internal suspend fun collectReports(
                     // Saved all the same. The TV sends them again next time, and the phone keeps each code once.
                 }
             }
-            CollectedFromTv(reports, ReportMessages.readSignedIn(answer))
+            CollectedFromTv(reports, ReportMessages.readSignedIn(answer), ReportMessages.readMyAnimeList(answer))
         }
     }
 

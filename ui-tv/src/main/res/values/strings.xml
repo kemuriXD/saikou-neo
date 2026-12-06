@@ -225,6 +225,13 @@
     <string name="settings_account_sign_out_title">Sign out on this TV?</string>
     <string name="settings_account_sign_out_body">Your list stops syncing here. Your phone and any other TVs stay signed in.</string>
     <string name="settings_account_stay">Stay signed in</string>
+    <string name="settings_account_mal">MyAnimeList</string>
+    <string name="settings_account_mal_from_phone">Connected from your phone</string>
+    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.</string>
+    <string name="settings_account_mal_remove">Remove MyAnimeList</string>
+    <string name="settings_account_mal_remove_title">Remove MyAnimeList?</string>
+    <string name="settings_account_mal_remove_body">This TV stops sending your list changes to MyAnimeList. AniList stays signed in. You can connect again from your phone.</string>
+    <string name="settings_account_mal_keep">Keep MyAnimeList</string>
     <string name="settings_account_watching">Watching on this TV</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>

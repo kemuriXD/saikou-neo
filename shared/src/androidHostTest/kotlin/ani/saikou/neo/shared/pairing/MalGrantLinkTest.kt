@@ -105,6 +105,20 @@ class MalGrantLinkTest {
         }
 
     @Test
+    fun aTvSignedOutWhileTheSignInArrivesKeepsNothing() =
+        linked {
+            // Signed in when the sign-in is read, then signed out (with MyAnimeList removed) before it's saved.
+            var reads = 0
+            val signingOut = { if (reads++ == 0) ANILIST_USER else null }
+            val listener = tv(onPhone = { servePhone(it, reports, { true }, signingOut, store) { tvNow } })
+
+            assertEquals(MalGrantResult.SIGNED_OUT, sendMalGrant(phone(listener), profile, token) { phoneNow })
+
+            assertNull(store.account)
+            listener.close()
+        }
+
+    @Test
     fun aMalformedSignInIsRefusedAndNothingIsKept() =
         linked {
             val listener = tv()

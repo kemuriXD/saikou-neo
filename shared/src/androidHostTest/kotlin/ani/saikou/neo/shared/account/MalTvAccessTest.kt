@@ -38,6 +38,26 @@ class MalTvAccessTest {
     private val refreshed = MalToken("new-access", "new-refresh", now + 2_592_000)
 
     @Test
+    fun theConnectedUserIsOnlyTheOneKeptForWhoIsSignedIn() {
+        val store = MemoryStore(account(expiresIn = 10 * 86_400))
+
+        assertEquals(user, store.connectedUser(aniListUser = 1))
+        assertNull(store.connectedUser(aniListUser = 2))
+        assertNull(store.connectedUser(aniListUser = null))
+        assertNull(MemoryStore(null).connectedUser(aniListUser = 1))
+    }
+
+    @Test
+    fun removingForgetsTheAccount() =
+        runBlocking {
+            val store = MemoryStore(account(expiresIn = 10 * 86_400))
+
+            store.removeMalAccount()
+
+            assertNull(store.account)
+        }
+
+    @Test
     fun noAccountMeansNotSignedIn() =
         runBlocking {
             assertNull(access(MemoryStore(null)) { error("No refresh") }.signedIn(refresh = false))
