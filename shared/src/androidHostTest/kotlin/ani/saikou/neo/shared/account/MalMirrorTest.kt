@@ -70,6 +70,7 @@ class MalMirrorTest {
         ): AniListResult<Unit> {
             failure(token)?.let { return it }
             restored += malId to entry
+            this.entry = this.entry.copy(entry = entry)
             return AniListResult.Success(Unit)
         }
     }
@@ -443,6 +444,30 @@ class MalMirrorTest {
             runCurrent()
 
             assertEquals(listOf(21 to watching3), client.restored)
+        }
+
+    // AniList's Undo puts back the episode the sent one replaced, so MyAnimeList goes back to it too, not past it.
+    @Test
+    fun undoingASentChangeBringsBackTheOneItReplaced() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3), failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(5), noticed = true)
+            mirror.changed(101, MalChange.Watched(6), noticed = true)
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 6))
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+            assertEquals(listOf(21 to ProgressUpdate(6, null, null)), client.saved.take(1))
+            assertEquals(21 to ProgressUpdate(5, null, null), client.saved.last())
+            assertTrue(queue.items.isEmpty())
         }
 
     @Test

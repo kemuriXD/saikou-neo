@@ -149,7 +149,11 @@ public class MalMirror(
                 }
 
                 is Undo.Sent -> {
-                    putBack(signedIn, undo)
+                    // What it replaced in the queue goes back too, as AniList's Undo puts that back.
+                    if (putBack(signedIn, undo) && undo.replaced != null) {
+                        queue.put(undo.replaced)
+                        send(signedIn, first = undo.replaced)
+                    }
                 }
             }
         }
@@ -221,32 +225,34 @@ public class MalMirror(
         pending: MalPending,
         sent: Undo.Sent?,
     ) {
-        if ((undos[pending.animeId] as? Undo.Waiting)?.pending != pending) return
-        if (sent == null) undos.remove(pending.animeId) else undos[pending.animeId] = sent
+        val waiting = undos[pending.animeId] as? Undo.Waiting
+        if (waiting?.pending != pending) return
+        if (sent == null) undos.remove(pending.animeId) else undos[pending.animeId] = sent.copy(replaced = waiting.replaced)
     }
 
-    // Puts the entry back as [undo] says, with the token refreshed once if MyAnimeList refuses it.
+    // Puts the entry back as [undo] says, with the token refreshed once if MyAnimeList refuses it. False if it wasn't.
     private suspend fun putBack(
         signedIn: MalSignedIn,
         undo: Undo.Sent,
-    ) {
-        var failure = putBackOnce(signedIn.accessToken, undo)
-        if (failure == AniListError.SignedOut) {
-            val refreshed = access.signedIn(refresh = true)?.takeIf { it.userId == undo.userId } ?: return
-            failure = putBackOnce(refreshed.accessToken, undo)
+    ): Boolean {
+        var result = putBackOnce(signedIn.accessToken, undo)
+        if (result == PutBack.Failed(AniListError.SignedOut)) {
+            val refreshed = access.signedIn(refresh = true)?.takeIf { it.userId == undo.userId } ?: return false
+            result = putBackOnce(refreshed.accessToken, undo)
         }
-        failure?.let { AppLog.w(TAG, "MyAnimeList undo not sent: ${it.kind}") }
+        if (result is PutBack.Failed) AppLog.w(TAG, "MyAnimeList undo not sent: ${result.error.kind}")
+        return result == PutBack.Done
     }
 
-    // Null once it's put back, or it can't be as MyAnimeList changed since. Otherwise why it failed.
+    // Done once it's put back. Changed when MyAnimeList changed since, so it can't be. Otherwise why it failed.
     private suspend fun putBackOnce(
         token: String,
         undo: Undo.Sent,
-    ): AniListError? {
+    ): PutBack {
         val now =
             when (val read = client.show(token, undo.malId)) {
                 is AniListResult.Success -> read.value.entry
-                is AniListResult.Failure -> return read.error
+                is AniListResult.Failure -> return PutBack.Failed(read.error)
             }
         val after = undo.after
         val unchanged =
@@ -255,10 +261,10 @@ public class MalMirror(
             } else {
                 now != null && now.status == after.status && now.progress == after.progress && now.repeat == after.repeat
             }
-        if (!unchanged) return null
+        if (!unchanged) return PutBack.Changed
         val before = undo.before
         val putBack = if (before == null) client.remove(token, undo.malId) else client.restore(token, undo.malId, before)
-        return (putBack as? AniListResult.Failure)?.error
+        return (putBack as? AniListResult.Failure)?.let { PutBack.Failed(it.error) } ?: PutBack.Done
     }
 
     // Done once MyAnimeList needs nothing more, with what Undo puts back if anything changed. Otherwise why it failed.
@@ -331,13 +337,25 @@ private sealed interface Undo {
         override val userId: Long get() = pending.userId
     }
 
-    // The entry was [before], or off the list, and the change set it [after], or took it off.
+    // The entry was [before], or off the list, and the change set it [after], or took it off. It [replaced] a change
+    // waiting in the queue, if any.
     data class Sent(
         override val userId: Long,
         val malId: Int,
         val before: ListEntry?,
         val after: Applied?,
+        val replaced: MalPending? = null,
     ) : Undo
+}
+
+private sealed interface PutBack {
+    data object Done : PutBack
+
+    data object Changed : PutBack
+
+    data class Failed(
+        val error: AniListError,
+    ) : PutBack
 }
 
 private sealed interface Outcome {

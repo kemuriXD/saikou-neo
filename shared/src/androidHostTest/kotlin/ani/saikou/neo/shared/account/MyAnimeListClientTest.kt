@@ -64,6 +64,7 @@ class MyAnimeListClientTest {
                             repeat = 1,
                             hasFinishDate = false,
                             startedAt = EntryDate(2025, 1, 2),
+                            score = 80,
                         ),
                         finished = true,
                         malId = 21,
@@ -174,9 +175,9 @@ class MyAnimeListClientTest {
             val request = asked()
             assertEquals("PATCH", request.method)
             assertEquals("/v2/anime/21/my_list_status", request.target)
-            // Score and notes are never sent, and a date the change filled in is cleared.
+            // The score comes back with the entry, notes are never sent, and a date the change filled in is cleared.
             assertEquals(
-                "status=completed&is_rewatching=true&num_watched_episodes=3&num_times_rewatched=2&start_date=2024-05&finish_date=",
+                "status=completed&is_rewatching=true&num_watched_episodes=3&num_times_rewatched=2&start_date=2024-05&finish_date=&score=8",
                 request.body!!.utf8(),
             )
         }

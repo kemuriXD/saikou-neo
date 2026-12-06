@@ -22,7 +22,7 @@ public interface MalListClient {
 
     /**
      * Puts the user's entry for [malId] back as [entry], as it was read, adding it if it's gone: status, episodes,
-     * rewatches and dates. A missing date is cleared. Score and notes are never sent.
+     * rewatches, dates and score. A missing date is cleared. Notes are never sent.
      */
     public suspend fun restore(
         token: String,

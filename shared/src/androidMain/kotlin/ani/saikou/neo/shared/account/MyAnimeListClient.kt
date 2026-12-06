@@ -153,6 +153,8 @@ private fun showEntry(
                 hasFinishDate = completedAt != null,
                 startedAt = startedAt,
                 completedAt = completedAt,
+                // Out of 10 on MyAnimeList, out of 100 here.
+                score = ((it["score"] as? Number)?.toInt() ?: 0) * 10,
             )
         }
     return ShowEntry(episodes, entry, finished = json["status"] == "finished_airing", malId = malId)
@@ -178,7 +180,10 @@ private fun form(update: ProgressUpdate): String =
         update.repeat?.let { add("num_times_rewatched" to it.toString()) }
     }.joinToString("&") { (name, value) -> "$name=$value" }
 
-/** [entry] as MyAnimeList's form fields, every one Undo puts back, with an empty date to clear one. */
+/**
+ * [entry] as MyAnimeList's form fields, every one Undo puts back, with an empty date to clear one. The score is the
+ * user's own from MyAnimeList, so a removed entry comes back with it. Notes are never sent.
+ */
 private fun form(entry: ListEntry): String =
     listOf(
         "status" to entry.status.malName,
@@ -187,6 +192,7 @@ private fun form(entry: ListEntry): String =
         "num_times_rewatched" to entry.repeat.toString(),
         "start_date" to entry.startedAt?.iso.orEmpty(),
         "finish_date" to entry.completedAt?.iso.orEmpty(),
+        "score" to (entry.score / 10).toString(),
     ).joinToString("&") { (name, value) -> "$name=$value" }
 
 /** A MyAnimeList date, which can be just a year or a year and month. Null when there's none. */
