@@ -18,7 +18,6 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * Mints a Cloudflare clearance by loading the site in an offscreen WebView with
@@ -36,7 +35,7 @@ internal class WebViewCloudflareClearer(
     private val cookieJar: CookieJar,
     private val userAgent: String = SOURCE_USER_AGENT,
     private val timeout: Duration = SITE_CHECK_LIMIT,
-    private val clearanceLifetime: Duration = 30.minutes,
+    private val clearanceLifetime: Duration = CLEARANCE_LIFETIME,
     private val store: ClearanceStore? = null,
 ) : CloudflareClearer {
     private val lastByHost: MutableMap<String, Clearance> =

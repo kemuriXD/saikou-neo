@@ -3,8 +3,10 @@ package ani.saikou.neo.shared.sources
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 
 class ClearanceStoreTest {
     private val jar = InMemoryCookieJar()
@@ -60,6 +62,32 @@ class ClearanceStoreTest {
 
         assertTrue(seedClearances(store, jar, userAgent = "this-webview", nowMillis = 1_000).isEmpty())
         assertTrue(store.saved.isEmpty())
+    }
+
+    @Test
+    fun aClearanceIsKeptForTwelveHours() {
+        assertEquals(12.hours, CLEARANCE_LIFETIME)
+    }
+
+    @Test
+    fun aClearanceElevenHoursOldIsSeededAfterARestart() {
+        val minted = 1_000L
+        val saved = Clearance("cf_clearance=abc", "this-webview", minted, minted + CLEARANCE_LIFETIME.inWholeMilliseconds)
+        val store = FakeStore(mapOf("a.example" to saved))
+
+        val seeded = seedClearances(store, jar, userAgent = "this-webview", nowMillis = minted + 11.hours.inWholeMilliseconds)
+
+        assertEquals(setOf("a.example"), seeded.keys)
+    }
+
+    @Test
+    fun aClearanceTheSiteRefusesAfterARestartStillLeadsToANewCheck() {
+        val minted = 1_000L
+        val restored = Clearance("cf_clearance=abc", "this-webview", minted, minted + CLEARANCE_LIFETIME.inWholeMilliseconds)
+        val now = minted + 3.hours.inWholeMilliseconds
+
+        // The request went out after the restart and was refused, so the restored clearance can't serve the retry.
+        assertFalse(restored.canRetry(sentAtMillis = now - 1, nowMillis = now))
     }
 
     @Test
