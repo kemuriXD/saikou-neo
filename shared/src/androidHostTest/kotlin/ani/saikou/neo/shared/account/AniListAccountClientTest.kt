@@ -5,6 +5,10 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.library.Library
+import ani.saikou.neo.shared.library.LibraryProfile
+import ani.saikou.neo.shared.library.LibraryShow
+import ani.saikou.neo.shared.library.ScoreFormat
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.http.HttpHeader
 import com.apollographql.apollo.api.http.HttpRequest
@@ -396,6 +400,107 @@ class AniListAccountClientTest {
             val result = clientFor(engine).watchList(token, userId = 5412345)
 
             assertEquals(AniListResult.Failure(AniListError.RateLimited(30.seconds)), result)
+        }
+
+    @Test
+    fun libraryReadsTheProfileAndEveryStatusListInOneRequest() =
+        runTest {
+            val engine = HeaderEngine(RecordedEngine("library"))
+
+            val result = clientFor(engine).library(token, userId = 5412345)
+
+            assertEquals(listOf("Bearer the-token"), engine.authorizations)
+            val library = assertIs<AniListResult.Success<Library>>(result).value
+            assertEquals(
+                LibraryProfile(
+                    id = 5412345,
+                    name = "Kemuri",
+                    avatarUrl = "https://s4.anilist.co/file/anilistcdn/user/avatar/large/b5412345.png",
+                    bannerUrl = "https://s4.anilist.co/file/anilistcdn/user/banner/b5412345.jpg",
+                    scoreFormat = ScoreFormat.POINT_10_DECIMAL,
+                    episodesWatched = 1284,
+                    minutesWatched = 30816,
+                ),
+                library.profile,
+            )
+            // The custom list repeats a show, and an entry without its show is left out.
+            assertEquals(
+                listOf(
+                    LibraryShow(
+                        id = 101,
+                        title = AnimeTitle(romaji = "Hoshi no Kaze", english = "Star Wind", native = "星の風"),
+                        coverImageUrl = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101.jpg",
+                        status = ListStatus.WATCHING,
+                        progress = 9,
+                        score = 8.5,
+                        episodes = 12,
+                        airing = true,
+                        nextEpisode = 11,
+                        nextAiringAt = 1796600000,
+                        updatedAt = 1796500000,
+                    ),
+                    LibraryShow(
+                        id = 102,
+                        title = AnimeTitle(romaji = "Aoi Mori", english = null, native = "青い森"),
+                        coverImageUrl = null,
+                        status = ListStatus.COMPLETED,
+                        progress = 24,
+                        score = 0.0,
+                        episodes = 24,
+                        airing = false,
+                        nextEpisode = null,
+                        nextAiringAt = null,
+                        updatedAt = null,
+                    ),
+                    LibraryShow(
+                        id = 103,
+                        title = AnimeTitle(romaji = "Tsuki no Michi", english = "Moon Road", native = "月の道"),
+                        coverImageUrl = null,
+                        status = ListStatus.REWATCHING,
+                        progress = 2,
+                        score = 10.0,
+                        episodes = null,
+                        airing = false,
+                        nextEpisode = null,
+                        nextAiringAt = null,
+                        updatedAt = 1796400000,
+                    ),
+                ),
+                library.shows,
+            )
+        }
+
+    @Test
+    fun libraryAsksForTheUsersAnimeOnEveryList() =
+        runTest {
+            val engine = RecordedEngine("library")
+
+            clientFor(engine).library(token, userId = 5412345)
+
+            val body = engine.requestBodies.single()
+            assertTrue("\"userId\":5412345" in body, body)
+            assertTrue("MediaListCollection" in body && "Viewer" in body && "bannerImage" in body, body)
+            assertTrue("status_in" !in body, body)
+        }
+
+    @Test
+    fun anEmptyLibraryHasNoShowsAndThePlainProfile() =
+        runTest {
+            val result = clientFor(RecordedEngine("library-empty")).library(token, userId = 5412345)
+
+            val library = assertIs<AniListResult.Success<Library>>(result).value
+            assertEquals(LibraryProfile(5412345, "Kemuri", null, null, ScoreFormat.POINT_100, 0, 0), library.profile)
+            assertEquals(emptyList(), library.shows)
+        }
+
+    @Test
+    fun aLibraryAniListRefusesIsSignedOutAndOtherFailuresStayThemselves() =
+        runTest {
+            val refused = clientFor(RecordedEngine("viewer-invalid-token", status = 401)).library(token, userId = 5412345)
+            val down = clientFor(RecordedEngine("watch-list-bad-query", status = 500)).library(token, userId = 5412345)
+
+            assertEquals(AniListResult.Failure(AniListError.SignedOut), refused)
+            assertEquals(AniListResult.Failure(AniListError.Http(500)), down)
         }
 }
 

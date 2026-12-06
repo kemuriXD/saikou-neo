@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import ani.saikou.neo.shared.account.ShowAnswers
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.library.LibraryChoice
+import ani.saikou.neo.shared.library.LibraryChoices
 import ani.saikou.neo.shared.sources.UpdateCheckTimes
 import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.shared.update.UpdateChannelChoice
@@ -44,6 +46,9 @@ private val RewindKey = stringPreferencesKey("rewind_on_resume")
 private val AudioKey = stringPreferencesKey("default_audio")
 private val SubtitlesKey = stringPreferencesKey("default_subtitles")
 private val QualityKey = stringPreferencesKey("default_quality")
+private val LibraryListKey = stringPreferencesKey("library_list")
+private val LibraryFilterKey = stringPreferencesKey("library_filter")
+private val LibrarySortKey = stringPreferencesKey("library_sort")
 
 // Each "user:show=yes" or "user:show=no", one per show and user.
 private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
@@ -56,7 +61,8 @@ public class SettingsStore private constructor(
     private val dataStore: DataStore<Preferences>,
 ) : ShowAnswers,
     UpdateCheckTimes,
-    UpdateChannelChoice {
+    UpdateChannelChoice,
+    LibraryChoices {
     /** The settings now, and again each time one changes. A setting never changed reads as its default. */
     public val settings: Flow<Settings> =
         dataStore.data.map { it.toSettings() }
@@ -121,6 +127,25 @@ public class SettingsStore private constructor(
 
     override suspend fun saveUpdateChannel(channel: ReleaseChannel) {
         dataStore.edit { it[UpdateChannelKey] = channel.name }
+    }
+
+    override suspend fun libraryChoice(): LibraryChoice? {
+        val saved = dataStore.data.first()
+        if (LibraryListKey !in saved && LibraryFilterKey !in saved && LibrarySortKey !in saved) return null
+        val defaults = LibraryChoice()
+        return LibraryChoice(
+            list = saved.read(LibraryListKey, defaults.list),
+            filter = saved.read(LibraryFilterKey, defaults.filter),
+            sort = saved.read(LibrarySortKey, defaults.sort),
+        )
+    }
+
+    override suspend fun saveLibraryChoice(choice: LibraryChoice) {
+        dataStore.edit {
+            it[LibraryListKey] = choice.list.name
+            it[LibraryFilterKey] = choice.filter.name
+            it[LibrarySortKey] = choice.sort.name
+        }
     }
 
     /** The subtitle settings now, and again each time one changes. They're kept apart from [settings]. */

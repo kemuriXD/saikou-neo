@@ -150,3 +150,53 @@ mutation RestoreEntry(
     id
   }
 }
+
+# Everything Library shows, in one request with the signed-in user's token: their name, avatar, banner, score format
+# and totals, and every show on their status lists with its progress and score.
+query Library($userId: Int!) {
+  Viewer {
+    id
+    name
+    avatar {
+      large
+    }
+    bannerImage
+    mediaListOptions {
+      scoreFormat
+    }
+    statistics {
+      anime {
+        episodesWatched
+        minutesWatched
+      }
+    }
+  }
+  MediaListCollection(userId: $userId, type: ANIME) {
+    lists {
+      isCustomList
+      entries {
+        status
+        progress
+        score
+        updatedAt
+        media {
+          id
+          title {
+            romaji
+            english
+            native
+          }
+          coverImage {
+            extraLarge
+          }
+          episodes
+          status
+          nextAiringEpisode {
+            episode
+            airingAt
+          }
+        }
+      }
+    }
+  }
+}

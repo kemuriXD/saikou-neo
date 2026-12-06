@@ -1,0 +1,116 @@
+package ani.saikou.neo.shared.library
+
+import ani.saikou.neo.shared.account.ListStatus
+import ani.saikou.neo.shared.catalogue.AnimeTitle
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class LibraryTest {
+    private val profile = LibraryProfile(1, "Kemuri", null, null, ScoreFormat.POINT_10, episodesWatched = 0, minutesWatched = 0)
+
+    private fun show(
+        id: Int,
+        title: String,
+        status: ListStatus = ListStatus.WATCHING,
+        progress: Int = 0,
+        score: Double = 0.0,
+        updatedAt: Long? = null,
+        airing: Boolean = false,
+        nextEpisode: Int? = null,
+    ) = LibraryShow(
+        id = id,
+        title = AnimeTitle(romaji = null, english = title, native = null),
+        coverImageUrl = null,
+        status = status,
+        progress = progress,
+        score = score,
+        episodes = 12,
+        airing = airing,
+        nextEpisode = nextEpisode,
+        nextAiringAt = null,
+        updatedAt = updatedAt,
+    )
+
+    private val shows =
+        listOf(
+            show(1, "beta", progress = 3, score = 7.0, updatedAt = 300),
+            show(2, "Alpha", progress = 9, score = 9.0, updatedAt = 100, airing = true, nextEpisode = 11),
+            show(3, "Gamma", progress = 1, score = 7.0, updatedAt = null, airing = true, nextEpisode = 2),
+            show(4, "Delta", status = ListStatus.REWATCHING, progress = 5, updatedAt = 200),
+            show(5, "Epsilon", status = ListStatus.PLANNING),
+            show(6, "Zeta", status = ListStatus.COMPLETED, progress = 12),
+            show(7, "Eta", status = ListStatus.PAUSED),
+            show(8, "Theta", status = ListStatus.DROPPED),
+        )
+    private val library = Library(profile, shows)
+
+    private fun ids(choice: LibraryChoice) = library.shown(choice).map { it.id }
+
+    @Test
+    fun rewatchingShowsAreOnWatching() {
+        assertEquals(ListStatus.REWATCHING, shows[3].status)
+        assertEquals(LibraryList.WATCHING, shows[3].list)
+    }
+
+    @Test
+    fun eachListIsCounted() {
+        assertEquals(
+            mapOf(
+                LibraryList.WATCHING to 4,
+                LibraryList.PLANNING to 1,
+                LibraryList.COMPLETED to 1,
+                LibraryList.PAUSED to 1,
+                LibraryList.DROPPED to 1,
+            ),
+            library.counts,
+        )
+    }
+
+    @Test
+    fun lastWatchedIsNewestFirstWithUnknownTimesLast() {
+        assertEquals(listOf(1, 4, 2, 3), ids(LibraryChoice(sort = LibrarySort.LAST_WATCHED)))
+    }
+
+    @Test
+    fun titleIsAToZIgnoringCase() {
+        assertEquals(listOf(2, 1, 4, 3), ids(LibraryChoice(sort = LibrarySort.TITLE)))
+    }
+
+    @Test
+    fun scoreIsHighestFirstAndTiesGoByTitle() {
+        assertEquals(listOf(2, 1, 3, 4), ids(LibraryChoice(sort = LibrarySort.SCORE)))
+    }
+
+    @Test
+    fun progressIsMostWatchedFirst() {
+        assertEquals(listOf(2, 4, 1, 3), ids(LibraryChoice(sort = LibrarySort.PROGRESS)))
+    }
+
+    @Test
+    fun airingKeepsShowsStillComingOut() {
+        assertEquals(listOf(2, 3), ids(LibraryChoice(filter = LibraryFilter.AIRING, sort = LibrarySort.TITLE)))
+    }
+
+    @Test
+    fun newEpisodeKeepsShowsWithAnAiredEpisodeNotWatched() {
+        assertTrue(shows[1].newEpisode)
+        assertFalse(shows[2].newEpisode)
+        assertEquals(listOf(2), ids(LibraryChoice(filter = LibraryFilter.NEW_EPISODE)))
+    }
+
+    @Test
+    fun anotherListShowsOnlyItsShows() {
+        assertEquals(listOf(5), ids(LibraryChoice(list = LibraryList.PLANNING)))
+        assertEquals(listOf(6), ids(LibraryChoice(list = LibraryList.COMPLETED)))
+    }
+
+    @Test
+    fun anEmptyLibraryHasNoShowsAndZeroCounts() {
+        val empty = Library(profile, emptyList())
+
+        assertEquals(emptyList(), empty.shown(LibraryChoice()))
+        assertEquals(LibraryList.entries.associateWith { 0 }, empty.counts)
+    }
+}

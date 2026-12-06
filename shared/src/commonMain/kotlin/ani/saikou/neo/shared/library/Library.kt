@@ -1,0 +1,155 @@
+package ani.saikou.neo.shared.library
+
+import ani.saikou.neo.shared.account.AniListToken
+import ani.saikou.neo.shared.account.ListStatus
+import ani.saikou.neo.shared.catalogue.AniListResult
+import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.preferred
+
+/** The lists Library shows, in its order. Rewatching shows are on Watching. */
+public enum class LibraryList {
+    WATCHING,
+    PLANNING,
+    COMPLETED,
+    PAUSED,
+    DROPPED,
+}
+
+/** Which shows of a list are shown. */
+public enum class LibraryFilter {
+    ALL,
+
+    /** Shows still coming out. */
+    AIRING,
+
+    /** Shows with an aired episode not watched yet. */
+    NEW_EPISODE,
+}
+
+/** How a list is ordered. */
+public enum class LibrarySort {
+    /** The entry changed last first. */
+    LAST_WATCHED,
+
+    /** A to Z by the title the app shows. */
+    TITLE,
+
+    /** Highest score first. */
+    SCORE,
+
+    /** Most episodes watched first. */
+    PROGRESS,
+}
+
+/** The list, filter and sort picked in Library. They're kept, so they're still picked after a restart. */
+public data class LibraryChoice(
+    val list: LibraryList = LibraryList.WATCHING,
+    val filter: LibraryFilter = LibraryFilter.ALL,
+    val sort: LibrarySort = LibrarySort.LAST_WATCHED,
+)
+
+/** Where the Library choice is kept. */
+public interface LibraryChoices {
+    /** The saved choice, or null before one was saved. */
+    public suspend fun libraryChoice(): LibraryChoice?
+
+    public suspend fun saveLibraryChoice(choice: LibraryChoice)
+}
+
+/** How the user scores shows on AniList, so a score shows the way they set it. */
+public enum class ScoreFormat {
+    POINT_100,
+    POINT_10_DECIMAL,
+    POINT_10,
+    POINT_5,
+    POINT_3,
+}
+
+/** The signed-in user as Library's banner shows them. */
+public data class LibraryProfile(
+    val id: Int,
+    val name: String,
+    val avatarUrl: String?,
+    /** Their AniList banner. Many users have none. */
+    val bannerUrl: String?,
+    val scoreFormat: ScoreFormat,
+    val episodesWatched: Int,
+    val minutesWatched: Int,
+)
+
+/** A show on one of the user's lists. */
+public data class LibraryShow(
+    val id: Int,
+    val title: AnimeTitle,
+    val coverImageUrl: String?,
+    val status: ListStatus,
+    /** The last episode watched, or 0 before the first. */
+    val progress: Int,
+    /** The user's score in their [ScoreFormat], or 0 when unscored. */
+    val score: Double,
+    /** How many episodes the show has, where AniList knows. */
+    val episodes: Int?,
+    /** Whether new episodes are coming out: it's airing now, or it has a first episode date. */
+    val airing: Boolean,
+    /** The next episode to air, if one is set. */
+    val nextEpisode: Int?,
+    /** When [nextEpisode] airs, in seconds since 1970. */
+    val nextAiringAt: Long?,
+    /** When the entry last changed, in seconds since 1970, where AniList says. */
+    val updatedAt: Long?,
+) {
+    val list: LibraryList
+        get() =
+            when (status) {
+                ListStatus.WATCHING, ListStatus.REWATCHING -> LibraryList.WATCHING
+                ListStatus.PLANNING -> LibraryList.PLANNING
+                ListStatus.COMPLETED -> LibraryList.COMPLETED
+                ListStatus.PAUSED -> LibraryList.PAUSED
+                ListStatus.DROPPED -> LibraryList.DROPPED
+            }
+
+    /** An episode before [nextEpisode] has aired and isn't watched yet. */
+    val newEpisode: Boolean
+        get() = airing && nextEpisode != null && progress < nextEpisode - 1
+}
+
+/** Everything Library shows: the user and the shows on all their lists. */
+public data class Library(
+    val profile: LibraryProfile,
+    val shows: List<LibraryShow>,
+) {
+    /** How many shows are on each list. */
+    val counts: Map<LibraryList, Int>
+        get() = LibraryList.entries.associateWith { list -> shows.count { it.list == list } }
+
+    /** The shows [choice] picks, in its order. Ties go by title, then ID, so the order never jumps. */
+    public fun shown(choice: LibraryChoice): List<LibraryShow> =
+        shows
+            .filter { it.list == choice.list }
+            .filter {
+                when (choice.filter) {
+                    LibraryFilter.ALL -> true
+                    LibraryFilter.AIRING -> it.airing
+                    LibraryFilter.NEW_EPISODE -> it.newEpisode
+                }
+            }.sortedWith(order(choice.sort))
+
+    private fun order(sort: LibrarySort): Comparator<LibraryShow> {
+        val byTitle = compareBy<LibraryShow> { it.title.preferred()?.lowercase() ?: "" }.thenBy { it.id }
+        return when (sort) {
+            LibrarySort.LAST_WATCHED -> compareByDescending<LibraryShow> { it.updatedAt ?: Long.MIN_VALUE }.then(byTitle)
+            LibrarySort.TITLE -> byTitle
+            LibrarySort.SCORE -> compareByDescending<LibraryShow> { it.score }.then(byTitle)
+            LibrarySort.PROGRESS -> compareByDescending<LibraryShow> { it.progress }.then(byTitle)
+        }
+    }
+}
+
+/** The AniList call Library makes with the signed-in user's token. */
+public interface LibraryClient {
+    /** The profile and every status list of [userId], the user [token] belongs to, in one request. */
+    public suspend fun library(
+        token: AniListToken,
+        userId: Int,
+    ): AniListResult<Library>
+}

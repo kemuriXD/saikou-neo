@@ -5,6 +5,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.library.LibraryChoice
+import ani.saikou.neo.shared.library.LibraryFilter
+import ani.saikou.neo.shared.library.LibraryList
+import ani.saikou.neo.shared.library.LibrarySort
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.update.ReleaseChannel
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +127,37 @@ class SettingsStoreTest {
             val (second, _) = store()
 
             assertEquals(ReleaseChannel.BETA, second.updateChannel())
+        }
+
+    @Test
+    fun theLibraryListFilterAndSortAreKeptAfterARestart() =
+        runBlocking {
+            val (first, scope) = store()
+            assertNull(first.libraryChoice())
+            val chosen = LibraryChoice(LibraryList.PAUSED, LibraryFilter.NEW_EPISODE, LibrarySort.SCORE)
+            first.saveLibraryChoice(chosen)
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(chosen, second.libraryChoice())
+        }
+
+    @Test
+    fun aLibraryChoiceThatIsNoLongerOneReadsAsTheDefault() =
+        runBlocking {
+            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val dataStore = PreferenceDataStoreFactory.createWithPath(scope = scope) { file.absolutePath.toPath() }
+            dataStore.edit {
+                it[stringPreferencesKey("library_list")] = "REWATCHING"
+                it[stringPreferencesKey("library_filter")] = "AIRING"
+                it[stringPreferencesKey("library_sort")] = "RANDOM"
+            }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (store, _) = store()
+
+            assertEquals(LibraryChoice(LibraryList.WATCHING, LibraryFilter.AIRING, LibrarySort.LAST_WATCHED), store.libraryChoice())
         }
 
     @Test
