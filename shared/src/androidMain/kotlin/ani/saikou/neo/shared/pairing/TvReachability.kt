@@ -3,7 +3,8 @@ package ani.saikou.neo.shared.pairing
 import android.content.Context
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
-import ani.saikou.neo.shared.account.MalAccount
+import ani.saikou.neo.shared.account.MalProfile
+import ani.saikou.neo.shared.account.MalToken
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
 import kotlinx.coroutines.CancellationException
@@ -29,7 +30,8 @@ public class TvReachability(
     context: Context,
     private val onPhone: suspend (ReachedPhone) -> Unit = {
         val app = context.applicationContext
-        servePhone(it, reportsForPhones(app), { KeystoreAccountStore(app).hasAccount() }, KeystoreMalAccountStore(app)) {
+        val aniList = KeystoreAccountStore(app)
+        servePhone(it, reportsForPhones(app), aniList::hasAccount, { aniList.readAccount()?.profile?.id }, KeystoreMalAccountStore(app)) {
             System.currentTimeMillis() / 1_000
         }
     },
@@ -95,15 +97,16 @@ public suspend fun reachTv(
 }
 
 /**
- * Sends [account], a MyAnimeList sign-in this phone just got, to [tv] for it to keep and refresh (ADR 0082). The phone
- * keeps no copy. Throws [TvForgotPhoneException] if the TV removed this phone, and [PairingException] if it can't be
+ * Sends a MyAnimeList sign-in this phone just got, [profile] and [token], to [tv] for it to keep and refresh (ADR 0082).
+ * Forget [token] afterwards: each TV refreshes its own. Throws [TvForgotPhoneException] if the TV removed this phone, and [PairingException] if it can't be
  * reached or doesn't answer.
  */
 public suspend fun sendMalGrantToTv(
     context: Context,
     tv: PairedTv,
-    account: MalAccount,
-): MalGrantResult = sendMalGrant(reachTv(context, tv), account) { System.currentTimeMillis() / 1_000 }
+    profile: MalProfile,
+    token: MalToken,
+): MalGrantResult = sendMalGrant(reachTv(context, tv), profile, token) { System.currentTimeMillis() / 1_000 }
 
 /** The TV's reports waiting for its paired phones (ADR 0063). */
 public fun reportsForPhones(context: Context): ReportsForPhones {

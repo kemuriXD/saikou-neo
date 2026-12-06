@@ -2,9 +2,11 @@ package ani.saikou.neo.shared.account
 
 import android.content.Context
 import android.util.Base64
+import ani.saikou.neo.shared.log.AppLog
 import org.json.JSONException
 import org.json.JSONObject
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /**
  * Keeps the TV's MyAnimeList account (ADR 0082) in its own file beside the AniList one, sealed the same way under its
@@ -25,6 +27,7 @@ public class KeystoreMalAccountStore internal constructor(
             MalAccount(
                 MalProfile(json.getLong("id"), json.getString("name")),
                 MalToken(json.getString("access"), json.getString("refresh"), json.getLong("expires")),
+                json.getInt("anilist"),
             )
         } catch (_: GeneralSecurityException) {
             null.also { clearMalAccount() }
@@ -36,7 +39,7 @@ public class KeystoreMalAccountStore internal constructor(
         }
     }
 
-    override fun saveMalAccount(account: MalAccount) {
+    override fun saveMalAccount(account: MalAccount): Boolean {
         val json =
             JSONObject()
                 .put("id", account.profile.id)
@@ -44,8 +47,16 @@ public class KeystoreMalAccountStore internal constructor(
                 .put("access", account.token.accessToken)
                 .put("refresh", account.token.refreshToken)
                 .put("expires", account.token.expiresAtEpochSeconds)
-        val sealed = Base64.encodeToString(cipher.encrypt(json.toString().encodeToByteArray()), Base64.NO_WRAP)
-        preferences.edit().putString(ACCOUNT, sealed).commit()
+                .put("anilist", account.aniListUserId)
+        val sealed =
+            try {
+                cipher.encrypt(json.toString().encodeToByteArray())
+            } catch (e: GeneralSecurityException) {
+                return false.also { AppLog.w(TAG, "Couldn't seal the account: ${e.javaClass.simpleName}") }
+            } catch (e: ProviderException) {
+                return false.also { AppLog.w(TAG, "Couldn't seal the account: ${e.javaClass.simpleName}") }
+            }
+        return preferences.edit().putString(ACCOUNT, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
     }
 
     override fun clearMalAccount() {
@@ -56,5 +67,6 @@ public class KeystoreMalAccountStore internal constructor(
         const val FILE = "myanimelist_account"
         private const val KEY_ALIAS = "myanimelist_account"
         private const val ACCOUNT = "account"
+        private const val TAG = "MalAccount"
     }
 }

@@ -116,12 +116,14 @@ internal object ReportMessages {
 /**
  * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
  * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
- * ([MalGrantMessages]). Anything else ends the connection. [signedIn] says whether the TV is signed in to AniList.
+ * ([MalGrantMessages]). Anything else ends the connection. [signedIn] says whether the TV is signed in to AniList,
+ * without reading the account, and [aniListUser] reads who is.
  */
 internal suspend fun servePhone(
     reached: ReachedPhone,
     reports: ReportsForPhones,
     signedIn: () -> Boolean,
+    aniListUser: () -> Int?,
     malAccounts: MalAccountStore,
     now: () -> Long,
 ): Unit =
@@ -129,7 +131,7 @@ internal suspend fun servePhone(
         val request = reached.channel.receive(REQUEST_MILLIS)
         when {
             ReportMessages.isGetReports(request) -> serveReports(reached, reports, signedIn)
-            MalGrantMessages.isGrant(request) -> serveMalGrant(reached.channel, request, signedIn, malAccounts, now)
+            MalGrantMessages.isGrant(request) -> serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
         }
     }
 

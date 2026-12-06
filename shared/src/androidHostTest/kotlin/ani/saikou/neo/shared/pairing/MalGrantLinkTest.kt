@@ -36,15 +36,17 @@ class MalGrantLinkTest {
     private val phoneNow = 1_000L
     private val tvNow = 50_000L
     private val month = 2_592_000L
-    private val account = MalAccount(MalProfile(3_000_000_000, "kemuri"), MalToken("access.jwt-part", "refresh.jwt-part", phoneNow + month))
+    private val profile = MalProfile(3_000_000_000, "kemuri")
+    private val token = MalToken("access.jwt-part", "refresh.jwt-part", phoneNow + month)
 
     private class MemoryMalStore : MalAccountStore {
         var account: MalAccount? = null
 
         override fun readMalAccount(): MalAccount? = account
 
-        override fun saveMalAccount(account: MalAccount) {
+        override fun saveMalAccount(account: MalAccount): Boolean {
             this.account = account
+            return true
         }
 
         override fun clearMalAccount() {
@@ -58,8 +60,8 @@ class MalGrantLinkTest {
     private fun linked(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000) { block() } }
 
     private fun CoroutineScope.tv(
-        signedIn: Boolean = true,
-        onPhone: suspend (ReachedPhone) -> Unit = { servePhone(it, reports, { signedIn }, store) { tvNow } },
+        aniListUser: Int? = ANILIST_USER,
+        onPhone: suspend (ReachedPhone) -> Unit = { servePhone(it, reports, { aniListUser != null }, { aniListUser }, store) { tvNow } },
     ): ReconnectListener {
         val server = ServerSocket(0, 50, loopback).also { servers += it }
         val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
@@ -81,9 +83,10 @@ class MalGrantLinkTest {
         linked {
             val listener = tv()
 
-            assertEquals(MalGrantResult.SAVED, sendMalGrant(phone(listener), account) { phoneNow })
+            assertEquals(MalGrantResult.SAVED, sendMalGrant(phone(listener), profile, token) { phoneNow })
 
-            assertEquals(account.profile, store.account?.profile)
+            assertEquals(profile, store.account?.profile)
+            assertEquals(ANILIST_USER, store.account?.aniListUserId)
             assertEquals("access.jwt-part", store.account?.token?.accessToken)
             assertEquals("refresh.jwt-part", store.account?.token?.refreshToken)
             assertEquals(tvNow + month, store.account?.token?.expiresAtEpochSeconds)
@@ -93,9 +96,9 @@ class MalGrantLinkTest {
     @Test
     fun aTvNotSignedInToAniListRefusesIt() =
         linked {
-            val listener = tv(signedIn = false)
+            val listener = tv(aniListUser = null)
 
-            assertEquals(MalGrantResult.SIGNED_OUT, sendMalGrant(phone(listener), account) { phoneNow })
+            assertEquals(MalGrantResult.SIGNED_OUT, sendMalGrant(phone(listener), profile, token) { phoneNow })
 
             assertNull(store.account)
             listener.close()
@@ -105,7 +108,7 @@ class MalGrantLinkTest {
     fun aMalformedSignInIsRefusedAndNothingIsKept() =
         linked {
             val listener = tv()
-            val good = JSONObject(MalGrantMessages.grant(account, phoneNow).decodeToString())
+            val good = JSONObject(MalGrantMessages.grant(profile, token, phoneNow).decodeToString())
             val user = good.getJSONObject("user")
             val malformed =
                 listOf(
@@ -119,6 +122,7 @@ class MalGrantLinkTest {
                     JSONObject(good.toString()).put("user", JSONObject(user.toString()).put("id", 1.5)),
                     JSONObject(good.toString()).put("user", JSONObject(user.toString()).put("name", "")),
                     JSONObject(good.toString()).put("user", JSONObject(user.toString()).put("name", "a\nb")),
+                    JSONObject(good.toString()).put("user", JSONObject(user.toString()).put("name", "a‮b")),
                     JSONObject(good.toString()).apply { remove("user") },
                 )
 
@@ -139,13 +143,13 @@ class MalGrantLinkTest {
     @Test
     fun aPhoneThatLeavesWithoutSendingChangesNothing() =
         linked {
-            store.account = account
+            store.account = MalAccount(profile, token, ANILIST_USER)
             val listener = tv()
 
             withContext(Dispatchers.IO) { phone(listener).close() }
 
             assertEquals("refresh.jwt-part", store.account?.token?.refreshToken)
-            assertEquals(MalGrantResult.SAVED, sendMalGrant(phone(listener), account) { phoneNow })
+            assertEquals(MalGrantResult.SAVED, sendMalGrant(phone(listener), profile, token) { phoneNow })
             listener.close()
         }
 
@@ -154,10 +158,11 @@ class MalGrantLinkTest {
         linked {
             val listener = tv { it.channel.close() }
 
-            assertFailsWith<PairingException> { sendMalGrant(phone(listener), account) { phoneNow } }
+            assertFailsWith<PairingException> { sendMalGrant(phone(listener), profile, token) { phoneNow } }
             listener.close()
         }
 }
 
 private const val TV_ID = "tv-1"
 private const val PHONE_ID = "phone-1"
+private const val ANILIST_USER = 5412345

@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
 import ani.saikou.neo.shared.pairing.PairingException
@@ -49,11 +48,11 @@ class ReachTvsReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra("mal", false)) {
                     val now = System.currentTimeMillis() / 1_000
                     val expires = now + intent.getLongExtra("malSeconds", 86_400)
-                    val account = MalAccount(MalProfile(1, "debug"), MalToken("debug-access", "debug-refresh", expires))
+                    val token = MalToken("debug-access", "debug-refresh", expires)
                     PrefsPairedTvStore(context).readTvs().forEach { tv ->
                         val outcome =
                             try {
-                                sendMalGrantToTv(context, tv, account).name
+                                sendMalGrantToTv(context, tv, MalProfile(1, "debug"), token).name
                             } catch (e: PairingException) {
                                 "couldn't be reached: ${e.message}"
                             }

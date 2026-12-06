@@ -40,7 +40,7 @@ class ReportsLinkTest {
         val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
         launch {
             try {
-                listener.serve { servePhone(it, reports, { signedIn }, NoMalAccount) { 0 } }
+                listener.serve { servePhone(it, reports, { signedIn }, { null }, NoMalAccount) { 0 } }
             } catch (_: PairingException) {
                 // Closed at the end of the test.
             }
@@ -272,7 +272,7 @@ class ReportsLinkTest {
 private object NoMalAccount : MalAccountStore {
     override fun readMalAccount(): MalAccount? = null
 
-    override fun saveMalAccount(account: MalAccount): Unit = error("Not expected")
+    override fun saveMalAccount(account: MalAccount): Boolean = error("Not expected")
 
     override fun clearMalAccount() = Unit
 }

@@ -17,8 +17,9 @@ class MalTvAccessTest {
     ) : MalAccountStore {
         override fun readMalAccount(): MalAccount? = account
 
-        override fun saveMalAccount(account: MalAccount) {
+        override fun saveMalAccount(account: MalAccount): Boolean {
             this.account = account
+            return true
         }
 
         override fun clearMalAccount() {
@@ -26,12 +27,13 @@ class MalTvAccessTest {
         }
     }
 
-    private fun account(expiresIn: Long) = MalAccount(user, MalToken("access", "refresh", now + expiresIn))
+    private fun account(expiresIn: Long) = MalAccount(user, MalToken("access", "refresh", now + expiresIn), aniListUserId = 1)
 
     private fun access(
         store: MalAccountStore,
+        aniListUser: Int? = 1,
         refresh: suspend (MalToken) -> MalResult<MalToken>,
-    ) = MalTvAccess(store, refresh) { now }
+    ) = MalTvAccess(store, { aniListUser }, refresh) { now }
 
     private val refreshed = MalToken("new-access", "new-refresh", now + 2_592_000)
 
@@ -144,7 +146,8 @@ class MalTvAccessTest {
     fun aNewSignInFromAPhoneDuringARefreshIsKept() =
         runBlocking {
             val store = MemoryStore(account(expiresIn = 3_600))
-            val fromPhone = MalAccount(MalProfile(5, "other"), MalToken("phone-access", "phone-refresh", now + 2_592_000))
+            val fromPhone =
+                MalAccount(MalProfile(5, "other"), MalToken("phone-access", "phone-refresh", now + 2_592_000), aniListUserId = 1)
 
             val signedIn =
                 access(store) {
@@ -154,6 +157,25 @@ class MalTvAccessTest {
 
             assertNull(signedIn)
             assertEquals("phone-refresh", store.account?.token?.refreshToken)
+        }
+
+    @Test
+    fun anAccountSentForAnotherAniListUserIsForgotten() =
+        runBlocking {
+            // Someone else signed in to AniList on this TV: their changes mustn't reach the first person's MyAnimeList.
+            val store = MemoryStore(account(expiresIn = 10 * 86_400))
+
+            assertNull(access(store, aniListUser = 2) { error("No refresh") }.signedIn(refresh = false))
+            assertNull(store.account)
+        }
+
+    @Test
+    fun anAccountIsForgottenOnceTheTvIsSignedOutOfAniList() =
+        runBlocking {
+            val store = MemoryStore(account(expiresIn = 10 * 86_400))
+
+            assertNull(access(store, aniListUser = null) { error("No refresh") }.signedIn(refresh = false))
+            assertNull(store.account)
         }
 
     @Test

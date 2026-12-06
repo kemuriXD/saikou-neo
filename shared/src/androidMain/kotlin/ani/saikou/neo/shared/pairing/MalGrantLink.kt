@@ -4,8 +4,11 @@ import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
+import ani.saikou.neo.shared.account.malAccountWrites
 import ani.saikou.neo.shared.log.AppLog
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -32,7 +35,8 @@ public enum class MalGrantResult(
  * and the TV answers `{"v":1,"type":"mal-grant-result","result":"saved"|"signed-out"|"refused"}`. `expiresIn` is the
  * seconds the access token has left by the phone's clock, so the TV counts from its own clock. Tokens are 1 to 4,096
  * printable ASCII characters without spaces, `expiresIn` is 1 second to 90 days, the user ID is a positive whole number
- * and the name is 1 to 64 characters without control characters. Anything else is refused whole.
+ * and the name is 1 to 64 characters without control or invisible formatting characters. Anything else is refused whole.
+ * The TV keeps the sign-in with the AniList user signed in to it, and stops using it once another is or none is.
  */
 internal object MalGrantMessages {
     private const val GRANT = "mal-grant"
@@ -43,25 +47,29 @@ internal object MalGrantMessages {
     private const val MAX_EXPIRES_IN = 90L * 86_400
 
     fun grant(
-        account: MalAccount,
+        profile: MalProfile,
+        token: MalToken,
         now: Long,
     ): ByteArray =
         PairingMessages
             .message(GRANT)
-            .put("access", account.token.accessToken)
-            .put("refresh", account.token.refreshToken)
-            .put("expiresIn", account.token.expiresAtEpochSeconds - now)
-            .put("user", JSONObject().put("id", account.profile.id).put("name", account.profile.name))
+            .put("access", token.accessToken)
+            .put("refresh", token.refreshToken)
+            .put("expiresIn", token.expiresAtEpochSeconds - now)
+            .put("user", JSONObject().put("id", profile.id).put("name", profile.name))
             .toString()
             .encodeToByteArray()
 
     /** Whether [bytes] is a sign-in, usable or not. */
     fun isGrant(bytes: ByteArray): Boolean = read(bytes, GRANT) != null
 
-    /** The sign-in in [bytes], with its expiry counted from [now], or null if it's not a usable one. */
+    /**
+     * The sign-in in [bytes], for [aniListUserId], with its expiry counted from [now], or null if it's not a usable one.
+     */
     fun readGrant(
         bytes: ByteArray,
         now: Long,
+        aniListUserId: Int,
     ): MalAccount? =
         try {
             read(bytes, GRANT)?.let { json ->
@@ -70,10 +78,10 @@ internal object MalGrantMessages {
                 val expiresIn = (json.get("expiresIn") as? Number)?.takeIf { it is Int || it is Long }?.toLong()
                 val user = json.getJSONObject("user")
                 val id = (user.get("id") as? Number)?.takeIf { it is Int || it is Long }?.toLong()
-                val name = user.getString("name").takeIf { it.length in 1..MAX_NAME && it.none(Char::isISOControl) }
+                val name = user.getString("name").takeIf { it.length in 1..MAX_NAME && it.none(::isHidden) }
                 if (access == null || refresh == null || name == null || id == null || id <= 0) return@let null
                 if (expiresIn == null || expiresIn !in 1..MAX_EXPIRES_IN) return@let null
-                MalAccount(MalProfile(id, name), MalToken(access, refresh, now + expiresIn))
+                MalAccount(MalProfile(id, name), MalToken(access, refresh, now + expiresIn), aniListUserId)
             }
         } catch (_: JSONException) {
             null
@@ -90,6 +98,9 @@ internal object MalGrantMessages {
     fun readResult(bytes: ByteArray): MalGrantResult? =
         read(bytes, RESULT)?.optString("result")?.let { wire -> MalGrantResult.entries.firstOrNull { it.wire == wire } }
 
+    // Control characters, and invisible ones such as right-to-left overrides that could disguise a name on screen.
+    private fun isHidden(char: Char) = char.isISOControl() || Character.getType(char) == Character.FORMAT.toInt()
+
     private fun isToken(token: String) = token.length in 1..MAX_TOKEN && token.all { it.code in 0x21..0x7e }
 
     private fun read(
@@ -99,39 +110,43 @@ internal object MalGrantMessages {
 }
 
 /**
- * The TV's side, once a phone sent [request], a sign-in: keeps it in [store] when the TV is [signedIn] to AniList and
- * the sign-in is usable, replacing any it had, and tells the phone what it did.
+ * The TV's side, once a phone sent [request], a sign-in: keeps it in [store] for [aniListUser], the AniList user signed
+ * in to the TV, when there is one and the sign-in is usable, replacing any it had, and tells the phone what it did.
  */
-internal fun serveMalGrant(
+internal suspend fun serveMalGrant(
     channel: PairingChannel,
     request: ByteArray,
-    signedIn: () -> Boolean,
+    aniListUser: () -> Int?,
     store: MalAccountStore,
     now: () -> Long,
 ) {
-    val account = MalGrantMessages.readGrant(request, now())
+    val user = aniListUser()
+    val account = user?.let { MalGrantMessages.readGrant(request, now(), it) }
     val result =
         when {
-            !signedIn() -> MalGrantResult.SIGNED_OUT
+            user == null -> MalGrantResult.SIGNED_OUT
             account == null -> MalGrantResult.REFUSED
-            else -> MalGrantResult.SAVED.also { store.saveMalAccount(account) }
+            malAccountWrites.withLock { store.saveMalAccount(account) } -> MalGrantResult.SAVED
+            else -> MalGrantResult.REFUSED
         }
     AppLog.i(TAG, "A paired phone sent a MyAnimeList sign-in: ${result.wire}")
     channel.send(MalGrantMessages.result(result))
 }
 
 /**
- * The phone's side, on a [channel] from [reconnectToTv]: sends [account] to the TV and gives its answer. [now] is the
- * phone's clock. Throws [PairingException] if the TV doesn't answer. Closes [channel].
+ * The phone's side, on a [channel] from [reconnectToTv]: sends [profile] and [token] to the TV and gives its answer.
+ * [now] is the phone's clock. Throws [PairingException] if the TV doesn't answer. Closes [channel].
  */
 internal suspend fun sendMalGrant(
     channel: PairingChannel,
-    account: MalAccount,
+    profile: MalProfile,
+    token: MalToken,
+    io: CoroutineDispatcher = Dispatchers.IO,
     now: () -> Long,
 ): MalGrantResult =
-    withContext(Dispatchers.IO) {
+    withContext(io) {
         channel.use {
-            it.send(MalGrantMessages.grant(account, now()))
+            it.send(MalGrantMessages.grant(profile, token, now()))
             MalGrantMessages.readResult(it.receive(ANSWER_MILLIS)) ?: throw PairingException("Unexpected answer from the TV")
         }
     }

@@ -3,10 +3,14 @@ package ani.saikou.neo.shared.account
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** The MyAnimeList account a phone sent this TV (ADR 0082). The tokens never show in text. */
+/**
+ * The MyAnimeList account a phone sent this TV (ADR 0082), for the AniList user who was signed in to the TV then. The
+ * tokens never show in text.
+ */
 public class MalAccount(
     public val profile: MalProfile,
     public val token: MalToken,
+    public val aniListUserId: Int,
 ) {
     override fun toString(): String = "MalAccount(${profile.name}, [redacted])"
 }
@@ -15,39 +19,50 @@ public class MalAccount(
 public interface MalAccountStore {
     public fun readMalAccount(): MalAccount?
 
-    public fun saveMalAccount(account: MalAccount)
+    /** Whether it was saved. A Keystore that can't seal it leaves nothing saved. */
+    public fun saveMalAccount(account: MalAccount): Boolean
 
     public fun clearMalAccount()
 }
 
 /**
- * The TV's MyAnimeList account for [MalMirror]. It refreshes the token when less than a day is left, and when asked
- * to because MyAnimeList refused it. A refresh MyAnimeList refuses for good forgets the account. Refreshes take turns,
+ * Held while the TV's MyAnimeList account is checked and written, so a sign-in a phone sends can't land between a
+ * refresh's check and its write. One for the whole process, as each part makes its own store.
+ */
+internal val malAccountWrites = Mutex()
+
+/**
+ * The TV's MyAnimeList account for [MalMirror]. It's only used while the AniList user it was sent for is still signed in
+ * ([aniListUser]); otherwise it's forgotten. It refreshes the token when less than a day is left, and when asked to
+ * because MyAnimeList refused it. A refresh MyAnimeList refuses for good forgets the account. Refreshes take turns,
  * because each one revokes the refresh token it used.
  */
 public class MalTvAccess(
     private val store: MalAccountStore,
+    private val aniListUser: suspend () -> Int?,
     private val renew: suspend (MalToken) -> MalResult<MalToken>,
     private val now: () -> Long,
 ) : MalAccess {
-    private val lock = Mutex()
+    private val refreshes = Mutex()
 
     override suspend fun signedIn(refresh: Boolean): MalSignedIn? =
-        lock.withLock {
+        refreshes.withLock {
             val account = store.readMalAccount() ?: return@withLock null
+            if (account.aniListUserId != aniListUser()) {
+                return@withLock null.also { writeIfUnchanged(account) { store.clearMalAccount() } }
+            }
             val left = account.token.expiresAtEpochSeconds - now()
             if (!refresh && left > REFRESH_BEFORE_SECONDS) return@withLock account.signedIn()
-            val result = renew(account.token)
-            // A phone sent a new sign-in meanwhile: that one stays, whatever this refresh did.
-            if (store.readMalAccount()?.token?.refreshToken != account.token.refreshToken) return@withLock null
-            when (result) {
+            when (val result = renew(account.token)) {
                 is MalResult.Success -> {
-                    MalAccount(account.profile, result.value).also(store::saveMalAccount).signedIn()
+                    // If a phone sent a new sign-in meanwhile, that one stays, and this refresh is dropped.
+                    val renewed = MalAccount(account.profile, result.value, account.aniListUserId)
+                    if (writeIfUnchanged(account) { store.saveMalAccount(renewed) }) renewed.signedIn() else null
                 }
 
                 is MalResult.Failure -> {
                     when {
-                        result.error == MalError.InvalidGrant -> null.also { store.clearMalAccount() }
+                        result.error == MalError.InvalidGrant -> null.also { writeIfUnchanged(account) { store.clearMalAccount() } }
 
                         // Couldn't refresh early, such as with no network: the old token still works for now.
                         !refresh && left > 0 -> account.signedIn()
@@ -56,6 +71,17 @@ public class MalTvAccess(
                     }
                 }
             }
+        }
+
+    /** Runs [write] if the saved account is still [account], and says whether it did. */
+    private suspend fun writeIfUnchanged(
+        account: MalAccount,
+        write: () -> Unit,
+    ): Boolean =
+        malAccountWrites.withLock {
+            val unchanged = store.readMalAccount()?.token?.refreshToken == account.token.refreshToken
+            if (unchanged) write()
+            unchanged
         }
 
     private fun MalAccount.signedIn() = MalSignedIn(profile.id, token.accessToken)

@@ -12,7 +12,8 @@ import kotlin.test.assertNull
 @RunWith(RobolectricTestRunner::class)
 class KeystoreMalAccountStoreTest {
     private val context: Context = RuntimeEnvironment.getApplication()
-    private val account = MalAccount(MalProfile(3_000_000_000, "kemuri"), MalToken("the-access", "the-refresh", 5_000))
+    private val account =
+        MalAccount(MalProfile(3_000_000_000, "kemuri"), MalToken("the-access", "the-refresh", 5_000), aniListUserId = 5412345)
 
     @Test
     fun anAccountReadsBackAfterARestart() {
@@ -24,6 +25,15 @@ class KeystoreMalAccountStoreTest {
         assertEquals("the-access", read?.token?.accessToken)
         assertEquals("the-refresh", read?.token?.refreshToken)
         assertEquals(5_000L, read?.token?.expiresAtEpochSeconds)
+        assertEquals(5412345, read?.aniListUserId)
+    }
+
+    @Test
+    fun aKeystoreThatCantSealSavesNothingAndDoesntCrash() {
+        assertFalse(KeystoreMalAccountStore(context, ProviderFailCipher).saveMalAccount(account))
+        assertFalse(KeystoreMalAccountStore(context, BrokenCipher).saveMalAccount(account))
+
+        assertNull(KeystoreMalAccountStore(context, FlipCipher).readMalAccount())
     }
 
     @Test
