@@ -23,6 +23,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
 import ani.saikou.neo.shared.account.AniListAccountClient
 import ani.saikou.neo.shared.account.KeystoreAccountStore
+import ani.saikou.neo.shared.account.KeystoreMalConnectStore
+import ani.saikou.neo.shared.account.MalAccountClient
+import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
@@ -34,6 +37,7 @@ import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.pairing.sendMalGrantToTv
 import ani.saikou.neo.shared.pairing.thisPhone
 import ani.saikou.neo.shared.report.BugReportLimits
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
@@ -141,6 +145,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Settings > MyAnimeList (ADR 0082), in builds with a MyAnimeList client ID. The tokens go to the TV and no further.
+    private val mal: MalConnectViewModel? by lazy {
+        if (BuildConfig.MAL_CLIENT_ID.isBlank()) return@lazy null
+        ViewModelProvider(
+            this,
+            viewModelFactory {
+                initializer {
+                    val client = MalAccountClient()
+                    val redirect = malRedirect(applicationContext)
+                    MalConnectViewModel(
+                        clientId = BuildConfig.MAL_CLIENT_ID,
+                        redirectUri = redirect,
+                        store = KeystoreMalConnectStore(applicationContext),
+                        tvStore = PrefsPairedTvStore(applicationContext),
+                        findTvs = {
+                            // Reaching each TV also collects its reports and says whether it's signed in, for Your TVs.
+                            collectReportsFromTvs(applicationContext).signedIn.also(pairing::showSignIns)
+                        },
+                        exchange = { code, verifier ->
+                            client.exchange(BuildConfig.MAL_CLIENT_ID, code, verifier, redirect, System.currentTimeMillis() / 1_000)
+                        },
+                        profile = client::profile,
+                        send = { tv, profile, token -> sendMalGrantToTv(applicationContext, tv, profile, token) },
+                    )
+                }
+            },
+        )[MalConnectViewModel::class.java]
+    }
+
     // In-app updates (#642), in builds that check. The app makes the model, as it knows where updates come from.
     private val appUpdates: AppUpdateViewModel? by lazy {
         val owner = applicationContext as AppUpdatesOwner
@@ -217,6 +250,7 @@ class MainActivity : ComponentActivity() {
                     reports,
                     appUpdates?.state?.collectAsStateWithLifecycle()?.value,
                     updateActions,
+                    mal,
                 )
             }
         }
@@ -241,10 +275,14 @@ class MainActivity : ComponentActivity() {
 
     /** Hands the browser's answer to sign-in once, so it isn't read again when the activity is recreated. */
     private fun takeCallback(intent: Intent) {
-        val callback = intent.getStringExtra(EXTRA_ANILIST_CALLBACK) ?: return
-        intent.removeExtra(EXTRA_ANILIST_CALLBACK)
+        val callback = intent.getStringExtra(EXTRA_OAUTH_CALLBACK) ?: return
+        intent.removeExtra(EXTRA_OAUTH_CALLBACK)
         setIntent(intent)
-        accounts.finishSignIn(callback)
+        if (callback.startsWith(malRedirect(this))) {
+            mal?.finish(callback)
+        } else {
+            accounts.finishSignIn(callback)
+        }
     }
 
     private fun openInBrowser(url: String) {
@@ -252,7 +290,8 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(view)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show()
+            val message = if (url.startsWith("https://myanimelist.net/")) R.string.mal_no_browser else R.string.no_browser
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -277,10 +316,13 @@ class MainActivity : ComponentActivity() {
         }.orEmpty()
 
     internal companion object {
-        /** The browser's answer to sign-in, passed on by [AniListCallbackActivity]. */
-        const val EXTRA_ANILIST_CALLBACK = "ani.saikou.neo.phone.ANILIST_CALLBACK"
+        /** The browser's answer to sign-in, passed on by [OAuthCallbackActivity]. */
+        const val EXTRA_OAUTH_CALLBACK = "ani.saikou.neo.phone.OAUTH_CALLBACK"
     }
 }
 
 /** Where AniList sends the browser back to. Each app ID has its own, registered with its AniList client. */
 internal fun aniListRedirect(context: Context): String = "${context.packageName}://oauth/anilist"
+
+/** Where MyAnimeList sends the browser back to, registered with each channel's MyAnimeList client. */
+internal fun malRedirect(context: Context): String = "${context.packageName}://oauth/mal"

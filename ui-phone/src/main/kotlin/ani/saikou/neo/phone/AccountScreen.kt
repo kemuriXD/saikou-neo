@@ -62,6 +62,7 @@ internal fun AccountScreen(
     onReportBug: (() -> Unit)? = null,
     updates: String? = null,
     onUpdates: (() -> Unit)? = null,
+    onMyAnimeList: (() -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking) SignOutDialog(onDismiss = { asking = false }, onSignOut = onSignOut)
@@ -88,6 +89,8 @@ internal fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Profile(profile)
+                // Only in builds that can sign in to MyAnimeList (ADR 0082).
+                onMyAnimeList?.let { Connections(it) }
                 About(profile, version, onOpen, crashReports, onCrashReports, onReportBug, updates, onUpdates)
                 OutlinedButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
@@ -118,6 +121,27 @@ private fun Profile(profile: AniListProfile) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** 9.0 Connections: MyAnimeList opens its own page. */
+@Composable
+private fun Connections(onMyAnimeList: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.account_connections),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        AboutRow(
+            label = stringResource(R.string.account_mal),
+            body = stringResource(R.string.account_mal_body),
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onMyAnimeList),
+            trailing = {
+                Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
+            },
+            shape = RoundedCornerShape(16.dp),
+        )
     }
 }
 
@@ -200,12 +224,13 @@ private fun AboutRow(
     body: String,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    shape: RoundedCornerShape = RoundedCornerShape(4.dp),
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .background(PhoneColors.surface, RoundedCornerShape(4.dp))
+            .background(PhoneColors.surface, shape)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
