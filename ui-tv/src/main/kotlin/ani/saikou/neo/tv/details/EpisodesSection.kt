@@ -323,8 +323,8 @@ internal fun EpisodesSection(
                             mark,
                             kind,
                             list.isUpcoming(episode.number),
-                            hidden = hideSpoilers && mark == null,
                             modifier = rowModifier,
+                            hidden = hideSpoilers && mark == null,
                             onClick = { onPick(episode) },
                             onLongClick = menu,
                         )
@@ -450,8 +450,8 @@ private fun EpisodeRow(
     mark: EpisodeMark?,
     kind: EpisodeKind?,
     upcoming: Boolean,
-    hidden: Boolean = false,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
