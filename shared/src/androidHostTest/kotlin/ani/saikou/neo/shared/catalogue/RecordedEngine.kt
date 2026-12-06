@@ -73,6 +73,7 @@ internal fun clientFor(
             .Builder()
             .serverUrl("https://anilist.test/graphql")
             .httpEngine(engine)
+            .httpExposeErrorBody(true)
             .dispatcher(dispatcher)
             .build(),
         showUnreleased,

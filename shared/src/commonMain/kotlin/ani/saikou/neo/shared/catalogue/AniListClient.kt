@@ -24,15 +24,16 @@ import com.apollographql.apollo.api.CustomScalarAdapters
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.api.Query
 import com.apollographql.apollo.api.composeJsonResponse
+import com.apollographql.apollo.api.http.HttpHeader
 import com.apollographql.apollo.api.json.BufferedSinkJsonWriter
 import com.apollographql.apollo.api.json.BufferedSourceJsonReader
 import com.apollographql.apollo.api.parseResponse
 import com.apollographql.apollo.api.variablesJson
-import com.apollographql.apollo.api.http.HttpHeader
 import com.apollographql.apollo.exception.ApolloException
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.exception.ApolloNetworkException
 import okio.Buffer
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +59,22 @@ public class AniListClient internal constructor(
         isOnline: () -> Boolean = { true },
         token: suspend () -> String? = { null },
         saved: SavedResponses? = null,
-    ) : this(ApolloClient.Builder().serverUrl(ANILIST_URL).build(), showUnreleased, isOnline, token, saved)
+    ) : this(
+        // AniList's error body tells a refused token apart from a bad query, as both can be 400s.
+        ApolloClient
+            .Builder()
+            .serverUrl(ANILIST_URL)
+            .httpExposeErrorBody(true)
+            .build(),
+        showUnreleased,
+        isOnline,
+        token,
+        saved,
+    )
+
+    // A token AniList refused, which isn't sent again. Signing in again brings a new one.
+    @Volatile
+    private var refusedToken: String? = null
 
     public suspend fun trending(
         page: Int = 1,
@@ -349,19 +365,39 @@ public class AniListClient internal constructor(
         return if (fallback != null) AniListResult.Success(fallback, saved = true) else AniListResult.Failure(failure)
     }
 
-    /** Sends [query] with the signed-in user's token, if any, and once more without it if AniList refuses the token. */
+    /**
+     * Sends [query] with the signed-in user's token, if any, and once more without it if AniList refuses the token. A
+     * refused token isn't sent again. Signing the TV out is left to the account calls (ADR 0047).
+     */
     private suspend fun <D : Query.Data> send(query: Query<D>): ApolloResponse<D> {
-        val token = token() ?: return apollo.query(query).execute()
-        val response = apollo.query(query).addHttpHeader("Authorization", "Bearer $token").execute()
-        val status = (response.exception as? ApolloHttpException)?.statusCode
-        return if (status in REFUSED_TOKEN) apollo.query(query).execute() else response
+        val token = token()?.takeIf { it != refusedToken } ?: return execute(query).first
+        val (response, refused) = execute(query, token)
+        if (!refused) return response
+        refusedToken = token
+        return execute(query).first
+    }
+
+    /** Sends [query], with [token] if given, and says whether AniList refused it for the token. */
+    private suspend fun <D : Query.Data> execute(
+        query: Query<D>,
+        token: String? = null,
+    ): Pair<ApolloResponse<D>, Boolean> {
+        val call = apollo.query(query)
+        token?.let { call.addHttpHeader("Authorization", "Bearer $it") }
+        val response = call.execute()
+        // The error body is read once, here, and always closed.
+        val error = response.exception as? ApolloHttpException ?: return response to false
+        val body = error.body?.use { runCatching { it.readUtf8() }.getOrNull() }
+        val refused = error.statusCode in REFUSED_TOKEN || (error.statusCode == 400 && body?.contains(INVALID_TOKEN) == true)
+        return response to refused
     }
 
     private companion object {
         const val ANILIST_URL = "https://graphql.anilist.co"
 
-        // AniList answers a token it refuses with one of these (ADR 0047's account calls read them the same way).
-        val REFUSED_TOKEN = setOf(400, 401, 403)
+        // AniList refuses a token with one of these, or a 400 saying so, as the account calls read them (ADR 0047).
+        val REFUSED_TOKEN = setOf(401, 403)
+        const val INVALID_TOKEN = "Invalid token"
         const val DEFAULT_PER_PAGE = 20
 
         // 500 episodes, far more than a week has.

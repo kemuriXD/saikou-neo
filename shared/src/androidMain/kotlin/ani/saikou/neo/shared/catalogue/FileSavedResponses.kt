@@ -57,8 +57,9 @@ public class FileSavedResponses(
             }
         }
 
-    /** Drops the files written longest ago until the rest fit in [maxBytes]. */
+    /** Drops writes left half done, then the files written longest ago until the rest fit in [maxBytes]. */
     private fun trim() {
+        dir.listFiles { file -> file.name.endsWith(PART) }.orEmpty().forEach { it.delete() }
         val files = dir.listFiles { file -> file.name.endsWith(SUFFIX) }.orEmpty().sortedBy { it.lastModified() }
         var total = files.sumOf { it.length() }
         for (file in files) {

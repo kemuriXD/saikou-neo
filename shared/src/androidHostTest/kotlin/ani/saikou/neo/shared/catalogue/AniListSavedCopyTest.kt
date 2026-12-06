@@ -119,9 +119,32 @@ class AniListSavedCopyTest {
         runTest {
             val engine = HeaderEngine(RecordedEngine("browse-trending"), refuseTokens = true)
 
+            val client = clientFor(engine, token = { "revoked" })
+            client.trending().success()
+            client.popular().success()
+
+            // Once refused, the token isn't sent again.
+            assertEquals(listOf<String?>("Bearer revoked", null, null), engine.authorizations)
+        }
+
+    @Test
+    fun aTokenRefusedWithA400IsTriedOnceWithout() =
+        runTest {
+            val engine = HeaderEngine(RecordedEngine("browse-trending"), refuseTokens = true, refusal = 400)
+
             clientFor(engine, token = { "revoked" }).trending().success()
 
             assertEquals(listOf<String?>("Bearer revoked", null), engine.authorizations)
+        }
+
+    @Test
+    fun aBadQueryIsntSentAgainWithoutTheToken() =
+        runTest {
+            val engine = HeaderEngine(RecordedEngine("watch-list-bad-query", status = 400))
+
+            assertIs<AniListResult.Failure>(clientFor(engine, token = { "secret" }).trending())
+
+            assertEquals(listOf<String?>("Bearer secret"), engine.authorizations)
         }
 }
 
@@ -154,13 +177,14 @@ private class SwitchEngine(
 private class HeaderEngine(
     private val answer: HttpEngine,
     private val refuseTokens: Boolean = false,
+    private val refusal: Int = 401,
 ) : HttpEngine {
     val authorizations = mutableListOf<String?>()
 
     override suspend fun execute(request: HttpRequest): HttpResponse {
         val authorization = request.headers.firstOrNull { it.name.equals("Authorization", ignoreCase = true) }?.value
         authorizations += authorization
-        if (refuseTokens && authorization != null) return RecordedEngine("viewer-invalid-token", status = 401).execute(request)
+        if (refuseTokens && authorization != null) return RecordedEngine("viewer-invalid-token", status = refusal).execute(request)
         return answer.execute(request)
     }
 

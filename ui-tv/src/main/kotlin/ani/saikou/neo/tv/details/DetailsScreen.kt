@@ -101,6 +101,7 @@ import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.PrivateSignTop
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.home.formatName
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -111,6 +112,7 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.SavedSign
 import ani.saikou.neo.tv.ui.ShowTitle
 import ani.saikou.neo.tv.ui.YourListPanel
 import ani.saikou.neo.tv.ui.logoRequest
@@ -508,6 +510,10 @@ private fun DetailsPage(
                 }
                 AnimatedVisibility(visible = lifted, enter = fadeIn(), exit = fadeOut()) {
                     LiftedHeader(state, margin.padding(top = HeaderTop, end = HeaderEnd))
+                }
+                // AniList failed, so this is what it last sent for the show (#319). Where Home puts its signs.
+                if (state.saved) {
+                    SavedSign(Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = dimensions.safeX))
                 }
             }
 

@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Build
 import ani.saikou.neo.shared.account.AniListAccountClient
 import ani.saikou.neo.shared.account.AniListSync
+import ani.saikou.neo.shared.account.AniListToken
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListDate
@@ -18,6 +19,7 @@ import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AnimeScheduleClient
+import ani.saikou.neo.shared.catalogue.FileSavedResponses
 import ani.saikou.neo.shared.catalogue.PrefsShowMatchStore
 import ani.saikou.neo.shared.catalogue.ShowMatcher
 import ani.saikou.neo.shared.crash.CrashReporter
@@ -292,6 +294,30 @@ open class NeoApp :
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
     val notices by lazy { ListNotices(scope, sync.notices) { sync.undo(it) } }
 
+    /**
+     * The signed-in user's AniList token, for the catalogue's requests, or null signed out or once it has run out. AniList
+     * may refuse anonymous requests while it's under strain (#319).
+     */
+    val catalogueToken: suspend () -> String? = {
+        // Read once per sign-in or sign-out rather than on every request, as each read opens the Keystore.
+        val change = accountChanges.value
+        val known = tokenRead
+        val token =
+            if (known != null && known.first == change) {
+                known.second
+            } else {
+                withContext(Dispatchers.IO) { KeystoreAccountStore(this@NeoApp).readAccount()?.token }.also { tokenRead = change to it }
+            }
+        token?.takeIf { it.expiresAtEpochSeconds > System.currentTimeMillis() / 1_000 }?.accessToken
+    }
+
+    // The account change the token was read at, and the token.
+    @Volatile
+    private var tokenRead: Pair<Int, AniListToken?>? = null
+
+    /** AniList's last good answers for Home and Details, for when it fails while the TV is online (#319). */
+    val savedResponses by lazy { FileSavedResponses(File(cacheDir, "anilist_saved")) }
+
     /** The signed-in user's Watching and Rewatching progress, which Continue watching adds to the history (ADR 0049). */
     val yourList by lazy {
         AniListYourList(
@@ -306,7 +332,12 @@ open class NeoApp :
     /** This week's timetable, AniList airings and show matches for Schedule (ADR 0041). The week it fetched lasts 15 minutes. */
     val schedule by lazy {
         val client = AnimeScheduleClient(BuildConfig.ANIMESCHEDULE_TOKEN.ifBlank { null })
-        AnimeScheduleSource(client, ShowMatcher(client, PrefsShowMatchStore(this)), AniListAccountClient(), AniListClient())
+        AnimeScheduleSource(
+            client,
+            ShowMatcher(client, PrefsShowMatchStore(this)),
+            AniListAccountClient(),
+            AniListClient(token = catalogueToken),
+        )
     }
 
     private companion object {

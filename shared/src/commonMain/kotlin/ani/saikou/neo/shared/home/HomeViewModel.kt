@@ -136,6 +136,7 @@ public class HomeViewModel(
     private var spotlightInView = false
     private var rotation: Job? = null
     private var offlineInView = false
+    private var savedInView = false
     private var retrying: Job? = null
 
     // What the history last held, and the cards AniList sent for it.
@@ -170,9 +171,11 @@ public class HomeViewModel(
             loadContinueWatching()
         }
         val failed = aniListRows.filter { state.value.rows[it] == RowState.Failed }
-        if (failed.isEmpty()) return
+        // Saved rows stay on screen while AniList is asked again.
+        val saved = aniListRows.filter { (state.value.rows[it] as? RowState.Loaded)?.saved == true }
+        if (failed.isEmpty() && saved.isEmpty()) return
         mutableState.update { state -> state.copy(rows = state.rows + failed.associateWith { RowState.Loading }) }
-        failed.forEach(::load)
+        (failed + saved).forEach(::load)
     }
 
     /** Call with the AniList user signed in on this TV, or null, whenever that may have changed. Your list is read again. */
@@ -227,10 +230,20 @@ public class HomeViewModel(
             }
     }
 
-    /** Starts the 30 second timer over, if Home is offline and that's on screen. */
+    /**
+     * Call with true while Home's saved copy sign is shown, and false once it isn't, so Home asks AniList again only
+     * while seen (#319).
+     */
+    public fun watchSaved(inView: Boolean) {
+        savedInView = inView
+        retryLater()
+    }
+
+    /** Starts the 30 second timer over, if Home is offline or shows saved rows, and that's on screen. */
     private fun retryLater() {
         retrying?.cancel()
-        if (!offlineInView || !state.value.offline) return
+        val waiting = (offlineInView && state.value.offline) || (savedInView && state.value.saved)
+        if (!waiting) return
         retrying =
             viewModelScope.launch {
                 delay(RETRY_EVERY)

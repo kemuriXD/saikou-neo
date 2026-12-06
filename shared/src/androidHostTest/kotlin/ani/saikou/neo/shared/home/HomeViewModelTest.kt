@@ -10,8 +10,8 @@ import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.FanartTvEngine
 import ani.saikou.neo.shared.catalogue.MemorySavedResponses
 import ani.saikou.neo.shared.catalogue.OfflineEngine
-import ani.saikou.neo.shared.catalogue.SavedResponses
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.catalogue.SavedResponses
 import ani.saikou.neo.shared.catalogue.SilentEngine
 import ani.saikou.neo.shared.catalogue.TmdbClient
 import ani.saikou.neo.shared.catalogue.card
@@ -323,6 +323,7 @@ class HomeViewModelTest {
 
             viewModel.settledRows()
             val state = viewModel.state.value
+
             fun HomeState.cards() = aniListRows.map { assertIs<RowState.Loaded>(rows[it]).items }
             assertEquals(fresh.cards(), state.cards())
             assertTrue(state.saved)

@@ -59,6 +59,17 @@ class FileSavedResponsesTest {
         }
 
     @Test
+    fun aWriteLeftHalfDoneIsCleared() =
+        runTest {
+            File(dir, "left.json.part").writeText("x")
+
+            store().write("a", "x")
+
+            assertEquals(emptyList(), dir.listFiles()!!.map { it.name }.filter { it.endsWith(".part") })
+            assertEquals("x", store().read("a"))
+        }
+
+    @Test
     fun keysNeverBecomePaths() =
         runTest {
             store().write("../../escape", "x")
