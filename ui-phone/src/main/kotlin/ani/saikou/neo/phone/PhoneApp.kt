@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ani.saikou.neo.shared.account.AccountState
+import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.pairing.PairCodeViewModel
@@ -47,8 +49,23 @@ import kotlinx.coroutines.launch
  * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
  * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
  * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV. Updates is 8.3 to 8.8, from Home or Account.
+ * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2.
  */
-internal enum class PhoneScreen { Home, Account, Scan, Type, Pair, SendScan, SendType, Send, Report, Finish, Updates }
+internal enum class PhoneScreen {
+    Home,
+    Account,
+    Scan,
+    Type,
+    Pair,
+    SendScan,
+    SendType,
+    Send,
+    Report,
+    Finish,
+    Updates,
+    MyAnimeList,
+    MalPicker,
+}
 
 /** The screen's name in crash reports: the account [state]'s screen, or the [top] one once signed in. */
 internal fun reportName(
@@ -80,9 +97,12 @@ internal fun PhoneApp(
     reports: PhoneReports,
     appUpdate: AppUpdateState? = null,
     updates: PhoneUpdates = PhoneUpdates(),
+    mal: MalConnectViewModel? = null,
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts) { accounts.browser.collect(openInBrowser) }
+    val browse by rememberUpdatedState(openInBrowser)
+    LaunchedEffect(mal) { mal?.browser?.collect { browse(it) } }
     var screens by rememberSaveable(stateSaver = screensSaver) { mutableStateOf(listOf(PhoneScreen.Home)) }
     val open = { screen: PhoneScreen -> screens = screens + screen }
     val back = { screens = screens.dropLast(1) }
@@ -121,7 +141,7 @@ internal fun PhoneApp(
                     }
                     SignedIn(
                         current,
-                        PhoneModels(pairing, sources, settings, waiting, reports),
+                        PhoneModels(pairing, sources, settings, waiting, reports, mal),
                         PhoneUpdateModel(appUpdate, updates),
                         screens.last(),
                         version,
@@ -187,6 +207,8 @@ private class PhoneModels(
     val settings: SettingsViewModel,
     val waiting: ReportsFromTvsViewModel,
     val reports: PhoneReports,
+    /** Null in builds that can't sign in to MyAnimeList. */
+    val mal: MalConnectViewModel?,
 )
 
 /** In-app updates (#642): where they are, null in builds that don't check, and what Updates does. */
@@ -313,7 +335,29 @@ private fun SignedIn(
                 onReportBug = reportBug.takeIf { reports.canSend },
                 updates = appUpdate?.available?.let { stringResource(R.string.phone_updates_available, releaseName(it)) },
                 onUpdates = { open(PhoneScreen.Updates) }.takeIf { appUpdate != null },
+                onMyAnimeList = { open(PhoneScreen.MyAnimeList) }.takeIf { models.mal != null },
             )
+        }
+
+        PhoneScreen.MyAnimeList -> {
+            models.mal?.let { mal ->
+                val malState by mal.state.collectAsStateWithLifecycle()
+                // Each time it shows, look again for which TVs are in reach.
+                LaunchedEffect(Unit) { mal.refresh() }
+                MalScreen(malState, MalActions(back, { open(PhoneScreen.MalPicker) }, mal::retry, mal::dismiss))
+            }
+        }
+
+        PhoneScreen.MalPicker -> {
+            models.mal?.let { mal ->
+                val malState by mal.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { mal.refresh() }
+                MalPickerScreen(malState, onBack = back) { tvId ->
+                    // The browser comes back to MyAnimeList, which shows how it went.
+                    mal.connect(tvId)
+                    back()
+                }
+            }
         }
 
         PhoneScreen.Updates -> {

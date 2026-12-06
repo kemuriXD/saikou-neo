@@ -38,7 +38,7 @@ class ScreenOrientationTest {
         // It's translucent, and Android 8.0 won't open a translucent activity that asks for an orientation.
         assertEquals(
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-            orientationOf("ani.saikou.neo.phone.AniListCallbackActivity"),
+            orientationOf("ani.saikou.neo.phone.OAuthCallbackActivity"),
         )
     }
 }

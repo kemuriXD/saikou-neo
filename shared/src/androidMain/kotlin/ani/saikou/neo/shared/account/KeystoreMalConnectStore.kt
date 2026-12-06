@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.log.AppLog
 import org.json.JSONException
 import org.json.JSONObject
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /**
  * Keeps what the phone needs for MyAnimeList (ADR 0082) in its own file, apart from the TV's account. The sign-in
@@ -51,7 +52,7 @@ public class KeystoreMalConnectStore internal constructor(
             } catch (e: GeneralSecurityException) {
                 AppLog.w(TAG, "Couldn't seal the sign-in: ${e.javaClass.simpleName}")
                 null
-            } catch (e: RuntimeException) {
+            } catch (e: ProviderException) {
                 AppLog.w(TAG, "Couldn't seal the sign-in: ${e.javaClass.simpleName}")
                 null
             }

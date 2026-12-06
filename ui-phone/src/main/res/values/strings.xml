@@ -325,4 +325,42 @@
     <string name="phone_updates_stable_name">%1$s Stable</string>
     <string name="phone_updates_separate_app">A separate app. Sign-in and your TVs don’t carry over.</string>
     <string name="phone_updates_just_now">just now</string>
+
+    <!-- 9.0 Account: Connections -->
+    <string name="account_connections">Connections</string>
+    <string name="account_mal">MyAnimeList</string>
+    <string name="account_mal_body">Keep it in step with your TV’s list</string>
+
+    <!-- 9.1 to 9.6 MyAnimeList (ADR 0082) -->
+    <string name="mal_title">MyAnimeList</string>
+    <string name="mal_body">MyAnimeList follows the changes you make to your AniList list on a TV. It doesn’t change what the TV shows.</string>
+    <string name="mal_connect">Connect to a TV</string>
+    <string name="mal_your_tvs">Your TVs</string>
+    <string name="mal_no_tvs">No TVs yet. Pair a TV from Home, then connect it here.</string>
+    <string name="mal_connected_as">Connected as %1$s</string>
+    <string name="mal_not_connected">Not connected</string>
+    <string name="mal_out_of_reach_suffix">%1$s · Out of reach</string>
+    <string name="mal_connecting">Connecting…</string>
+    <string name="mal_dismiss">Dismiss</string>
+    <string name="mal_try_again">Try again</string>
+    <string name="mal_cancelled_title">MyAnimeList sign-in cancelled</string>
+    <string name="mal_cancelled_body">Nothing was connected. You can try again whenever you like.</string>
+    <string name="mal_expired_title">The sign-in took too long</string>
+    <string name="mal_expired_body">Nothing was connected. Try again, and finish signing in to MyAnimeList within 10 minutes.</string>
+    <string name="mal_failed_title">Couldn’t connect MyAnimeList</string>
+    <string name="mal_failed_body">Something went wrong, so nothing was connected. Try again in a moment.</string>
+    <string name="mal_out_of_reach_title">Couldn’t reach %1$s</string>
+    <string name="mal_out_of_reach_body">Make sure it’s on and on the same Wi-Fi as this phone. Nothing was connected.</string>
+    <string name="mal_not_signed_in_title">%1$s isn’t signed in to AniList</string>
+    <string name="mal_not_signed_in_body">MyAnimeList follows your AniList list. Sign in to AniList on the TV first, then connect again.</string>
+    <string name="mal_no_browser">There’s no browser on this phone to open myanimelist.net.</string>
+
+    <!-- 9.2 Connect to a TV -->
+    <string name="mal_pick_body">Pick the TV that should update MyAnimeList. You’ll sign in to MyAnimeList in your browser, then come back here.</string>
+    <string name="mal_pick_ready">Ready to connect</string>
+    <string name="mal_pick_out_of_reach">Out of reach</string>
+    <string name="mal_pick_in_reach">Signed in to AniList · In reach now</string>
+    <string name="mal_pick_in_reach_signed_out">Not signed in to AniList · In reach now</string>
+    <string name="mal_pick_away">Turn it on and join the same Wi-Fi</string>
+    <string name="mal_pick_looking">Looking for your TVs…</string>
 </resources>

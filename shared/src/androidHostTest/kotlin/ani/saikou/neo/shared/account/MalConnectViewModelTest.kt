@@ -131,7 +131,12 @@ class MalConnectViewModelTest {
             model.refresh()
             advanceUntilIdle()
 
-            assertEquals(false, model.state.value.tvs.first().tv.signedIn)
+            assertEquals(
+                false,
+                model.state.value.tvs
+                    .first()
+                    .tv.signedIn,
+            )
         }
 
     @Test
@@ -162,7 +167,12 @@ class MalConnectViewModelTest {
             assertEquals(livingRoom, calls.sentTo)
             assertEquals(token, calls.sentToken)
             assertEquals(mapOf("tv-1" to "kemuri_ml"), saved.connections)
-            assertEquals("kemuri_ml", model.state.value.tvs.first { it.tv.id == "tv-1" }.connectedAs)
+            assertEquals(
+                "kemuri_ml",
+                model.state.value.tvs
+                    .first { it.tv.id == "tv-1" }
+                    .connectedAs,
+            )
             assertNull(model.state.value.problem)
             assertNull(model.state.value.connecting)
             assertNull(saved.attempt)
@@ -321,5 +331,36 @@ class MalConnectViewModelTest {
 
             assertEquals(MalProblem.Failed, model.state.value.problem)
             assertNull(saved.attempt)
+        }
+
+    @Test
+    fun theSameAnswerTwiceIsSwappedOnce() =
+        runTest(main) {
+            var swaps = 0
+            val saved = Saved(attempt = pending())
+            val model =
+                model(saved = saved, send = {
+                    swaps++
+                    MalGrantResult.SAVED
+                })
+
+            model.finish("$redirect?code=the-code&state=the-state")
+            model.finish("$redirect?code=the-code&state=the-state")
+            advanceUntilIdle()
+
+            assertEquals(1, swaps)
+            assertNull(model.state.value.problem)
+        }
+
+    @Test
+    fun aTvLinkThatBreaksOddlyFailsWithoutCrashing() =
+        runTest(main) {
+            val model = model(saved = Saved(attempt = pending()), send = { throw IllegalStateException("odd") })
+
+            model.finish("$redirect?code=the-code&state=the-state")
+            advanceUntilIdle()
+
+            assertEquals(MalProblem.Failed, model.state.value.problem)
+            assertNull(model.state.value.connecting)
         }
 }

@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.pairing.MalGrantResult
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
 import ani.saikou.neo.shared.pairing.PairingException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,7 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import java.io.IOException
+import java.security.GeneralSecurityException
 
 /** A MyAnimeList sign-in started in the browser for the TV with [tvId]. */
 public class MalConnectAttempt(
@@ -112,6 +118,9 @@ public class MalConnectViewModel(
 
     private var finding: Job? = null
 
+    /** One browser answer at a time, so the same answer arriving twice is read once. */
+    private val finishing = Mutex()
+
     /** By ID, the TVs reached the last time the phone looked and whether each is signed in. Null until it has looked. */
     private var reached: Map<String, Boolean>? = null
 
@@ -160,22 +169,24 @@ public class MalConnectViewModel(
 
     /** Reads the browser's answer at [uri]. An answer to some other sign-in changes nothing. */
     public fun finish(uri: String) {
-        viewModelScope.launch {
-            val pending = withContext(io) { store.readAttempt() }
-            val answer = MalSignIn.parseCallback(uri, redirectUri, pending?.attempt, now())
-            if (pending == null || answer == MalCallback.Unrelated) return@launch
-            // A code works once, so the same answer coming back again belongs to no sign-in.
-            withContext(io) { store.clearAttempt() }
-            lastTvId = pending.tvId
-            val problem =
-                when (answer) {
-                    is MalCallback.Code -> connectTv(pending.tvId, answer)
-                    MalCallback.Declined -> MalProblem.Cancelled
-                    MalCallback.Expired -> MalProblem.Expired
-                    MalCallback.Invalid, MalCallback.Unrelated -> MalProblem.Failed
-                }
-            mutableState.update { it.copy(problem = problem) }
-        }
+        viewModelScope.launch { finishing.withLock { finishOne(uri) } }
+    }
+
+    private suspend fun finishOne(uri: String) {
+        val pending = withContext(io) { store.readAttempt() }
+        val answer = MalSignIn.parseCallback(uri, redirectUri, pending?.attempt, now())
+        if (pending == null || answer == MalCallback.Unrelated) return
+        // A code works once, so the same answer coming back again belongs to no sign-in.
+        withContext(io) { store.clearAttempt() }
+        lastTvId = pending.tvId
+        val problem =
+            when (answer) {
+                is MalCallback.Code -> connectTv(pending.tvId, answer)
+                MalCallback.Declined -> MalProblem.Cancelled
+                MalCallback.Expired -> MalProblem.Expired
+                MalCallback.Invalid, MalCallback.Unrelated -> MalProblem.Failed
+            }
+        mutableState.update { it.copy(problem = problem) }
     }
 
     /** Swaps [answer]'s code, reads the user and sends both to the TV. The tokens go no further than this. */
@@ -198,11 +209,27 @@ public class MalConnectViewModel(
                     null
                 }
 
-                MalGrantResult.SIGNED_OUT -> MalProblem.NotSignedIn(tv.name)
-                MalGrantResult.REFUSED -> MalProblem.Failed
+                MalGrantResult.SIGNED_OUT -> {
+                    MalProblem.NotSignedIn(tv.name)
+                }
+
+                MalGrantResult.REFUSED -> {
+                    MalProblem.Failed
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: PairingException) {
             return MalProblem.OutOfReach(tv.name)
+        } catch (_: GeneralSecurityException) {
+            // Such as the Keystore failing to sign the handshake. Nothing was sent.
+            return MalProblem.Failed
+        } catch (_: IOException) {
+            return MalProblem.Failed
+        } catch (_: JSONException) {
+            return MalProblem.Failed
+        } catch (_: IllegalStateException) {
+            return MalProblem.Failed
         } finally {
             mutableState.update { it.copy(connecting = null) }
         }

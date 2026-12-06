@@ -12,6 +12,9 @@
         path="myanimelist_account.xml" />
     <exclude
         domain="sharedpref"
+        path="myanimelist_sign_in.xml" />
+    <exclude
+        domain="sharedpref"
         path="paired_tvs.xml" />
     <exclude
         domain="sharedpref"
