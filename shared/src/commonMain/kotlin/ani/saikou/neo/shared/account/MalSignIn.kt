@@ -92,9 +92,13 @@ public object MalSignIn {
     ): MalCallback {
         val beforeFragment = uri.substringBefore('#')
         if (beforeFragment.substringBefore('?') != redirectUri) return MalCallback.Unrelated
-        val query = parameters(beforeFragment.substringAfter('?', missingDelimiterValue = "")) ?: return MalCallback.Invalid
-
-        if (attempt == null || query["state"] != attempt.state) return MalCallback.Unrelated
+        val pairs = pairs(beforeFragment.substringAfter('?', missingDelimiterValue = ""))
+        // The state is checked first, so a link that doesn't carry it exactly once can't end the sign-in.
+        val states = pairs.filter { it.first == "state" }.map { it.second }
+        if (attempt == null || states != listOf(attempt.state)) return MalCallback.Unrelated
+        val query = pairs.toMap()
+        // A name that repeats could smuggle a second value in.
+        if (query.size != pairs.size) return MalCallback.Invalid
         val age = nowEpochSeconds - attempt.startedAtEpochSeconds
         if (age !in 0 until ATTEMPT_SECONDS) return MalCallback.Expired
         val error = query["error"]
@@ -134,10 +138,7 @@ public object MalSignIn {
             "refresh_token" to refreshToken,
         )
 
-    /** The decoded name=value pairs in [text], or null when a name repeats, so nothing can be smuggled in twice. */
-    private fun parameters(text: String): Map<String, String>? {
-        val pairs = text.split('&').filter { it.isNotEmpty() }.map { decode(it.substringBefore('=')) to decode(it.substringAfter('=', "")) }
-        val map = pairs.toMap()
-        return if (map.size == pairs.size) map else null
-    }
+    /** The decoded name=value pairs in [text], in order. */
+    private fun pairs(text: String): List<Pair<String, String>> =
+        text.split('&').filter { it.isNotEmpty() }.map { decode(it.substringBefore('=')) to decode(it.substringAfter('=', "")) }
 }

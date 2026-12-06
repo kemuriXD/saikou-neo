@@ -80,6 +80,12 @@ class MalSignInTest {
     }
 
     @Test
+    fun aBrokenLinkWithoutTheStateCantEndTheSignIn() {
+        assertEquals(MalCallback.Unrelated, parse("$redirect?a=1&a=2"))
+        assertEquals(MalCallback.Unrelated, parse("$redirect?state=abc123&state=abc123&code=c"))
+    }
+
+    @Test
     fun aCodeInTheFragmentIsNotTaken() {
         assertEquals(MalCallback.Invalid, parse("$redirect?state=abc123#code=sneaky"))
     }
