@@ -125,7 +125,7 @@ public class KeystoreAccountStore internal constructor(
 }
 
 /** AES-256-GCM with a key the Android Keystore makes and keeps. The 12-byte IV goes in front of the sealed bytes. */
-private class KeystoreCipher(
+internal class KeystoreCipher(
     private val alias: String,
 ) : AccountCipher {
     override fun encrypt(plain: ByteArray): ByteArray {

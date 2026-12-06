@@ -93,6 +93,31 @@ class MalAccountClientTest {
         }
 
     @Test
+    fun aRefreshTokenMyAnimeListWontTakeIsInvalidGrant() =
+        runTest {
+            // What myanimelist.net answers for a refresh token it can't use, such as a revoked or made-up one.
+            server.enqueue(
+                MockResponse(
+                    code = 401,
+                    body =
+                        """{"error":"invalid_request","message":"The refresh token is invalid.",""" +
+                            """"hint":"Cannot decrypt the refresh token"}""",
+                ),
+            )
+
+            assertEquals(MalResult.Failure(MalError.InvalidGrant), client.refresh("cid", token, now = 5))
+        }
+
+    @Test
+    fun aClientIdMyAnimeListDoesntKnowIsAnHttpError() =
+        runTest {
+            // Our setup is wrong, not the account: it mustn't be forgotten.
+            server.enqueue(MockResponse(code = 401, body = """{"error":"invalid_client","message":"Client authentication failed"}"""))
+
+            assertEquals(MalResult.Failure(MalError.Http(401)), client.refresh("cid", token, now = 5))
+        }
+
+    @Test
     fun otherBadRequestsAreHttpErrors() =
         runTest {
             server.enqueue(MockResponse(code = 400, body = """{"error":"invalid_request"}"""))

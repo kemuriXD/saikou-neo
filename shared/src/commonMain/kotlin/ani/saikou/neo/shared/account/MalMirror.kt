@@ -13,7 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** The MyAnimeList user connected to this TV and their access token. The token never shows in text. */
 public class MalSignedIn(
-    public val userId: Int,
+    public val userId: Long,
     public val accessToken: String,
 ) {
     override fun toString(): String = "MalSignedIn($userId, [redacted])"
@@ -54,7 +54,7 @@ public sealed interface MalChange {
 public data class MalPending(
     val animeId: Int,
     val malId: Int,
-    val userId: Int,
+    val userId: Long,
     val change: MalChange,
 )
 

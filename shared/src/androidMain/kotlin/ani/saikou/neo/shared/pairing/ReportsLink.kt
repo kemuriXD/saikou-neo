@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.pairing
 
+import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.REPORT_CODE
 import ani.saikou.neo.shared.report.REPORT_SECRET
@@ -113,26 +114,45 @@ internal object ReportMessages {
 }
 
 /**
- * The TV's side, for one phone that got through the handshake: answers its request with the codes waiting for it and
- * whether [signedIn], and stops keeping those the phone says it saved. Anything else from the phone ends the
- * connection.
+ * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
+ * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
+ * ([MalGrantMessages]). Anything else ends the connection. [signedIn] says whether the TV is signed in to AniList,
+ * without reading the account, and [aniListUser] reads who is.
  */
-internal suspend fun serveReports(
+internal suspend fun servePhone(
     reached: ReachedPhone,
     reports: ReportsForPhones,
     signedIn: () -> Boolean,
+    aniListUser: () -> Int?,
+    malAccounts: MalAccountStore,
+    now: () -> Long,
 ): Unit =
     withContext(Dispatchers.IO) {
-        val channel = reached.channel
-        if (!ReportMessages.isGetReports(channel.receive(REQUEST_MILLIS))) return@withContext
-        val waiting = reports.waitingFor(reached.phone.id)
-        channel.send(ReportMessages.reports(waiting, signedIn()))
-        if (waiting.isEmpty()) return@withContext
-        val got = ReportMessages.readGotReports(channel.receive(REQUEST_MILLIS)) ?: return@withContext
-        val sent = waiting.map { it.code }.toSet()
-        reports.collected(reached.phone.id, got.filter { it in sent })
-        AppLog.i(TAG, "A paired phone collected ${got.size} report codes")
+        val request = reached.channel.receive(REQUEST_MILLIS)
+        when {
+            ReportMessages.isGetReports(request) -> serveReports(reached, reports, signedIn)
+            MalGrantMessages.isGrant(request) -> serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
+        }
     }
+
+/**
+ * Answers a phone's request for reports with the codes waiting for it and whether [signedIn], and stops keeping those
+ * the phone says it saved.
+ */
+private fun serveReports(
+    reached: ReachedPhone,
+    reports: ReportsForPhones,
+    signedIn: () -> Boolean,
+) {
+    val channel = reached.channel
+    val waiting = reports.waitingFor(reached.phone.id)
+    channel.send(ReportMessages.reports(waiting, signedIn()))
+    if (waiting.isEmpty()) return
+    val got = ReportMessages.readGotReports(channel.receive(REQUEST_MILLIS)) ?: return
+    val sent = waiting.map { it.code }.toSet()
+    reports.collected(reached.phone.id, got.filter { it in sent })
+    AppLog.i(TAG, "A paired phone collected ${got.size} report codes")
+}
 
 /**
  * The phone's side, on a [channel] from [reconnectToTv]: asks the TV what waits for this phone and whether it's signed

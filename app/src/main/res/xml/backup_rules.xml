@@ -9,6 +9,9 @@
         path="anilist_account.xml" />
     <exclude
         domain="sharedpref"
+        path="myanimelist_account.xml" />
+    <exclude
+        domain="sharedpref"
         path="paired_tvs.xml" />
     <exclude
         domain="sharedpref"

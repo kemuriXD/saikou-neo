@@ -118,7 +118,13 @@ public class MalAccountClient internal constructor(
         ) { code, body ->
             when {
                 code in 200..299 -> parseTokens(body, now)
+
                 code == 400 && errorOf(body) == "invalid_grant" -> MalResult.Failure(MalError.InvalidGrant)
+
+                // How myanimelist.net refuses a refresh token for good, such as a revoked one. A 401 for our client ID
+                // says invalid_client instead, and leaves the account alone.
+                code == 401 && errorOf(body) == "invalid_request" -> MalResult.Failure(MalError.InvalidGrant)
+
                 else -> MalResult.Failure(MalError.Http(code))
             }
         }

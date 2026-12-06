@@ -103,21 +103,21 @@ class KeystoreAccountStoreTest {
 }
 
 /** Stands in for the Keystore, which Robolectric doesn't have: flips every bit, so the text doesn't show. */
-private object FlipCipher : AccountCipher {
+internal object FlipCipher : AccountCipher {
     override fun encrypt(plain: ByteArray): ByteArray = plain.map { it.toInt().inv().toByte() }.toByteArray()
 
     override fun decrypt(sealed: ByteArray): ByteArray = encrypt(sealed)
 }
 
 /** A Keystore that fails with a runtime exception, as some phones' do. */
-private object ProviderFailCipher : AccountCipher {
+internal object ProviderFailCipher : AccountCipher {
     override fun encrypt(plain: ByteArray): ByteArray = throw ProviderException("Keystore failed")
 
     override fun decrypt(sealed: ByteArray): ByteArray = throw ProviderException("Keystore failed")
 }
 
 /** A Keystore whose key is gone, as after restoring a backup on a new phone. */
-private object BrokenCipher : AccountCipher {
+internal object BrokenCipher : AccountCipher {
     override fun encrypt(plain: ByteArray): ByteArray = throw GeneralSecurityException("No key")
 
     override fun decrypt(sealed: ByteArray): ByteArray = throw GeneralSecurityException("No key")
