@@ -83,6 +83,7 @@ import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
+import ani.saikou.neo.tv.ui.BlurTransformation
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
@@ -90,6 +91,7 @@ import ani.saikou.neo.tv.ui.remembersFocus
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -122,9 +124,11 @@ private const val BADGE_FILL = 0.12f
 private const val BADGE_TEXT = 0.85f
 private const val RANGE_REST_MILLIS = 150L
 
-// A hidden still is loaded this small, then stretched to the tile.
-private const val BLUR_WIDTH = 16
-private const val BLUR_HEIGHT = 9
+// A hidden still is loaded this small, blurred, then stretched to the tile, so it scales up soft.
+private const val BLUR_WIDTH = 64
+private const val BLUR_HEIGHT = 36
+private const val BLUR_RADIUS = 4
+private const val BLUR_PASSES = 3
 
 /**
  * The show's episodes: a line on how many there are, ranges to jump between, then a row for each. Rows have a still, a
@@ -466,8 +470,8 @@ private fun EpisodeRow(
                     .background(NeoTheme.colors.surfaceRaised)
                     .testTag(EPISODE_THUMB_TAG),
             ) {
-                // A real still of an episode not watched yet is loaded a few pixels wide and stretched, which blurs it on
-                // every Android version, as Modifier.blur does nothing before Android 12.
+                // A real still of an episode not watched yet is loaded small and blurred, which works on every Android version,
+                // as Modifier.blur does nothing before Android 12.
                 val blurred = hidden && thumb?.dimmed == false
                 AsyncImage(
                     model =
@@ -476,13 +480,14 @@ private fun EpisodeRow(
                                 .Builder(LocalPlatformContext.current)
                                 .data(thumb.url)
                                 .size(BLUR_WIDTH, BLUR_HEIGHT)
+                                .transformations(BlurTransformation(BLUR_RADIUS, BLUR_PASSES))
                                 .build()
                         } else {
                             thumb?.url
                         },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    filterQuality = if (blurred) FilterQuality.Low else FilterQuality.Medium,
+                    filterQuality = if (blurred) FilterQuality.High else FilterQuality.Medium,
                     modifier = Modifier.matchParentSize(),
                 )
                 if (thumb?.dimmed == true) Box(Modifier.matchParentSize().background(NeoTheme.colors.ink.copy(alpha = PLACEHOLDER_DIM)))
