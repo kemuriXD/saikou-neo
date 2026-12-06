@@ -1058,4 +1058,52 @@
     <string name="report_screen_recommendations">Recommendations</string>
     <string name="report_screen_sign_in">Sign in</string>
     <string name="report_screen_player">Player</string>
+    <!-- Library (#676): your AniList lists, opened from the rail's profile picture. -->
+    <string name="library_stats">%1$s · %2$s</string>
+    <plurals name="library_episodes">
+        <item quantity="one">%s episode</item>
+        <item quantity="other">%s episodes</item>
+    </plurals>
+    <plurals name="library_days">
+        <item quantity="one">%s day</item>
+        <item quantity="other">%s days</item>
+    </plurals>
+    <string name="library_count_unknown">–</string>
+    <string name="library_synced_now">Synced with AniList just now</string>
+    <string name="library_synced">Synced with AniList %1$s</string>
+    <string name="library_syncing">Syncing with AniList…</string>
+    <string name="library_not_synced">Not synced · AniList isn’t answering</string>
+    <string name="library_loading">Loading your list…</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_airing">Airing</string>
+    <string name="library_filter_new">New episode</string>
+    <string name="library_sort">Sort: %1$s</string>
+    <string name="library_sort_last_watched">Last watched</string>
+    <string name="library_sort_title">Title</string>
+    <string name="library_sort_score">Score</string>
+    <string name="library_sort_progress">Progress</string>
+    <string name="library_progress">%1$d / %2$d</string>
+    <string name="library_new">New</string>
+    <string name="library_episode_out">%1$s out</string>
+    <string name="library_episode_airs">E%1$d %2$s</string>
+    <plurals name="library_left">
+        <item quantity="one">%d left</item>
+        <item quantity="other">%d left</item>
+    </plurals>
+    <string name="library_score">Score %1$s</string>
+    <string name="library_browse">Browse shows</string>
+    <string name="library_failed_title">AniList isn’t answering</string>
+    <string name="library_failed_body">Your lists will be here when it is. Anything you watch in the meantime is saved and sent later.</string>
+    <string name="library_no_match_title">Nothing matches</string>
+    <string name="library_no_match_body">No shows on this list fit the filter. Pick All to see them again.</string>
+    <string name="library_empty_watching_title">Nothing watching yet</string>
+    <string name="library_empty_watching_body">Shows you start on AniList or on this TV show up here.</string>
+    <string name="library_empty_planning_title">Nothing planned yet</string>
+    <string name="library_empty_planning_body">Shows you plan to watch on AniList show up here.</string>
+    <string name="library_empty_completed_title">Nothing completed yet</string>
+    <string name="library_empty_completed_body">Shows you finish on AniList show up here.</string>
+    <string name="library_empty_paused_title">Nothing paused yet</string>
+    <string name="library_empty_paused_body">Shows you pause on AniList show up here.</string>
+    <string name="library_empty_dropped_title">Nothing dropped yet</string>
+    <string name="library_empty_dropped_body">Shows you drop on AniList show up here.</string>
 </resources>
