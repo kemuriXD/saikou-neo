@@ -34,8 +34,9 @@ internal val malAccountWrites = Mutex()
 /**
  * The TV's MyAnimeList account for [MalMirror]. It's only used while the AniList user it was sent for is still signed in
  * ([aniListUser]); otherwise it's forgotten. It refreshes the token when less than a day is left, and when asked to
- * because MyAnimeList refused it. A refresh MyAnimeList refuses for good forgets the account. Refreshes take turns,
- * because each one revokes the refresh token it used.
+ * because MyAnimeList refused it. A refresh MyAnimeList refuses for good forgets the account; after one that fails
+ * another way, such as with no network, the next waits 5 minutes. Refreshes take turns, because each one revokes the
+ * refresh token it used.
  */
 public class MalTvAccess(
     private val store: MalAccountStore,
@@ -44,6 +45,7 @@ public class MalTvAccess(
     private val now: () -> Long,
 ) : MalAccess {
     private val refreshes = Mutex()
+    private var retryAt = 0L
 
     override suspend fun signedIn(refresh: Boolean): MalSignedIn? =
         refreshes.withLock {
@@ -53,7 +55,10 @@ public class MalTvAccess(
             }
             val left = account.token.expiresAtEpochSeconds - now()
             if (!refresh && left > REFRESH_BEFORE_SECONDS) return@withLock account.signedIn()
-            when (val result = renew(account.token)) {
+            if (now() < retryAt) return@withLock account.signedIn().takeIf { !refresh && left > 0 }
+            val result = renew(account.token)
+            if (result is MalResult.Failure && result.error != MalError.InvalidGrant) retryAt = now() + RETRY_SECONDS
+            when (result) {
                 is MalResult.Success -> {
                     // If a phone sent a new sign-in meanwhile, that one stays, and this refresh is dropped.
                     val renewed = MalAccount(account.profile, result.value, account.aniListUserId)
@@ -88,5 +93,6 @@ public class MalTvAccess(
 
     private companion object {
         const val REFRESH_BEFORE_SECONDS = 86_400L
+        const val RETRY_SECONDS = 300L
     }
 }

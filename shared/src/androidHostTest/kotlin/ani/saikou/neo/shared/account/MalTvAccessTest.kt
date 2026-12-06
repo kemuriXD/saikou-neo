@@ -103,6 +103,30 @@ class MalTvAccessTest {
         }
 
     @Test
+    fun aFailedRefreshWaitsFiveMinutesBeforeTheNextTry() =
+        runBlocking {
+            // Every AniList read asks for the account, so without a wait a failing refresh would go out each time.
+            val store = MemoryStore(account(expiresIn = 3_600))
+            var clock = now
+            var calls = 0
+            val access =
+                MalTvAccess(store, { 1 }, {
+                    calls++
+                    MalResult.Failure(MalError.Network("offline"))
+                }) { clock }
+
+            access.signedIn(refresh = false)
+            clock += 299
+            assertEquals("access", access.signedIn(refresh = false)?.accessToken)
+            assertNull(access.signedIn(refresh = true))
+            assertEquals(1, calls)
+
+            clock += 1
+            access.signedIn(refresh = false)
+            assertEquals(2, calls)
+        }
+
+    @Test
     fun aRefreshThatFailsAfterTheTokenWasRefusedGivesNothingAndKeepsTheAccount() =
         runBlocking {
             val store = MemoryStore(account(expiresIn = 10 * 86_400))
