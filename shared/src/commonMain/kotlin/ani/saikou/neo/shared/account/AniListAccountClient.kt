@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.anilist.ContinueListQuery
 import ani.saikou.neo.shared.catalogue.anilist.DeleteEntryMutation
+import ani.saikou.neo.shared.catalogue.anilist.LibraryQuery
 import ani.saikou.neo.shared.catalogue.anilist.ListEntryQuery
 import ani.saikou.neo.shared.catalogue.anilist.RestoreEntryMutation
 import ani.saikou.neo.shared.catalogue.anilist.SaveProgressMutation
@@ -14,6 +15,11 @@ import ani.saikou.neo.shared.catalogue.anilist.type.FuzzyDateInput
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaListStatus
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaStatus
 import ani.saikou.neo.shared.catalogue.toAniListError
+import ani.saikou.neo.shared.library.Library
+import ani.saikou.neo.shared.library.LibraryClient
+import ani.saikou.neo.shared.library.LibraryProfile
+import ani.saikou.neo.shared.library.LibraryShow
+import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.shared.log.AppLog
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
@@ -24,6 +30,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
+import ani.saikou.neo.shared.catalogue.anilist.type.ScoreFormat as AniListScoreFormat
 
 /** Which of the user's lists a show is on. */
 public enum class WatchListStatus {
@@ -70,7 +77,8 @@ public class AniListAccountClient internal constructor(
     /** Where the viewer timeout is timed. Tests pass their own clock. */
     private val clock: CoroutineContext = Dispatchers.Default,
 ) : ProgressClient,
-    ContinueListClient {
+    ContinueListClient,
+    LibraryClient {
     // AniList's error body tells a refused token apart from a bad query, as both are 400s.
     public constructor() : this(
         ApolloClient
@@ -159,6 +167,44 @@ public class AniListAccountClient internal constructor(
                     ListedProgress(media.id, entry.progress ?: 0, entry.updatedAt?.toLong(), media.duration, userId)
                 }.distinctBy { it.animeId }
         return AniListResult.Success(shows)
+    }
+
+    override suspend fun library(
+        token: AniListToken,
+        userId: Int,
+    ): AniListResult<Library> {
+        val response =
+            apollo
+                .query(LibraryQuery(userId))
+                .addHttpHeader("Authorization", "Bearer ${token.accessToken}")
+                .execute()
+        response.exception?.let { return AniListResult.Failure(it.toAccountError("library")) }
+        val data = response.data
+        val viewer = data?.Viewer
+        val collection = data?.MediaListCollection
+        if (viewer == null || collection == null) {
+            return AniListResult.Failure(unexpected("library", response.errors?.firstOrNull()?.message))
+        }
+        val profile =
+            LibraryProfile(
+                id = viewer.id,
+                name = viewer.name,
+                avatarUrl = viewer.avatar?.large,
+                bannerUrl = viewer.bannerImage,
+                scoreFormat = viewer.mediaListOptions?.scoreFormat.toScoreFormat(),
+                episodesWatched = viewer.statistics?.anime?.episodesWatched ?: 0,
+                minutesWatched = viewer.statistics?.anime?.minutesWatched ?: 0,
+            )
+        // A show on a custom list is also on its status list, so custom lists only repeat shows.
+        val shows =
+            collection.lists
+                .orEmpty()
+                .filterNotNull()
+                .filter { it.isCustomList != true }
+                .flatMap { it.entries.orEmpty().filterNotNull() }
+                .mapNotNull { it.toLibraryShow() }
+                .distinctBy { it.id }
+        return AniListResult.Success(Library(profile, shows))
     }
 
     override suspend fun showEntry(
@@ -327,6 +373,37 @@ private fun WatchListQuery.Entry.toShow(): WatchListShow? {
         airing = airing,
     )
 }
+
+private fun LibraryQuery.Entry.toLibraryShow(): LibraryShow? {
+    val media = media ?: return null
+    val listStatus = status?.toListStatus() ?: return null
+    val airing =
+        media.status == MediaStatus.RELEASING ||
+            (media.status == MediaStatus.NOT_YET_RELEASED && media.nextAiringEpisode != null)
+    return LibraryShow(
+        id = media.id,
+        title = AnimeTitle(romaji = media.title?.romaji, english = media.title?.english, native = media.title?.native),
+        coverImageUrl = media.coverImage?.extraLarge,
+        status = listStatus,
+        progress = progress ?: 0,
+        score = score ?: 0.0,
+        episodes = media.episodes,
+        airing = airing,
+        nextEpisode = media.nextAiringEpisode?.episode,
+        nextAiringAt = media.nextAiringEpisode?.airingAt?.toLong(),
+        updatedAt = updatedAt?.toLong(),
+    )
+}
+
+// AniList's default format, for a user without one.
+private fun AniListScoreFormat?.toScoreFormat(): ScoreFormat =
+    when (this) {
+        AniListScoreFormat.POINT_10_DECIMAL -> ScoreFormat.POINT_10_DECIMAL
+        AniListScoreFormat.POINT_10 -> ScoreFormat.POINT_10
+        AniListScoreFormat.POINT_5 -> ScoreFormat.POINT_5
+        AniListScoreFormat.POINT_3 -> ScoreFormat.POINT_3
+        else -> ScoreFormat.POINT_100
+    }
 
 private fun MediaListStatus.toListStatus(): ListStatus? =
     when (this) {

@@ -67,6 +67,7 @@
     <ID>UnsafeCallOnNullableType:MediaSort_ResponseAdapter.kt:MediaSort_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaStatus_ResponseAdapter.kt:MediaStatus_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaType_ResponseAdapter.kt:MediaType_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:ScoreFormat_ResponseAdapter.kt:ScoreFormat_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:OmdbClient.kt:nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:TmdbClient.kt:nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:WebViewStreamExtractor.kt:request.script!!</ID>
