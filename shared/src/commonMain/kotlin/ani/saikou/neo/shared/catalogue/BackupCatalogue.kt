@@ -89,11 +89,34 @@ public class BackupCatalogue internal constructor(
     }
 
     /** One show's details from its own file, or null if the copy doesn't have it or can't be reached. */
-    public suspend fun details(id: Int): AnimeDetails? {
+    public suspend fun details(id: Int): AnimeDetails? = file(id)?.toDetails()
+
+    /**
+     * The anime series [id] belongs to, follows, is followed by or is another version of, in that order with TV series
+     * first in each, as [AniListClient.relatedSeries] lists them. Null if the copy doesn't have it.
+     */
+    public suspend fun relatedSeries(id: Int): List<Int>? {
+        val show = file(id)?.map("anilist") ?: return null
+        return show
+            .map("relations")
+            ?.list("edges")
+            .orEmpty()
+            .mapNotNull { edge ->
+                val related = edge as? Map<*, *> ?: return@mapNotNull null
+                val rank = SERIES_RELATIONS.indexOf(related.string("relationType")).takeIf { it >= 0 } ?: return@mapNotNull null
+                val node = related.map("node") ?: return@mapNotNull null
+                val format = node.string("format")?.takeIf { it in ANIME_FORMATS } ?: return@mapNotNull null
+                node.int("id")?.let { SeriesLink(it, rank, tv = format == "TV") }
+            }.sortedWith(compareBy({ it.rank }, { !it.tv }))
+            .map { it.id }
+    }
+
+    /** The show's own file. Its `anilist` object is the show as AniList last sent it. */
+    private suspend fun file(id: Int): Map<*, *>? {
         val base = base()
-        val file = get("$base/anime/${id / SHARD}/$id/index.json") ?: return null
+        val file = get("$base/anime/${id / SHARD}/$id/index.json") as? Map<*, *> ?: return null
         // A file that isn't this show's is ignored, so a mistake in the copy can't put one show in another's place.
-        return (file as? Map<*, *>)?.toDetails()?.takeIf { it.card.id == id }
+        return file.takeIf { it.map("anilist")?.int("id") == id }
     }
 
     private suspend fun list(
@@ -200,6 +223,15 @@ private fun Map<*, *>.toEntry(): BackupEntry? {
         )
     return BackupEntry(card, title, string("status"), format, int("year"), int("popularity") ?: 0, genres)
 }
+
+private class SeriesLink(
+    val id: Int,
+    val rank: Int,
+    val tv: Boolean,
+)
+
+/** The relations [BackupCatalogue.relatedSeries] follows, in its order. */
+private val SERIES_RELATIONS = listOf("PARENT", "PREQUEL", "SEQUEL", "ALTERNATIVE")
 
 /** A show's own file. Its `anilist` object is the show as AniList last sent it. */
 private fun Map<*, *>.toDetails(): AnimeDetails? {

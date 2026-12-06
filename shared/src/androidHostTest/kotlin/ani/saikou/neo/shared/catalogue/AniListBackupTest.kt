@@ -68,6 +68,25 @@ class AniListBackupTest {
         }
 
     @Test
+    fun aCardComesFromTheBackup() =
+        runTest {
+            val card = clientFor(OfflineEngine, backup = backup()).card(171018)
+
+            assertEquals("DAN DA DAN", card?.title?.english)
+        }
+
+    @Test
+    fun theSeriesComeFromTheBackupInAniListsOrder() =
+        runTest {
+            val result = clientFor(OfflineEngine, backup = backup()).relatedSeries(171018)
+
+            // The sequel comes before the other version, and the manga it adapts isn't a series of the show.
+            val series = assertIs<AniListResult.Success<List<Int>>>(result)
+            assertTrue(series.saved)
+            assertEquals(listOf(185660, 191000), series.value)
+        }
+
+    @Test
     fun offlineNeverAsksTheBackup() =
         runTest {
             val result = clientFor(RecordedEngine("details"), isOnline = { false }, backup = backup()).details(171018)

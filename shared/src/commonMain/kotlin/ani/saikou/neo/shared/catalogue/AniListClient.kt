@@ -135,7 +135,7 @@ public class AniListClient internal constructor(
      * answer.
      */
     public suspend fun card(id: Int): AnimeCard? =
-        fetch(AnimeCardQuery(id = id, statusNot = statusNot())) { data ->
+        fetch(AnimeCardQuery(id = id, statusNot = statusNot()), fallback = { backup?.details(id)?.card }) { data ->
             data.Page?.media?.firstNotNullOfOrNull { it?.animeCardFields?.toCard() }
         }.let { (it as? AniListResult.Success)?.value }
 
@@ -207,7 +207,7 @@ public class AniListClient internal constructor(
      * sequel's earlier season, then the ones that follow it and other versions of it. TV series come first in each.
      */
     public suspend fun relatedSeries(id: Int): AniListResult<List<Int>> =
-        fetch(AnimeRelationsQuery(id = id)) { data ->
+        fetch(AnimeRelationsQuery(id = id), fallback = { backup?.relatedSeries(id) }) { data ->
             data.Media
                 ?.relations
                 ?.edges
