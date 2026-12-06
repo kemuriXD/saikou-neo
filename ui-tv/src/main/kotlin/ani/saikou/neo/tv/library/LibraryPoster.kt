@@ -140,6 +140,7 @@ private fun caption(
 ): String? {
     val nextEpisode = show.nextEpisode
     val airsAt = show.nextAiringAt
+    val left = show.episodesLeft
     return when {
         show.newEpisode -> {
             stringResource(R.string.library_episode_out, "E${show.progress + 1}")
@@ -155,8 +156,8 @@ private fun caption(
             )
         }
 
-        show.episodesLeft != null -> {
-            pluralStringResource(R.plurals.library_left, show.episodesLeft!!, show.episodesLeft!!)
+        left != null -> {
+            pluralStringResource(R.plurals.library_left, left, left)
         }
 
         else -> {
