@@ -50,6 +50,34 @@ class AniListSavedCopyTest {
             assertEquals(fresh, result.value)
         }
 
+    // Continue watching asks for other shows once your list can't be read, so each card is kept on its own.
+    @Test
+    fun cardsAreSavedOneShowAtATime() =
+        runTest {
+            val engine = SwitchEngine(RecordedEngine("cards"))
+            val client = clientFor(engine, saved = MemorySavedResponses())
+            val fresh = client.cards(listOf(1000, 1001, 1002, 1003)).success()
+
+            engine.down = true
+            val result = client.cards(listOf(1002, 1000, 4242))
+
+            assertIs<AniListResult.Success<List<AiredCard>>>(result)
+            assertTrue(result.saved)
+            assertEquals(fresh.filter { it.card.id in setOf(1000, 1002) }.toSet(), result.value.toSet())
+        }
+
+    @Test
+    fun cardsNeverSentStillFail() =
+        runTest {
+            val engine = SwitchEngine(RecordedEngine("cards"))
+            val client = clientFor(engine, saved = MemorySavedResponses())
+            client.cards(listOf(1000)).success()
+
+            engine.down = true
+
+            assertIs<AniListResult.Failure>(client.cards(listOf(4242)))
+        }
+
     @Test
     fun aShowNeverOpenedStillFails() =
         runTest {

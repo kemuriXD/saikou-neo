@@ -135,13 +135,31 @@ public class AniListClient internal constructor(
         }.let { (it as? AniListResult.Success)?.value }
 
     /** The cards of up to 50 anime, in no set order, with how many episodes are out. Adult shows are left out. */
-    public suspend fun cards(ids: List<Int>): AniListResult<List<AiredCard>> =
-        fetch(AnimeCardsQuery(ids = ids), keep = true) { data ->
-            data.Page
-                ?.media
-                ?.filterNotNull()
-                ?.map { AiredCard(it.animeCardFields.toCard(), airedEpisodes(it.animeCardFields.episodes, it.nextAiringEpisode?.episode)) }
+    public suspend fun cards(ids: List<Int>): AniListResult<List<AiredCard>> {
+        val live = fetch(AnimeCardsQuery(ids = ids)) { data -> data.Page?.media?.filterNotNull() }
+        if (live is AniListResult.Success) {
+            live.value.forEach { saveCard(it) }
+            return AniListResult.Success(live.value.map { it.toAiredCard() })
         }
+        // Each card is kept on its own, as Continue watching asks for other shows once your list can't be read.
+        val kept = if (isOnline()) ids.mapNotNull { readCard(it) } else emptyList()
+        return if (kept.isEmpty()) live as AniListResult.Failure else AniListResult.Success(kept.map { it.toAiredCard() }, saved = true)
+    }
+
+    private suspend fun saveCard(medium: AnimeCardsQuery.Medium) {
+        val query = AnimeCardsQuery(ids = listOf(medium.animeCardFields.id))
+        saved?.write(query.savedKey(), query.savedJson(AnimeCardsQuery.Data(AnimeCardsQuery.Page(listOf(medium)))))
+    }
+
+    private suspend fun readCard(id: Int): AnimeCardsQuery.Medium? {
+        val query = AnimeCardsQuery(ids = listOf(id))
+        return saved
+            ?.read(query.savedKey())
+            ?.let { query.parseSaved(it) }
+            ?.Page
+            ?.media
+            ?.firstOrNull()
+    }
 
     /** What Home's spotlight shows of each anime, by id. */
     public suspend fun spotlightFacts(ids: List<Int>): AniListResult<Map<Int, SpotlightFacts>> =
@@ -469,3 +487,6 @@ private fun <D : Query.Data> Query<D>.parseSaved(json: String): D? {
     val response = parseResponse(BufferedSourceJsonReader(Buffer().writeUtf8(json)))
     return response.data.takeIf { response.exception == null }
 }
+
+private fun AnimeCardsQuery.Medium.toAiredCard(): AiredCard =
+    AiredCard(animeCardFields.toCard(), airedEpisodes(animeCardFields.episodes, nextAiringEpisode?.episode))
