@@ -1,0 +1,201 @@
+package ani.saikou.neo.shared.account
+
+import ani.saikou.neo.shared.catalogue.AniListError
+import ani.saikou.neo.shared.catalogue.AniListResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+
+class MyAnimeListClientTest {
+    private val token = "mal-token"
+    private val server = MockWebServer()
+
+    @BeforeTest
+    fun start() = server.start()
+
+    @AfterTest
+    fun stop() = server.close()
+
+    private fun client() = MyAnimeListClient(OkHttpClient(), Dispatchers.Unconfined, server.url("/v2/").toString())
+
+    private fun answer(
+        status: Int,
+        body: String,
+    ) = server.enqueue(MockResponse.Builder().code(status).body(body).build())
+
+    private fun asked(): RecordedRequest = server.takeRequest()
+
+    private fun form(): String = asked().body!!.utf8()
+
+    @Test
+    fun showReadsTheEpisodesAndTheUsersEntry() =
+        runTest {
+            answer(
+                200,
+                    """{"id":21,"num_episodes":12,"status":"finished_airing","my_list_status":{"status":"on_hold",""" +
+                        """"score":8,"num_episodes_watched":4,"is_rewatching":false,"updated_at":"x","start_date":"2025-01-02",""" +
+                    """"num_times_rewatched":1}}""",
+            )
+
+            val result = client().show(token, malId = 21)
+
+            assertEquals(
+                AniListResult.Success(
+                    ShowEntry(
+                        12,
+                        ListEntry(ListStatus.PAUSED, 4, hasStartDate = true, repeat = 1, hasFinishDate = false),
+                        finished = true,
+                        malId = 21,
+                    ),
+                ),
+                result,
+            )
+            val request = asked()
+            assertEquals("GET", request.method)
+            assertEquals("/v2/anime/21?fields=num_episodes,status,my_list_status", request.target)
+            assertEquals("Bearer mal-token", request.headers["Authorization"])
+        }
+
+    @Test
+    fun eachStatusReadsAsTheAniListOne() =
+        runTest {
+            val cases =
+                mapOf(
+                    "\"watching\",\"is_rewatching\":false" to ListStatus.WATCHING,
+                    "\"completed\",\"is_rewatching\":false" to ListStatus.COMPLETED,
+                    "\"completed\",\"is_rewatching\":true" to ListStatus.REWATCHING,
+                    "\"on_hold\",\"is_rewatching\":false" to ListStatus.PAUSED,
+                    "\"dropped\",\"is_rewatching\":false" to ListStatus.DROPPED,
+                    "\"plan_to_watch\",\"is_rewatching\":false" to ListStatus.PLANNING,
+                )
+            for ((status, expected) in cases) {
+                val body = """{"num_episodes":0,"status":"currently_airing","my_list_status":{"status":$status,"num_episodes_watched":2}}"""
+
+                answer(200, body)
+                val show = assertIs<AniListResult.Success<ShowEntry>>(client().show(token, 1)).value
+
+                assertEquals(expected, show.entry?.status, status)
+                assertNull(show.episodes, "0 episodes is unknown")
+                assertEquals(false, show.finished)
+            }
+        }
+
+    @Test
+    fun aShowNotOnTheListHasNoEntry() =
+        runTest {
+            answer(200, """{"num_episodes":24,"status":"finished_airing"}""")
+
+            val result = client().show(token, 5)
+
+            assertEquals(AniListResult.Success(ShowEntry(24, null, finished = true, malId = 5)), result)
+        }
+
+    @Test
+    fun saveSendsTheUpdateAsAForm() =
+        runTest {
+            answer(200, "{}")
+
+            val result =
+                client().save(
+                    token,
+                    malId = 21,
+                    ProgressUpdate(12, ListStatus.COMPLETED, ListDate(2026, 1, 5), completedAt = ListDate(2026, 12, 6), repeat = 2),
+                )
+
+            assertEquals(AniListResult.Success(Unit), result)
+            val request = asked()
+            assertEquals("PATCH", request.method)
+            assertEquals("/v2/anime/21/my_list_status", request.target)
+            assertEquals("Bearer mal-token", request.headers["Authorization"])
+            assertEquals(
+                "num_watched_episodes=12&status=completed&is_rewatching=false&start_date=2026-01-05&finish_date=2026-12-06&num_times_rewatched=2",
+                request.body!!.utf8(),
+            )
+        }
+
+    @Test
+    fun aRewatchIsCompletedWhileRewatching() =
+        runTest {
+            answer(200, "{}")
+
+            client().save(token, 21, ProgressUpdate(1, ListStatus.REWATCHING, null))
+
+            assertEquals("num_watched_episodes=1&status=completed&is_rewatching=true", form())
+        }
+
+    @Test
+    fun progressAloneSendsOnlyTheEpisodes() =
+        runTest {
+            answer(200, "{}")
+
+            client().save(token, 21, ProgressUpdate(3, null, null))
+
+            assertEquals("num_watched_episodes=3", form())
+        }
+
+    @Test
+    fun eachOtherStatusIsSentAsMyAnimeListsName() =
+        runTest {
+            val cases =
+                mapOf(
+                    ListStatus.WATCHING to "watching",
+                    ListStatus.PAUSED to "on_hold",
+                    ListStatus.DROPPED to "dropped",
+                    ListStatus.PLANNING to "plan_to_watch",
+                )
+            for ((status, name) in cases) {
+                answer(200, "{}")
+
+                client().save(token, 21, ProgressUpdate(0, status, null))
+
+                assertEquals("num_watched_episodes=0&status=$name&is_rewatching=false", form())
+            }
+        }
+
+    @Test
+    fun removeDeletesTheEntry() =
+        runTest {
+            answer(200, "[]")
+
+            val result = client().remove(token, 21)
+
+            assertEquals(AniListResult.Success(Unit), result)
+            val request = asked()
+            assertEquals("DELETE", request.method)
+            assertEquals("/v2/anime/21/my_list_status", request.target)
+        }
+
+    @Test
+    fun removingAShowThatIsNotOnTheListIsDone() =
+        runTest {
+            answer(404, "{\"error\":\"not_found\"}")
+
+            assertEquals(AniListResult.Success(Unit), client().remove(token, 21))
+        }
+
+    @Test
+    fun failuresReadAsAniListErrors() =
+        runTest {
+            answer(401, "{}")
+            assertEquals(AniListResult.Failure(AniListError.SignedOut), client().show(token, 1))
+            answer(429, "{}")
+            assertIs<AniListError.RateLimited>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+            answer(400, "{}")
+            assertEquals(AniListResult.Failure(AniListError.Http(400)), client().save(token, 1, ProgressUpdate(1, null, null)))
+            answer(503, "")
+            assertEquals(AniListResult.Failure(AniListError.Http(503)), client().remove(token, 1))
+            answer(200, "<html>")
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+            server.close()
+            assertIs<AniListError.Network>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+        }
+}

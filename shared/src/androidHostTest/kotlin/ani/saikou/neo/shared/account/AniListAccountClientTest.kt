@@ -128,6 +128,7 @@ class AniListAccountClientTest {
                         ),
                         finished = true,
                         title = AnimeTitle("Romaji", "English", null),
+                        malId = 4321,
                     ),
                 ),
                 result,
