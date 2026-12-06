@@ -311,4 +311,84 @@ class ControlsViewModelTest {
         assertNull(state.panel)
         assertTrue(state.episodes)
     }
+
+    @Test
+    fun thirtySecondsPausedShowsTheEpisodeInPlaceOfTheControls() =
+        test {
+            controls.show(playing = false)
+            controls.playingChanged(playing = false)
+            advanceTimeBy(29.9.seconds)
+            assertFalse(state.resting)
+
+            advanceTimeBy(0.2.seconds)
+            assertTrue(state.resting)
+            assertFalse(state.shown)
+        }
+
+    @Test
+    fun aKeyWhilePausedStartsTheWaitAgain() =
+        test {
+            controls.playingChanged(playing = false)
+            advanceTimeBy(20.seconds)
+            controls.touched(playing = false)
+            advanceTimeBy(20.seconds)
+            assertFalse(state.resting)
+
+            advanceTimeBy(10.1.seconds)
+            assertTrue(state.resting)
+        }
+
+    @Test
+    fun playingAgainStopsTheWait() =
+        test {
+            controls.playingChanged(playing = false)
+            advanceTimeBy(20.seconds)
+            controls.playingChanged(playing = true)
+            advanceTimeBy(60.seconds)
+            assertFalse(state.resting)
+        }
+
+    @Test
+    fun notWhileThePanelTheDrawerOrAScrubIsOpen() =
+        test {
+            controls.openPanel(PanelTab.Speed)
+            controls.playingChanged(playing = false)
+            advanceTimeBy(60.seconds)
+            assertFalse(state.resting)
+
+            controls.closePanel(playing = false)
+            controls.openEpisodes()
+            advanceTimeBy(60.seconds)
+            assertFalse(state.resting)
+
+            controls.closeEpisodes(playing = false)
+            controls.scrub(forward = true, held = false, positionMs = 0, durationMs = LENGTH)
+            advanceTimeBy(60.seconds)
+            assertFalse(state.resting)
+        }
+
+    @Test
+    fun closingThePanelStartsTheWait() =
+        test {
+            controls.playingChanged(playing = false)
+            controls.openPanel(PanelTab.Speed)
+            advanceTimeBy(60.seconds)
+            controls.closePanel(playing = false)
+            advanceTimeBy(30.1.seconds)
+            assertTrue(state.resting)
+        }
+
+    @Test
+    fun wakingHidesTheEpisodeAndPlayingKeepsItHidden() =
+        test {
+            controls.playingChanged(playing = false)
+            advanceTimeBy(31.seconds)
+            controls.wake()
+            assertFalse(state.resting)
+            assertFalse(state.shown)
+
+            controls.playingChanged(playing = true)
+            advanceTimeBy(60.seconds)
+            assertFalse(state.resting)
+        }
 }

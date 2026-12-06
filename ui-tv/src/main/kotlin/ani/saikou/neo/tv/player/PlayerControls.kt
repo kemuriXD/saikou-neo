@@ -153,7 +153,9 @@ internal fun BoxScope.PlayerControls(
     onSubtitlesAbove: (windowY: Float?) -> Unit = {},
 ) {
     val shown by controls.state.collectAsStateWithLifecycle()
-    val visible = shown.shown || shown.nudgeMs != null
+    // The episode's details after a long pause, though not under "Update AniList as you watch?" (ADR 0079).
+    val resting = shown.resting && state.askAniList == null
+    val visible = shown.shown || shown.nudgeMs != null || resting
     var positionMs by remember { mutableLongStateOf(playback.positionMs) }
     var durationMs by remember { mutableLongStateOf(playback.durationMs) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -175,6 +177,18 @@ internal fun BoxScope.PlayerControls(
                 }
             }
         }
+    }
+
+    // The question pauses the video, but nobody has left it paused.
+    LaunchedEffect(playback.playing, state.askAniList == null) {
+        controls.playingChanged(playback.playing || state.askAniList != null)
+    }
+    // The key that carried on from the episode's details, so its release does nothing either.
+    var wokeBy by remember { mutableStateOf<Key?>(null) }
+
+    fun carryOn() {
+        controls.wake()
+        playback.play()
     }
 
     val root = remember { FocusRequester() }
@@ -236,6 +250,17 @@ internal fun BoxScope.PlayerControls(
     }
 
     fun onKey(event: KeyEvent): Boolean {
+        if (resting) {
+            if (event.type == KeyEventType.KeyDown) {
+                wokeBy = event.key
+                carryOn()
+            }
+            return true
+        }
+        if (event.type == KeyEventType.KeyUp && wokeBy == event.key) {
+            wokeBy = null
+            return true
+        }
         // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar
         // or a button that took the first Back before the Back handler saw it (#498), so the controls take it here.
         if (event.key == Key.Back || event.key == Key.Escape) {
@@ -347,6 +372,7 @@ internal fun BoxScope.PlayerControls(
     }
 
     BackHandler(enabled = shown.shown || covered, onBack = ::back)
+    BackHandler(enabled = resting, onBack = ::carryOn)
 
     Box(
         Modifier
@@ -369,6 +395,10 @@ internal fun BoxScope.PlayerControls(
         val headMs = scrub?.targetMs ?: positionMs
         val panel = shown.panel
         when {
+            resting -> {
+                PausedAWhile(request, positionMs, durationMs, nowMs, playback.speed)
+            }
+
             panel != null -> {
                 PlayerPanel(panel, state, answered, request, actions, playback, controls, looks, shown.looks)
             }

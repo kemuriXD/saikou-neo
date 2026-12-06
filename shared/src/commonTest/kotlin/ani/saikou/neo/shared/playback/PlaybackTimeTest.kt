@@ -43,6 +43,16 @@ class PlaybackTimeTest {
     }
 
     @Test
+    fun minutesLeftRoundUpAtTheSpeedPlaying() {
+        // 11:36 left.
+        assertEquals(12, minutesLeft(positionMs = 724_000, durationMs = 1_420_000))
+        assertEquals(6, minutesLeft(positionMs = 724_000, durationMs = 1_420_000, speed = 2f))
+        assertEquals(1, minutesLeft(positionMs = 1_419_000, durationMs = 1_420_000))
+        assertEquals(1, minutesLeft(positionMs = 1_420_000, durationMs = 1_420_000))
+        assertEquals(null, minutesLeft(positionMs = 0, durationMs = 0))
+    }
+
+    @Test
     fun speedsLeaveOffAWholeNumbersPoint() {
         assertEquals("1", formatSpeed(1f))
         assertEquals("2", formatSpeed(2f))

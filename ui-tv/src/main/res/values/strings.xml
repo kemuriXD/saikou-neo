@@ -605,6 +605,9 @@
     <string name="player_time">%1$s / %2$s</string>
     <string name="player_time_part">%1$s / %2$s · %3$s</string>
     <string name="player_ends">Ends %1$s</string>
+    <string name="player_paused">Paused</string>
+    <string name="player_paused_time">%1$s of %2$s · %3$d min left · ends %4$s if you carry on</string>
+    <string name="player_carry_on">Any button to carry on</string>
     <string name="player_part_episode">Episode</string>
     <string name="player_part_recap">Recap</string>
     <string name="player_part_opening">Opening</string>

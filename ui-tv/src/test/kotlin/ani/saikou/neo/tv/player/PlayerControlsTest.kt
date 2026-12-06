@@ -69,6 +69,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 private val demo = InstalledSource("com.example.demo", "Demo source", "1.0.0")
@@ -178,6 +179,71 @@ class PlayerControlsTest {
     private fun back() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
+    }
+
+    private fun pausedAWhile(onLeave: () -> Unit = {}) {
+        playback.playing = false
+        val described =
+            EpisodeList(
+                12,
+                countSoFar = false,
+                film = false,
+                episodes = (1..12).map { AniZipEpisode(it, "Title $it", "What happens in $it", null, null, 23) },
+                extras = emptyList(),
+            )
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(sub, PlayerPhase.Playing(answered)),
+                    request.copy(episodes = described),
+                    PlayerActions(onLeave = onLeave),
+                    playback,
+                    restingControls,
+                    video = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private val restingControls = ControlsViewModel(restAfter = Duration.ZERO)
+
+    // #257: after a long pause the episode's details show in place of the controls.
+    @Test
+    fun aLongPauseShowsTheEpisode() {
+        pausedAWhile()
+
+        compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertExists()
+        compose.onNodeWithText("PAUSED").assertExists()
+        compose.onNodeWithText("Death Note").assertExists()
+        compose.onNodeWithText("E7 · Rebirth").assertExists()
+        compose.onNodeWithText("What happens in 7").assertExists()
+        compose.onNodeWithText("12:04 of 23:40 · 12 min left · ends ", substring = true).assertExists()
+        compose.onNodeWithText(" if you carry on", substring = true).assertExists()
+        compose.onNodeWithText("Any button to carry on").assertExists()
+        assertFalse(controlsShown())
+    }
+
+    // Any button hides it and plays on, and does nothing else.
+    @Test
+    fun anyButtonCarriesOn() {
+        pausedAWhile()
+        press(Key.DirectionLeft)
+
+        assertEquals(listOf("play"), playback.calls)
+        compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertDoesNotExist()
+        assertFalse(controlsShown())
+    }
+
+    @Test
+    fun backCarriesOnTooAndStaysInThePlayer() {
+        var left = false
+        pausedAWhile(onLeave = { left = true })
+        back()
+
+        assertEquals(listOf("play"), playback.calls)
+        assertFalse(left)
+        compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertDoesNotExist()
     }
 
     // #77: the Next card shows the next episode and plays it. With none, there's no card.
