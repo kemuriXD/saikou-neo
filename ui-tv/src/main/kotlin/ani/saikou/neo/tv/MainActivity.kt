@@ -187,6 +187,7 @@ class MainActivity :
             isOnline = ::isOnline,
             token = app.catalogueToken,
             saved = app.savedResponses,
+            backup = app.backupCatalogue,
         )
     }
     private val aniZip by lazy { AniZipClient() }

@@ -67,6 +67,7 @@ internal fun clientFor(
     isOnline: () -> Boolean = { true },
     token: suspend () -> String? = { null },
     saved: SavedResponses? = null,
+    backup: BackupCatalogue? = null,
 ): AniListClient =
     AniListClient(
         ApolloClient
@@ -80,6 +81,7 @@ internal fun clientFor(
         isOnline,
         token,
         saved,
+        backup,
     )
 
 /** Fails every request the way Apollo reports a dropped connection. */

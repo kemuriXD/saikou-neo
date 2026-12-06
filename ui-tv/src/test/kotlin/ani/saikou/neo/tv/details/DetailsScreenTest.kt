@@ -90,7 +90,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         show(DetailsState.Loaded(details, saved = true))
 
         compose.onNodeWithTag(SAVED_SIGN_TAG).assertIsDisplayed()
-        compose.onNodeWithText("Saved copy", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Backup copy", useUnmergedTree = true).assertExists()
     }
 
     @Test

@@ -19,6 +19,7 @@ import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AnimeScheduleClient
+import ani.saikou.neo.shared.catalogue.BackupCatalogue
 import ani.saikou.neo.shared.catalogue.FileSavedResponses
 import ani.saikou.neo.shared.catalogue.PrefsShowMatchStore
 import ani.saikou.neo.shared.catalogue.ShowMatcher
@@ -317,6 +318,9 @@ open class NeoApp :
 
     /** AniList's last good answers for Home and Details, for when it fails while the TV is online (#319). */
     val savedResponses by lazy { FileSavedResponses(File(cacheDir, "anilist_saved")) }
+
+    /** A copy of AniList's catalogue that's rebuilt each day, for whatever the TV never loaded while AniList is down (#670). */
+    val backupCatalogue by lazy { BackupCatalogue() }
 
     /** The signed-in user's Watching and Rewatching progress, which Continue watching adds to the history (ADR 0049). */
     val yourList by lazy {

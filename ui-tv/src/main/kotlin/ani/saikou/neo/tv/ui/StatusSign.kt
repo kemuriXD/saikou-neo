@@ -51,7 +51,10 @@ internal fun StatusSign(
     }
 }
 
-/** "Saved copy · AniList isn't answering", on Home and Details while they show what AniList last sent (#319). */
+/**
+ * "Backup copy · AniList isn't answering", on Home and Details while they show what AniList last sent (#319) or the backup
+ * copy of its catalogue (#670).
+ */
 @Composable
 internal fun SavedSign(modifier: Modifier = Modifier) {
     StatusSign(

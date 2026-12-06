@@ -178,7 +178,7 @@ class HomeScreenTest {
         compose.setContent { NeoTheme { HomeScreen(saved, onSavedInView = { inView = it }) } }
 
         compose.onNodeWithTag(SAVED_SIGN_TAG).assertIsDisplayed().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Focused))
-        compose.onNodeWithText("Saved copy", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Backup copy", useUnmergedTree = true).assertExists()
         assertTrue(inView)
     }
 

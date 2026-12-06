@@ -45,7 +45,8 @@ import kotlin.time.Duration.Companion.seconds
  * Signed in, each request carries the user's AniList [token], as AniList may refuse anonymous ones while it's under
  * strain. A token it refuses is left off and the request tried once more. Home's rows, Continue watching's cards, the
  * spotlight and Details keep their last good answer in [saved]; when AniList fails while the TV is online, they get
- * that answer back, marked [AniListResult.Success.saved] (#319).
+ * that answer back, marked [AniListResult.Success.saved] (#319). Anything never saved, as well as search and later pages,
+ * comes from the [backup] copy of the catalogue instead, marked the same way (#670).
  */
 public class AniListClient internal constructor(
     private val apollo: ApolloClient,
@@ -53,12 +54,14 @@ public class AniListClient internal constructor(
     private val isOnline: () -> Boolean = { true },
     private val token: suspend () -> String? = { null },
     private val saved: SavedResponses? = null,
+    private val backup: BackupCatalogue? = null,
 ) {
     public constructor(
         showUnreleased: () -> Boolean = { false },
         isOnline: () -> Boolean = { true },
         token: suspend () -> String? = { null },
         saved: SavedResponses? = null,
+        backup: BackupCatalogue? = null,
     ) : this(
         // AniList's error body tells a refused token apart from a bad query, as both can be 400s.
         ApolloClient
@@ -70,6 +73,7 @@ public class AniListClient internal constructor(
         isOnline,
         token,
         saved,
+        backup,
     )
 
     // A token AniList refused, which isn't sent again. Signing in again brings a new one.
@@ -116,6 +120,7 @@ public class AniListClient internal constructor(
                 formatIn = Optional.presentIfNotNull(filter.formats),
                 status = Optional.presentIfNotNull(MediaStatus.RELEASING.takeIf { filter == SearchFilter.AIRING }),
             ),
+            fallback = { backup?.search(text, filter, page, perPage, showUnreleased()) },
         ) { data ->
             data.Page?.let { result ->
                 AnimePage(
@@ -142,8 +147,24 @@ public class AniListClient internal constructor(
             return AniListResult.Success(live.value.map { it.toAiredCard() })
         }
         // Each card is kept on its own, as Continue watching asks for other shows once your list can't be read.
-        val kept = if (isOnline()) ids.mapNotNull { readCard(it) } else emptyList()
-        return if (kept.isEmpty()) live as AniListResult.Failure else AniListResult.Success(kept.map { it.toAiredCard() }, saved = true)
+        if (!isOnline()) return live as AniListResult.Failure
+        val kept = ids.mapNotNull { readCard(it) }.map { it.toAiredCard() }
+        val missing = ids - kept.map { it.card.id }.toSet()
+        val fromBackup =
+            missing.mapNotNull { id ->
+                backup?.details(id)?.let { AiredCard(it.card, airedEpisodes(it.card.episodes, it.nextEpisode?.number)) }
+            }
+        val cards = kept + fromBackup
+        return if (cards.isEmpty()) live as AniListResult.Failure else AniListResult.Success(cards, saved = true)
+    }
+
+    /** The spotlight's facts from the backup copy: each show's story and next episode, with no ranking. */
+    private suspend fun backupFacts(ids: List<Int>): Map<Int, SpotlightFacts>? {
+        val backup = backup ?: return null
+        return ids
+            .mapNotNull { id -> backup.details(id)?.let { id to SpotlightFacts(it.description, it.nextEpisode, ratedRank = null) } }
+            .toMap()
+            .ifEmpty { null }
     }
 
     private suspend fun saveCard(medium: AnimeCardsQuery.Medium) {
@@ -163,7 +184,7 @@ public class AniListClient internal constructor(
 
     /** What Home's spotlight shows of each anime, by id. */
     public suspend fun spotlightFacts(ids: List<Int>): AniListResult<Map<Int, SpotlightFacts>> =
-        fetch(AnimeSynopsesQuery(ids = ids), keep = true) { data ->
+        fetch(AnimeSynopsesQuery(ids = ids), keep = true, fallback = { backupFacts(ids) }) { data ->
             data.Page
                 ?.media
                 ?.filterNotNull()
@@ -227,7 +248,7 @@ public class AniListClient internal constructor(
         }
 
     public suspend fun details(id: Int): AniListResult<AnimeDetails> =
-        fetch(AnimeDetailsQuery(id = id), keep = true) { data ->
+        fetch(AnimeDetailsQuery(id = id), keep = true, fallback = { backup?.details(id) }) { data ->
             data.Media?.let { media ->
                 AnimeDetails(
                     card = media.animeCardFields.toCard(),
@@ -338,8 +359,17 @@ public class AniListClient internal constructor(
                 genre = Optional.presentIfNotNull(genre),
                 statusNot = statusNot(),
             )
+        val fallback: suspend () -> AnimePage? = {
+            val unreleased = showUnreleased()
+            when {
+                genre != null -> backup?.genre(genre, page, perPage, unreleased)
+                seasonYear != null -> backup?.season(seasonYear, page, perPage, unreleased)
+                sort == MediaSort.TRENDING_DESC -> backup?.trending(page, perPage, unreleased)
+                else -> backup?.popular(page, perPage, unreleased)
+            }
+        }
         // Home shows each list's first page.
-        return fetch(query, keep = page == 1) { data ->
+        return fetch(query, keep = page == 1, fallback = fallback) { data ->
             data.Page?.let { result ->
                 AnimePage(
                     items = result.media.orEmpty().mapNotNull { it?.animeCardFields?.toCard() },
@@ -362,11 +392,13 @@ public class AniListClient internal constructor(
 
     /**
      * Runs [query] and maps its data, or explains why there's nothing to map. A [keep] query saves each good answer, and
-     * gives the saved one back when AniList fails while the TV is online.
+     * gives the saved one back when AniList fails while the TV is online. Without one, [fallback] answers from the backup
+     * copy, if it can.
      */
     private suspend fun <D : Query.Data, T : Any> fetch(
         query: Query<D>,
         keep: Boolean = false,
+        fallback: (suspend () -> T?)? = null,
         map: (D) -> T?,
     ): AniListResult<T> {
         if (!isOnline()) return AniListResult.Failure(AniListError.Network("No connection"))
@@ -379,8 +411,8 @@ public class AniListClient internal constructor(
             return AniListResult.Success(value)
         }
         val failure = response.exception?.toAniListError() ?: AniListError.Unexpected(response.errors?.firstOrNull()?.message)
-        val fallback = store?.read(query.savedKey())?.let { query.parseSaved(it) }?.let(map)
-        return if (fallback != null) AniListResult.Success(fallback, saved = true) else AniListResult.Failure(failure)
+        val kept = store?.read(query.savedKey())?.let { query.parseSaved(it) }?.let(map) ?: fallback?.invoke()
+        return if (kept != null) AniListResult.Success(kept, saved = true) else AniListResult.Failure(failure)
     }
 
     /**
