@@ -25,15 +25,39 @@ fun aniListClientId(
     return id
 }
 
+/**
+ * The MyAnimeList client ID for a channel's app ID: [property] from local.properties, else [variable], else empty. It's a
+ * 32-character hex string and no secret goes with it. Alpha and beta share the preview one.
+ */
+fun malClientId(
+    property: String,
+    variable: String,
+): String {
+    val id = (localProperties?.getProperty(property) ?: providers.environmentVariable(variable).orNull ?: "").trim()
+    require(id.isEmpty() || Regex("[0-9a-f]{32}").matches(id)) { "$property must be MyAnimeList's 32-character hex client ID" }
+    return id
+}
+
 val previewClientId = aniListClientId("anilist.previewClientId", "ANILIST_PREVIEW_CLIENT_ID")
 val stableClientId = aniListClientId("anilist.stableClientId", "ANILIST_STABLE_CLIENT_ID")
+val malPreviewClientId = malClientId("mal.previewClientId", "MAL_PREVIEW_CLIENT_ID")
+val malStableClientId = malClientId("mal.stableClientId", "MAL_STABLE_CLIENT_ID")
 
 android {
     namespace = "ani.saikou.neo.phone"
     productFlavors {
-        named("alpha") { buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"") }
-        named("beta") { buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"") }
-        named("stable") { buildConfigField("String", "ANILIST_CLIENT_ID", "\"$stableClientId\"") }
+        named("alpha") {
+            buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"")
+            buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"")
+        }
+        named("beta") {
+            buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"")
+            buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"")
+        }
+        named("stable") {
+            buildConfigField("String", "ANILIST_CLIENT_ID", "\"$stableClientId\"")
+            buildConfigField("String", "MAL_CLIENT_ID", "\"$malStableClientId\"")
+        }
     }
     buildFeatures { buildConfig = true }
     // Robolectric needs the merged resources, fonts included.
