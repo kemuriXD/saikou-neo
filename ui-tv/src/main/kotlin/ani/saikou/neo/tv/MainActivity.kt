@@ -180,9 +180,15 @@ class MainActivity :
         }
     }
 
-    // Asked on every request, so lists follow the setting from the next one on.
+    // Asked on every request, so lists follow the setting from the next one on, and the token follows sign-in.
     private val client by lazy {
-        AniListClient(showUnreleased = { app.settings.value?.showUnairedAnime ?: false }, isOnline = ::isOnline)
+        AniListClient(
+            showUnreleased = { app.settings.value?.showUnairedAnime ?: false },
+            isOnline = ::isOnline,
+            token = app.catalogueToken,
+            saved = app.savedResponses,
+            backup = app.backupCatalogue,
+        )
     }
     private val aniZip by lazy { AniZipClient() }
     private val library by lazy {
@@ -301,6 +307,7 @@ class MainActivity :
                                     onRetry = home::retry,
                                     onNetworkSettings = ::openNetworkSettings,
                                     onOfflineInView = home::watchOffline,
+                                    onSavedInView = home::watchSaved,
                                     list = { listStates[it] ?: ListButtonState.Hidden },
                                     onListChange = { animeId, status -> lists[animeId]?.change(status) },
                                     privateMode = settings.privateMode && profile != null,

@@ -8,8 +8,10 @@ import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.ArtSources
 import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.FanartTvEngine
+import ani.saikou.neo.shared.catalogue.MemorySavedResponses
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.catalogue.SavedResponses
 import ani.saikou.neo.shared.catalogue.SilentEngine
 import ani.saikou.neo.shared.catalogue.TmdbClient
 import ani.saikou.neo.shared.catalogue.card
@@ -69,8 +71,10 @@ class HomeViewModelTest {
         now: Long = 1_793_300_000,
         history: WatchHistory? = null,
         yourList: YourList? = null,
+        saved: SavedResponses? = null,
+        isOnline: () -> Boolean = { true },
     ): HomeViewModel {
-        val client = clientFor(engine, main)
+        val client = clientFor(engine, main, isOnline = isOnline, saved = saved)
         val library = ArtLibrary(ArtSources(client, aniZip, fanartTv, tmdb), CoroutineScope(main))
         return HomeViewModel(client, library, AnimeSeason.FALL, 2026, history, yourList) { now }
     }
@@ -307,6 +311,45 @@ class HomeViewModelTest {
 
             viewModel.settledRows()
             assertTrue(viewModel.state.value.offline)
+        }
+
+    @Test
+    fun whenAniListFailsHomeShowsTheSavedRows() =
+        runTest(main) {
+            val saved = MemorySavedResponses()
+            val fresh = homeViewModel(saved = saved).apply { settledRows() }.state.value
+
+            val viewModel = homeViewModel(OfflineEngine, saved = saved)
+
+            viewModel.settledRows()
+            val state = viewModel.state.value
+
+            fun HomeState.cards() = aniListRows.map { assertIs<RowState.Loaded>(rows[it]).items }
+            assertEquals(fresh.cards(), state.cards())
+            assertTrue(state.saved)
+            assertFalse(state.offline)
+        }
+
+    @Test
+    fun freshRowsArentMarkedSaved() =
+        runTest(main) {
+            val viewModel = homeViewModel(saved = MemorySavedResponses())
+
+            viewModel.settledRows()
+            assertFalse(viewModel.state.value.saved)
+        }
+
+    @Test
+    fun withNoConnectionHomeIsOfflineEvenWithSavedRows() =
+        runTest(main) {
+            val saved = MemorySavedResponses()
+            homeViewModel(saved = saved).settledRows()
+
+            val viewModel = homeViewModel(saved = saved, isOnline = { false })
+
+            viewModel.settledRows()
+            assertTrue(viewModel.state.value.offline)
+            assertFalse(viewModel.state.value.saved)
         }
 
     @Test

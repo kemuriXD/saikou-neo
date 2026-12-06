@@ -65,16 +65,23 @@ internal fun clientFor(
     dispatcher: CoroutineDispatcher? = null,
     showUnreleased: () -> Boolean = { false },
     isOnline: () -> Boolean = { true },
+    token: suspend () -> String? = { null },
+    saved: SavedResponses? = null,
+    backup: BackupCatalogue? = null,
 ): AniListClient =
     AniListClient(
         ApolloClient
             .Builder()
             .serverUrl("https://anilist.test/graphql")
             .httpEngine(engine)
+            .httpExposeErrorBody(true)
             .dispatcher(dispatcher)
             .build(),
         showUnreleased,
         isOnline,
+        token,
+        saved,
+        backup,
     )
 
 /** Fails every request the way Apollo reports a dropped connection. */

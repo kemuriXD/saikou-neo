@@ -19,12 +19,21 @@ import ani.saikou.neo.shared.catalogue.anilist.type.MediaStatus
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaType
 import ani.saikou.neo.shared.home.airedEpisodes
 import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.api.ApolloResponse
+import com.apollographql.apollo.api.CustomScalarAdapters
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.api.Query
+import com.apollographql.apollo.api.composeJsonResponse
 import com.apollographql.apollo.api.http.HttpHeader
+import com.apollographql.apollo.api.json.BufferedSinkJsonWriter
+import com.apollographql.apollo.api.json.BufferedSourceJsonReader
+import com.apollographql.apollo.api.parseResponse
+import com.apollographql.apollo.api.variablesJson
 import com.apollographql.apollo.exception.ApolloException
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.exception.ApolloNetworkException
+import okio.Buffer
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -33,14 +42,43 @@ import kotlin.time.Duration.Companion.seconds
  * Reads the anime catalogue from AniList. Lists and search leave out anime not released yet, such as a show before its
  * first episode or a film before it opens, unless [showUnreleased] says to show them. While [isOnline] says the device
  * has no connection, each call fails at once with a network error instead of waiting for a request that can't get out.
+ * Signed in, each request carries the user's AniList [token], as AniList may refuse anonymous ones while it's under
+ * strain. A token it refuses is left off and the request tried once more. Home's rows, Continue watching's cards, the
+ * spotlight and Details keep their last good answer in [saved]; when AniList fails while the TV is online, they get
+ * that answer back, marked [AniListResult.Success.saved] (#319). Anything never saved, as well as search and later pages,
+ * comes from the [backup] copy of the catalogue instead, marked the same way (#670).
  */
 public class AniListClient internal constructor(
     private val apollo: ApolloClient,
     private val showUnreleased: () -> Boolean = { false },
     private val isOnline: () -> Boolean = { true },
+    private val token: suspend () -> String? = { null },
+    private val saved: SavedResponses? = null,
+    private val backup: BackupCatalogue? = null,
 ) {
-    public constructor(showUnreleased: () -> Boolean = { false }, isOnline: () -> Boolean = { true }) :
-        this(ApolloClient.Builder().serverUrl(ANILIST_URL).build(), showUnreleased, isOnline)
+    public constructor(
+        showUnreleased: () -> Boolean = { false },
+        isOnline: () -> Boolean = { true },
+        token: suspend () -> String? = { null },
+        saved: SavedResponses? = null,
+        backup: BackupCatalogue? = null,
+    ) : this(
+        // AniList's error body tells a refused token apart from a bad query, as both can be 400s.
+        ApolloClient
+            .Builder()
+            .serverUrl(ANILIST_URL)
+            .httpExposeErrorBody(true)
+            .build(),
+        showUnreleased,
+        isOnline,
+        token,
+        saved,
+        backup,
+    )
+
+    // A token AniList refused, which isn't sent again. Signing in again brings a new one.
+    @Volatile
+    private var refusedToken: String? = null
 
     public suspend fun trending(
         page: Int = 1,
@@ -82,6 +120,7 @@ public class AniListClient internal constructor(
                 formatIn = Optional.presentIfNotNull(filter.formats),
                 status = Optional.presentIfNotNull(MediaStatus.RELEASING.takeIf { filter == SearchFilter.AIRING }),
             ),
+            fallback = { backup?.search(text, filter, page, perPage, showUnreleased()) },
         ) { data ->
             data.Page?.let { result ->
                 AnimePage(
@@ -96,22 +135,56 @@ public class AniListClient internal constructor(
      * answer.
      */
     public suspend fun card(id: Int): AnimeCard? =
-        fetch(AnimeCardQuery(id = id, statusNot = statusNot())) { data ->
+        fetch(AnimeCardQuery(id = id, statusNot = statusNot()), fallback = { backup?.details(id)?.card }) { data ->
             data.Page?.media?.firstNotNullOfOrNull { it?.animeCardFields?.toCard() }
         }.let { (it as? AniListResult.Success)?.value }
 
     /** The cards of up to 50 anime, in no set order, with how many episodes are out. Adult shows are left out. */
-    public suspend fun cards(ids: List<Int>): AniListResult<List<AiredCard>> =
-        fetch(AnimeCardsQuery(ids = ids)) { data ->
-            data.Page
-                ?.media
-                ?.filterNotNull()
-                ?.map { AiredCard(it.animeCardFields.toCard(), airedEpisodes(it.animeCardFields.episodes, it.nextAiringEpisode?.episode)) }
+    public suspend fun cards(ids: List<Int>): AniListResult<List<AiredCard>> {
+        val live = fetch(AnimeCardsQuery(ids = ids)) { data -> data.Page?.media?.filterNotNull() }
+        if (live is AniListResult.Success) {
+            live.value.forEach { saveCard(it) }
+            return AniListResult.Success(live.value.map { it.toAiredCard() })
         }
+        // Each card is kept on its own, as Continue watching asks for other shows once your list can't be read.
+        if (!isOnline()) return live as AniListResult.Failure
+        val kept = ids.mapNotNull { readCard(it) }.map { it.toAiredCard() }
+        val missing = ids - kept.map { it.card.id }.toSet()
+        val fromBackup =
+            missing.mapNotNull { id ->
+                backup?.details(id)?.let { AiredCard(it.card, airedEpisodes(it.card.episodes, it.nextEpisode?.number)) }
+            }
+        val cards = kept + fromBackup
+        return if (cards.isEmpty()) live as AniListResult.Failure else AniListResult.Success(cards, saved = true)
+    }
+
+    /** The spotlight's facts from the backup copy: each show's story and next episode, with no ranking. */
+    private suspend fun backupFacts(ids: List<Int>): Map<Int, SpotlightFacts>? {
+        val backup = backup ?: return null
+        return ids
+            .mapNotNull { id -> backup.details(id)?.let { id to SpotlightFacts(it.description, it.nextEpisode, ratedRank = null) } }
+            .toMap()
+            .ifEmpty { null }
+    }
+
+    private suspend fun saveCard(medium: AnimeCardsQuery.Medium) {
+        val query = AnimeCardsQuery(ids = listOf(medium.animeCardFields.id))
+        saved?.write(query.savedKey(), query.savedJson(AnimeCardsQuery.Data(AnimeCardsQuery.Page(listOf(medium)))))
+    }
+
+    private suspend fun readCard(id: Int): AnimeCardsQuery.Medium? {
+        val query = AnimeCardsQuery(ids = listOf(id))
+        return saved
+            ?.read(query.savedKey())
+            ?.let { query.parseSaved(it) }
+            ?.Page
+            ?.media
+            ?.firstOrNull()
+    }
 
     /** What Home's spotlight shows of each anime, by id. */
     public suspend fun spotlightFacts(ids: List<Int>): AniListResult<Map<Int, SpotlightFacts>> =
-        fetch(AnimeSynopsesQuery(ids = ids)) { data ->
+        fetch(AnimeSynopsesQuery(ids = ids), keep = true, fallback = { backupFacts(ids) }) { data ->
             data.Page
                 ?.media
                 ?.filterNotNull()
@@ -134,7 +207,7 @@ public class AniListClient internal constructor(
      * sequel's earlier season, then the ones that follow it and other versions of it. TV series come first in each.
      */
     public suspend fun relatedSeries(id: Int): AniListResult<List<Int>> =
-        fetch(AnimeRelationsQuery(id = id)) { data ->
+        fetch(AnimeRelationsQuery(id = id), fallback = { backup?.relatedSeries(id) }) { data ->
             data.Media
                 ?.relations
                 ?.edges
@@ -175,7 +248,7 @@ public class AniListClient internal constructor(
         }
 
     public suspend fun details(id: Int): AniListResult<AnimeDetails> =
-        fetch(AnimeDetailsQuery(id = id)) { data ->
+        fetch(AnimeDetailsQuery(id = id), keep = true, fallback = { backup?.details(id) }) { data ->
             data.Media?.let { media ->
                 AnimeDetails(
                     card = media.animeCardFields.toCard(),
@@ -286,7 +359,17 @@ public class AniListClient internal constructor(
                 genre = Optional.presentIfNotNull(genre),
                 statusNot = statusNot(),
             )
-        return fetch(query) { data ->
+        val fallback: suspend () -> AnimePage? = {
+            val unreleased = showUnreleased()
+            when {
+                genre != null -> backup?.genre(genre, page, perPage, unreleased)
+                seasonYear != null -> backup?.season(seasonYear, page, perPage, unreleased)
+                sort == MediaSort.TRENDING_DESC -> backup?.trending(page, perPage, unreleased)
+                else -> backup?.popular(page, perPage, unreleased)
+            }
+        }
+        // Home shows each list's first page.
+        return fetch(query, keep = page == 1, fallback = fallback) { data ->
             data.Page?.let { result ->
                 AnimePage(
                     items = result.media.orEmpty().mapNotNull { it?.animeCardFields?.toCard() },
@@ -307,24 +390,64 @@ public class AniListClient internal constructor(
     private fun statusNot(): Optional<MediaStatus?> =
         if (showUnreleased()) Optional.absent() else Optional.present(MediaStatus.NOT_YET_RELEASED)
 
-    /** Runs [query] and maps its data, or explains why there's nothing to map. */
+    /**
+     * Runs [query] and maps its data, or explains why there's nothing to map. A [keep] query saves each good answer, and
+     * gives the saved one back when AniList fails while the TV is online. Without one, [fallback] answers from the backup
+     * copy, if it can.
+     */
     private suspend fun <D : Query.Data, T : Any> fetch(
         query: Query<D>,
+        keep: Boolean = false,
+        fallback: (suspend () -> T?)? = null,
         map: (D) -> T?,
     ): AniListResult<T> {
         if (!isOnline()) return AniListResult.Failure(AniListError.Network("No connection"))
-        val response = apollo.query(query).execute()
-        response.exception?.let { return AniListResult.Failure(it.toAniListError()) }
-        val value = response.data?.let(map)
-        return if (value != null) {
-            AniListResult.Success(value)
-        } else {
-            AniListResult.Failure(AniListError.Unexpected(response.errors?.firstOrNull()?.message))
+        val response = send(query)
+        val data = response.data.takeIf { response.exception == null }
+        val value = data?.let(map)
+        val store = saved?.takeIf { keep }
+        if (value != null) {
+            store?.write(query.savedKey(), query.savedJson(data))
+            return AniListResult.Success(value)
         }
+        val failure = response.exception?.toAniListError() ?: AniListError.Unexpected(response.errors?.firstOrNull()?.message)
+        val kept = store?.read(query.savedKey())?.let { query.parseSaved(it) }?.let(map) ?: fallback?.invoke()
+        return if (kept != null) AniListResult.Success(kept, saved = true) else AniListResult.Failure(failure)
+    }
+
+    /**
+     * Sends [query] with the signed-in user's token, if any, and once more without it if AniList refuses the token. A
+     * refused token isn't sent again. Signing the TV out is left to the account calls (ADR 0047).
+     */
+    private suspend fun <D : Query.Data> send(query: Query<D>): ApolloResponse<D> {
+        val token = token()?.takeIf { it != refusedToken } ?: return execute(query).first
+        val (response, refused) = execute(query, token)
+        if (!refused) return response
+        refusedToken = token
+        return execute(query).first
+    }
+
+    /** Sends [query], with [token] if given, and says whether AniList refused it for the token. */
+    private suspend fun <D : Query.Data> execute(
+        query: Query<D>,
+        token: String? = null,
+    ): Pair<ApolloResponse<D>, Boolean> {
+        val call = apollo.query(query)
+        token?.let { call.addHttpHeader("Authorization", "Bearer $it") }
+        val response = call.execute()
+        // The error body is read once, here, and always closed.
+        val error = response.exception as? ApolloHttpException ?: return response to false
+        val body = error.body?.use { runCatching { it.readUtf8() }.getOrNull() }
+        val refused = error.statusCode in REFUSED_TOKEN || (error.statusCode == 400 && body?.contains(INVALID_TOKEN) == true)
+        return response to refused
     }
 
     private companion object {
         const val ANILIST_URL = "https://graphql.anilist.co"
+
+        // AniList refuses a token with one of these, or a 400 saying so, as the account calls read them (ADR 0047).
+        val REFUSED_TOKEN = setOf(401, 403)
+        const val INVALID_TOKEN = "Invalid token"
         const val DEFAULT_PER_PAGE = 20
 
         // 500 episodes, far more than a week has.
@@ -380,3 +503,22 @@ private fun AnimeCardFields.toCard(): AnimeCard =
         // AniList's CountryCode scalar arrives as a plain string.
         country = countryOfOrigin as? String,
     )
+
+/** Where [this] query's answer is saved: its name, its document's hash and its variables. */
+private fun Query<*>.savedKey(): String = "${name()}:${id()}:${variablesJson(CustomScalarAdapters.Empty)}"
+
+/** The answer [this] query would get, as AniList sends it, with only its data. */
+private fun <D : Query.Data> Query<D>.savedJson(data: D): String {
+    val buffer = Buffer()
+    composeJsonResponse(BufferedSinkJsonWriter(buffer), data, CustomScalarAdapters.Empty)
+    return buffer.readUtf8()
+}
+
+/** The data in a saved answer, or null if it no longer reads, such as after the query changed. */
+private fun <D : Query.Data> Query<D>.parseSaved(json: String): D? {
+    val response = parseResponse(BufferedSourceJsonReader(Buffer().writeUtf8(json)))
+    return response.data.takeIf { response.exception == null }
+}
+
+private fun AnimeCardsQuery.Medium.toAiredCard(): AiredCard =
+    AiredCard(animeCardFields.toCard(), airedEpisodes(animeCardFields.episodes, nextAiringEpisode?.episode))

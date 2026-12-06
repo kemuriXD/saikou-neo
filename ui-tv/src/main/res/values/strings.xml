@@ -300,6 +300,9 @@
     <string name="settings_private_mode_on_help">Nothing goes to AniList until you turn it off</string>
     <string name="home_private_mode">Private mode</string>
     <string name="home_private_mode_detail">· AniList isn’t updated</string>
+    <!-- Home and Details while they show a saved or backup copy of AniList's catalogue, because it isn't answering (#319, #670). -->
+    <string name="saved_copy">Backup copy</string>
+    <string name="saved_copy_detail">· AniList isn’t answering</string>
     <string name="player_ask_anilist_title">Update AniList as you watch?</string>
     <string name="player_ask_anilist_body">You finished episode %1$d. Should finishing episodes here move your progress for this show? This TV remembers your answer.</string>
     <string name="player_ask_anilist_update">Update AniList</string>

@@ -82,6 +82,8 @@ import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.PreloadLogo
 import ani.saikou.neo.tv.ui.RailWidth
+import ani.saikou.neo.tv.ui.SavedSign
+import ani.saikou.neo.tv.ui.StatusSign
 import ani.saikou.neo.tv.ui.YourListPanel
 import ani.saikou.neo.tv.ui.logoRequest
 import ani.saikou.neo.tv.ui.placeholder
@@ -180,7 +182,7 @@ private data class CardKey(
  * the spotlight's dots call [onPick], and the button at the end of each row calls [onSeeMore]. [onSpotlightInView] says whether the spotlight is showing, so it only moves on
  * while seen. [onRest] gets the card focus is on, or null off the cards, so resting on one can find its art.
  * Back in the rows first returns to the top; Back there leaves. When the TV is offline, Home says so instead: Try again calls [onRetry], Network settings calls [onNetworkSettings],
- * and [onOfflineInView] says whether that's showing. Signed in, [list] gives a show's status on your list, and picking
+ * and [onOfflineInView] says whether that's showing. [onSavedInView] says whether the saved copy's sign is showing (#319). Signed in, [list] gives a show's status on your list, and picking
  * one in the list panel calls [onListChange] with it, or null to remove the show. Opening the panel stops the spotlight
  * moving on.
  */
@@ -196,6 +198,7 @@ fun HomeScreen(
     onRetry: () -> Unit = {},
     onNetworkSettings: () -> Unit = {},
     onOfflineInView: (inView: Boolean) -> Unit = {},
+    onSavedInView: (inView: Boolean) -> Unit = {},
     list: (animeId: Int) -> ListButtonState = { ListButtonState.Hidden },
     onListChange: (animeId: Int, status: ListStatus?) -> Unit = { _, _ -> },
     privateMode: Boolean = false,
@@ -357,7 +360,8 @@ fun HomeScreen(
                 }
             }
         }
-        // At the top right: a newer build (#78), which Up from the spotlight reaches, and private mode's sign under it.
+        // At the top right: a newer build (#78), which Up from the spotlight reaches, then private mode's sign, then the
+        // saved copy's while AniList isn't answering (#319).
         Column(
             Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = NeoTheme.dimensions.safeX),
             horizontalAlignment = Alignment.End,
@@ -365,6 +369,14 @@ fun HomeScreen(
         ) {
             if (update != null && !inRows) UpdatePill(update, onOpenUpdate)
             if (privateMode) PrivateModeSign(Modifier)
+            if (state.saved) {
+                SavedSign()
+                val savedInView by rememberUpdatedState(onSavedInView)
+                DisposableEffect(Unit) {
+                    savedInView(true)
+                    onDispose { savedInView(false) }
+                }
+            }
         }
         val listing = listFor
         val listed = listing?.let { list(it.id) } as? ListButtonState.Shown
@@ -421,27 +433,17 @@ private fun UpdatePill(
 }
 
 // From the design: 27 dp down, on the safe area's right edge.
-private val PrivateSignTop = 27.dp
+internal val PrivateSignTop = 27.dp
 
 /** "Private mode · AniList isn't updated", on Home while private mode is on (ADR 0053). It never takes focus. */
 @Composable
 private fun PrivateModeSign(modifier: Modifier) {
-    val colors = NeoTheme.colors
-    val shape = RoundedCornerShape(percent = 50)
-    Row(
-        modifier
-            .testTag(PRIVATE_MODE_SIGN_TAG)
-            .background(colors.surfaceScrim, shape)
-            .border(1.dp, colors.outline, shape)
-            .padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(NeoIcons.Shield, contentDescription = null, tint = colors.paper, modifier = Modifier.size(16.dp))
-        val style = NeoTheme.typography.caption.copy(fontSize = 13.sp)
-        Text(stringResource(R.string.home_private_mode), style = style.copy(fontWeight = FontWeight.SemiBold), color = colors.paper)
-        Text(stringResource(R.string.home_private_mode_detail), style = style, color = colors.textMuted)
-    }
+    StatusSign(
+        NeoIcons.Shield,
+        stringResource(R.string.home_private_mode),
+        stringResource(R.string.home_private_mode_detail),
+        modifier.testTag(PRIVATE_MODE_SIGN_TAG),
+    )
 }
 
 @Composable

@@ -42,6 +42,8 @@ public sealed interface RowState {
 
     public data class Loaded(
         val items: List<AnimeCard>,
+        /** True when AniList failed and these are the cards it last sent (#319). */
+        val saved: Boolean = false,
     ) : RowState
 
     /** The row couldn't load. Home shows the rows that did. */
@@ -59,7 +61,10 @@ public data class HomeState(
     val progress: Map<Int, WatchProgress> = emptyMap(),
     /** True when every AniList row failed because AniList couldn't be reached. */
     val offline: Boolean = false,
-)
+) {
+    /** True when a row shows the cards AniList last sent because AniList failed, so Home says so (#319). */
+    val saved: Boolean get() = rows.values.any { it is RowState.Loaded && it.saved }
+}
 
 /** The shows featured at the top of Home, and which one is showing. */
 public data class Spotlight(
@@ -131,6 +136,7 @@ public class HomeViewModel(
     private var spotlightInView = false
     private var rotation: Job? = null
     private var offlineInView = false
+    private var savedInView = false
     private var retrying: Job? = null
 
     // What the history last held, and the cards AniList sent for it.
@@ -165,9 +171,11 @@ public class HomeViewModel(
             loadContinueWatching()
         }
         val failed = aniListRows.filter { state.value.rows[it] == RowState.Failed }
-        if (failed.isEmpty()) return
+        // Saved rows stay on screen while AniList is asked again.
+        val saved = aniListRows.filter { (state.value.rows[it] as? RowState.Loaded)?.saved == true }
+        if (failed.isEmpty() && saved.isEmpty()) return
         mutableState.update { state -> state.copy(rows = state.rows + failed.associateWith { RowState.Loading }) }
-        failed.forEach(::load)
+        (failed + saved).forEach(::load)
     }
 
     /** Call with the AniList user signed in on this TV, or null, whenever that may have changed. Your list is read again. */
@@ -184,7 +192,7 @@ public class HomeViewModel(
     private fun load(row: HomeRow) {
         viewModelScope.launch {
             val result = client.row(row, season, year)
-            val rowState = if (result is AniListResult.Success) RowState.Loaded(result.value.items) else RowState.Failed
+            val rowState = if (result is AniListResult.Success) RowState.Loaded(result.value.items, result.saved) else RowState.Failed
             val network = (result as? AniListResult.Failure)?.error is AniListError.Network
             val hadSpotlight = state.value.spotlight != null
             // The spotlight arrives with the row it comes from, so the screen never sees one without the other.
@@ -212,31 +220,30 @@ public class HomeViewModel(
             viewModelScope.launch {
                 val sent = watchedCards.unfinished(shows, CONTINUE_WATCHING_SHOWS)
                 val items = (sent as? AniListResult.Success)?.value
+                val row = items?.let { RowState.Loaded(it.map { (card) -> card }, sent.saved) }
                 mutableState.update { state ->
                     state.copy(
-                        rows =
-                            state.rows +
-                                (
-                                    HomeRow.CONTINUE_WATCHING to (
-                                        items?.let {
-                                            RowState.Loaded(
-                                                it.map { (card) ->
-                                                    card
-                                                },
-                                            )
-                                        } ?: RowState.Failed
-                                    )
-                                ),
+                        rows = state.rows + (HomeRow.CONTINUE_WATCHING to (row ?: RowState.Failed)),
                         progress = items?.associate { (card, progress) -> card.id to progress } ?: state.progress,
                     )
                 }
             }
     }
 
-    /** Starts the 30 second timer over, if Home is offline and that's on screen. */
+    /**
+     * Call with true while Home's saved copy sign is shown, and false once it isn't, so Home asks AniList again only
+     * while seen (#319).
+     */
+    public fun watchSaved(inView: Boolean) {
+        savedInView = inView
+        retryLater()
+    }
+
+    /** Starts the 30 second timer over, if Home is offline or shows saved rows, and that's on screen. */
     private fun retryLater() {
         retrying?.cancel()
-        if (!offlineInView || !state.value.offline) return
+        val waiting = (offlineInView && state.value.offline) || (savedInView && state.value.saved)
+        if (!waiting) return
         retrying =
             viewModelScope.launch {
                 delay(RETRY_EVERY)

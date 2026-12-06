@@ -51,6 +51,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
 import ani.saikou.neo.tv.ui.LIST_PANEL_TAG
 import ani.saikou.neo.tv.ui.Pulsing
+import ani.saikou.neo.tv.ui.SAVED_SIGN_TAG
 import ani.saikou.neo.tv.ui.fakeImages
 import ani.saikou.neo.tv.ui.forgetFakeImages
 import ani.saikou.neo.tv.ui.listStatusTag
@@ -167,6 +168,25 @@ class HomeScreenTest {
         show()
 
         compose.onNodeWithTag(HOME_UPDATE_TAG).assertDoesNotExist()
+    }
+
+    // #319: rows AniList sent before, shown because it failed, put a sign at the top right that focus skips.
+    @Test
+    fun savedRowsShowASignThatFocusSkips() {
+        val saved = loaded.copy(rows = loaded.rows.mapValues { (_, row) -> (row as? RowState.Loaded)?.copy(saved = true) ?: row })
+        var inView = false
+        compose.setContent { NeoTheme { HomeScreen(saved, onSavedInView = { inView = it }) } }
+
+        compose.onNodeWithTag(SAVED_SIGN_TAG).assertIsDisplayed().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Focused))
+        compose.onNodeWithText("Backup copy", useUnmergedTree = true).assertExists()
+        assertTrue(inView)
+    }
+
+    @Test
+    fun freshRowsHaveNoSavedSign() {
+        show()
+
+        compose.onNodeWithTag(SAVED_SIGN_TAG).assertDoesNotExist()
     }
 
     @Test

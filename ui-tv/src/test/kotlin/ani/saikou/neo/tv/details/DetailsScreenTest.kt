@@ -68,6 +68,7 @@ import ani.saikou.neo.tv.home.loaded
 import ani.saikou.neo.tv.theme.NeoColors
 import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.SAVED_SIGN_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,6 +84,22 @@ import kotlin.time.Duration.Companion.minutes
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DetailsScreenTest : DetailsScreenTestBase() {
+    // #319: a show AniList sent before, shown because it failed, says so at the top right.
+    @Test
+    fun aSavedShowSaysSo() {
+        show(DetailsState.Loaded(details, saved = true))
+
+        compose.onNodeWithTag(SAVED_SIGN_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Backup copy", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aFreshShowHasNoSavedSign() {
+        show(DetailsState.Loaded(details))
+
+        compose.onNodeWithTag(SAVED_SIGN_TAG).assertDoesNotExist()
+    }
+
     @Test
     fun theTopSaysWhatTheAnimeIs() {
         show(DetailsState.Loaded(details))
