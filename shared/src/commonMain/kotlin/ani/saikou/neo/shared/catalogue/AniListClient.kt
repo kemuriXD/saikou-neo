@@ -19,12 +19,20 @@ import ani.saikou.neo.shared.catalogue.anilist.type.MediaStatus
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaType
 import ani.saikou.neo.shared.home.airedEpisodes
 import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.api.ApolloResponse
+import com.apollographql.apollo.api.CustomScalarAdapters
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.api.Query
+import com.apollographql.apollo.api.composeJsonResponse
+import com.apollographql.apollo.api.json.BufferedSinkJsonWriter
+import com.apollographql.apollo.api.json.BufferedSourceJsonReader
+import com.apollographql.apollo.api.parseResponse
+import com.apollographql.apollo.api.variablesJson
 import com.apollographql.apollo.api.http.HttpHeader
 import com.apollographql.apollo.exception.ApolloException
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.exception.ApolloNetworkException
+import okio.Buffer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -33,14 +41,24 @@ import kotlin.time.Duration.Companion.seconds
  * Reads the anime catalogue from AniList. Lists and search leave out anime not released yet, such as a show before its
  * first episode or a film before it opens, unless [showUnreleased] says to show them. While [isOnline] says the device
  * has no connection, each call fails at once with a network error instead of waiting for a request that can't get out.
+ * Signed in, each request carries the user's AniList [token], as AniList may refuse anonymous ones while it's under
+ * strain. A token it refuses is left off and the request tried once more. Home's rows, Continue watching's cards, the
+ * spotlight and Details keep their last good answer in [saved]; when AniList fails while the TV is online, they get
+ * that answer back, marked [AniListResult.Success.saved] (#319).
  */
 public class AniListClient internal constructor(
     private val apollo: ApolloClient,
     private val showUnreleased: () -> Boolean = { false },
     private val isOnline: () -> Boolean = { true },
+    private val token: suspend () -> String? = { null },
+    private val saved: SavedResponses? = null,
 ) {
-    public constructor(showUnreleased: () -> Boolean = { false }, isOnline: () -> Boolean = { true }) :
-        this(ApolloClient.Builder().serverUrl(ANILIST_URL).build(), showUnreleased, isOnline)
+    public constructor(
+        showUnreleased: () -> Boolean = { false },
+        isOnline: () -> Boolean = { true },
+        token: suspend () -> String? = { null },
+        saved: SavedResponses? = null,
+    ) : this(ApolloClient.Builder().serverUrl(ANILIST_URL).build(), showUnreleased, isOnline, token, saved)
 
     public suspend fun trending(
         page: Int = 1,
@@ -102,7 +120,7 @@ public class AniListClient internal constructor(
 
     /** The cards of up to 50 anime, in no set order, with how many episodes are out. Adult shows are left out. */
     public suspend fun cards(ids: List<Int>): AniListResult<List<AiredCard>> =
-        fetch(AnimeCardsQuery(ids = ids)) { data ->
+        fetch(AnimeCardsQuery(ids = ids), keep = true) { data ->
             data.Page
                 ?.media
                 ?.filterNotNull()
@@ -111,7 +129,7 @@ public class AniListClient internal constructor(
 
     /** What Home's spotlight shows of each anime, by id. */
     public suspend fun spotlightFacts(ids: List<Int>): AniListResult<Map<Int, SpotlightFacts>> =
-        fetch(AnimeSynopsesQuery(ids = ids)) { data ->
+        fetch(AnimeSynopsesQuery(ids = ids), keep = true) { data ->
             data.Page
                 ?.media
                 ?.filterNotNull()
@@ -175,7 +193,7 @@ public class AniListClient internal constructor(
         }
 
     public suspend fun details(id: Int): AniListResult<AnimeDetails> =
-        fetch(AnimeDetailsQuery(id = id)) { data ->
+        fetch(AnimeDetailsQuery(id = id), keep = true) { data ->
             data.Media?.let { media ->
                 AnimeDetails(
                     card = media.animeCardFields.toCard(),
@@ -286,7 +304,8 @@ public class AniListClient internal constructor(
                 genre = Optional.presentIfNotNull(genre),
                 statusNot = statusNot(),
             )
-        return fetch(query) { data ->
+        // Home shows each list's first page.
+        return fetch(query, keep = page == 1) { data ->
             data.Page?.let { result ->
                 AnimePage(
                     items = result.media.orEmpty().mapNotNull { it?.animeCardFields?.toCard() },
@@ -307,24 +326,42 @@ public class AniListClient internal constructor(
     private fun statusNot(): Optional<MediaStatus?> =
         if (showUnreleased()) Optional.absent() else Optional.present(MediaStatus.NOT_YET_RELEASED)
 
-    /** Runs [query] and maps its data, or explains why there's nothing to map. */
+    /**
+     * Runs [query] and maps its data, or explains why there's nothing to map. A [keep] query saves each good answer, and
+     * gives the saved one back when AniList fails while the TV is online.
+     */
     private suspend fun <D : Query.Data, T : Any> fetch(
         query: Query<D>,
+        keep: Boolean = false,
         map: (D) -> T?,
     ): AniListResult<T> {
         if (!isOnline()) return AniListResult.Failure(AniListError.Network("No connection"))
-        val response = apollo.query(query).execute()
-        response.exception?.let { return AniListResult.Failure(it.toAniListError()) }
-        val value = response.data?.let(map)
-        return if (value != null) {
-            AniListResult.Success(value)
-        } else {
-            AniListResult.Failure(AniListError.Unexpected(response.errors?.firstOrNull()?.message))
+        val response = send(query)
+        val data = response.data.takeIf { response.exception == null }
+        val value = data?.let(map)
+        val store = saved?.takeIf { keep }
+        if (value != null) {
+            store?.write(query.savedKey(), query.savedJson(data))
+            return AniListResult.Success(value)
         }
+        val failure = response.exception?.toAniListError() ?: AniListError.Unexpected(response.errors?.firstOrNull()?.message)
+        val fallback = store?.read(query.savedKey())?.let { query.parseSaved(it) }?.let(map)
+        return if (fallback != null) AniListResult.Success(fallback, saved = true) else AniListResult.Failure(failure)
+    }
+
+    /** Sends [query] with the signed-in user's token, if any, and once more without it if AniList refuses the token. */
+    private suspend fun <D : Query.Data> send(query: Query<D>): ApolloResponse<D> {
+        val token = token() ?: return apollo.query(query).execute()
+        val response = apollo.query(query).addHttpHeader("Authorization", "Bearer $token").execute()
+        val status = (response.exception as? ApolloHttpException)?.statusCode
+        return if (status in REFUSED_TOKEN) apollo.query(query).execute() else response
     }
 
     private companion object {
         const val ANILIST_URL = "https://graphql.anilist.co"
+
+        // AniList answers a token it refuses with one of these (ADR 0047's account calls read them the same way).
+        val REFUSED_TOKEN = setOf(400, 401, 403)
         const val DEFAULT_PER_PAGE = 20
 
         // 500 episodes, far more than a week has.
@@ -380,3 +417,19 @@ private fun AnimeCardFields.toCard(): AnimeCard =
         // AniList's CountryCode scalar arrives as a plain string.
         country = countryOfOrigin as? String,
     )
+
+/** Where [this] query's answer is saved: its name, its document's hash and its variables. */
+private fun Query<*>.savedKey(): String = "${name()}:${id()}:${variablesJson(CustomScalarAdapters.Empty)}"
+
+/** The answer [this] query would get, as AniList sends it, with only its data. */
+private fun <D : Query.Data> Query<D>.savedJson(data: D): String {
+    val buffer = Buffer()
+    composeJsonResponse(BufferedSinkJsonWriter(buffer), data, CustomScalarAdapters.Empty)
+    return buffer.readUtf8()
+}
+
+/** The data in a saved answer, or null if it no longer reads, such as after the query changed. */
+private fun <D : Query.Data> Query<D>.parseSaved(json: String): D? {
+    val response = parseResponse(BufferedSourceJsonReader(Buffer().writeUtf8(json)))
+    return response.data.takeIf { response.exception == null }
+}

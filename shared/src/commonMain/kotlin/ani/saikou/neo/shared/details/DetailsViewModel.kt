@@ -74,6 +74,8 @@ public sealed interface DetailsState {
         val aniList: AniListWatched? = null,
         /** False in private mode, where this TV's place wins without asking (ADR 0053). */
         val asks: Boolean = true,
+        /** True when AniList failed and [details] is what it last sent for the show (#319). */
+        val saved: Boolean = false,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
         public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress)
@@ -254,6 +256,7 @@ public class DetailsViewModel(
                     listed = onList,
                     aniList = watched,
                     asks = asksWhereToPickUp,
+                    saved = result.saved,
                 )
             if (found != null) {
                 mutableState.value = loaded.withArt(found)

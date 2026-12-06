@@ -6,6 +6,8 @@ import kotlin.time.Duration
 public sealed interface AniListResult<out T> {
     public data class Success<T>(
         val value: T,
+        /** True when AniList failed and this is the last good answer the TV saved (#319). */
+        val saved: Boolean = false,
     ) : AniListResult<T>
 
     public data class Failure(
@@ -16,7 +18,7 @@ public sealed interface AniListResult<out T> {
 /** The value mapped by [transform], or the same failure. */
 internal inline fun <T, R> AniListResult<T>.map(transform: (T) -> R): AniListResult<R> =
     when (this) {
-        is AniListResult.Success -> AniListResult.Success(transform(value))
+        is AniListResult.Success -> AniListResult.Success(transform(value), saved)
         is AniListResult.Failure -> this
     }
 

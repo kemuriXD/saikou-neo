@@ -65,6 +65,8 @@ internal fun clientFor(
     dispatcher: CoroutineDispatcher? = null,
     showUnreleased: () -> Boolean = { false },
     isOnline: () -> Boolean = { true },
+    token: suspend () -> String? = { null },
+    saved: SavedResponses? = null,
 ): AniListClient =
     AniListClient(
         ApolloClient
@@ -75,6 +77,8 @@ internal fun clientFor(
             .build(),
         showUnreleased,
         isOnline,
+        token,
+        saved,
     )
 
 /** Fails every request the way Apollo reports a dropped connection. */

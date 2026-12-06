@@ -25,6 +25,8 @@ import ani.saikou.neo.shared.catalogue.SilentEngine
 import ani.saikou.neo.shared.catalogue.SiteEngine
 import ani.saikou.neo.shared.catalogue.TmdbClient
 import ani.saikou.neo.shared.catalogue.card
+import ani.saikou.neo.shared.catalogue.MemorySavedResponses
+import ani.saikou.neo.shared.catalogue.SavedResponses
 import ani.saikou.neo.shared.catalogue.clientFor
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.PickUp
@@ -63,6 +65,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -104,8 +107,10 @@ class DetailsViewModelTest {
         asksWhereToPickUp: Boolean = true,
         lastServer: LastServer? = null,
         installed: List<InstalledSource>? = null,
+        saved: SavedResponses? = null,
+        isOnline: () -> Boolean = { true },
     ) = DetailsViewModel(
-        clientFor(engine, main),
+        clientFor(engine, main, isOnline = isOnline, saved = saved),
         library,
         episodes,
         Raters(mal, omdb),
@@ -808,6 +813,36 @@ class DetailsViewModelTest {
             val viewModel = detailsViewModel(RecordedEngine("details-not-found"))
 
             assertEquals(DetailsState.Failed(offline = false), viewModel.settled())
+        }
+
+    @Test
+    fun whenAniListFailsAShowOpenedBeforeLoadsMarkedSaved() =
+        runTest(main) {
+            val saved = MemorySavedResponses()
+            val fresh = assertIs<DetailsState.Loaded>(detailsViewModel(saved = saved).settled())
+            assertFalse(fresh.saved)
+
+            val loaded = assertIs<DetailsState.Loaded>(detailsViewModel(OfflineEngine, saved = saved).settled())
+
+            assertTrue(loaded.saved)
+            assertEquals(fresh.details, loaded.details)
+        }
+
+    @Test
+    fun whenAniListFailsAShowNeverOpenedStillFails() =
+        runTest(main) {
+            val viewModel = detailsViewModel(RecordedEngine("details-not-found"), saved = MemorySavedResponses())
+
+            assertEquals(DetailsState.Failed(offline = false), viewModel.settled())
+        }
+
+    @Test
+    fun withNoConnectionAShowOpenedBeforeStillFailsAsOffline() =
+        runTest(main) {
+            val saved = MemorySavedResponses()
+            detailsViewModel(saved = saved).settled()
+
+            assertEquals(DetailsState.Failed(offline = true), detailsViewModel(saved = saved, isOnline = { false }).settled())
         }
 
     @Test

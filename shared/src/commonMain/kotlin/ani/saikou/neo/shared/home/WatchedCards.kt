@@ -32,9 +32,11 @@ internal class WatchedCards(
                 .take(limit)
                 .map { it.key }
         var failure: AniListResult.Failure? = null
+        var saved = false
         recent.filterNot { it in cards }.chunked(CARDS_PER_REQUEST).forEach { ids ->
             when (val sent = client.cards(ids)) {
                 is AniListResult.Success -> {
+                    saved = saved || sent.saved
                     val byId = sent.value.associateBy { it.card.id }
                     ids.forEach { cards[it] = byId[it] }
                 }
@@ -50,6 +52,7 @@ internal class WatchedCards(
                 val sent = cards[id] ?: return@mapNotNull null
                 shows.getValue(id).upNext(sent.aired)?.let { sent.card to it }
             },
+            saved,
         )
     }
 }
