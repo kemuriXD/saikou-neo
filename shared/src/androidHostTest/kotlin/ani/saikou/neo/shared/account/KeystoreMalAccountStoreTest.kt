@@ -31,7 +31,11 @@ class KeystoreMalAccountStoreTest {
         KeystoreAccountStore(context, FlipCipher).saveAccount(SignedInAccount(AniListProfile(1, "a", null, null), AniListToken("t", 1)))
         KeystoreMalAccountStore(context, FlipCipher).saveMalAccount(account)
 
-        val file = context.getSharedPreferences(KeystoreMalAccountStore.FILE, Context.MODE_PRIVATE).all.values.joinToString()
+        val file =
+            context
+                .getSharedPreferences(KeystoreMalAccountStore.FILE, Context.MODE_PRIVATE)
+                .all.values
+                .joinToString()
 
         assertFalse("the-access" in file || "the-refresh" in file || "kemuri" in file)
         assertEquals("a", KeystoreAccountStore(context, FlipCipher).readAccount()?.profile?.name)

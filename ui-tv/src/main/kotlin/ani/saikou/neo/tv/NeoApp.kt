@@ -5,11 +5,14 @@ import android.os.Build
 import ani.saikou.neo.shared.account.AniListAccountClient
 import ani.saikou.neo.shared.account.AniListSync
 import ani.saikou.neo.shared.account.KeystoreAccountStore
+import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.account.ListNotices
+import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalIdStore
 import ani.saikou.neo.shared.account.MalMirror
 import ani.saikou.neo.shared.account.MalQueueStore
+import ani.saikou.neo.shared.account.MalTvAccess
 import ani.saikou.neo.shared.account.MyAnimeListClient
 import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
@@ -265,8 +268,11 @@ open class NeoApp :
     val malMirror by lazy {
         MalMirror(
             scope,
-            // No MyAnimeList account reaches the TV until #660, so nothing is sent yet.
-            access = { null },
+            // A paired phone sends the account; the TV refreshes it with the same client ID.
+            access =
+                MalTvAccess(KeystoreMalAccountStore(this), renew = { token ->
+                    MalAccountClient().refresh(BuildConfig.MAL_CLIENT_ID, token, System.currentTimeMillis() / 1_000)
+                }) { System.currentTimeMillis() / 1_000 },
             client = MyAnimeListClient(),
             queue = MalQueueStore.at(File(filesDir, "mal_queue.preferences_pb").absolutePath, scope),
             ids = MalIdStore.at(File(filesDir, "mal_ids.preferences_pb").absolutePath, scope),

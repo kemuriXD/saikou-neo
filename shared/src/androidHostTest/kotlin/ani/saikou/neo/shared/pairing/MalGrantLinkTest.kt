@@ -157,7 +157,6 @@ class MalGrantLinkTest {
             assertFailsWith<PairingException> { sendMalGrant(phone(listener), account) { phoneNow } }
             listener.close()
         }
-
 }
 
 private const val TV_ID = "tv-1"

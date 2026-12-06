@@ -24,6 +24,11 @@ val tmdbApiKey = apiKey("tmdb.apiKey", "TMDB_API_KEY")
 val omdbApiKey = apiKey("omdb.apiKey", "OMDB_API_KEY")
 val animeScheduleToken = apiKey("animeSchedule.token", "ANIMESCHEDULE_TOKEN")
 
+// MyAnimeList's client IDs (ADR 0082), the same ones the phone signs in with, so the TV can refresh what it's sent.
+// Alpha and beta share the preview one.
+val malPreviewClientId = apiKey("mal.previewClientId", "MAL_PREVIEW_CLIENT_ID")
+val malStableClientId = apiKey("mal.stableClientId", "MAL_STABLE_CLIENT_ID")
+
 android {
     namespace = "ani.saikou.neo.tv"
     defaultConfig {
@@ -31,6 +36,11 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
         buildConfigField("String", "OMDB_API_KEY", "\"$omdbApiKey\"")
         buildConfigField("String", "ANIMESCHEDULE_TOKEN", "\"$animeScheduleToken\"")
+    }
+    productFlavors {
+        named("alpha") { buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"") }
+        named("beta") { buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"") }
+        named("stable") { buildConfigField("String", "MAL_CLIENT_ID", "\"$malStableClientId\"") }
     }
     buildFeatures { buildConfig = true }
     // Robolectric needs the merged resources, fonts included.

@@ -41,14 +41,20 @@ public class MalTvAccess(
             // A phone sent a new sign-in meanwhile: that one stays, whatever this refresh did.
             if (store.readMalAccount()?.token?.refreshToken != account.token.refreshToken) return@withLock null
             when (result) {
-                is MalResult.Success -> MalAccount(account.profile, result.value).also(store::saveMalAccount).signedIn()
-                is MalResult.Failure ->
+                is MalResult.Success -> {
+                    MalAccount(account.profile, result.value).also(store::saveMalAccount).signedIn()
+                }
+
+                is MalResult.Failure -> {
                     when {
                         result.error == MalError.InvalidGrant -> null.also { store.clearMalAccount() }
+
                         // Couldn't refresh early, such as with no network: the old token still works for now.
                         !refresh && left > 0 -> account.signedIn()
+
                         else -> null
                     }
+                }
             }
         }
 
