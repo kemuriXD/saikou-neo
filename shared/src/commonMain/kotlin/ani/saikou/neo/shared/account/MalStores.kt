@@ -24,7 +24,7 @@ public class MalQueueStore private constructor(
         dataStore.data.first().asMap().mapNotNull { (key, value) ->
             val animeId = key.name.removePrefix(PREFIX).toIntOrNull() ?: return@mapNotNull null
             val fields = (value as? String)?.split(SEPARATOR) ?: return@mapNotNull null
-            val userId = fields.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+            val userId = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val malId = fields.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
             val change = change(fields.getOrNull(2), fields.getOrNull(3)) ?: return@mapNotNull null
             MalPending(animeId, malId, userId, change)

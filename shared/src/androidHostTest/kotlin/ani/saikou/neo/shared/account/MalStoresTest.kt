@@ -32,6 +32,18 @@ class MalStoresTest {
     }
 
     @Test
+    fun aMyAnimeListUserIdPastTheIntRangeIsKept() =
+        runBlocking {
+            // The profile gives MyAnimeList's user ID as a Long, and the queue keeps it whole.
+            val big = Int.MAX_VALUE + 10L
+            val store = MalQueueStore.at(File(folder, "mal_queue.preferences_pb").absolutePath, scope())
+
+            store.put(MalPending(100, 20, big, MalChange.Watched(4)))
+
+            assertEquals(listOf(MalPending(100, 20, big, MalChange.Watched(4))), store.all())
+        }
+
+    @Test
     fun everyKindOfChangeIsKeptAfterARestartOnePerShow() =
         runBlocking {
             val path = File(folder, "mal_queue.preferences_pb").absolutePath
