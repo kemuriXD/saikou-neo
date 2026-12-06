@@ -115,7 +115,141 @@ class AniListSyncTest {
         settings: Settings = Settings(),
         answers: ShowAnswers? = null,
         yourList: YourList? = null,
-    ) = AniListSync(backgroundScope, { account }, client, queue, { today }, now = { 1_800_000_000 }, { settings }, answers, yourList)
+        mirror: ListMirror? = null,
+    ) = AniListSync(
+        backgroundScope,
+        { account },
+        client,
+        queue,
+        { today },
+        now = { 1_800_000_000 },
+        { settings },
+        answers,
+        yourList,
+        mirror,
+    )
+
+    private class RecordingMirror : ListMirror {
+        val learned = mutableListOf<Pair<Int, Int?>>()
+        val changed = mutableListOf<Pair<Int, MalChange>>()
+        var flushes = 0
+
+        override fun learned(
+            animeId: Int,
+            malId: Int?,
+        ) {
+            learned += animeId to malId
+        }
+
+        override fun changed(
+            animeId: Int,
+            change: MalChange,
+        ) {
+            changed += animeId to change
+        }
+
+        override fun flush() {
+            flushes++
+        }
+    }
+
+    private val onMal = ShowEntry(12, ListEntry(ListStatus.WATCHING, 3, hasStartDate = true), malId = 21)
+
+    @Test
+    fun watchingIsMirroredEvenWhileAniListCantBeReached() =
+        runTest {
+            val mirror = RecordingMirror()
+
+            sync(FakeClient(failWith = AniListError.Network("offline")), MemoryQueue(), mirror = mirror).watching(101, 4)
+            runCurrent()
+
+            assertEquals(listOf<Pair<Int, MalChange>>(101 to MalChange.Watched(4)), mirror.changed)
+        }
+
+    @Test
+    fun aSentEpisodeTeachesTheMirrorTheShowsId() =
+        runTest {
+            val mirror = RecordingMirror()
+
+            sync(FakeClient(onMal), MemoryQueue(), mirror = mirror).watching(101, 4)
+            runCurrent()
+
+            assertEquals(listOf<Pair<Int, Int?>>(101 to 21), mirror.learned)
+            assertEquals(listOf<Pair<Int, MalChange>>(101 to MalChange.Watched(4)), mirror.changed)
+        }
+
+    @Test
+    fun watchingWithUpdateAniListOffOrInPrivateModeMirrorsNothing() =
+        runTest {
+            for (settings in listOf(Settings(updateAniList = UpdateAniList.OFF), Settings(privateMode = true))) {
+                val mirror = RecordingMirror()
+
+                sync(FakeClient(onMal), MemoryQueue(), settings = settings, mirror = mirror).watching(101, 4)
+                runCurrent()
+
+                assertTrue(mirror.changed.isEmpty(), "$settings")
+            }
+        }
+
+    @Test
+    fun readingTheEntryForTheListButtonTeachesTheMirrorTheId() =
+        runTest {
+            val mirror = RecordingMirror()
+
+            sync(FakeClient(onMal), MemoryQueue(), mirror = mirror).entry(101)
+
+            assertEquals(listOf<Pair<Int, Int?>>(101 to 21), mirror.learned)
+        }
+
+    @Test
+    fun listChangesAniListTakesAreMirrored() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(onMal), MemoryQueue(), mirror = mirror)
+
+            sync.changeStatus(101, ListStatus.PAUSED, forUser = 1)
+            sync.remove(102, forUser = 1)
+            sync.markWatched(103, upTo = 5, forUser = 1)
+            sync.markUnwatched(104, episode = 2, forUser = 1)
+            sync.movedBack(105, 1, forUser = 1)
+
+            assertEquals(
+                listOf<Pair<Int, MalChange>>(
+                    101 to MalChange.Status(ListStatus.PAUSED),
+                    102 to MalChange.Removed,
+                    103 to MalChange.MarkedWatched(5),
+                    104 to MalChange.MarkedUnwatched(2),
+                    105 to MalChange.MovedBack(1),
+                ),
+                mirror.changed,
+            )
+        }
+
+    @Test
+    fun listChangesAniListRefusesAreNotMirrored() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(failWith = AniListError.Http(400)), MemoryQueue(), mirror = mirror)
+
+            sync.changeStatus(101, ListStatus.PAUSED, forUser = 1)
+            sync.remove(102, forUser = 1)
+            sync.markWatched(103, upTo = 5, forUser = 1)
+            sync.markUnwatched(104, episode = 2, forUser = 1)
+            sync.movedBack(105, 1, forUser = 1)
+
+            assertTrue(mirror.changed.isEmpty())
+        }
+
+    @Test
+    fun startingTheAppSendsWhatWaitsForTheMirrorToo() =
+        runTest {
+            val mirror = RecordingMirror()
+
+            sync(FakeClient(), MemoryQueue(), mirror = mirror).flush()
+            runCurrent()
+
+            assertEquals(1, mirror.flushes)
+        }
 
     @Test
     fun aWatchedEpisodeMovesTheProgress() =

@@ -55,13 +55,14 @@ public data class ListEntry(
 
 /**
  * A show's episode count, if AniList knows it, the user's [entry] for it, if it's on their list, whether it has
- * [finished] airing, and its [title] for the notice.
+ * [finished] airing, its [title] for the notice, and its MyAnimeList ID ([malId]) for the mirror (ADR 0082).
  */
 public data class ShowEntry(
     val episodes: Int?,
     val entry: ListEntry?,
     val finished: Boolean = false,
     val title: AnimeTitle? = null,
+    val malId: Int? = null,
 )
 
 /**

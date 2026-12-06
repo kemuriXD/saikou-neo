@@ -7,6 +7,10 @@ import ani.saikou.neo.shared.account.AniListSync
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.account.ListNotices
+import ani.saikou.neo.shared.account.MalIdStore
+import ani.saikou.neo.shared.account.MalMirror
+import ani.saikou.neo.shared.account.MalQueueStore
+import ani.saikou.neo.shared.account.MyAnimeListClient
 import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
@@ -247,15 +251,34 @@ open class NeoApp :
             account = { KeystoreAccountStore(this).readAccount() },
             client = AniListAccountClient(),
             queue = SyncQueueStore.at(File(filesDir, "anilist_queue.preferences_pb").absolutePath, scope),
-            // Calendar rather than java.time, which older Fire TVs don't have.
-            today = { Calendar.getInstance().run { ListDate(get(Calendar.YEAR), get(Calendar.MONTH) + 1, get(Calendar.DAY_OF_MONTH)) } },
+            today = ::today,
             // Update AniList and private mode gate it (ADR 0053).
             settings = { settingsStore.settings.first() },
             answers = settingsStore,
             // Every change drops the list Home and Details keep, so they follow it.
             yourList = yourList,
+            mirror = malMirror,
         )
     }
+
+    /** Copies each list change to MyAnimeList, once one is connected (ADR 0082). */
+    val malMirror by lazy {
+        MalMirror(
+            scope,
+            // No MyAnimeList account reaches the TV until #660, so nothing is sent yet.
+            access = { null },
+            client = MyAnimeListClient(),
+            queue = MalQueueStore.at(File(filesDir, "mal_queue.preferences_pb").absolutePath, scope),
+            ids = MalIdStore.at(File(filesDir, "mal_ids.preferences_pb").absolutePath, scope),
+            today = ::today,
+        )
+    }
+
+    // Calendar rather than java.time, which older Fire TVs don't have.
+    private fun today(): ListDate =
+        Calendar.getInstance().run {
+            ListDate(get(Calendar.YEAR), get(Calendar.MONTH) + 1, get(Calendar.DAY_OF_MONTH))
+        }
 
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
     val notices by lazy { ListNotices(scope, sync.notices) { sync.undo(it) } }

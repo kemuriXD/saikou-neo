@@ -63,6 +63,7 @@ query ContinueList($userId: Int!) {
 # The rest of the entry is read so Undo can put it back.
 query ListEntry($mediaId: Int!) {
   Media(id: $mediaId, type: ANIME) {
+    idMal
     episodes
     status
     title {
