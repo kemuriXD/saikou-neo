@@ -53,6 +53,15 @@ public class MyAnimeListClient(
         return call(token, Request.Builder().url(statusUrl(malId)).patch(body)) { AniListResult.Success(Unit) }
     }
 
+    override suspend fun restore(
+        token: String,
+        malId: Int,
+        entry: ListEntry,
+    ): AniListResult<Unit> {
+        val body = form(entry).toRequestBody(FORM)
+        return call(token, Request.Builder().url(statusUrl(malId)).patch(body)) { AniListResult.Success(Unit) }
+    }
+
     override suspend fun remove(
         token: String,
         malId: Int,
@@ -134,12 +143,18 @@ private fun showEntry(
                     "dropped" -> ListStatus.DROPPED
                     else -> ListStatus.PLANNING
                 }
+            val startedAt = entryDate(it["start_date"] as? String)
+            val completedAt = entryDate(it["finish_date"] as? String)
             ListEntry(
                 listStatus,
                 (it["num_episodes_watched"] as? Number)?.toInt() ?: 0,
-                hasStartDate = (it["start_date"] as? String).isNullOrEmpty().not(),
+                hasStartDate = startedAt != null,
                 repeat = (it["num_times_rewatched"] as? Number)?.toInt() ?: 0,
-                hasFinishDate = (it["finish_date"] as? String).isNullOrEmpty().not(),
+                hasFinishDate = completedAt != null,
+                startedAt = startedAt,
+                completedAt = completedAt,
+                // Out of 10 on MyAnimeList, out of 100 here.
+                score = ((it["score"] as? Number)?.toInt() ?: 0) * 10,
             )
         }
     return ShowEntry(episodes, entry, finished = json["status"] == "finished_airing", malId = malId)
@@ -164,6 +179,41 @@ private fun form(update: ProgressUpdate): String =
         update.completedAt?.let { add("finish_date" to it.iso) }
         update.repeat?.let { add("num_times_rewatched" to it.toString()) }
     }.joinToString("&") { (name, value) -> "$name=$value" }
+
+/**
+ * [entry] as MyAnimeList's form fields, every one Undo puts back, with an empty date to clear one. The score is the
+ * user's own from MyAnimeList, so a removed entry comes back with it. Notes are never sent.
+ */
+private fun form(entry: ListEntry): String =
+    listOf(
+        "status" to entry.status.malName,
+        "is_rewatching" to (entry.status == ListStatus.REWATCHING).toString(),
+        "num_watched_episodes" to entry.progress.toString(),
+        "num_times_rewatched" to entry.repeat.toString(),
+        "start_date" to entry.startedAt?.iso.orEmpty(),
+        "finish_date" to entry.completedAt?.iso.orEmpty(),
+        "score" to (entry.score / 10).toString(),
+    ).joinToString("&") { (name, value) -> "$name=$value" }
+
+/** A MyAnimeList date, which can be just a year or a year and month. Null when there's none. */
+private fun entryDate(text: String?): EntryDate? {
+    val parts = text?.split("-") ?: return null
+    val year = parts[0].toIntOrNull() ?: return null
+    return EntryDate(year, parts.getOrNull(1)?.toIntOrNull(), parts.getOrNull(2)?.toIntOrNull())
+}
+
+// As far as the date goes. One with no year is no date.
+private val EntryDate.iso: String?
+    get() =
+        year?.let {
+            buildString {
+                append(it)
+                month?.let { month ->
+                    append("-${month.toString().padStart(2, '0')}")
+                    day?.let { day -> append("-${day.toString().padStart(2, '0')}") }
+                }
+            }
+        }
 
 private val ListStatus.malName: String
     get() =

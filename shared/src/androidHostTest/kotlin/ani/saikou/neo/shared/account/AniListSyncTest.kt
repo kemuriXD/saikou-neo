@@ -141,15 +141,25 @@ class AniListSyncTest {
             learned += animeId to malId
         }
 
+        val noticed = mutableListOf<Int>()
+
         override fun changed(
             animeId: Int,
             change: MalChange,
+            noticed: Boolean,
         ) {
             changed += animeId to change
+            if (noticed) this.noticed += animeId
         }
 
         override fun flush() {
             flushes++
+        }
+
+        val undone = mutableListOf<Int>()
+
+        override fun undo(animeId: Int) {
+            undone += animeId
         }
     }
 
@@ -238,6 +248,51 @@ class AniListSyncTest {
             sync.movedBack(105, 1, forUser = 1)
 
             assertTrue(mirror.changed.isEmpty())
+        }
+
+    @Test
+    fun onlyChangesWithANoticeCanBeUndoneOnTheMirror() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(onMal), MemoryQueue(), mirror = mirror)
+
+            sync.changeStatus(101, ListStatus.PAUSED, forUser = 1)
+            sync.movedBack(105, 1, forUser = 1)
+            // AniList is already past episode 2, so watching it says nothing.
+            sync.watching(106, 2)
+            sync.watching(107, 4)
+            runCurrent()
+
+            assertEquals(listOf(101, 107), mirror.noticed)
+        }
+
+    @Test
+    fun undoPutsTheMirrorBackWhetherOrNotAniListsUndoWorked() =
+        runTest {
+            val mirror = RecordingMirror()
+            val updated = ListNotice(101, 1, null, NoticeChange.Updated(ListStatus.WATCHING, 4, byEpisode = true), onMal.entry)
+            val savedForLater = ListNotice(102, 1, null, NoticeChange.SavedForLater(PendingProgress(102, 4, 1), null), null)
+
+            // AniList moved on since, so its Undo doesn't go ahead.
+            assertFalse(sync(FakeClient(onMal), MemoryQueue(), mirror = mirror).undo(updated))
+            assertFalse(sync(FakeClient(onMal), MemoryQueue(), mirror = mirror).undo(savedForLater))
+            assertTrue(sync(FakeClient(onMal.copy(entry = onMal.entry?.copy(progress = 4))), MemoryQueue(), mirror = mirror).undo(updated))
+
+            assertEquals(listOf(101, 102, 101), mirror.undone)
+        }
+
+    @Test
+    fun undoLeavesTheMirrorAloneInPrivateModeForSomeoneElseOrAMarkNotSaved() =
+        runTest {
+            val mirror = RecordingMirror()
+            val notice = ListNotice(101, 1, null, NoticeChange.Updated(ListStatus.WATCHING, 4, byEpisode = true), onMal.entry)
+            val someoneElse = SignedInAccount(AniListProfile(2, "Other", null), me.token)
+
+            sync(FakeClient(onMal), MemoryQueue(), settings = Settings(privateMode = true), mirror = mirror).undo(notice)
+            sync(FakeClient(onMal), MemoryQueue(), account = someoneElse, mirror = mirror).undo(notice)
+            sync(FakeClient(onMal), MemoryQueue(), mirror = mirror).undo(notice.copy(change = NoticeChange.NotSaved(4, watched = true)))
+
+            assertTrue(mirror.undone.isEmpty())
         }
 
     @Test

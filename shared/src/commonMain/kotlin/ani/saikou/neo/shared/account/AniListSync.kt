@@ -147,14 +147,18 @@ public interface ListMirror {
         malId: Int?,
     )
 
-    /** The TV made [change] to [animeId]. */
+    /** The TV made [change] to [animeId]. [noticed] when a notice with Undo says so, so it can be undone too. */
     public fun changed(
         animeId: Int,
         change: MalChange,
+        noticed: Boolean = false,
     )
 
     /** Sends what's waiting. */
     public fun flush()
+
+    /** Undo was pressed on the notice for [animeId]'s latest change, so that's put back too, where it still can be. */
+    public fun undo(animeId: Int)
 }
 
 /** Updates waiting to reach AniList, one per show. */
@@ -196,6 +200,10 @@ public class AniListSync(
 
     private val noticed = MutableSharedFlow<ListNotice>(extraBufferCapacity = CHANGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    // How many notices have gone out, so watching can tell the mirror whether its change has one. Only read and written
+    // under the lock.
+    private var noticesSent = 0L
+
     /** Each change the TV makes to the list, for the notice with Undo (ADR 0056). Updates sent later from the queue say nothing. */
     public val notices: SharedFlow<ListNotice> = noticed.asSharedFlow()
 
@@ -223,9 +231,10 @@ public class AniListSync(
             // The same episode already waiting, from an earlier try, is still this update saved for later (#504). Undo
             // leaves it waiting, as it was.
             val again = waiting == pending
+            val sentBefore = noticesSent
             send(signedIn, Told(pending, waiting, title).takeIf { (replaces || again) && inPlayer })
             // Whether or not AniList took it: MyAnimeList still gets it while AniList is down.
-            mirror?.changed(animeId, MalChange.Watched(episode))
+            mirror?.changed(animeId, MalChange.Watched(episode), noticed = noticesSent != sentBefore)
         }
     }
 
@@ -236,6 +245,11 @@ public class AniListSync(
     public suspend fun undo(notice: ListNotice): Boolean {
         val change = notice.change
         if (change is NoticeChange.NotSaved) return false
+        // The mirror is put back whether or not AniList is, and what the notice says is AniList's alone (ADR 0082).
+        failsSafely {
+            if (account()?.profile?.id == notice.userId && !settings().privateMode) mirror?.undo(notice.animeId)
+            true
+        }
         if (change is NoticeChange.SavedForLater) {
             return failsSafely {
                 if (account()?.profile?.id != notice.userId || settings().privateMode) return@failsSafely false
@@ -327,7 +341,7 @@ public class AniListSync(
             val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
             val update = statusUpdate(read.value, to, today())
             if (client.saveProgress(token, animeId, update) !is AniListResult.Success) return@once false
-            mirrored(animeId, read.value, MalChange.Status(to))
+            mirrored(animeId, read.value, MalChange.Status(to), noticed = true)
             listChanged(ListChange(animeId, to, forUser, update.progress))
             tell(read.value, animeId, forUser, NoticeChange.Updated(to, update.progress, byEpisode = false))
             true
@@ -346,7 +360,7 @@ public class AniListSync(
             val id = read.value.entry?.id
             if (id != null && client.removeEntry(token, id) !is AniListResult.Success) return@once false
             if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.Removed)
+            mirrored(animeId, read.value, MalChange.Removed, noticed = id != null)
             listChanged(ListChange(animeId, null, forUser))
             if (id != null) tell(read.value, animeId, forUser, NoticeChange.Removed)
             true
@@ -364,8 +378,8 @@ public class AniListSync(
             if (update != null && client.saveProgress(token, animeId, update) !is AniListResult.Success) return@marked false
             // One waiting for an episode the mark covers would change nothing.
             if (queue.all().any { it.animeId == animeId && it.userId == forUser && it.episode <= upTo }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.MarkedWatched(upTo))
             val status = update?.status ?: read.value.entry?.status
+            mirrored(animeId, read.value, MalChange.MarkedWatched(upTo), noticed = update != null && status != null)
             listChanged(ListChange(animeId, status, forUser, update?.progress ?: read.value.entry?.progress))
             if (update != null &&
                 status != null
@@ -390,7 +404,7 @@ public class AniListSync(
             if (client.saveProgress(token, animeId, ProgressUpdate(progress, null, null)) !is AniListResult.Success) return@marked false
             // One still waiting would move it forward again.
             if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.MarkedUnwatched(episode))
+            mirrored(animeId, read.value, MalChange.MarkedUnwatched(episode), noticed = true)
             listChanged(ListChange(animeId, read.value.entry.status, forUser, progress))
             tell(read.value, animeId, forUser, NoticeChange.Updated(read.value.entry.status, progress, byEpisode = true))
             true
@@ -494,9 +508,10 @@ public class AniListSync(
         animeId: Int,
         show: ShowEntry,
         change: MalChange,
+        noticed: Boolean,
     ) {
         mirror?.learned(animeId, show.malId)
-        mirror?.changed(animeId, change)
+        mirror?.changed(animeId, change, noticed)
     }
 
     private suspend fun liveAccount(): SignedInAccount? = account()?.takeIf { it.token.expiresAtEpochSeconds > now() }
@@ -513,7 +528,12 @@ public class AniListSync(
         userId: Int,
         change: NoticeChange,
     ) {
-        noticed.tryEmit(ListNotice(animeId, userId, show.title, change, show.entry))
+        notify(ListNotice(animeId, userId, show.title, change, show.entry))
+    }
+
+    private fun notify(notice: ListNotice) {
+        noticesSent++
+        noticed.tryEmit(notice)
     }
 
     /** Sends the updates still waiting, such as when the app starts. */
@@ -576,7 +596,7 @@ public class AniListSync(
 
     private fun savedForLater(told: Told) {
         val pending = told.pending
-        noticed.tryEmit(
+        notify(
             ListNotice(
                 pending.animeId,
                 pending.userId,
@@ -616,7 +636,7 @@ public class AniListSync(
                         show.entry,
                         true,
                     )
-                noticed.tryEmit(notice)
+                notify(notice)
             }
         }
         queue.remove(pending.animeId)

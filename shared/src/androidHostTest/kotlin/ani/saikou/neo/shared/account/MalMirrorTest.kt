@@ -60,6 +60,19 @@ class MalMirrorTest {
             removed += malId
             return AniListResult.Success(Unit)
         }
+
+        val restored = mutableListOf<Pair<Int, ListEntry>>()
+
+        override suspend fun restore(
+            token: String,
+            malId: Int,
+            entry: ListEntry,
+        ): AniListResult<Unit> {
+            failure(token)?.let { return it }
+            restored += malId to entry
+            this.entry = this.entry.copy(entry = entry)
+            return AniListResult.Success(Unit)
+        }
     }
 
     private class MemoryQueue : MalQueue {
@@ -327,6 +340,188 @@ class MalMirrorTest {
             runCurrent()
 
             assertEquals(listOf(21 to ProgressUpdate(4, null, null)), client.saved)
+        }
+
+    private val watching3 =
+        ListEntry(ListStatus.WATCHING, 3, hasStartDate = true, startedAt = EntryDate(2026, 11, 1), repeat = 1)
+
+    @Test
+    fun undoPutsMyAnimeListBackAsItWasRead() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+            assertTrue(client.removed.isEmpty())
+        }
+
+    @Test
+    fun undoTakesAShowThatWasntOnMyAnimeListOffAgain() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, null))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Watched(1), noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, ListEntry(ListStatus.WATCHING, 1, hasStartDate = true))
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21), client.removed)
+            assertTrue(client.restored.isEmpty())
+        }
+
+    @Test
+    fun undoingARemoveBringsTheEntryBack() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Removed, noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, null)
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+        }
+
+    @Test
+    fun undoLeavesMyAnimeListAloneOnceItChangedSince() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 6))
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+            assertTrue(client.removed.isEmpty())
+        }
+
+    @Test
+    fun undoTakesAWaitingChangeOutAndPutsBackTheOneItReplaced() =
+        runTest {
+            val client = FakeMal(failWith = AniListError.Network("offline"))
+            val earlier = MalPending(101, 21, 7, MalChange.Watched(3))
+            val queue = MemoryQueue().apply { items[101] = earlier }
+            val mirror = mirror(client, queue, MemoryIds(101 to 21, 102 to 22))
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            mirror.changed(102, MalChange.Status(ListStatus.PAUSED), noticed = true)
+            runCurrent()
+            mirror.undo(101)
+            mirror.undo(102)
+            runCurrent()
+
+            assertEquals(listOf(earlier), queue.items.values.toList())
+            assertTrue(client.saved.isEmpty() && client.restored.isEmpty() && client.removed.isEmpty())
+        }
+
+    @Test
+    fun aWaitingChangeSentSinceIsUndoneOnMyAnimeList() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3), failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+        }
+
+    // AniList's Undo puts back the episode the sent one replaced, so MyAnimeList goes back to it too, not past it.
+    @Test
+    fun undoingASentChangeBringsBackTheOneItReplaced() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3), failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(5), noticed = true)
+            mirror.changed(101, MalChange.Watched(6), noticed = true)
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 6))
+            mirror.undo(101)
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+            assertEquals(listOf(21 to ProgressUpdate(6, null, null)), client.saved.take(1))
+            assertEquals(21 to ProgressUpdate(5, null, null), client.saved.last())
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aChangeWithNoNoticeCantBeUndone() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            mirror.changed(101, MalChange.MovedBack(2))
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 2))
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+        }
+
+    @Test
+    fun undoIsOnlyForTheMyAnimeListUserWhoseChangeItWas() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            var user = me
+            val mirror = mirror(client, access = MalAccess { user })
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            user = MalSignedIn(8, "other-token")
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+        }
+
+    @Test
+    fun undoThatCantReachMyAnimeListIsDroppedQuietly() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(4), noticed = true)
+            runCurrent()
+            client.failWith = AniListError.Network("offline")
+            mirror.undo(101)
+            runCurrent()
+            client.failWith = null
+            client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+            assertTrue(queue.items.isEmpty())
         }
 
     @Test
