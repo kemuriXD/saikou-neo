@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
+import ani.saikou.neo.shared.account.MalAccount
+import ani.saikou.neo.shared.account.MalAccountStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +40,7 @@ class ReportsLinkTest {
         val listener = ReconnectListener(TV_ID, tvIdentity, phones, server)
         launch {
             try {
-                listener.serve { serveReports(it, reports) { signedIn } }
+                listener.serve { servePhone(it, reports, { signedIn }, NoMalAccount) { 0 } }
             } catch (_: PairingException) {
                 // Closed at the end of the test.
             }
@@ -220,7 +222,7 @@ class ReportsLinkTest {
         assertTrue(check())
     }
 
-    private class MemoryPhones(
+    internal class MemoryPhones(
         var phones: List<PairedPhone>,
     ) : PairedPhoneStore {
         override fun readPhones() = phones
@@ -248,7 +250,7 @@ class ReportsLinkTest {
         }
     }
 
-    private class MemoryWaiting : WaitingReportStore {
+    internal class MemoryWaiting : WaitingReportStore {
         private var reports: List<WaitingReport> = emptyList()
 
         @Synchronized
@@ -264,4 +266,13 @@ class ReportsLinkTest {
         const val CODE = "SN-4K7QX"
         const val SECRET = "ntQLaE2e5-Fh7yzLq2ToHhX4obE3Ih49lXuzDpOtkg8"
     }
+}
+
+/** A TV with no MyAnimeList account, for the tests that only collect reports. */
+private object NoMalAccount : MalAccountStore {
+    override fun readMalAccount(): MalAccount? = null
+
+    override fun saveMalAccount(account: MalAccount): Unit = error("Not expected")
+
+    override fun clearMalAccount() = Unit
 }
