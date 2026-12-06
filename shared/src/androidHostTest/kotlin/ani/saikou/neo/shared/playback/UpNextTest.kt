@@ -44,6 +44,25 @@ private fun request(
 
 class UpNextTest {
     @Test
+    fun pausedShowsTheEpisodesOwnSynopsis() {
+        assertEquals("What happens in 7", request(7, list(12)).pausedSynopsis())
+    }
+
+    @Test
+    fun aFilmShowsItsOwnSynopsisWhenItsListHasNone() {
+        val film = show(episodes = 1).copy(description = "A <i>long</i> night.<br><br>(Source: Somewhere)")
+        val noSynopsis = list(1, film = true).let { it.copy(episodes = it.episodes.map { e -> e.copy(synopsis = null) }) }
+        assertEquals("A long night.", request(1, noSynopsis, film).pausedSynopsis())
+    }
+
+    @Test
+    fun anEpisodeNobodyDescribedHasNoSynopsis() {
+        assertNull(request(7).pausedSynopsis())
+        val described = show().copy(description = "The whole show.")
+        assertNull(request(7, show = described).pausedSynopsis())
+    }
+
+    @Test
     fun theNextEpisodeComesFromDetailsList() {
         assertEquals(UpNextEpisode(8, "Title 8", "What happens in 8", "still-8"), request(7, list(12)).nextEpisode())
     }

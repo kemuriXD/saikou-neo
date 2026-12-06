@@ -39,6 +39,7 @@ public enum class PanelTab {
  * What sits over the playing video: the controls when [shown], how far quick presses of Left or Right have seeked in
  * all ([nudgeMs]), a [scrub] while one is being picked, and the side [panel] or the [episodes] drawer while it's open,
  * in place of the controls. The panel shows the subtitle [looks] over its Audio and subtitles tab while they're open.
+ * After a long pause the episode's details show in place of the controls while [resting] (ADR 0079).
  */
 public data class ControlsState(
     val shown: Boolean = false,
@@ -47,6 +48,7 @@ public data class ControlsState(
     val panel: PanelTab? = null,
     val episodes: Boolean = false,
     val looks: Boolean = false,
+    val resting: Boolean = false,
 )
 
 /**
@@ -56,11 +58,14 @@ public data class ControlsState(
 public class ControlsViewModel(
     private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val hideAfter: Duration = HIDE_AFTER,
+    private val restAfter: Duration = REST_AFTER,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ControlsState())
     public val state: StateFlow<ControlsState> = mutableState.asStateFlow()
 
     private var hiding: Job? = null
+    private var resting: Job? = null
+    private var paused = false
     private var nudgeEnds: Job? = null
     private var holdStarted: ComparableTimeMark? = null
     private var holdLast: ComparableTimeMark? = null
@@ -75,11 +80,46 @@ public class ControlsViewModel(
     /** A key was pressed: the controls stay up another [hideAfter] while [playing]. */
     public fun touched(playing: Boolean) {
         hiding?.cancel()
+        if (!playing) restLater()
         if (!playing || !state.value.shown || state.value.panel != null || state.value.episodes) return
         hiding =
             viewModelScope.launch {
                 delay(hideAfter)
                 if (state.value.scrub == null) hide()
+            }
+    }
+
+    /**
+     * The video started or stopped playing. Paused [restAfter] with no key pressed and nothing open over it, the
+     * episode's details show in place of the controls.
+     */
+    public fun playingChanged(playing: Boolean) {
+        paused = !playing
+        if (playing) {
+            resting?.cancel()
+            mutableState.update { it.copy(resting = false) }
+        } else {
+            restLater()
+        }
+    }
+
+    /** Any key on the episode's details: they go, and the video plays on. */
+    public fun wake() {
+        resting?.cancel()
+        mutableState.update { it.copy(resting = false) }
+    }
+
+    private fun restLater() {
+        resting?.cancel()
+        resting =
+            viewModelScope.launch {
+                delay(restAfter)
+                val now = state.value
+                if (paused && now.panel == null && !now.episodes && now.scrub == null) {
+                    hiding?.cancel()
+                    endHold()
+                    mutableState.update { it.copy(resting = true, shown = false) }
+                }
             }
     }
 
@@ -200,6 +240,7 @@ public class ControlsViewModel(
 
     private companion object {
         val HIDE_AFTER = 5.seconds
+        val REST_AFTER = 30.seconds
         val ADD_UP_WITHIN = 1500.milliseconds
 
         /** Seconds of video a second of holding moves: 30 at first, 60 after a second, 120 after three. */
