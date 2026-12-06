@@ -20,6 +20,16 @@ public interface MalListClient {
         update: ProgressUpdate,
     ): AniListResult<Unit>
 
+    /**
+     * Puts the user's entry for [malId] back as [entry], as it was read, adding it if it's gone: status, episodes,
+     * rewatches and dates. A missing date is cleared. Score and notes are never sent.
+     */
+    public suspend fun restore(
+        token: String,
+        malId: Int,
+        entry: ListEntry,
+    ): AniListResult<Unit>
+
     /** Takes [malId] off the user's list. Done too when it wasn't on it. */
     public suspend fun remove(
         token: String,

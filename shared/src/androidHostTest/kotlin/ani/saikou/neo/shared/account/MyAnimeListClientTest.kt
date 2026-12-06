@@ -57,7 +57,14 @@ class MyAnimeListClientTest {
                 AniListResult.Success(
                     ShowEntry(
                         12,
-                        ListEntry(ListStatus.PAUSED, 4, hasStartDate = true, repeat = 1, hasFinishDate = false),
+                        ListEntry(
+                            ListStatus.PAUSED,
+                            4,
+                            hasStartDate = true,
+                            repeat = 1,
+                            hasFinishDate = false,
+                            startedAt = EntryDate(2025, 1, 2),
+                        ),
                         finished = true,
                         malId = 21,
                     ),
@@ -123,6 +130,53 @@ class MyAnimeListClientTest {
             assertEquals("Bearer mal-token", request.headers["Authorization"])
             assertEquals(
                 "num_watched_episodes=12&status=completed&is_rewatching=false&start_date=2026-01-05&finish_date=2026-12-06&num_times_rewatched=2",
+                request.body!!.utf8(),
+            )
+        }
+
+    @Test
+    fun partDatesAreReadAsFarAsTheyGo() =
+        runTest {
+            answer(
+                200,
+                """{"num_episodes":12,"my_list_status":{"status":"completed","num_episodes_watched":12,""" +
+                    """"start_date":"2024-05","finish_date":"2025"}}""",
+            )
+
+            val entry = assertIs<AniListResult.Success<ShowEntry>>(client().show(token, 21)).value.entry
+
+            assertEquals(EntryDate(2024, 5, null), entry?.startedAt)
+            assertEquals(EntryDate(2025, null, null), entry?.completedAt)
+            assertEquals(true, entry?.hasFinishDate)
+        }
+
+    @Test
+    fun restorePutsTheWholeEntryBack() =
+        runTest {
+            answer(200, "{}")
+
+            val result =
+                client().restore(
+                    token,
+                    malId = 21,
+                    ListEntry(
+                        ListStatus.REWATCHING,
+                        3,
+                        hasStartDate = true,
+                        repeat = 2,
+                        startedAt = EntryDate(2024, 5, null),
+                        score = 80,
+                        notes = "mine",
+                    ),
+                )
+
+            assertEquals(AniListResult.Success(Unit), result)
+            val request = asked()
+            assertEquals("PATCH", request.method)
+            assertEquals("/v2/anime/21/my_list_status", request.target)
+            // Score and notes are never sent, and a date the change filled in is cleared.
+            assertEquals(
+                "status=completed&is_rewatching=true&num_watched_episodes=3&num_times_rewatched=2&start_date=2024-05&finish_date=",
                 request.body!!.utf8(),
             )
         }
