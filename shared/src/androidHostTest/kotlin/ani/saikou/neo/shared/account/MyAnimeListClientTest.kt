@@ -7,7 +7,6 @@ import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -25,12 +24,18 @@ class MyAnimeListClientTest {
     @AfterTest
     fun stop() = server.close()
 
-    private fun client() = MyAnimeListClient(OkHttpClient(), Dispatchers.Unconfined, server.url("/v2/").toString())
+    private fun client() = MyAnimeListClient(MyAnimeListClient.defaultClient, Dispatchers.Unconfined, server.url("/v2/").toString())
 
     private fun answer(
         status: Int,
         body: String,
-    ) = server.enqueue(MockResponse.Builder().code(status).body(body).build())
+    ) = server.enqueue(
+        MockResponse
+            .Builder()
+            .code(status)
+            .body(body)
+            .build(),
+    )
 
     private fun asked(): RecordedRequest = server.takeRequest()
 
@@ -41,8 +46,8 @@ class MyAnimeListClientTest {
         runTest {
             answer(
                 200,
-                    """{"id":21,"num_episodes":12,"status":"finished_airing","my_list_status":{"status":"on_hold",""" +
-                        """"score":8,"num_episodes_watched":4,"is_rewatching":false,"updated_at":"x","start_date":"2025-01-02",""" +
+                """{"id":21,"num_episodes":12,"status":"finished_airing","my_list_status":{"status":"on_hold",""" +
+                    """"score":8,"num_episodes_watched":4,"is_rewatching":false,"updated_at":"x","start_date":"2025-01-02",""" +
                     """"num_times_rewatched":1}}""",
             )
 
@@ -197,5 +202,37 @@ class MyAnimeListClientTest {
             assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
             server.close()
             assertIs<AniListError.Network>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+        }
+
+    @Test
+    fun aHostileAnswerIsUnexpectedRatherThanACrash() =
+        runTest {
+            answer(200, "[".repeat(100_000))
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+            answer(200, """{"num_episodes":1,"padding":"${"x".repeat(200_000)}"}""")
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
+            answer(200, """{"num_episodes":1,"related":[{"a":[[[{"b":1}]]]}],"my_list_status":{"status":"watching","extra":{"x":[1]}}}""")
+            assertEquals(ListStatus.WATCHING, assertIs<AniListResult.Success<ShowEntry>>(client().show(token, 1)).value.entry?.status)
+        }
+
+    @Test
+    fun aRedirectIsNotFollowed() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(302)
+                    .addHeader("Location", server.url("/elsewhere"))
+                    .build(),
+            )
+
+            assertEquals(AniListResult.Failure(AniListError.Http(302)), client().save(token, 1, ProgressUpdate(1, null, null)))
+            assertEquals(1, server.requestCount)
+        }
+
+    @Test
+    fun aTokenThatCantBeAHeaderIsSignedOut() =
+        runTest {
+            assertEquals(AniListResult.Failure(AniListError.SignedOut), client().show("bad\ntoken", 1))
         }
 }

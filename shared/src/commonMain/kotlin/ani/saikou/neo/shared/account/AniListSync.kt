@@ -139,6 +139,24 @@ public interface ShowAnswers {
     )
 }
 
+/** Where each list change the TV makes is copied, such as MyAnimeList (ADR 0082). Calls return at once. */
+public interface ListMirror {
+    /** AniList says [animeId] is [malId] on MyAnimeList. */
+    public fun learned(
+        animeId: Int,
+        malId: Int?,
+    )
+
+    /** The TV made [change] to [animeId]. */
+    public fun changed(
+        animeId: Int,
+        change: MalChange,
+    )
+
+    /** Sends what's waiting. */
+    public fun flush()
+}
+
 /** Updates waiting to reach AniList, one per show. */
 public interface SyncQueue {
     public suspend fun all(): List<PendingProgress>
@@ -154,7 +172,8 @@ public interface SyncQueue {
  * [queue] until AniList takes it, so one that fails is sent later, and only while the same user is signed in. Work runs
  * in [scope], one update at a time, so it carries on once the player has gone. The [settings] gate it (ADR 0053):
  * Update AniList decides what watching sends, with [answers] for Ask for each show, and private mode stops every write.
- * Each change it makes drops the [yourList] kept for Home and Details, so they read it again.
+ * Each change it makes drops the [yourList] kept for Home and Details, so they read it again. Each one the TV made is
+ * handed to [mirror] once AniList takes it, or once watching is saved for later.
  */
 public class AniListSync(
     private val scope: CoroutineScope,
@@ -167,6 +186,7 @@ public class AniListSync(
     private val settings: suspend () -> Settings = { Settings() },
     private val answers: ShowAnswers? = null,
     private val yourList: YourList? = null,
+    private val mirror: ListMirror? = null,
 ) : WatchedEpisodes,
     WatchingUpdates {
     private val lock = Mutex()
@@ -204,6 +224,8 @@ public class AniListSync(
             // leaves it waiting, as it was.
             val again = waiting == pending
             send(signedIn, Told(pending, waiting, title).takeIf { (replaces || again) && inPlayer })
+            // Whether or not AniList took it: MyAnimeList still gets it while AniList is down.
+            mirror?.changed(animeId, MalChange.Watched(episode))
         }
     }
 
@@ -275,6 +297,7 @@ public class AniListSync(
             val saved = client.saveProgress(signedIn.token, animeId, ProgressUpdate(progress, null, null))
             if (saved !is AniListResult.Success) return@failsSafely false
             if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
+            mirror?.changed(animeId, MalChange.MovedBack(progress))
             true
         }
 
@@ -287,6 +310,7 @@ public class AniListSync(
         if (settings().privateMode) return null
         val signedIn = liveAccount() ?: return null
         val read = client.showEntry(signedIn.token, animeId) as? AniListResult.Success ?: return null
+        mirror?.learned(animeId, read.value.malId)
         return OnYourList(signedIn.profile.id, read.value)
     }
 
@@ -303,6 +327,7 @@ public class AniListSync(
             val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
             val update = statusUpdate(read.value, to, today())
             if (client.saveProgress(token, animeId, update) !is AniListResult.Success) return@once false
+            mirrored(animeId, read.value, MalChange.Status(to))
             listChanged(ListChange(animeId, to, forUser, update.progress))
             tell(read.value, animeId, forUser, NoticeChange.Updated(to, update.progress, byEpisode = false))
             true
@@ -321,6 +346,7 @@ public class AniListSync(
             val id = read.value.entry?.id
             if (id != null && client.removeEntry(token, id) !is AniListResult.Success) return@once false
             if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
+            mirrored(animeId, read.value, MalChange.Removed)
             listChanged(ListChange(animeId, null, forUser))
             if (id != null) tell(read.value, animeId, forUser, NoticeChange.Removed)
             true
@@ -338,6 +364,7 @@ public class AniListSync(
             if (update != null && client.saveProgress(token, animeId, update) !is AniListResult.Success) return@marked false
             // One waiting for an episode the mark covers would change nothing.
             if (queue.all().any { it.animeId == animeId && it.userId == forUser && it.episode <= upTo }) queue.remove(animeId)
+            mirrored(animeId, read.value, MalChange.MarkedWatched(upTo))
             val status = update?.status ?: read.value.entry?.status
             listChanged(ListChange(animeId, status, forUser, update?.progress ?: read.value.entry?.progress))
             if (update != null &&
@@ -363,6 +390,7 @@ public class AniListSync(
             if (client.saveProgress(token, animeId, ProgressUpdate(progress, null, null)) !is AniListResult.Success) return@marked false
             // One still waiting would move it forward again.
             if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
+            mirrored(animeId, read.value, MalChange.MarkedUnwatched(episode))
             listChanged(ListChange(animeId, read.value.entry.status, forUser, progress))
             tell(read.value, animeId, forUser, NoticeChange.Updated(read.value.entry.status, progress, byEpisode = true))
             true
@@ -461,6 +489,16 @@ public class AniListSync(
                 }
             }.await()
 
+    // The ID goes first, so a mirror that hadn't met the show can send this change.
+    private fun mirrored(
+        animeId: Int,
+        show: ShowEntry,
+        change: MalChange,
+    ) {
+        mirror?.learned(animeId, show.malId)
+        mirror?.changed(animeId, change)
+    }
+
     private suspend fun liveAccount(): SignedInAccount? = account()?.takeIf { it.token.expiresAtEpochSeconds > now() }
 
     // The kept list goes first, so a screen that hears of the change reads the new one.
@@ -481,6 +519,7 @@ public class AniListSync(
     /** Sends the updates still waiting, such as when the app starts. */
     public fun flush() {
         locked { account()?.let { send(it) } }
+        mirror?.flush()
     }
 
     // One at a time.
@@ -560,6 +599,7 @@ public class AniListSync(
                 is AniListResult.Success -> read.value
                 is AniListResult.Failure -> return read.error
             }
+        mirror?.learned(pending.animeId, show.malId)
         val update = progressUpdate(show, pending.episode, today())
         if (update != null) {
             val saved = client.saveProgress(token, pending.animeId, update)

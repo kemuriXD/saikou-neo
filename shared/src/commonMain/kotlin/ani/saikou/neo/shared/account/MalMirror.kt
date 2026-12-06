@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okio.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The MyAnimeList user connected to this TV and their access token. The token never shows in text. */
@@ -89,11 +90,11 @@ public class MalMirror(
     private val queue: MalQueue,
     private val ids: MalIds,
     private val today: () -> ListDate,
-) {
+) : ListMirror {
     private val lock = Mutex()
 
     /** AniList says [animeId] is [malId] on MyAnimeList. Kept only while MyAnimeList is connected. */
-    public fun learned(
+    override fun learned(
         animeId: Int,
         malId: Int?,
     ) {
@@ -104,7 +105,7 @@ public class MalMirror(
     }
 
     /** The TV made [change] to [animeId] on AniList. */
-    public fun changed(
+    override fun changed(
         animeId: Int,
         change: MalChange,
     ) {
@@ -121,7 +122,7 @@ public class MalMirror(
     }
 
     /** Sends the changes still waiting, such as when the app starts. */
-    public fun flush() {
+    override fun flush() {
         locked { access.signedIn(refresh = false)?.let { send(it, first = null) } }
     }
 
@@ -131,12 +132,19 @@ public class MalMirror(
                 lock.withLock { work() }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                // Such as a queue file that can't be read. What's waiting is tried next time.
-                AppLog.w(TAG, "MyAnimeList change failed", e)
-                CrashContext.recovered(TAG, "MyAnimeList change failed", e)
+            } catch (e: IOException) {
+                // A queue or ID file that can't be read or written. What's waiting is tried next time.
+                failed(e)
+            } catch (e: IllegalStateException) {
+                // Such as a second store open on the same file.
+                failed(e)
             }
         }
+    }
+
+    private fun failed(e: Throwable) {
+        AppLog.w(TAG, "MyAnimeList change failed", e)
+        CrashContext.recovered(TAG, "MyAnimeList change failed", e)
     }
 
     private suspend fun send(
@@ -183,12 +191,35 @@ public class MalMirror(
         }
         val update =
             when (val change = pending.change) {
-                is MalChange.Watched -> progressUpdate(show, change.episode, today())
-                is MalChange.Status -> statusUpdate(show, change.to, today())
-                is MalChange.MarkedWatched -> markedUpdate(show, change.upTo, today())
-                is MalChange.MarkedUnwatched -> ProgressUpdate(change.episode - 1, null, null).takeIf { entry != null && entry.progress >= change.episode }
-                is MalChange.MovedBack -> ProgressUpdate(change.progress, null, null).takeIf { entry != null && entry.progress != change.progress }
-                MalChange.Removed -> null
+                is MalChange.Watched -> {
+                    progressUpdate(show, change.episode, today())
+                }
+
+                is MalChange.Status -> {
+                    statusUpdate(show, change.to, today())
+                }
+
+                is MalChange.MarkedWatched -> {
+                    markedUpdate(show, change.upTo, today())
+                }
+
+                is MalChange.MarkedUnwatched -> {
+                    ProgressUpdate(change.episode - 1, null, null).takeIf {
+                        entry != null &&
+                            entry.progress >= change.episode
+                    }
+                }
+
+                is MalChange.MovedBack -> {
+                    ProgressUpdate(change.progress, null, null).takeIf {
+                        entry != null &&
+                            entry.progress != change.progress
+                    }
+                }
+
+                MalChange.Removed -> {
+                    null
+                }
             } ?: return null
         return (client.save(token, pending.malId, update) as? AniListResult.Failure)?.error
     }

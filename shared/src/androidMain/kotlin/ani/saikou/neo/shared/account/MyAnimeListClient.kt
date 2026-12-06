@@ -30,11 +30,15 @@ public class MyAnimeListClient(
         malId: Int,
     ): AniListResult<ShowEntry> =
         call(token, Request.Builder().url("${baseUrl}anime/$malId?fields=num_episodes,status,my_list_status").get()) { response ->
+            // The answer is a few hundred bytes. A much bigger one isn't an anime, and isn't read into memory. A dropped
+            // connection while it's read throws IOException, which waits for the next try.
+            val source = response.body.source()
+            if (source.request(MAX_BODY_BYTES + 1)) return@call AniListResult.Failure(AniListError.Unexpected("Too large"))
             val json =
                 try {
-                    response.body.source().jsonReader().value() as? Map<*, *>
+                    source.buffer.jsonReader().fields(nested = setOf("my_list_status"))
                 } catch (_: Exception) {
-                    // Not JSON at all, such as an error page from a proxy.
+                    // Not JSON, such as an error page from a proxy, or nested too deep.
                     null
                 } ?: return@call AniListResult.Failure(AniListError.Unexpected("Not an anime"))
             AniListResult.Success(showEntry(json, malId))
@@ -65,14 +69,25 @@ public class MyAnimeListClient(
     ): AniListResult<T> =
         // OkHttp blocks while it waits for the network.
         withContext(io) {
+            val signed =
+                try {
+                    request.header("Authorization", "Bearer $token").build()
+                } catch (_: IllegalArgumentException) {
+                    // A token with characters a header can't carry was never a good one.
+                    return@withContext AniListResult.Failure(AniListError.SignedOut)
+                }
             try {
-                http.newCall(request.header("Authorization", "Bearer $token").build()).execute().use { response ->
+                http.newCall(signed).execute().use { response ->
                     when (response.code) {
                         200 -> read(response)
+
                         // Removing a show that isn't on the list has nothing left to do.
                         404 if missingIsDone -> read(response)
+
                         401 -> AniListResult.Failure(AniListError.SignedOut)
+
                         429 -> AniListResult.Failure(AniListError.RateLimited(1.minutes))
+
                         else -> AniListResult.Failure(AniListError.Http(response.code))
                     }
                 }
@@ -81,12 +96,23 @@ public class MyAnimeListClient(
             }
         }
 
-    private companion object {
-        const val API_URL = "https://api.myanimelist.net/v2/"
-        val FORM = "application/x-www-form-urlencoded".toMediaType()
+    internal companion object {
+        private const val API_URL = "https://api.myanimelist.net/v2/"
+        private const val MAX_BODY_BYTES = 64L * 1024
+        private val FORM = "application/x-www-form-urlencoded".toMediaType()
 
-        // Its own client, so the sources' cookies and User-Agent never reach MyAnimeList.
-        val defaultClient: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build() }
+        /**
+         * Its own client, so the sources' cookies and User-Agent never reach MyAnimeList. A redirect isn't followed, so a
+         * save or removal is never sent twice or elsewhere.
+         */
+        val defaultClient: OkHttpClient by lazy {
+            OkHttpClient
+                .Builder()
+                .callTimeout(30, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
     }
 }
 
@@ -125,8 +151,14 @@ private fun form(update: ProgressUpdate): String =
         add("num_watched_episodes" to update.progress.toString())
         when (update.status) {
             null -> {}
-            ListStatus.REWATCHING -> add("status" to "completed").also { add("is_rewatching" to "true") }
-            else -> add("status" to update.status.malName).also { add("is_rewatching" to "false") }
+
+            ListStatus.REWATCHING -> {
+                add("status" to "completed").also { add("is_rewatching" to "true") }
+            }
+
+            else -> {
+                add("status" to update.status.malName).also { add("is_rewatching" to "false") }
+            }
         }
         update.startedAt?.let { add("start_date" to it.iso) }
         update.completedAt?.let { add("finish_date" to it.iso) }
@@ -146,24 +178,26 @@ private val ListStatus.malName: String
 private val ListDate.iso: String
     get() = "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
 
-/** The next JSON value as maps, lists, strings, numbers, booleans and nulls. */
-private fun JsonReader.value(): Any? =
-    when (peek()) {
-        JsonReader.Token.BEGIN_OBJECT -> {
-            beginObject()
-            buildMap { while (hasNext()) put(nextName(), value()) }.also { endObject() }
-        }
-
-        JsonReader.Token.BEGIN_ARRAY -> {
-            beginArray()
-            buildList { while (hasNext()) add(value()) }.also { endArray() }
-        }
-
-        JsonReader.Token.NUMBER, JsonReader.Token.LONG -> nextString()?.toDoubleOrNull()
-
-        JsonReader.Token.BOOLEAN -> nextBoolean()
-
-        JsonReader.Token.NULL -> nextNull()
-
-        else -> nextString()
+/**
+ * The fields of the object here with plain values, and the fields named in [nested] as objects of their own plain
+ * values. Everything else is skipped, so a deep answer can't run the reader out of stack. Null when it isn't an object.
+ */
+private fun JsonReader.fields(nested: Set<String> = emptySet()): Map<String, Any?>? {
+    if (peek() != JsonReader.Token.BEGIN_OBJECT) return null
+    beginObject()
+    val fields = mutableMapOf<String, Any?>()
+    while (hasNext()) {
+        val name = nextName()
+        fields[name] =
+            when (peek()) {
+                JsonReader.Token.BEGIN_OBJECT -> if (name in nested) fields() else null.also { skipValue() }
+                JsonReader.Token.BEGIN_ARRAY -> null.also { skipValue() }
+                JsonReader.Token.NUMBER, JsonReader.Token.LONG -> nextString()?.toDoubleOrNull()
+                JsonReader.Token.BOOLEAN -> nextBoolean()
+                JsonReader.Token.NULL -> nextNull()
+                else -> nextString()
+            }
     }
+    endObject()
+    return fields
+}
