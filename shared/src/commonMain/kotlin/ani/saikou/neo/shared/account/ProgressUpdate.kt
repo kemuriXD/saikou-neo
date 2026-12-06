@@ -67,7 +67,7 @@ public data class ShowEntry(
 
 /**
  * What to save on AniList: the new [progress], and the [status], [startedAt], [completedAt] and rewatch count
- * ([repeat]) to set, when they change.
+ * ([repeat]) to set, when they change. [score] is out of 100, whatever format the user sees it in.
  */
 public data class ProgressUpdate(
     val progress: Int,
@@ -75,6 +75,7 @@ public data class ProgressUpdate(
     val startedAt: ListDate?,
     val completedAt: ListDate? = null,
     val repeat: Int? = null,
+    val score: Int? = null,
 )
 
 /**

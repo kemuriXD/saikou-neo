@@ -63,7 +63,40 @@ public enum class ScoreFormat {
     POINT_10,
     POINT_5,
     POINT_3,
+    ;
+
+    /** The highest score in this format. */
+    public val max: Double
+        get() =
+            when (this) {
+                POINT_100 -> 100.0
+                POINT_10_DECIMAL, POINT_10 -> 10.0
+                POINT_5 -> 5.0
+                POINT_3 -> 3.0
+            }
+
+    /** How far one press moves the score. */
+    public val step: Double
+        get() = if (this == POINT_10_DECIMAL) 0.1 else 1.0
+
+    /** [score] moved [presses] steps up, or down when negative, within 0 and [max]. */
+    public fun moved(
+        score: Double,
+        presses: Int,
+    ): Double = (kotlin.math.round((score + presses * step) * 10) / 10).coerceIn(0.0, max)
+
+    /** [score] in this format as AniList's 0 to 100 score, which is what it's saved as. */
+    public fun toRaw(score: Double): Int =
+        when (this) {
+            POINT_100 -> score.toInt()
+            POINT_10_DECIMAL, POINT_10 -> kotlin.math.round(score * 10).toInt()
+            POINT_5 -> score.toInt() * 20
+            POINT_3 -> THREE_POINT_RAW.getOrElse(score.toInt()) { 0 }
+        }.coerceIn(0, 100)
 }
+
+// AniList turns a smiley into these scores, the middle of each range it keeps.
+private val THREE_POINT_RAW = listOf(0, 35, 60, 84)
 
 /** The signed-in user as Library's banner shows them. */
 public data class LibraryProfile(
