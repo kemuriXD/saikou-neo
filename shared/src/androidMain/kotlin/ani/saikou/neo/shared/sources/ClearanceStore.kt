@@ -4,6 +4,14 @@ import android.content.Context
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+
+/**
+ * How long a clearance is kept. The site accepted one for hours, and one it refuses early costs a single request before
+ * the new check that would have run anyway, so a long limit is cheap and saves a check after a restart.
+ */
+internal val CLEARANCE_LIFETIME: Duration = 12.hours
 
 /** Keeps Cloudflare clearances, by host, across app restarts. */
 internal interface ClearanceStore {
