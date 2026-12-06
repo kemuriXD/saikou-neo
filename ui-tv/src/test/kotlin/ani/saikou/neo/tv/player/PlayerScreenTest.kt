@@ -41,6 +41,7 @@ import ani.saikou.neo.tv.ui.NOTICE_TAG
 import ani.saikou.neo.tv.ui.NOTICE_UNDO_TAG
 import ani.saikou.neo.tv.ui.NoticeActions
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -269,6 +270,45 @@ class PlayerScreenTest {
         back()
 
         assertEquals(listOf("play", "credits", "credits"), pressed)
+    }
+
+    // #497: the remote's media keys stay in the app while Up next shows, so Android has no other app to send them to.
+    @Test
+    fun upNextTakesTheSeekKeysAndSeeksTheSmallVideo() {
+        showUpNext(UpNext(secondsLeft = 8))
+
+        press(Key.MediaFastForward)
+        press(Key.MediaRewind)
+
+        assertEquals(2, playback.calls.count { it.startsWith("seek ") })
+        assertTrue(
+            playback.calls
+                .first()
+                .removePrefix("seek ")
+                .toLong() > 724_000L,
+        )
+        assertEquals(listOf<String>(), pressed)
+    }
+
+    @Test
+    fun upNextPlaysTheNextEpisodeOnPlayPause() {
+        showUpNext(UpNext(secondsLeft = 8))
+
+        press(Key.MediaPlayPause)
+        press(Key.MediaPlay)
+        press(Key.MediaPause)
+
+        assertEquals(listOf("play", "play"), pressed)
+        assertEquals(listOf<String>(), playback.calls)
+    }
+
+    @Test
+    fun stillWatchingPlaysOnPlayPauseToo() {
+        showUpNext(UpNext(secondsLeft = null, stillWatching = 2))
+
+        press(Key.MediaPlayPause)
+
+        assertEquals(listOf("play"), pressed)
     }
 
     @Test
