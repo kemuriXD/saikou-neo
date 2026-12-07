@@ -1,16 +1,27 @@
 package ani.saikou.neo.tv.setup
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
@@ -24,6 +35,7 @@ import ani.saikou.neo.shared.setup.SetupStep
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +60,9 @@ class SetupScreenTest {
                 custom = null,
             ),
         )
+    private val adding = mutableStateOf(false)
+    private val setupFocus = FocusRequester()
+    private lateinit var focus: FocusManager
     private val calls = mutableListOf<String>()
     private val actions =
         SetupActions(
@@ -67,6 +82,7 @@ class SetupScreenTest {
     private fun show() =
         compose.setContent {
             NeoTheme {
+                focus = LocalFocusManager.current
                 SetupScreen(
                     state.value,
                     actions,
@@ -74,7 +90,13 @@ class SetupScreenTest {
                         Text(chrome.title)
                         chrome.buttons(Modifier)
                     },
-                    addSource = { chrome -> Text(chrome.title) },
+                    addSource = { chrome ->
+                        DisposableEffect(Unit) { onDispose { calls += "board gone" } }
+                        Text(chrome.title)
+                        chrome.buttons(Modifier)
+                    },
+                    addingSource = adding.value,
+                    modifier = Modifier.focusRequester(setupFocus),
                 )
             }
         }
@@ -199,5 +221,66 @@ class SetupScreenTest {
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
         compose.onNodeWithText("Add a source to start watching").assertExists()
+    }
+
+    @Test
+    fun theBoardStaysWhileSourcesInstallAndTheListShowsOnceTheyHave() {
+        state.value = state.value.copy(step = SetupStep.ADD_A_SOURCE)
+        adding.value = true
+        show()
+        // Three ticked: each one installed shows up in the state before the next starts.
+        repeat(3) { installed ->
+            state.value = state.value.copy(sources = List(installed + 1) { InstalledSource("s$it", "Source $it", "1.0") })
+            compose.waitForIdle()
+            compose.onNodeWithText("Add a source to start watching").assertExists()
+        }
+        adding.value = false
+        compose.waitForIdle()
+        compose.onNodeWithText("Your sources are ready").assertExists()
+        compose.onNodeWithText("Continue").assertIsFocused()
+        assertEquals(listOf("board gone"), calls)
+    }
+
+    @Test
+    fun addAnotherKeepsTheBoardUntilWhatItAddsHasInstalled() {
+        state.value =
+            state.value.copy(step = SetupStep.ADD_A_SOURCE, sources = listOf(InstalledSource("e", "Example source", "1.4.0")))
+        show()
+        compose.waitForIdle()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("Add a source to start watching").assertExists()
+        adding.value = true
+        state.value = state.value.copy(sources = state.value.sources.orEmpty() + InstalledSource("f", "Another", "1.0"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Add a source to start watching").assertExists()
+        adding.value = false
+        compose.waitForIdle()
+        compose.onNodeWithText("Your sources are ready").assertExists()
+    }
+
+    @Test
+    fun laterAfterAddAnotherGoesBackToTheList() {
+        state.value =
+            state.value.copy(step = SetupStep.ADD_A_SOURCE, sources = listOf(InstalledSource("e", "Example source", "1.4.0")))
+        show()
+        compose.waitForIdle()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("Later").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Your sources are ready").assertExists()
+        assertEquals(listOf("board gone"), calls)
+    }
+
+    @Test
+    fun focusGoesBackIntoSetupWhenAsked() {
+        show()
+        compose.waitForIdle()
+        press(Key.DirectionUp)
+        compose.onNodeWithTag("setup-next-episode").assertIsFocused()
+        compose.runOnUiThread { focus.clearFocus(force = true) }
+        compose.onNodeWithTag("setup-next-episode").assertIsNotFocused()
+        compose.runOnUiThread { assertTrue(setupFocus.requestFocus()) }
+        compose.onNode(isFocused() and hasAnyAncestor(hasTestTag(SETUP_TAG))).assertExists()
     }
 }

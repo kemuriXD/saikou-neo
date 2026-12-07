@@ -292,6 +292,8 @@ class MainActivity :
             LaunchedEffect(setupState?.done) { if (setupState?.done == true) appShown = true }
             // Once setup run again is done, focus goes back to Run setup again in Settings.
             val runSetupFocus = remember { FocusRequester() }
+            // Where focus goes in setup when something over it, such as the crash report, closes.
+            val setupFocus = remember { FocusRequester() }
             var setupRan by remember { mutableStateOf(false) }
             LaunchedEffect(setupState?.done) {
                 when (setupState?.done) {
@@ -826,6 +828,7 @@ class MainActivity :
                             newFromPhone = ::newFromPhone,
                             newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
                             onSignedIn = account::refresh,
+                            modifier = Modifier.focusRequester(setupFocus),
                         )
                     }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
@@ -859,8 +862,10 @@ class MainActivity :
                             prompted = true
                         } else if (prompted) {
                             prompted = false
-                            // Home's own requester skips the rail; any other screen is entered as usual.
-                            val home = runCatching { homeFocus.requestFocus() }.getOrDefault(false)
+                            // Setup over the screens takes it back; else Home's own requester skips the rail, and any
+                            // other screen is entered as usual.
+                            val inSetup = setupState?.done == false && runCatching { setupFocus.requestFocus() }.getOrDefault(false)
+                            val home = inSetup || runCatching { homeFocus.requestFocus() }.getOrDefault(false)
                             if (!home) {
                                 val _ = runCatching { screens.requestFocus() }
                             }

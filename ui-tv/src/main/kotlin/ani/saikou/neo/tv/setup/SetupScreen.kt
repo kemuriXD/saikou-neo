@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -100,7 +101,8 @@ class SetupActions(
  * First-run setup (#707), over the whole screen: How you watch, Your list and Add a source, each with its usual choice
  * focused so OK alone reaches Home. Your list shows the account once signed in, or else [signIn], the Sign in board
  * with the setup's [SetupChrome]. Add a source shows the sources once there are some, or else [addSource], the board
- * Add from my phone uses, with any panel it opens. Focus stays in setup, and Back goes back a screen.
+ * Add from my phone uses, with any panel it opens. That stays while [addingSource], so sources installing one at a time
+ * all install. Focus stays in setup, and Back goes back a screen.
  */
 @Composable
 fun SetupScreen(
@@ -108,15 +110,18 @@ fun SetupScreen(
     actions: SetupActions,
     signIn: @Composable (SetupChrome) -> Unit,
     addSource: @Composable (SetupChrome) -> Unit,
+    modifier: Modifier = Modifier,
     typeCode: FocusRequester = remember { FocusRequester() },
+    addingSource: Boolean = false,
 ) {
     BackHandler { val _ = actions.onBack() }
     Box(
-        Modifier
+        modifier
             .testTag(SETUP_TAG)
             .fillMaxSize()
             .background(NeoTheme.colors.ink)
             .focusProperties { onExit = { cancelFocusChange() } }
+            .focusRestorer()
             .focusGroup(),
     ) {
         val eyebrow = stringResource(R.string.setup_eyebrow, state.step.ordinal + 1, SetupStep.entries.size)
@@ -156,20 +161,20 @@ fun SetupScreen(
 
             SetupStep.ADD_A_SOURCE -> {
                 val sources = state.sources
-                // Add another shows the board again, until a source arrives or Later.
-                var another by remember { mutableStateOf(false) }
-                LaunchedEffect(sources?.size) { another = false }
+                // Add another shows the board again, with how many sources there were, until one more is in or Later.
+                var another by remember { mutableStateOf<Int?>(null) }
                 when {
                     sources == null -> {
                         SignInBoard(message = {}, panel = null)
                     }
 
-                    sources.isEmpty() || another -> {
+                    // The board stays while sources install, as they install one at a time and leaving it stops them.
+                    sources.isEmpty() || addingSource || another?.let { sources.size <= it } == true -> {
                         addSource(
                             SetupChrome(eyebrow, stringResource(R.string.setup_source_title)) {
                                 NeoButton(
                                     stringResource(R.string.setup_later),
-                                    onClick = { if (another) another = false else actions.onNext() },
+                                    onClick = { if (another != null) another = null else actions.onNext() },
                                     modifier = it,
                                 )
                                 NeoButton(
@@ -188,7 +193,7 @@ fun SetupScreen(
                             Sources(sources)
                             Buttons(it) {
                                 NeoButton(stringResource(R.string.setup_continue), onClick = actions.onNext, modifier = it)
-                                NeoButton(stringResource(R.string.setup_add_another), onClick = { another = true })
+                                NeoButton(stringResource(R.string.setup_add_another), onClick = { another = sources.size })
                                 skip()
                             }
                         }

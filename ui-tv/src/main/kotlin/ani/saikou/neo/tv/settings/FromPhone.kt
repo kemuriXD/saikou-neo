@@ -148,7 +148,7 @@ internal fun FromPhoneBoard(
     ) {
         val first = remember { FocusRequester() }
         SignInBoard(
-            message = { BoardMessage(state, first, fromPhone, setup.takeIf { chromed }) },
+            message = { BoardMessage(state, first, fromPhone, setup?.eyebrow, setup.takeIf { chromed }) },
             panel = if (state == FromPhoneState.Starting) null else ({ BoardPanel(state) }),
             panelHeight = 336.dp.takeIf { state !is FromPhoneState.Waiting },
         )
@@ -160,10 +160,12 @@ private fun ColumnScope.BoardMessage(
     state: FromPhoneState,
     first: FocusRequester,
     fromPhone: FromPhone,
+    // Setup's, which shows throughout, while [setup] is only while the code waits for a phone.
+    eyebrow: String?,
     setup: SetupChrome?,
 ) {
     val colors = NeoTheme.colors
-    Text((setup?.eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.pink)
+    Text((eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.pink)
     val (title, body) =
         when (state) {
             is FromPhoneState.CheckCode -> R.string.sign_in_check_title to R.string.from_phone_check_body

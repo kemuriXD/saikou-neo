@@ -23,6 +23,7 @@ import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.shared.pairing.TvSignInViewModel
 import ani.saikou.neo.shared.setup.SetupState
 import ani.saikou.neo.shared.setup.SetupViewModel
+import ani.saikou.neo.shared.sources.Adding
 import ani.saikou.neo.shared.sources.SourcesFromPhoneViewModel
 import ani.saikou.neo.shared.sources.SourcesViewModel
 import ani.saikou.neo.tv.settings.FromPhone
@@ -48,9 +49,12 @@ fun FirstRunSetup(
     newFromPhone: () -> SourcesFromPhoneViewModel,
     newSources: () -> SourcesViewModel,
     onSignedIn: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val ui = remember { SourcesUi() }
     val typeCode = remember { FocusRequester() }
+    // Whether Add a source has a panel open or is installing, which keeps its board and ViewModels until it's done.
+    var addingSource by remember { mutableStateOf(false) }
     SetupScreen(
         state,
         SetupActions(
@@ -107,6 +111,15 @@ fun FirstRunSetup(
                         SourceActions(sources::add, sources::dismiss, onToggle = sources::toggle, onAddTicked = sources::addTicked)
                     SourcesPanels(sourcesState, ui, actions, emptyMap())
                 }
+                val busy = !boardState.onBoard || ui.panel != null || sourcesState.adding is Adding.Choosing
+                LaunchedEffect(busy) { addingSource = busy }
+                // Leaving the board some other way, such as Back, starts it afresh next time.
+                DisposableEffect(Unit) {
+                    onDispose {
+                        addingSource = false
+                        ui.panel = null
+                    }
+                }
                 // Once Add a source's panel closes with nothing added, focus goes back to Type a code.
                 var typing by remember { mutableStateOf(false) }
                 LaunchedEffect(ui.panel) {
@@ -118,6 +131,8 @@ fun FirstRunSetup(
             }
         },
         typeCode = typeCode,
+        addingSource = addingSource,
+        modifier = modifier,
     )
 }
 
