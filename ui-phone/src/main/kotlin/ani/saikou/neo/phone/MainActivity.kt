@@ -28,9 +28,12 @@ import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.discord.DiscordAuthClient
+import ani.saikou.neo.shared.discord.DiscordGrantRequest
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
 import ani.saikou.neo.shared.discord.DiscordSignIn
+import ani.saikou.neo.shared.discord.DiscordTvsViewModel
 import ani.saikou.neo.shared.discord.KeystoreDiscordPhoneStore
+import ani.saikou.neo.shared.discord.KeystoreDiscordTvStore
 import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
@@ -41,7 +44,9 @@ import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
+import ani.saikou.neo.shared.pairing.disconnectDiscordOnTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.pairing.sendDiscordGrantToTv
 import ani.saikou.neo.shared.pairing.sendMalGrantToTv
 import ani.saikou.neo.shared.pairing.thisPhone
 import ani.saikou.neo.shared.report.BugReportLimits
@@ -207,6 +212,36 @@ class MainActivity : ComponentActivity() {
         )[DiscordPhoneViewModel::class.java]
     }
 
+    // Your TVs on Settings > Discord (ADR 0045): a fresh grant for each TV, which goes to it and is forgotten here.
+    private val discordTvs: DiscordTvsViewModel? by lazy {
+        if (BuildConfig.DISCORD_CLIENT_ID.isBlank()) return@lazy null
+        ViewModelProvider(
+            this,
+            viewModelFactory {
+                initializer {
+                    val client = DiscordAuthClient()
+                    val clientId = BuildConfig.DISCORD_CLIENT_ID
+                    val redirect = discordRedirect(applicationContext)
+                    val store = KeystoreDiscordTvStore(applicationContext)
+                    DiscordTvsViewModel(
+                        clientId = clientId,
+                        request =
+                            DiscordGrantRequest(store, clientId, redirect, { System.currentTimeMillis() / 1_000 }) { code, verifier ->
+                                client.exchange(clientId, code, verifier, redirect, System.currentTimeMillis() / 1_000)
+                            },
+                        store = store,
+                        tvStore = PrefsPairedTvStore(applicationContext),
+                        findTvs = { collectReportsFromTvs(applicationContext).also(::showOnYourTvs) },
+                        send = { tv, grant -> sendDiscordGrantToTv(applicationContext, tv, clientId, grant) },
+                        disconnect = { tv -> disconnectDiscordOnTv(applicationContext, tv) },
+                        // Best effort, for a grant no TV kept.
+                        revoke = { grant -> client.revoke(clientId, grant) },
+                    )
+                }
+            },
+        )[DiscordTvsViewModel::class.java]
+    }
+
     // In-app updates (#642), in builds that check. The app makes the model, as it knows where updates come from.
     private val appUpdates: AppUpdateViewModel? by lazy {
         val owner = applicationContext as AppUpdatesOwner
@@ -294,6 +329,7 @@ class MainActivity : ComponentActivity() {
                     updateActions,
                     mal,
                     discord,
+                    discordTvs,
                 )
             }
         }
@@ -330,7 +366,9 @@ class MainActivity : ComponentActivity() {
         if (callback.startsWith(malRedirect(this))) {
             mal?.finish(callback)
         } else if (callback.startsWith(discordRedirect(this))) {
+            // The phone's own sign-in and a TV's each match only their own answer.
             discord?.finish(callback)
+            discordTvs?.finish(callback)
         } else {
             accounts.finishSignIn(callback)
         }

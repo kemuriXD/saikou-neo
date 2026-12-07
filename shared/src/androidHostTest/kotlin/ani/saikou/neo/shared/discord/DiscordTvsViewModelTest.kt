@@ -27,7 +27,9 @@ import kotlin.test.assertTrue
 class DiscordTvsViewModelTest {
     private val main = StandardTestDispatcher()
     private val redirect = "app://oauth/discord"
-    private val identityKey = ani.saikou.neo.shared.pairing.IdentityKey(ByteArray(65) { 4 })
+    private val identityKey =
+        ani.saikou.neo.shared.pairing
+            .IdentityKey(ByteArray(65) { 4 })
     private val livingRoom = PairedTv("tv-1", "Living room TV", 1_700_000_000, identityKey)
     private val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 1_700_000_000, identityKey)
     private val spareRoom = PairedTv("tv-3", "Spare room TV", 1_700_000_000)
@@ -155,7 +157,11 @@ class DiscordTvsViewModelTest {
             assertEquals(listOf("tv-1"), calls.sentTo)
             assertEquals(listOf("tv-1"), calls.joined)
             assertTrue(calls.revoked.isEmpty())
-            assertTrue(model.state.value.tvs.first().connected)
+            assertTrue(
+                model.state.value.tvs
+                    .first()
+                    .connected,
+            )
             assertNull(model.state.value.problem)
         }
 
@@ -269,7 +275,12 @@ class DiscordTvsViewModelTest {
             assertEquals(listOf("tv-1"), calls.disconnected)
             assertEquals(setOf("tv-2"), saved.connected)
             assertEquals(listOf("tv-1"), calls.left)
-            assertEquals(listOf(false, true), model.state.value.tvs.take(2).map { it.connected })
+            assertEquals(
+                listOf(false, true),
+                model.state.value.tvs
+                    .take(2)
+                    .map { it.connected },
+            )
         }
 
     @Test
@@ -301,6 +312,9 @@ class DiscordTvsViewModelTest {
             assertEquals(setOf("tv-1", "tv-2"), calls.left.toSet())
 
             model.dismissStillShowing()
-            assertTrue(model.state.value.stillShowing.isEmpty())
+            assertTrue(
+                model.state.value.stillShowing
+                    .isEmpty(),
+            )
         }
 }

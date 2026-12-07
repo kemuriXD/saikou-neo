@@ -24,6 +24,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -130,6 +132,7 @@ internal fun MalPickerScreen(
 internal fun ConnectionPage(
     title: String,
     onBack: () -> Unit,
+    snackbars: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PhoneColumn {
@@ -145,6 +148,7 @@ internal fun ConnectionPage(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
             },
+            snackbarHost = { snackbars?.let { SnackbarHost(it) } },
         ) { padding ->
             Column(
                 Modifier
@@ -164,9 +168,9 @@ internal fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A heading over a list of TVs, 2 dp apart inside 16 dp corners. */
+/** A heading over a list of TVs, 2 dp apart inside 16 dp corners. MyAnimeList and Discord use it. */
 @Composable
-private fun TvSection(
+internal fun TvSection(
     title: String,
     rows: @Composable () -> Unit,
 ) {
