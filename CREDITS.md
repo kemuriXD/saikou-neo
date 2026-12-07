@@ -33,6 +33,12 @@ None of them make or endorse the app.
   OMDb's data is licensed under
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
+## Code
+
+- [Dartotsu](https://github.com/aayush2622/Dartotsu): signing in to Discord and
+  showing what you're watching there is adapted from Dartotsu's Discord code,
+  with its owners' permission.
+
 ## Logos
 
 The AniList, MyAnimeList, IMDb and Rotten Tomatoes logos on the Details screen
