@@ -20,6 +20,8 @@ import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AnimeScheduleClient
 import ani.saikou.neo.shared.catalogue.BackupCatalogue
+import ani.saikou.neo.shared.catalogue.ChiakiClient
+import ani.saikou.neo.shared.catalogue.ChiakiShelfStore
 import ani.saikou.neo.shared.catalogue.FileSavedResponses
 import ani.saikou.neo.shared.catalogue.PrefsShowMatchStore
 import ani.saikou.neo.shared.catalogue.ShowMatcher
@@ -214,6 +216,11 @@ open class NeoApp :
     }
 
     val recentSearches by lazy { RecentSearchesStore.at(File(filesDir, "recent_searches.preferences_pb").absolutePath, scope) }
+
+    /** Chiaki's watch orders, kept on disk for a week so a series is asked for once (ADR 0088). */
+    val chiaki by lazy {
+        ChiakiClient(ChiakiShelfStore.at(File(filesDir, "chiaki.preferences_pb").absolutePath, scope, clock = System::currentTimeMillis))
+    }
 
     /** The shared HTTP client, Cloudflare clearance and WebView extraction every source and the player use. */
     val sourceHost by lazy { SourceHost(this) }

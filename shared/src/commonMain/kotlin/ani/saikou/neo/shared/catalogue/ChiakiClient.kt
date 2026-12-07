@@ -45,14 +45,16 @@ public data class ChiakiEntry(
 
 /**
  * Reads Chiaki's watch order for a series: every entry, by air date, recaps and shorts included (ADR 0088). Chiaki has no
- * API, so this reads its page for one show at a time and keeps what it found for the session. It allows about 15 quick
+ * API, so this reads its page for one show at a time and keeps what it found, for the session and on a [ChiakiShelf]. It allows about 15 quick
  * requests from an address before it blocks it for a while, so nothing here asks twice for a series it already has.
  */
 public class ChiakiClient internal constructor(
     private val engine: HttpEngine,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val shelf: ChiakiShelf? = null,
 ) {
-    public constructor() : this(DefaultHttpEngine(TIMEOUT_MILLIS))
+    /** Keeps answers on [shelf], when given, so a series isn't asked for again after the app restarts. */
+    public constructor(shelf: ChiakiShelf? = null) : this(DefaultHttpEngine(TIMEOUT_MILLIS), shelf = shelf)
 
     // The last few shows' orders, oldest first. A map keeps the order things were put in.
     private val kept = mutableMapOf<Int, List<ChiakiEntry>>()
@@ -68,14 +70,24 @@ public class ChiakiClient internal constructor(
                     kept.keys.firstOrNull { it == malId } ?: kept.entries.firstOrNull { (_, order) -> order.any { it.malId == malId } }?.key
                 key?.let { kept.remove(it)?.also { order -> kept[it] = order } }
             }?.let { return it }
+        shelf?.series(malId)?.let { order ->
+            keep(malId, order)
+            return order
+        }
         val order = page("$CHIAKI_URL/?/tools/watch_order/id/$malId")?.let(::chiakiWatchOrder)?.takeIf { it.isNotEmpty() }
         if (order != null) {
-            keptLock.withLock {
-                kept[malId] = order
-                if (kept.size > KEPT_SHOWS) kept.remove(kept.keys.first())
-            }
+            keep(malId, order)
+            shelf?.keep(order)
         }
         return order
+    }
+
+    private suspend fun keep(
+        malId: Int,
+        order: List<ChiakiEntry>,
+    ) = keptLock.withLock {
+        kept[malId] = order
+        if (kept.size > KEPT_SHOWS) kept.remove(kept.keys.first())
     }
 
     private suspend fun page(url: String): String? =
