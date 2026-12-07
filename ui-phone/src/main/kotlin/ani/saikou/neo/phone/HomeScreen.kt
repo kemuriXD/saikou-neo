@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +77,7 @@ import java.util.Locale
  * 2.1 Home with no TVs yet: Pair your first TV, with Scan the TV code and Type the code instead, and an empty Your
  * TVs. Once a TV is paired, 2.2: Your TVs lists each one, and Pair a TV opens the scanner. Reports sent from a TV
  * show above as Waiting for you, to finish here or dismiss (#255). A newer build of the app shows above them all (#642).
+ * Each TV in [reachable] shows as in reach now, and one that needs pairing again says so (#428).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +85,7 @@ internal fun HomeScreen(
     profile: AniListProfile,
     onAccount: () -> Unit,
     tvs: List<PairedTv> = emptyList(),
+    reachable: Set<String> = emptySet(),
     onScan: () -> Unit = {},
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
@@ -109,7 +112,12 @@ internal fun HomeScreen(
     tvs.find { it.id == optionsFor }?.let { tv ->
         TvOptions(
             tv,
+            inReach = tv.id in reachable,
             onDismiss = { optionsFor = null },
+            onPairAgain = {
+                optionsFor = null
+                onScan()
+            },
             onSend = {
                 optionsFor = null
                 onSendSource(tv)
@@ -179,7 +187,7 @@ internal fun HomeScreen(
                 update?.let { UpdateReady(it, onOpenUpdate) }
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
-                YourTvs(tvs) { optionsFor = it.id }
+                YourTvs(tvs, reachable) { optionsFor = it.id }
             }
         }
     }
@@ -348,6 +356,7 @@ private fun WaitingForYou(
 @Composable
 private fun YourTvs(
     tvs: List<PairedTv>,
+    reachable: Set<String>,
     onOptions: (PairedTv) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -358,7 +367,7 @@ private fun YourTvs(
         )
         if (tvs.isNotEmpty()) {
             Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                tvs.forEach { tv -> TvRow(tv) { onOptions(tv) } }
+                tvs.forEach { tv -> TvRow(tv, tv.id in reachable) { onOptions(tv) } }
             }
             return@Column
         }
@@ -375,19 +384,41 @@ private fun YourTvs(
     }
 }
 
-/** Whether [tv] is signed in, as it said when the phone last reached it, and the day it was paired. */
+/**
+ * That [tv] has to pair again (#428), or whether it's signed in, as it said when the phone last reached it, and then that
+ * it's [inReach] now or the day it was paired.
+ */
 @Composable
-private fun tvState(tv: PairedTv): String =
-    stringResource(if (tv.signedIn) R.string.home_tv_paired else R.string.home_tv_signed_out, pairedDay(tv.pairedAtEpochSeconds))
+private fun tvState(
+    tv: PairedTv,
+    inReach: Boolean,
+): String =
+    when {
+        tv.needsPairing -> {
+            stringResource(R.string.home_tv_pair_again)
+        }
 
-/** A paired TV: its name, and whether it's signed in with the day it was paired. The row and its menu open its options. */
+        inReach -> {
+            stringResource(if (tv.signedIn) R.string.home_tv_in_reach else R.string.home_tv_signed_out_in_reach)
+        }
+
+        else -> {
+            stringResource(
+                if (tv.signedIn) R.string.home_tv_paired else R.string.home_tv_signed_out,
+                pairedDay(tv.pairedAtEpochSeconds),
+            )
+        }
+    }
+
+/** A paired TV: its name and [tvState]. The row and its menu open its options. */
 @Composable
 private fun TvRow(
     tv: PairedTv,
+    inReach: Boolean,
     onOptions: () -> Unit,
 ) {
     ListItem(
-        supportingContent = { Text(tvState(tv)) },
+        supportingContent = { Text(tvState(tv, inReach), color = if (tv.needsPairing) PhoneColors.pink else Color.Unspecified) },
         leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
         trailingContent = {
             IconButton(onClick = onOptions) {
@@ -406,14 +437,16 @@ private fun TvRow(
 }
 
 /**
- * 2.3 A TV's options: the TV, when it was paired, Send a source and Remove this TV. It doesn't name the account, since the phone may
+ * 2.3 A TV's options: the TV, its state, Pair again when it needs to (#428), Send a source and Remove this TV. It doesn't name the account, since the phone may
  * have signed in as someone else since.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TvOptions(
     tv: PairedTv,
+    inReach: Boolean,
     onDismiss: () -> Unit,
+    onPairAgain: () -> Unit,
     onSend: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -428,13 +461,23 @@ private fun TvOptions(
                 Column {
                     Text(tv.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     Text(
-                        tvState(tv),
+                        tvState(tv, inReach),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             HorizontalDivider(color = PhoneColors.line)
+            if (tv.needsPairing) {
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.home_pair_again_body)) },
+                    leadingContent = { Icon(painterResource(R.drawable.icon_qr_scan), contentDescription = null, Modifier.size(24.dp)) },
+                    colors = ListItemDefaults.colors(containerColor = PhoneColors.surfaceRaised),
+                    modifier = Modifier.clickable(onClick = onPairAgain).padding(horizontal = 8.dp),
+                ) {
+                    Text(stringResource(R.string.home_pair_again), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
             ListItem(
                 supportingContent = { Text(stringResource(R.string.home_send_source_body)) },
                 leadingContent = { Icon(painterResource(R.drawable.icon_send), contentDescription = null, Modifier.size(24.dp)) },

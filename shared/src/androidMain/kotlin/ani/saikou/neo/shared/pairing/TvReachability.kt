@@ -12,6 +12,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,9 +118,10 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 }
 
 /**
- * Reaches each of Your TVs that has a saved key, one after another, and saves the reports waiting there for this phone
- * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, and whether each TV reached
- * is signed in (#602) and has MyAnimeList (#663). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
+ * Reaches each of Your TVs that has a saved key, all at once, and saves the reports waiting there for this phone
+ * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, which TVs were reached and
+ * which removed this phone (#428), and whether each TV reached is signed in (#602) and has MyAnimeList (#663). Never
+ * throws but for cancellation, as it runs whenever the app comes to the foreground.
  */
 public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
@@ -126,35 +130,69 @@ public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     }
 }
 
-/** [collectReportsFromTvs] for [tvs], reaching each through [reach] and saving to [inbox]. */
+/** What one TV gave [collectFrom]: its reports, or that it removed this phone, or nothing when it wasn't reached. */
+private sealed interface FromOneTv {
+    data class Reached(
+        val tv: PairedTv,
+        val collected: CollectedFromTv,
+    ) : FromOneTv
+
+    data class RemovedPhone(
+        val tv: PairedTv,
+    ) : FromOneTv
+
+    data object Missed : FromOneTv
+}
+
+/**
+ * [collectReportsFromTvs] for [tvs], reaching each through [reach] and saving to [inbox]. The TVs are reached at the
+ * same time, so one that's away doesn't hold up the rest; [inbox] is only used by one at a time.
+ */
 internal suspend fun collectFrom(
     tvs: List<PairedTv>,
     inbox: ReportsFromTvsStore,
     reach: suspend (PairedTv) -> PairingChannel,
 ): CollectedFromTvs {
-    val signedIn = mutableMapOf<String, Boolean>()
-    val myAnimeList = mutableMapOf<String, Boolean>()
-    val reports =
-        tvs.filter { it.key != null }.flatMap { tv ->
-            val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
-            try {
-                val collected = collectReports(reach(tv)) { got -> inbox.add(got.map(fromTv)) }
-                collected.signedIn?.let { signedIn[tv.id] = it }
-                collected.myAnimeList?.let { myAnimeList[tv.id] = it }
-                collected.reports.map(fromTv)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: PairingException) {
-                AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
-                emptyList()
-            } catch (e: Exception) {
-                // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
-                AppLog.w(TAG, "Couldn't collect reports from a TV", e)
-                emptyList()
-            }
+    val inboxLock = Any()
+    val results =
+        coroutineScope {
+            tvs
+                .filter { it.key != null }
+                .map { tv ->
+                    async {
+                        try {
+                            FromOneTv.Reached(
+                                tv,
+                                collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } },
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: TvForgotPhoneException) {
+                            AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
+                            FromOneTv.RemovedPhone(tv)
+                        } catch (e: PairingException) {
+                            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+                            FromOneTv.Missed
+                        } catch (e: Exception) {
+                            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+                            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+                            FromOneTv.Missed
+                        }
+                    }
+                }.awaitAll()
         }
-    return CollectedFromTvs(reports, signedIn, myAnimeList)
+    val reached = results.filterIsInstance<FromOneTv.Reached>()
+    return CollectedFromTvs(
+        reports =
+            reached.flatMap { (tv, collected) -> collected.reports.map { it.from(tv) } },
+        signedIn = reached.mapNotNull { (tv, collected) -> collected.signedIn?.let { tv.id to it } }.toMap(),
+        myAnimeList = reached.mapNotNull { (tv, collected) -> collected.myAnimeList?.let { tv.id to it } }.toMap(),
+        reached = reached.map { it.tv.id }.toSet(),
+        removedPhone = results.filterIsInstance<FromOneTv.RemovedPhone>().map { it.tv.id }.toSet(),
+    )
 }
+
+private fun CollectedReport.from(tv: PairedTv) = ReportFromTv(code, secret, sentAtEpochSeconds, tv.id, tv.name)
 
 /** Add details on my phone on this TV: keeps a sent report's code for its paired phones (#560, ADR 0063). */
 public class PairedPhoneHandOffs(

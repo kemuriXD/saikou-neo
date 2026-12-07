@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 ReportsFromTvsViewModel(
                     PrefsReportsFromTvsStore(applicationContext),
-                    { pairing.showSignIns(collectReportsFromTvs(applicationContext).signedIn) },
+                    { collectReportsFromTvs(applicationContext).let { pairing.showReached(it.reached, it.signedIn, it.removedPhone) } },
                     Dispatchers.IO,
                 )
             }
@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                         findTvs = {
                             // Reaching each TV also collects its reports and says whether it's signed in, for Your TVs,
                             // and whether it still has MyAnimeList.
-                            collectReportsFromTvs(applicationContext).also { pairing.showSignIns(it.signedIn) }
+                            collectReportsFromTvs(applicationContext).also { pairing.showReached(it.reached, it.signedIn, it.removedPhone) }
                         },
                         exchange = { code, verifier ->
                             client.exchange(BuildConfig.MAL_CLIENT_ID, code, verifier, redirect, System.currentTimeMillis() / 1_000)
@@ -259,8 +259,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Reports sent from a TV wait there until this phone collects them (ADR 0063).
-        waiting.refresh()
+        // Reports sent from a TV wait there until this phone collects them (ADR 0063). Looking again while the app is
+        // open keeps Your TVs' reach up to date (#428).
+        waiting.startLooking()
+    }
+
+    override fun onStop() {
+        waiting.stopLooking()
+        super.onStop()
     }
 
     override fun onResume() {

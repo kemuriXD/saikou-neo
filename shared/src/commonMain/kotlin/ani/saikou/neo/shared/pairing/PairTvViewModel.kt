@@ -63,7 +63,8 @@ public data class PairedTvReply(
 
 /**
  * A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044).
- * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602).
+ * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602). [removedPhone] is
+ * true once the TV said it removed this phone, until they pair again (#428).
  */
 public data class PairedTv(
     val id: String,
@@ -71,7 +72,11 @@ public data class PairedTv(
     val pairedAtEpochSeconds: Long,
     val key: IdentityKey? = null,
     val signedIn: Boolean = true,
-)
+    val removedPhone: Boolean = false,
+) {
+    /** The phone can't reach this TV until they pair again (#428). */
+    val needsPairing: Boolean get() = key == null || removedPhone
+}
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
 public interface PairedTvStore {
@@ -164,6 +169,11 @@ public class PairTvViewModel(
 
     private val mutableTvs = MutableStateFlow<List<PairedTv>>(emptyList())
     public val tvs: StateFlow<List<PairedTv>> = mutableTvs.asStateFlow()
+
+    private val mutableReachable = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The IDs of Your TVs the phone reached the last time it looked, so in reach now (#428). */
+    public val reachable: StateFlow<Set<String>> = mutableReachable.asStateFlow()
 
     private var request: PairingRequest? = null
     private var link: TvLink? = null
@@ -285,20 +295,35 @@ public class PairTvViewModel(
     }
 
     /**
-     * Shows in Your TVs whether each TV in [states], by ID, is signed in, as it said when the phone last reached it
-     * (#602). IDs that aren't in Your TVs are left out.
+     * Shows what the phone found when it last looked for Your TVs, by ID: the TVs in [reached] are in reach now, each
+     * in [signedIn] shows whether it's signed in (#602), and each in [removedPhone] needs pairing again until it does
+     * (#428). IDs that aren't in Your TVs are left out.
      */
-    public fun showSignIns(states: Map<String, Boolean>) {
+    public fun showReached(
+        reached: Set<String>,
+        signedIn: Map<String, Boolean>,
+        removedPhone: Set<String>,
+    ) {
+        mutableReachable.value = reached
         viewModelScope.launch {
             val before = mutableTvs.value
-            val after = before.map { tv -> states[tv.id]?.let { tv.copy(signedIn = it) } ?: tv }
+            val after =
+                before.map { tv ->
+                    val removed =
+                        when (tv.id) {
+                            in removedPhone -> true
+                            in reached -> false
+                            else -> tv.removedPhone
+                        }
+                    tv.copy(signedIn = signedIn[tv.id] ?: tv.signedIn, removedPhone = removed)
+                }
             if (after == before) return@launch
             try {
                 withContext(io) { store.saveTvs(after) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.w(TAG, "Couldn't save whether Your TVs are signed in", e)
+                AppLog.w(TAG, "Couldn't save what the phone found of Your TVs", e)
             }
             mutableTvs.value = after
         }

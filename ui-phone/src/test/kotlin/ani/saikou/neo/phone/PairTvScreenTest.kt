@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import ani.saikou.neo.phone.theme.PhoneTheme
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.pairing.IdentityKey
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairingStop
@@ -167,7 +168,7 @@ class PairTvScreenTest {
     fun homeListsYourTvsWithTheDayEachWasPaired() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.UK)
-        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800), PairedTv("tv-2", "Bedroom Fire TV", 1_762_041_600))
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, key), PairedTv("tv-2", "Bedroom Fire TV", 1_762_041_600, key))
         var scans = 0
         compose.setContent {
             PhoneTheme { HomeScreen(AniListProfile(1, "Kemuri", null), onAccount = {}, tvs = tvs, onScan = { scans++ }) }
@@ -187,10 +188,13 @@ class PairTvScreenTest {
     fun homeShowsATvThatSignedOut() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.UK)
-        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, signedIn = false))
+        val tvs = listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, key, signedIn = false))
         compose.setContent { PhoneTheme { HomeScreen(AniListProfile(1, "Kemuri", null), onAccount = {}, tvs = tvs, onScan = {}) } }
 
         compose.onNodeWithText("Signed out · Paired 31 Oct").assertIsDisplayed()
         compose.onNodeWithText("Signed in · Paired 31 Oct").assertDoesNotExist()
     }
 }
+
+/** A saved TV key, so a TV doesn't show as needing pairing again (#428). */
+private val key = IdentityKey(ByteArray(65))

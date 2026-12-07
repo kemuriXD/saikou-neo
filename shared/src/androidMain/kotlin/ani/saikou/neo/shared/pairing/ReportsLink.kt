@@ -37,12 +37,15 @@ public data class CollectedFromTv(
 
 /**
  * What the phone got from Your TVs: the reports, and by TV ID, whether each TV it reached is signed in (#602) and has
- * MyAnimeList (#663).
+ * MyAnimeList (#663). [reached] has the ID of every TV it got through to, and [removedPhone] every TV that said it
+ * removed this phone, which has to pair again (#428).
  */
 public data class CollectedFromTvs(
     val reports: List<ReportFromTv>,
     val signedIn: Map<String, Boolean>,
     val myAnimeList: Map<String, Boolean> = emptyMap(),
+    val reached: Set<String> = emptySet(),
+    val removedPhone: Set<String> = emptySet(),
 )
 
 /**

@@ -30,6 +30,7 @@ import ani.saikou.neo.phone.theme.PhoneTheme
 import ani.saikou.neo.shared.account.AccountState
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.account.SignInProblem
+import ani.saikou.neo.shared.pairing.IdentityKey
 import ani.saikou.neo.shared.pairing.PairedTv
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
@@ -265,6 +266,34 @@ class PhoneScreensTest {
         compose.onNodeWithText("Send a source").performClick()
 
         assertEquals(listOf(livingRoom), sendTo)
+    }
+
+    @Test
+    fun aTvInReachSaysSo() {
+        val livingRoom = PairedTv("tv-1", "Living room TV", 1, IdentityKey(ByteArray(65)))
+        val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 1, IdentityKey(ByteArray(65)), signedIn = false)
+        compose.setContent {
+            PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(livingRoom, bedroom), reachable = setOf("tv-1", "tv-2")) }
+        }
+
+        compose.onNodeWithText("Signed in · In reach now").assertIsDisplayed()
+        compose.onNodeWithText("Signed out · In reach now").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTvThatNeedsPairingAgainSaysSoAndPairsFromItsOptions() {
+        var scanned = false
+        val removed = PairedTv("tv-1", "Living room TV", 1, IdentityKey(ByteArray(65)), removedPhone = true)
+        compose.setContent {
+            // Even when the TV was in reach a moment ago, it can't be reached until it pairs again.
+            PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(removed), reachable = setOf("tv-1"), onScan = { scanned = true }) }
+        }
+
+        compose.onAllNodesWithText("Pair again to reach it").onLast().assertIsDisplayed()
+        compose.onNodeWithText("Living room TV").performClick()
+        compose.onNodeWithText("Pair again").performClick()
+
+        assertTrue(scanned)
     }
 
     @Test
