@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -195,10 +196,17 @@ public class DiscordStatus(
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Status update failed: ${e::class.simpleName}")
-            null
+        } catch (_: IOException) {
+            failed()
+        } catch (_: RuntimeException) {
+            // Such as a Keystore that fails, which some do.
+            failed()
         }
+
+    private fun failed(): Nothing? {
+        AppLog.w(TAG, "Status update failed")
+        return null
+    }
 
     /** Deletes [ending]. Only once Discord confirms is it forgotten, so a failed delete is tried again on the next start. */
     private suspend fun end(ending: String) {
