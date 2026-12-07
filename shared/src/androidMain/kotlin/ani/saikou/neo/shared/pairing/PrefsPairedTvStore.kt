@@ -25,6 +25,7 @@ public class PrefsPairedTvStore(
                     tv.optString("key").let(::readKey),
                     // Saved before the phone knew a TV could sign out (#602).
                     tv.optBoolean("signedIn", true),
+                    tv.optBoolean("removedPhone", false),
                 )
             }
         } catch (_: JSONException) {
@@ -38,6 +39,7 @@ public class PrefsPairedTvStore(
             val json = JSONObject().put("id", tv.id).put("name", tv.name).put("pairedAt", tv.pairedAtEpochSeconds)
             tv.key?.let { json.put("key", encodeKey(it)) }
             if (!tv.signedIn) json.put("signedIn", false)
+            if (tv.removedPhone) json.put("removedPhone", true)
             array.put(json)
         }
         preferences.edit().putString(TVS, array.toString()).commit()

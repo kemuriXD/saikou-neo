@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
@@ -63,7 +65,8 @@ public data class PairedTvReply(
 
 /**
  * A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044).
- * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602).
+ * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602). [removedPhone] is
+ * true once the TV said it removed this phone, until they pair again (#428).
  */
 public data class PairedTv(
     val id: String,
@@ -71,7 +74,11 @@ public data class PairedTv(
     val pairedAtEpochSeconds: Long,
     val key: IdentityKey? = null,
     val signedIn: Boolean = true,
-)
+    val removedPhone: Boolean = false,
+) {
+    /** The phone can't reach this TV until they pair again (#428). */
+    val needsPairing: Boolean get() = key == null || removedPhone
+}
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
 public interface PairedTvStore {
@@ -176,6 +183,14 @@ public class PairTvViewModel(
     private val mutableTvs = MutableStateFlow<List<PairedTv>>(emptyList())
     public val tvs: StateFlow<List<PairedTv>> = mutableTvs.asStateFlow()
 
+    // Changes to Your TVs read the list, save it and show it one at a time, so none undoes another.
+    private val editing = Mutex()
+
+    private val mutableReachable = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The IDs of Your TVs the phone reached the last time it looked, so in reach now (#428). */
+    public val reachable: StateFlow<Set<String>> = mutableReachable.asStateFlow()
+
     private val mutableOutdated = MutableStateFlow<Map<String, OutdatedSide>>(emptyMap())
 
     /** Which of Your TVs, by ID, speak another pairing format, and which side needs the update (#611). */
@@ -260,7 +275,9 @@ public class PairTvViewModel(
             }
     }
 
-    private suspend fun save(reply: PairedTvReply): PairTvState {
+    private suspend fun save(reply: PairedTvReply): PairTvState = editing.withLock { saveUnlocked(reply) }
+
+    private suspend fun saveUnlocked(reply: PairedTvReply): PairTvState {
         val before = mutableTvs.value.firstOrNull { it.id == reply.id }
         if (before != null && !mayReplaceSaved(before.key, reply.key)) {
             // The TV signed in, but it isn't the one saved under that ID, so Your TVs keeps the one it has.
@@ -305,23 +322,44 @@ public class PairTvViewModel(
     }
 
     /**
-     * Shows in Your TVs whether each TV in [states], by ID, is signed in, as it said when the phone last reached it
-     * (#602). IDs that aren't in Your TVs are left out.
+     * Shows what the phone found when it last looked for Your TVs, by ID: the TVs in [reached] are in reach now, each
+     * in [signedIn] shows whether it's signed in (#602), and each in [removedPhone] needs pairing again until it does
+     * (#428). IDs that aren't in Your TVs are left out.
      */
-    public fun showSignIns(states: Map<String, Boolean>) {
-        viewModelScope.launch {
-            val before = mutableTvs.value
-            val after = before.map { tv -> states[tv.id]?.let { tv.copy(signedIn = it) } ?: tv }
-            if (after == before) return@launch
-            try {
-                withContext(io) { store.saveTvs(after) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Couldn't save whether Your TVs are signed in", e)
+    public fun showReached(
+        reached: Set<String>,
+        signedIn: Map<String, Boolean>,
+        removedPhone: Set<String>,
+    ) {
+        mutableReachable.value = reached
+        viewModelScope.launch { editing.withLock { applyReached(reached, signedIn, removedPhone) } }
+    }
+
+    private suspend fun applyReached(
+        reached: Set<String>,
+        signedIn: Map<String, Boolean>,
+        removedPhone: Set<String>,
+    ) {
+        val before = mutableTvs.value
+        val after =
+            before.map { tv ->
+                val removed =
+                    when (tv.id) {
+                        in removedPhone -> true
+                        in reached -> false
+                        else -> tv.removedPhone
+                    }
+                tv.copy(signedIn = signedIn[tv.id] ?: tv.signedIn, removedPhone = removed)
             }
-            mutableTvs.value = after
+        if (after == before) return
+        try {
+            withContext(io) { store.saveTvs(after) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Couldn't save what the phone found of Your TVs", e)
         }
+        mutableTvs.value = after
     }
 
     /**
@@ -341,10 +379,12 @@ public class PairTvViewModel(
      */
     public fun removeTv(id: String) {
         viewModelScope.launch {
-            val kept = mutableTvs.value.filterNot { it.id == id }
-            if (kept.size == mutableTvs.value.size) return@launch
-            withContext(io) { store.saveTvs(kept) }
-            mutableTvs.value = kept
+            editing.withLock {
+                val kept = mutableTvs.value.filterNot { it.id == id }
+                if (kept.size == mutableTvs.value.size) return@withLock
+                withContext(io) { store.saveTvs(kept) }
+                mutableTvs.value = kept
+            }
         }
     }
 
