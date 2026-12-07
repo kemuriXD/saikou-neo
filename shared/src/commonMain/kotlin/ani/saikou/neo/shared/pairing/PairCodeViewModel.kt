@@ -15,6 +15,11 @@ public sealed interface PairingRequest {
     public data class Typed(
         val code: String,
     ) : PairingRequest
+
+    /** A scanned code from a TV on another pairing format (#611). Connecting says which side to update. */
+    public data class WrongFormat(
+        val outdated: OutdatedSide,
+    ) : PairingRequest
 }
 
 /** What's been typed on 3.3 Type the code. */
@@ -46,6 +51,14 @@ public class PairCodeViewModel : ViewModel() {
             ?.let { PairingRequest.Typed(it.code) }
             ?.also { clearCode() }
 
-    /** The TV to connect to if [text], read from a QR code, is a TV's invite. Any other QR code gives null. */
-    public fun scanned(text: String): PairingRequest.Scanned? = PairingInvite.parse(text)?.let(PairingRequest::Scanned)
+    /**
+     * The TV to connect to if [text], read from a QR code, is a TV's invite, or a request that says which side to
+     * update if it's a TV's code on another pairing format. Any other QR code gives null.
+     */
+    public fun scanned(text: String): PairingRequest? =
+        when (val code = PairingInvite.read(text)) {
+            is ScannedCode.Invite -> PairingRequest.Scanned(code.invite)
+            is ScannedCode.WrongFormat -> PairingRequest.WrongFormat(code.outdated)
+            ScannedCode.NotOurs -> null
+        }
 }

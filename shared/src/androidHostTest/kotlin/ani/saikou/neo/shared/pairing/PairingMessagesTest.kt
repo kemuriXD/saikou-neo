@@ -85,6 +85,12 @@ class PairingMessagesTest {
     }
 
     @Test
+    fun lineAndParagraphSeparatorsInANameBecomeSpaces() {
+        val read = PairingMessages.readAccount(accountWith("name", "Pixel\u20289\u2029Pro"))
+        assertEquals("Pixel 9 Pro", read?.phone?.name)
+    }
+
+    @Test
     fun theSignedInReplyCarriesTheTvsKey() {
         val reply = PairedTvReply("tv-1", "Living room TV", tvKey)
         assertEquals(reply, PairingMessages.readSignedIn(PairingMessages.signedIn(reply)))

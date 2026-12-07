@@ -176,6 +176,9 @@ enum class SettingsCategory(
         listOf(Setting.UPDATE_ANILIST, Setting.PRIVATE_MODE, Setting.CRASH_REPORTS),
     ),
 
+    // The phones that can reach this TV, each with Remove (ADR 0044).
+    PHONES(R.string.settings_phones, R.string.settings_phones_intro, emptyList()),
+
     // Sends a bug report (#99). Hidden in builds that can't send one.
     REPORT(R.string.settings_report, R.string.report_intro, emptyList()),
 
@@ -254,6 +257,7 @@ fun SettingsScreen(
     fromPhone: FromPhone = FromPhone(),
     report: ReportBug = ReportBug(),
     appUpdates: AppUpdates = AppUpdates(),
+    phones: PairedPhones = PairedPhones(),
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
@@ -279,6 +283,7 @@ fun SettingsScreen(
             fromPhone,
             report,
             appUpdates,
+            phones,
         ) {
             subtitlesOpen = true
         }
@@ -301,6 +306,7 @@ private fun SettingsPage(
     fromPhone: FromPhone,
     report: ReportBug,
     appUpdates: AppUpdates,
+    phones: PairedPhones,
     openSubtitles: () -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -320,6 +326,7 @@ private fun SettingsPage(
     val accountUi = remember { AccountUi() }
     val reportUi = remember { ReportUi() }
     val updatesUi = remember { UpdatesUi() }
+    val phonesUi = remember { PhonesUi() }
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -348,6 +355,7 @@ private fun SettingsPage(
         ) {
             val hidden =
                 setOfNotNull(
+                    SettingsCategory.PHONES.takeIf { phones.state == null },
                     SettingsCategory.REPORT.takeIf { report.state == null },
                     SettingsCategory.UPDATES.takeIf {
                         appUpdates.state ==
@@ -378,6 +386,10 @@ private fun SettingsPage(
 
                                         SettingsCategory.ACCOUNT -> {
                                             accountUi.signIn
+                                        }
+
+                                        SettingsCategory.PHONES -> {
+                                            phonesUi.entry(phones)
                                         }
 
                                         SettingsCategory.REPORT -> {
@@ -419,6 +431,10 @@ private fun SettingsPage(
         ) { category ->
             if (category == SettingsCategory.REPORT) {
                 ReportPane(report, reportUi, categories.getValue(category))
+                return@AnimatedContent
+            }
+            if (category == SettingsCategory.PHONES) {
+                PairedPhonesPane(phones, phonesUi, categories.getValue(category))
                 return@AnimatedContent
             }
             if (category == SettingsCategory.UPDATES) {
@@ -572,6 +588,15 @@ private fun SettingsPage(
                     reportUi.pastFocus = PastFocus.Cleared
                     report.pastActions.onClear()
                 },
+            )
+        }
+        // Remove on a paired phone asks first. Either answer puts focus back in the list.
+        SlidingPanel(phones.state?.asking) { phone, active, _ ->
+            RemovePhoneDialog(
+                phone,
+                active,
+                onKeep = { phonesUi.keep(phones, phone.id) },
+                onRemove = { phonesUi.remove(phones, phone) },
             )
         }
         // Closed in the same frame either way, so focus can move to Sign in or back to Sign out.
