@@ -34,6 +34,7 @@ import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
+import ani.saikou.neo.shared.discord.DiscordTvsState
 import ani.saikou.neo.shared.discord.DiscordTvsViewModel
 import ani.saikou.neo.shared.pairing.PairCodeViewModel
 import ani.saikou.neo.shared.pairing.PairTvState
@@ -406,7 +407,9 @@ private fun SignedIn(
                     tvs?.signOut()
                     discord.signOut()
                 }
-                val slots = tvs?.let { discordTvSlots(it, open) } ?: DiscordSlots()
+                val tvState = tvs?.state?.collectAsStateWithLifecycle()?.value
+                LaunchedEffect(tvs) { tvs?.refresh() }
+                val slots = if (tvs != null && tvState != null) discordTvSlots(tvState, discordTvActions(tvs, open)) else DiscordSlots()
                 DiscordScreen(
                     discordState,
                     DiscordActions(back, discord::connect, discord::retry, discord::dismiss, signOut),
@@ -548,17 +551,12 @@ private fun discordTvActions(
 ) = DiscordTvActions({ open(PhoneScreen.DiscordPicker) }, tvs::disconnect, tvs::retry, tvs::dismiss, tvs::dismissStillShowing)
 
 /** Your TVs on Settings > Discord (10.2), their messages at the top (10.13), and 10.7 once signed out. */
-@Composable
 private fun discordTvSlots(
-    tvs: DiscordTvsViewModel,
-    open: (PhoneScreen) -> Unit,
-): DiscordSlots {
-    val state by tvs.state.collectAsStateWithLifecycle()
-    LaunchedEffect(tvs) { tvs.refresh() }
-    val actions = discordTvActions(tvs, open)
-    return DiscordSlots(
+    state: DiscordTvsState,
+    actions: DiscordTvActions,
+): DiscordSlots =
+    DiscordSlots(
         signedInTop = { DiscordTvMessage(state.problem, actions) },
         signedOutTop = { DiscordStillShowing(state.stillShowing, actions.dismissStillShowing) },
         tvs = { DiscordTvList(state, actions) },
     )
-}

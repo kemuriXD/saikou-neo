@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
 import ani.saikou.neo.shared.pairing.PairingException
 import ani.saikou.neo.shared.pairing.TvForgotPhoneException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -83,9 +84,14 @@ class DiscordTvsViewModelTest {
         calls: Calls = Calls(),
         send: suspend (PairedTv) -> DiscordGrantResult = { DiscordGrantResult.Saved(profile) },
         disconnect: suspend (PairedTv) -> Unit = {},
+        swap: suspend () -> Unit = {},
     ) = DiscordTvsViewModel(
         clientId = "1234",
-        request = DiscordGrantRequest(saved, "1234", redirect, { 1_000 }) { _, _ -> DiscordAuthResult.Success(grant) },
+        request =
+            DiscordGrantRequest(saved, "1234", redirect, { 1_000 }) { _, _ ->
+                swap()
+                DiscordAuthResult.Success(grant)
+            },
         store = saved,
         tvStore = tvs,
         findTvs = { CollectedFromTvs(emptyList(), reached.associateWith { true }, reached = reached) },
@@ -214,6 +220,8 @@ class DiscordTvsViewModelTest {
 
             assertTrue(calls.revoked.isEmpty())
             assertEquals(DiscordTvProblem.OutOfReach("Living room TV"), model.state.value.problem)
+            // Listed as connected, so Disconnect and Sign out still reach it.
+            assertEquals(setOf("tv-1"), saved.connected)
         }
 
     @Test
@@ -316,5 +324,47 @@ class DiscordTvsViewModelTest {
                 model.state.value.stillShowing
                     .isEmpty(),
             )
+        }
+
+    @Test
+    fun anAnswerAfterSignOutConnectsNothing() =
+        runTest(main) {
+            val saved = Saved()
+            val calls = Calls()
+            val model = model(saved = saved, calls = calls)
+            model.connect("tv-1")
+            model.browser.first()
+            val late = answer(saved)
+
+            model.signOut()
+            advanceUntilIdle()
+            model.finish(late)
+            advanceUntilIdle()
+
+            assertTrue(calls.sentTo.isEmpty())
+            assertTrue(saved.connected.isEmpty())
+        }
+
+    @Test
+    fun aGrantSwappedWhileSigningOutIsEndedNotSent() =
+        runTest(main) {
+            val saved = Saved(connected = setOf("tv-2"))
+            val calls = Calls()
+            val swapping = CompletableDeferred<Unit>()
+            val model = model(saved = saved, calls = calls, swap = { swapping.await() })
+            model.connect("tv-1")
+            model.browser.first()
+
+            // The answer is read first, then Sign out takes its turn before the grant goes out.
+            model.finish(answer(saved))
+            advanceUntilIdle()
+            model.signOut()
+            advanceUntilIdle()
+            swapping.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(calls.sentTo.isEmpty())
+            assertEquals(listOf(grant), calls.revoked)
+            assertTrue(saved.connected.isEmpty())
         }
 }

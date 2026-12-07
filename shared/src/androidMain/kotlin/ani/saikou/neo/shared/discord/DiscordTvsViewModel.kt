@@ -128,6 +128,9 @@ public class DiscordTvsViewModel(
     /** One change to the connected TVs at a time, and one browser answer. */
     private val changes = Mutex()
 
+    /** Counts Sign outs, so a grant swapped before one is ended rather than sent after it. */
+    private var signOuts = 0
+
     init {
         viewModelScope.launch { show() }
     }
@@ -162,6 +165,7 @@ public class DiscordTvsViewModel(
     /** Reads the browser's answer at [uri]. An answer to some other sign-in changes nothing. */
     public fun finish(uri: String) {
         viewModelScope.launch {
+            val signOutsBefore = signOuts
             val outcome = request.finish(uri)
             if (outcome is DiscordGrantOutcome.Granted) {
                 val tvId = outcome.tvId
@@ -169,7 +173,10 @@ public class DiscordTvsViewModel(
                     // Not one of ours: a TV's sign-in always names its TV.
                     end(outcome.grant)
                 } else {
-                    changes.withLock { give(tvId, outcome.grant) }
+                    changes.withLock {
+                        // Signed out since this answer came in: the person's last word was to disconnect.
+                        if (signOuts != signOutsBefore) end(outcome.grant) else give(tvId, outcome.grant)
+                    }
                 }
                 return@launch
             }
@@ -223,6 +230,9 @@ public class DiscordTvsViewModel(
         viewModelScope.launch {
             withContext(NonCancellable) {
                 changes.withLock {
+                    signOuts++
+                    // A TV's sign-in still waiting for the browser would connect it after this.
+                    withContext(io) { store.clearAttempt() }
                     val ids = withContext(io) { store.readConnected() }
                     val tvs = withContext(io) { tvStore.readTvs() }.filter { it.id in ids }
                     val away = tvs.filterNot { tv -> reachOut { disconnect(tv) } }
@@ -289,7 +299,9 @@ public class DiscordTvsViewModel(
                 end(grant)
                 notReached(tv, e.reason)
             } catch (_: PairingException) {
-                // Sent, but no answer: the TV may have kept it, and ending it would take its status away.
+                // Sent, but no answer: the TV may have kept it, and ending it would take its status away. It's listed as
+                // connected, so Disconnect and Sign out still reach it.
+                withContext(io) { store.saveConnected(store.readConnected() + tvId) }
                 DiscordTvProblem.OutOfReach(tv.name)
             } finally {
                 mutableState.update { it.copy(busy = null) }
