@@ -150,23 +150,31 @@ public data class TvAddress(
 /**
  * The address of the first TV in [adverts] named [id] whose advert has [REACHABLE_TV_ATTRIBUTES] and a private or
  * link-local IPv4 address, or null if none turns up within [timeoutMillis]. Anyone could advertise a TV's ID; the
- * handshake is what checks it's the TV. A TV named [id] on another pairing format than [format] throws
- * [PairingFormatException], saying which side to update (#611).
+ * handshake is what checks it's the TV. If none turns up but one named [id] gave another pairing format than [format],
+ * this throws [PairingFormatException], saying which side to update (#611). Anyone could send that too, so it never
+ * hides a TV that does answer on [format].
  */
 public suspend fun findTvById(
     id: String,
     adverts: Flow<AdvertisedTv>,
     timeoutMillis: Long = TV_LOOKUP_MILLIS,
     format: Int = PAIRING_FORMAT,
-): TvAddress? =
-    withTimeoutOrNull(timeoutMillis) {
-        adverts
-            .mapNotNull { advert ->
-                if (advert.name != id) return@mapNotNull null
-                readFormat(advert.attributes["v"])?.let { outdatedSide(it, format) }?.let { throw PairingFormatException(it) }
-                advert
-                    .takeIf {
-                        it.attributes == mapOf("v" to "$format") && PairingInvite.isLocalIpv4(it.host) && it.port in 1..65_535
-                    }?.let { TvAddress(it.host, it.port) }
-            }.firstOrNull()
-    }
+): TvAddress? {
+    var outdated: OutdatedSide? = null
+    val found =
+        withTimeoutOrNull(timeoutMillis) {
+            adverts
+                .mapNotNull { advert ->
+                    if (advert.name != id) return@mapNotNull null
+                    readFormat(advert.attributes["v"])?.let { outdatedSide(it, format) }?.let {
+                        outdated = it
+                        return@mapNotNull null
+                    }
+                    advert
+                        .takeIf {
+                            it.attributes == mapOf("v" to "$format") && PairingInvite.isLocalIpv4(it.host) && it.port in 1..65_535
+                        }?.let { TvAddress(it.host, it.port) }
+                }.firstOrNull()
+        }
+    return found ?: outdated?.let { throw PairingFormatException(it) }
+}

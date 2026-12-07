@@ -29,8 +29,16 @@ public class PairingFormatException(
 /** A format as the QR code and adverts write it: a whole number, 0 or more. Anything else isn't ours. */
 internal fun readFormat(text: String?): Int? = text?.takeIf { it.isNotEmpty() && it.length <= 9 && it.all { c -> c in '0'..'9' } }?.toInt()
 
-/** The pairing handshake's first byte for [format]. The reconnect handshake's is one more. */
-internal fun pairingHello(format: Int): Byte = (2 * format - 1).toByte()
+/** The pairing handshake's first byte for [format]. The reconnect handshake's is one more. Both fit a byte up to 127. */
+internal fun pairingHello(format: Int): Byte {
+    require(format in 1..MAX_FORMAT) { "Pairing formats run from 1 to $MAX_FORMAT" }
+    return (2 * format - 1).toByte()
+}
 
 /** The reconnect handshake's first byte for [format]. */
-internal fun reconnectHello(format: Int): Byte = (2 * format).toByte()
+internal fun reconnectHello(format: Int): Byte {
+    require(format in 1..MAX_FORMAT) { "Pairing formats run from 1 to $MAX_FORMAT" }
+    return (2 * format).toByte()
+}
+
+private const val MAX_FORMAT = 127

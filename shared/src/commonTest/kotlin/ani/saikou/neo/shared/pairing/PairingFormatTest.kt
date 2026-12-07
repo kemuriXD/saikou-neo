@@ -130,6 +130,12 @@ class PairingFormatTest {
         }
 
     @Test
+    fun anAdvertOnAnotherFormatDoesNotHideThePairedTvWhenItAnswers() =
+        runTest {
+            assertEquals(TvAddress("192.168.1.20", 40123), findTvById("tv-1", flowOf(reachable("2"), reachable("1"))))
+        }
+
+    @Test
     fun aPairedTvOnTheSameFormatIsFound() =
         runTest {
             assertEquals(TvAddress("192.168.1.20", 40123), findTvById("tv-1", flowOf(reachable("1"))))
