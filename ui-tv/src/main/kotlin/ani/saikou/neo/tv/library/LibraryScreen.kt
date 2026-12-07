@@ -125,7 +125,9 @@ fun LibraryScreen(
     val target = focusedId?.takeIf { id -> shows.any { it.id == id } }
     LaunchedEffect(ready != null) {
         // Nothing to go back to: focus starts on the picked list.
-        if (!hasFocus && target == null) runCatching { listFocus.requestFocus() }
+        if (!hasFocus && target == null) {
+            val _ = runCatching { listFocus.requestFocus() }
+        }
     }
 
     Box(modifier.fillMaxSize().background(colors.ink)) {
@@ -461,7 +463,7 @@ private fun Loading(list: LibraryList) {
 private fun Failed(actions: LibraryActions) {
     val colors = NeoTheme.colors
     val retry = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { retry.requestFocus() } }
     Column(Modifier.padding(top = 70.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             stringResource(R.string.library_failed_title),
