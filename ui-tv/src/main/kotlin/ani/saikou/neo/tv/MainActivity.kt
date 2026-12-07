@@ -591,6 +591,10 @@ class MainActivity :
                                             onBrowse = browse,
                                             onHome = goHome,
                                             onSignIn = openSignIn,
+                                            canEdit = !settings.privateMode,
+                                            malConnected = malUser != null,
+                                            onSave = { draft -> draft.save(app.sync, signedIn.id) },
+                                            onRemove = { show -> app.sync.remove(show.id, signedIn.id) },
                                         ),
                                     )
                                 }

@@ -1106,4 +1106,28 @@
     <string name="library_empty_paused_body">Shows you pause on AniList show up here.</string>
     <string name="library_empty_dropped_title">Nothing dropped yet</string>
     <string name="library_empty_dropped_body">Shows you drop on AniList show up here.</string>
+    <string name="library_edit_title">Edit your entry</string>
+    <string name="library_edit_saves_both">Saved to AniList and MyAnimeList straight away.</string>
+    <string name="library_edit_saves_anilist">Saved to AniList straight away.</string>
+    <string name="library_edit_status">Status</string>
+    <string name="library_edit_score">Score</string>
+    <string name="library_edit_progress">Progress</string>
+    <string name="library_edit_no_score">Not scored</string>
+    <string name="library_edit_score_of">%1$s / %2$s</string>
+    <string name="library_edit_hint">Left and right change a value. OK moves to the next status.</string>
+    <string name="library_edit_saves_to">Saves to</string>
+    <string name="library_edit_anilist">AniList</string>
+    <string name="library_edit_myanimelist">MyAnimeList</string>
+    <string name="library_edit_no_score_on_mal">MyAnimeList only gets your status and progress.</string>
+    <string name="library_edit_failed">Saving failed. Try again.</string>
+    <string name="library_edit_save">Save</string>
+    <string name="library_edit_remove">Remove</string>
+    <plurals name="library_edit_progress_of">
+        <item quantity="one">%1$d / %2$d episode</item>
+        <item quantity="other">%1$d / %2$d episodes</item>
+    </plurals>
+    <plurals name="library_edit_progress">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
 </resources>
