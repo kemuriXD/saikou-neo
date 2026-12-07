@@ -88,6 +88,7 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.forText
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
@@ -335,7 +336,7 @@ private fun DayTab(
     Surface(
         selected = selected,
         onClick = onSelect,
-        modifier = modifier.size(DayWidth, DayHeight),
+        modifier = modifier.size(DayWidth, DayHeight.forText()),
         shape = SelectableSurfaceDefaults.shape(DayShape),
         colors =
             SelectableSurfaceDefaults.colors(
@@ -647,7 +648,7 @@ private fun failedBody(problem: LoadProblem) =
 private fun LoadingDays() {
     val pulse = rememberPulse()
     Row(horizontalArrangement = Arrangement.spacedBy(DayGap)) {
-        repeat(7) { Box(Modifier.size(DayWidth, DayHeight).placeholder(NeoTheme.colors.surfaceRaised, DayShape, pulse)) }
+        repeat(7) { Box(Modifier.size(DayWidth, DayHeight.forText()).placeholder(NeoTheme.colors.surfaceRaised, DayShape, pulse)) }
     }
 }
 

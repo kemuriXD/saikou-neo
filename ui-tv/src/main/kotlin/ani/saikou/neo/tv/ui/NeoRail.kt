@@ -152,7 +152,7 @@ fun NeoRail(
     BackHandler(enabled = open, onBack = onClose)
     val animation = tween<Float>(dimensions.durationPanelMillis, easing = dimensions.easeStandard)
     val width by animateDpAsState(
-        if (open) OpenWidth else RailWidth,
+        if (open) OpenWidth.forText() else RailWidth,
         tween(dimensions.durationPanelMillis, easing = dimensions.easeStandard),
     )
     val opened by animateFloatAsState(if (open) 1f else 0f, animation)

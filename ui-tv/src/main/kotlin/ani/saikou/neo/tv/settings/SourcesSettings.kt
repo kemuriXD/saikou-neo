@@ -104,6 +104,7 @@ import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.SourceLogo
+import ani.saikou.neo.tv.ui.forText
 import java.io.File
 
 internal const val ADD_SOURCE_TAG = "add-source"
@@ -989,7 +990,7 @@ private fun ChoiceRow(
     val warn = status is ChoiceStatus.CantUse || status == ChoiceStatus.Failed
     if (!status.canPick) {
         Row(
-            described.fillMaxWidth().height(ChoiceHeight).padding(horizontal = 14.dp),
+            described.fillMaxWidth().heightIn(min = ChoiceHeight.forText()).padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1012,7 +1013,7 @@ private fun ChoiceRow(
                 .then(described)
                 .then(tick)
                 .fillMaxWidth()
-                .height(ChoiceHeight)
+                .heightIn(min = ChoiceHeight.forText())
                 .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
         colors =
@@ -1028,7 +1029,11 @@ private fun ChoiceRow(
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp).clearAndSetSemantics {},
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = ChoiceHeight.forText())
+                .padding(horizontal = 14.dp)
+                .clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

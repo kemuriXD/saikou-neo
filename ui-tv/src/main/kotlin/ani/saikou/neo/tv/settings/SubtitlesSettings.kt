@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -638,7 +639,7 @@ private fun OptionRow(
             modifier
                 .testTag(tag)
                 .fillMaxWidth()
-                .height(height)
+                .heightIn(min = height)
                 .focusProperties { canFocus = enabled }
                 .onFocusChanged { if (it.isFocused) onFocused() }
                 .onKeyEvent { event ->
@@ -691,7 +692,7 @@ private fun OptionRow(
         interactionSource = interactions,
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = RowPadding),
+            Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = RowPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -702,7 +703,8 @@ private fun OptionRow(
                         fontSize = 15.sp,
                         fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                maxLines = 1,
+                // Larger text can take a second line, and the row grows to hold it.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -107,6 +108,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.RememberFocus
+import ani.saikou.neo.tv.ui.forText
 import ani.saikou.neo.tv.ui.remembersFocus
 
 internal const val SETTINGS_PANEL_TAG = "settings-panel"
@@ -838,7 +840,7 @@ internal fun NavRow(
             modifier
                 .testTag(tag)
                 .fillMaxWidth()
-                .height(RowHeight)
+                .heightIn(min = RowHeight.forText())
                 .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
         colors =
@@ -854,7 +856,7 @@ internal fun NavRow(
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = RowPadding),
+            Modifier.fillMaxWidth().heightIn(min = RowHeight.forText()).padding(horizontal = RowPadding),
             horizontalArrangement = Arrangement.spacedBy(RowSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -928,7 +930,7 @@ internal fun Choice(
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(ChoiceHeight).onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().heightIn(min = ChoiceHeight.forText()).onFocusChanged { focused = it.isFocused },
         shape = SelectableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
         colors =
             SelectableSurfaceDefaults.colors(
@@ -945,7 +947,7 @@ internal fun Choice(
         glow = SelectableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = ChoicePadding),
+            Modifier.fillMaxWidth().heightIn(min = ChoiceHeight.forText()).padding(horizontal = ChoicePadding),
             horizontalArrangement = Arrangement.spacedBy(RowSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1277,7 +1279,7 @@ private fun TickRow(
                     role = Role.Checkbox
                     toggleableState = ToggleableState(ticked)
                 }.fillMaxWidth()
-                .height(TickHeight)
+                .heightIn(min = TickHeight.forText())
                 .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TickRadius)),
         colors =
@@ -1293,7 +1295,7 @@ private fun TickRow(
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = TickPadding),
+            Modifier.fillMaxWidth().heightIn(min = TickHeight.forText()).padding(horizontal = TickPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -135,7 +136,7 @@ internal fun SignInBoard(
                 Modifier
                     .padding(start = PanelStart, top = PanelTop)
                     .width(PanelWidth)
-                    .then(if (panelHeight == null) Modifier else Modifier.height(panelHeight))
+                    .then(if (panelHeight == null) Modifier else Modifier.heightIn(min = panelHeight))
                     .shadow(30.dp, PanelShape)
                     .background(colors.surface.copy(alpha = PANEL_ALPHA), PanelShape)
                     .padding(28.dp),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -379,7 +380,13 @@ private fun ReadyContent(
     onFocused: (Int) -> Unit,
 ) {
     val colors = NeoTheme.colors
-    Row(Modifier.width(572.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    // At larger text sizes the chips don't fit beside the heading, so they go under it.
+    FlowRow(
+        Modifier.width(572.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(state.choice.list.nameRes), style = Heading, color = colors.paper)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Filters.forEach { filter ->

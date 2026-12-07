@@ -35,6 +35,7 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.forText
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
@@ -69,7 +70,7 @@ internal fun HomeCard(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(64.dp.forText())
                     .background(Brush.verticalGradient(listOf(Color.Transparent, colors.ink.copy(alpha = 0.9f)))),
             )
             Column(

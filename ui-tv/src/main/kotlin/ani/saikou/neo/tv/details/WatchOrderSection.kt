@@ -62,6 +62,7 @@ import ani.saikou.neo.tv.home.formatName
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.forText
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
@@ -320,7 +321,7 @@ private fun StepCard(
     var loading by remember(art) { mutableStateOf(art != null) }
     Card(
         onClick = onClick,
-        modifier = modifier.size(StepWidth, StepCardHeight).onFocusChanged { focused = it.isFocused },
+        modifier = modifier.size(StepWidth, StepCardHeight.forText()).onFocusChanged { focused = it.isFocused },
         shape = CardDefaults.shape(shape),
         colors = CardDefaults.colors(containerColor = colors.surface, focusedContainerColor = colors.focus),
         scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
