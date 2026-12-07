@@ -31,6 +31,9 @@ import ani.saikou.neo.shared.discord.DiscordAuthClient
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
 import ani.saikou.neo.shared.discord.DiscordSignIn
 import ani.saikou.neo.shared.discord.KeystoreDiscordPhoneStore
+import ani.saikou.neo.shared.discord.status.DiscordStatusText
+import ani.saikou.neo.shared.discord.status.DiscordStatusViewModel
+import ani.saikou.neo.shared.discord.status.DiscordWatching
 import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
@@ -42,8 +45,10 @@ import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.pairing.phoneDiscordSettingsSync
 import ani.saikou.neo.shared.pairing.sendMalGrantToTv
 import ani.saikou.neo.shared.pairing.thisPhone
+import ani.saikou.neo.shared.pairing.yourTvNames
 import ani.saikou.neo.shared.report.BugReportLimits
 import ani.saikou.neo.shared.report.ClosedUnexpectedlyViewModel
 import ani.saikou.neo.shared.report.PhoneReportViewModel
@@ -207,6 +212,46 @@ class MainActivity : ComponentActivity() {
         )[DiscordPhoneViewModel::class.java]
     }
 
+    // Discord status (10.8, 10.9): what the status shows, with a preview of a sample episode.
+    private val discordStatus: DiscordStatusViewModel? by lazy {
+        if (discord == null) return@lazy null
+        ViewModelProvider(
+            this,
+            viewModelFactory {
+                initializer {
+                    DiscordStatusViewModel(
+                        sync = phoneDiscordSettingsSync(applicationContext),
+                        sample =
+                            DiscordWatching(
+                                title = getString(R.string.discord_status_sample_title),
+                                episode = SAMPLE_EPISODE,
+                                episodes = SAMPLE_EPISODES,
+                                coverUrl = SAMPLE_COVER,
+                                aniListId = SAMPLE_ANILIST_ID,
+                                positionMillis = SAMPLE_POSITION_MILLIS,
+                                durationMillis = SAMPLE_DURATION_MILLIS,
+                            ),
+                        text =
+                            DiscordStatusText(
+                                appName = getString(R.string.app_name),
+                                logoImage = PREVIEW_LOGO,
+                                watchingAnime = getString(R.string.discord_status_watching_anime),
+                                episode = { number, total ->
+                                    if (total == null) {
+                                        getString(R.string.discord_status_episode, number)
+                                    } else {
+                                        getString(R.string.discord_status_episode_of, number, total)
+                                    }
+                                },
+                                viewOnAniList = getString(R.string.discord_status_view_on_anilist),
+                            ),
+                        tvNames = { withContext(Dispatchers.IO) { yourTvNames(applicationContext) } },
+                    )
+                }
+            },
+        )[DiscordStatusViewModel::class.java]
+    }
+
     // In-app updates (#642), in builds that check. The app makes the model, as it knows where updates come from.
     private val appUpdates: AppUpdateViewModel? by lazy {
         val owner = applicationContext as AppUpdatesOwner
@@ -294,6 +339,7 @@ class MainActivity : ComponentActivity() {
                     updateActions,
                     mal,
                     discord,
+                    discordStatus,
                 )
             }
         }
