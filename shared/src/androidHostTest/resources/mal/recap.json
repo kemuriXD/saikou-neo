@@ -1,0 +1,23 @@
+{
+  "data": {
+    "mal_id": 6948,
+    "url": "https://myanimelist.net/anime/6948/Bakemonogatari_Recap",
+    "images": {
+      "jpg": {
+        "image_url": "https://cdn.myanimelist.net/images/anime/1169/121800.jpg",
+        "small_image_url": "https://cdn.myanimelist.net/images/anime/1169/121800t.jpg",
+        "large_image_url": "https://cdn.myanimelist.net/images/anime/1169/121800l.jpg"
+      },
+      "webp": {
+        "image_url": "https://cdn.myanimelist.net/images/anime/1169/121800.webp",
+        "small_image_url": "https://cdn.myanimelist.net/images/anime/1169/121800t.webp",
+        "large_image_url": "https://cdn.myanimelist.net/images/anime/1169/121800l.webp"
+      }
+    },
+    "title": "Bakemonogatari Recap",
+    "type": "TV Special",
+    "episodes": 1,
+    "score": 7.29,
+    "scored_by": 24078
+  }
+}

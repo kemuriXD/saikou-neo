@@ -24,6 +24,21 @@ class MalClientTest {
         }
 
     @Test
+    fun theCoverIsMalsLargeImage() =
+        runTest {
+            val engine = SiteEngine("mal") { "recap" }
+
+            assertEquals("https://cdn.myanimelist.net/images/anime/1169/121800l.jpg", MalClient(engine).cover(6948))
+            assertEquals("https://api.tenrai.org/v1/anime/6948", engine.urls.single())
+        }
+
+    @Test
+    fun aShowMalDoesNotKnowHasNoCover() =
+        runTest {
+            assertNull(MalClient(SiteEngine("mal", status = 404) { "not-found" }).cover(99999999))
+        }
+
+    @Test
     fun aShowNobodyHasScoredHasNoScore() =
         runTest {
             assertNull(MalClient(SiteEngine("mal") { "unscored" }).score(61987))
