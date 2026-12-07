@@ -2,10 +2,13 @@ package ani.saikou.neo.shared.discord
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DiscordTvAccessTest {
     private val profile = DiscordProfile("80351110224678912", "kemuri", "Kemuri", "https://cdn.discordapp.com/embed/avatars/0.png")
@@ -122,6 +125,7 @@ class DiscordTvAccessTest {
 
             assertEquals(DiscordToken.Ready("phone-access"), token)
             assertEquals("phone-refresh", store.account?.grant?.refreshToken)
+            assertFalse(store.discordEndedIt())
         }
 
     @Test
@@ -150,6 +154,30 @@ class DiscordTvAccessTest {
 
             assertEquals(DiscordToken.Disconnected, token)
             assertNull(store.account)
+            // Settings says Discord ended it, rather than just not connected.
+            assertTrue(store.discordEndedIt())
+        }
+
+    @Test
+    fun aRefreshThatsCancelledStillKeepsTheGrantDiscordIssued() =
+        runTest {
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
+            val gate = CompletableDeferred<Unit>()
+            val access =
+                access {
+                    gate.await()
+                    DiscordAuthResult.Success(grant("new"))
+                }
+
+            // Settings closes or Disconnect cancels the check while Discord is already swapping the refresh token.
+            val asking = launch { access.token() }
+            testScheduler.runCurrent()
+            asking.cancel()
+            gate.complete(Unit)
+            asking.join()
+
+            // Discord retired the old refresh token, so the new grant must be kept, not lost.
+            assertEquals("new-refresh", store.account?.grant?.refreshToken)
         }
 
     @Test
@@ -168,16 +196,27 @@ class DiscordTvAccessTest {
 internal class MemoryDiscordStore : DiscordAccountStore {
     var account: DiscordTvAccount? = null
     var saves = true
+    var endedByDiscord = false
 
     override fun readDiscordAccount(): DiscordTvAccount? = account
 
     override fun saveDiscordAccount(account: DiscordTvAccount): Boolean {
-        if (saves) this.account = account
+        if (saves) {
+            this.account = account
+            endedByDiscord = false
+        }
         return saves
     }
 
     override fun clearDiscordAccount() {
         account = null
+        endedByDiscord = false
+    }
+
+    override fun discordEndedIt(): Boolean = endedByDiscord
+
+    override fun markDiscordEndedIt() {
+        endedByDiscord = true
     }
 }
 

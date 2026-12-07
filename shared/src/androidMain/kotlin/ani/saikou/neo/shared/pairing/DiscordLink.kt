@@ -10,6 +10,7 @@ import ani.saikou.neo.shared.discord.discordAccountWrites
 import ani.saikou.neo.shared.log.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -273,25 +274,33 @@ internal suspend fun serveDiscordGrant(
     channel.send(DiscordLinkMessages.grantResult(result))
 }
 
-/**
- * The TV's side of Disconnect: deletes the grant, then clears the status with it and revokes it with Discord. The grant
- * is gone from the TV even when Discord can't be reached.
- */
+/** The TV's side of Disconnect from a phone: [disconnectDiscord], then says it's done. */
 internal suspend fun serveDiscordDisconnect(
     channel: PairingChannel,
     discord: DiscordOnTv,
 ) {
+    disconnectDiscord(discord)
+    AppLog.i(TAG, "A paired phone disconnected Discord")
+    channel.send(DiscordLinkMessages.disconnected())
+}
+
+/**
+ * Disconnect, from a phone or the TV's Settings: deletes the grant, then clears the status with it and revokes it with
+ * Discord. The grant is gone from the TV even when Discord can't be reached, and a grant a phone sent meanwhile loses.
+ */
+internal suspend fun disconnectDiscord(discord: DiscordOnTv) {
     val account =
         discordAccountWrites.withLock {
             discordGeneration++
             discord.store.readDiscordAccount().also { discord.store.clearDiscordAccount() }
         }
+    // The grant has left the TV, so Discord must end it too, even if whoever asked stops waiting.
     if (account != null) {
-        discord.clearStatus(account.grant)
-        revokeQuietly(discord, account.clientId, account.grant)
+        withContext(NonCancellable) {
+            discord.clearStatus(account.grant)
+            revokeQuietly(discord, account.clientId, account.grant)
+        }
     }
-    AppLog.i(TAG, "A paired phone disconnected Discord")
-    channel.send(DiscordLinkMessages.disconnected())
 }
 
 private suspend fun revokeQuietly(
