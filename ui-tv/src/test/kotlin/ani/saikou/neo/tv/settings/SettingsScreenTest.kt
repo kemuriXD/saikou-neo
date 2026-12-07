@@ -66,6 +66,8 @@ class SettingsScreenTest {
     private val chosen = mutableListOf<Pair<Setting, Any>>()
     private val ticks = mutableListOf<Triple<TickList, Any, Boolean>>()
 
+    private var setupRuns = 0
+
     private fun show(settings: Settings = Settings()) =
         compose.setContent {
             NeoTheme {
@@ -73,6 +75,7 @@ class SettingsScreenTest {
                     settings,
                     onChoose = { setting, value -> chosen += setting to value },
                     onTick = { list, item, on -> ticks += Triple(list, item, on) },
+                    onRunSetup = { setupRuns++ },
                 )
             }
         }
@@ -784,6 +787,19 @@ class SettingsScreenTest {
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionCenter)
         assertEquals(listOf(Setting.TEXT_SIZE to TextSize.LARGER), chosen)
+    }
+
+    @Test
+    fun displayRunsSetupAgainUnderSetup() {
+        show()
+        press(Key.DirectionDown, times = 4)
+        compose.onNodeWithText("SETUP").assertIsDisplayed()
+        compose.onNodeWithTag(RUN_SETUP_TAG).assert(hasText("Run setup again"))
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, setupRuns)
     }
 
     @Test

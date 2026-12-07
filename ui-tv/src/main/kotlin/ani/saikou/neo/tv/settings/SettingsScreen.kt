@@ -112,6 +112,8 @@ import ani.saikou.neo.tv.ui.remembersFocus
 
 internal const val SETTINGS_PANEL_TAG = "settings-panel"
 
+internal const val RUN_SETUP_TAG = "settings-run-setup"
+
 internal fun settingsCategoryTag(category: SettingsCategory) = "settings-category-${category.name.lowercase()}"
 
 internal fun settingTag(setting: Setting) = "setting-${setting.name.lowercase()}"
@@ -261,6 +263,9 @@ fun SettingsScreen(
     report: ReportBug = ReportBug(),
     appUpdates: AppUpdates = AppUpdates(),
     phones: PairedPhones = PairedPhones(),
+    // Display's Run setup again, and the row, for focus to come back to once setup is done.
+    onRunSetup: () -> Unit = {},
+    runSetup: FocusRequester = remember { FocusRequester() },
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
@@ -287,6 +292,8 @@ fun SettingsScreen(
             report,
             appUpdates,
             phones,
+            onRunSetup,
+            runSetup,
         ) {
             subtitlesOpen = true
         }
@@ -310,6 +317,8 @@ private fun SettingsPage(
     report: ReportBug,
     appUpdates: AppUpdates,
     phones: PairedPhones,
+    onRunSetup: () -> Unit,
+    runSetup: FocusRequester,
     openSubtitles: () -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -517,6 +526,21 @@ private fun SettingsPage(
                     )
                 }
                 settingRows(category.settings)
+                if (category == SettingsCategory.DISPLAY) {
+                    SettingsOverline(R.string.settings_setup)
+                    NavRow(
+                        stringResource(R.string.settings_run_setup),
+                        stringResource(R.string.settings_run_setup_help),
+                        "",
+                        RUN_SETUP_TAG,
+                        onClick = onRunSetup,
+                        modifier =
+                            Modifier
+                                .focusRequester(runSetup)
+                                .remembersFocus(RUN_SETUP_TAG)
+                                .focusProperties { left = categories.getValue(category) },
+                    )
+                }
                 if (category == SettingsCategory.PLAYBACK) {
                     SettingsOverline(R.string.settings_playback_start)
                     settingRows(PlayerDefaults)
