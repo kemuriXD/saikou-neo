@@ -35,8 +35,8 @@ None of them make or endorse the app.
 
 ## Code
 
-- [Dartotsu](https://github.com/aayush2622/Dartotsu): the Discord status, which
-  shows what you're watching on your profile, is adapted from Dartotsu's code
+- [Dartotsu](https://github.com/aayush2622/Dartotsu): signing in to Discord and
+  showing what you're watching there is adapted from Dartotsu's Discord code,
   with its owners' permission.
 
 ## Logos

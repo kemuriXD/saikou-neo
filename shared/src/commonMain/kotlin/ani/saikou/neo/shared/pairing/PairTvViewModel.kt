@@ -85,7 +85,8 @@ public class WrongTvCodeException : PairingException("No TV is showing that code
 
 /**
  * Connects to the TV in [request]. A typed code is found with [lookup] first: it throws [WrongTvCodeException] when
- * other TVs answer but none shows the code, and [PairingException] when no TV answers. [connect] makes the encrypted
+ * other TVs answer but none shows the code, and [PairingException] when no TV answers. A TV on another pairing format
+ * throws [PairingFormatException] before any connection is made. [connect] makes the encrypted
  * connection (on Android, [connectToTv]), for signing in or sending sources.
  */
 public suspend fun <L> connectForPairing(
@@ -104,7 +105,12 @@ public suspend fun <L> connectForPairing(
                     is CodeLookup.Found -> found.invite
                     CodeLookup.WrongCode -> throw WrongTvCodeException()
                     CodeLookup.NoTv -> throw PairingException("No TV answered on this network")
+                    is CodeLookup.WrongFormat -> throw PairingFormatException(found.outdated)
                 }
+            }
+
+            is PairingRequest.WrongFormat -> {
+                throw PairingFormatException(request.outdated)
             }
         }
     return connect(invite.host, invite.port, invite.publicKey, invite.sessionId)
@@ -134,6 +140,11 @@ public sealed interface PairTvState {
 
     /** The typed code: TVs answered, but none is showing it (#601). */
     public data object WrongCode : PairTvState
+
+    /** The TV speaks another pairing format, so the [outdated] side needs an update (#611). */
+    public data class WrongFormat(
+        val outdated: OutdatedSide,
+    ) : PairTvState
 
     /**
      * 3.8a to 3.8d: pairing stopped at the check code, and why. [PairingStop.NoMatch] is It doesn't match on this
@@ -165,6 +176,11 @@ public class PairTvViewModel(
     private val mutableTvs = MutableStateFlow<List<PairedTv>>(emptyList())
     public val tvs: StateFlow<List<PairedTv>> = mutableTvs.asStateFlow()
 
+    private val mutableOutdated = MutableStateFlow<Map<String, OutdatedSide>>(emptyMap())
+
+    /** Which of Your TVs, by ID, speak another pairing format, and which side needs the update (#611). */
+    public val outdated: StateFlow<Map<String, OutdatedSide>> = mutableOutdated.asStateFlow()
+
     private var request: PairingRequest? = null
     private var link: TvLink? = null
     private var job: Job? = null
@@ -194,6 +210,10 @@ public class PairTvViewModel(
                     } catch (_: WrongTvCodeException) {
                         AppLog.i(TAG, "No TV is showing the typed code")
                         mutableState.value = PairTvState.WrongCode
+                        return@launch
+                    } catch (e: PairingFormatException) {
+                        AppLog.i(TAG, "The TV speaks another pairing format: update the ${e.outdated}")
+                        mutableState.value = PairTvState.WrongFormat(e.outdated)
                         return@launch
                     } catch (e: Exception) {
                         AppLog.w(TAG, "Couldn't connect to the TV", e)
@@ -302,6 +322,17 @@ public class PairTvViewModel(
             }
             mutableTvs.value = after
         }
+    }
+
+    /**
+     * Shows which of Your TVs need an update before the phone can reach them (#611): [outdated] from this try, by ID.
+     * A TV in [reached] got through, so it needs none. One that wasn't found at all keeps what the phone last learned.
+     */
+    public fun showOutdated(
+        outdated: Map<String, OutdatedSide>,
+        reached: Set<String>,
+    ) {
+        mutableOutdated.value = mutableOutdated.value - reached - outdated.keys + outdated
     }
 
     /**

@@ -1,6 +1,8 @@
 package ani.saikou.neo.shared.sources
 
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairingException
+import ani.saikou.neo.shared.pairing.PairingFormatException
 import ani.saikou.neo.shared.pairing.PairingInvite
 import ani.saikou.neo.shared.pairing.PairingRequest
 import ani.saikou.neo.shared.pairing.PairingStop
@@ -181,6 +183,20 @@ class SendSourcesViewModelTest {
             assertEquals(listOf(PairingStop.NoMatch), tv.stops)
             assertTrue(!tv.confirmed)
             assertEquals(SendSourcesState.Ended(SendEnd.NoMatch), model.state.value)
+        }
+
+    @Test
+    fun aTvOnAnotherPairingFormatSaysWhichSideToUpdate() =
+        runTest(main) {
+            val model = viewModel { request -> throw PairingFormatException((request as PairingRequest.WrongFormat).outdated) }
+
+            model.start(PairingRequest.WrongFormat(OutdatedSide.Phone))
+            advanceUntilIdle()
+            assertEquals(SendSourcesState.Ended(SendEnd.PhoneOutdated), model.state.value)
+
+            model.start(PairingRequest.WrongFormat(OutdatedSide.Tv))
+            advanceUntilIdle()
+            assertEquals(SendSourcesState.Ended(SendEnd.TvOutdated), model.state.value)
         }
 
     @Test
