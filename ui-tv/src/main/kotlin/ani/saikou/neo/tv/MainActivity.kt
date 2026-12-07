@@ -71,9 +71,11 @@ import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
 import ani.saikou.neo.shared.pairing.PairedPhonesViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
+import ani.saikou.neo.shared.pairing.TvDiscordViewModel
 import ani.saikou.neo.shared.pairing.TvReachability
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.shared.pairing.TvSignInViewModel
+import ani.saikou.neo.shared.pairing.discordOnThisTv
 import ani.saikou.neo.shared.pairing.openTvPairing
 import ani.saikou.neo.shared.pairing.openTvSourcesPairing
 import ani.saikou.neo.shared.pairing.thisTv
@@ -250,6 +252,12 @@ class MainActivity :
                         readMalUser = { mal.connectedUser(store.readAccount()?.profile?.id)?.name },
                         removeMal = mal::removeMalAccount,
                     )
+                }
+            // Discord on this TV (ADR 0045), for Settings > Account.
+            val discordAccount =
+                viewModel {
+                    val discord = discordOnThisTv(applicationContext)
+                    TvDiscordViewModel(discord::read, discord::check, discord::disconnect)
                 }
             val profile by account.profile.collectAsStateWithLifecycle()
             val malUser by account.malUser.collectAsStateWithLifecycle()
@@ -563,16 +571,31 @@ class MainActivity :
                                         accountSettings,
                                         sourceUpdates,
                                         appUpdates,
+                                        discordAccount,
                                     )
                                 } else {
                                     SectionPlaceholder(section)
                                 }
                             },
                             sources = { openSignIn ->
-                                SettingsSection(SettingsCategory.SOURCES, openSignIn, accountSettings, sourceUpdates, appUpdates)
+                                SettingsSection(
+                                    SettingsCategory.SOURCES,
+                                    openSignIn,
+                                    accountSettings,
+                                    sourceUpdates,
+                                    appUpdates,
+                                    discordAccount,
+                                )
                             },
                             updates = { openSignIn ->
-                                SettingsSection(SettingsCategory.UPDATES, openSignIn, accountSettings, sourceUpdates, appUpdates)
+                                SettingsSection(
+                                    SettingsCategory.UPDATES,
+                                    openSignIn,
+                                    accountSettings,
+                                    sourceUpdates,
+                                    appUpdates,
+                                    discordAccount,
+                                )
                             },
                             library = { openDetails, browse, goHome, openSignIn ->
                                 val lists =
@@ -809,7 +832,8 @@ class MainActivity :
 
     /**
      * Settings with the installed sources and their [updates], opened on [start]. Account shows [accountSettings] and
-     * opens Sign in with [openSignIn]. Updates shows [appUpdates], in builds that check.
+     * opens Sign in with [openSignIn], with Discord from [discordAccount]. Updates shows [appUpdates], in builds that
+     * check.
      */
     @Composable
     private fun SettingsSection(
@@ -818,6 +842,7 @@ class MainActivity :
         accountSettings: AccountSettings,
         updates: SourceUpdatesViewModel,
         appUpdates: AppUpdateViewModel?,
+        discordAccount: TvDiscordViewModel,
     ) {
         val settingsScreen = viewModel { SettingsViewModel(app.settingsStore) }
         val state by settingsScreen.state.collectAsStateWithLifecycle()
@@ -835,6 +860,9 @@ class MainActivity :
                 )
             }
         val checks by checksScreen.checks.collectAsStateWithLifecycle()
+        // Discord on this TV (ADR 0045), read and checked with Discord each time Settings opens.
+        LaunchedEffect(discordAccount) { discordAccount.refresh() }
+        val discord by discordAccount.state.collectAsStateWithLifecycle()
         val updatesState by updates.state.collectAsStateWithLifecycle()
         val subtitlesScreen = viewModel { SubtitleSettingsViewModel(app.settingsStore.subtitles, app.settingsStore::updateSubtitles) }
         val subtitles by subtitlesScreen.state.collectAsStateWithLifecycle()
@@ -929,7 +957,7 @@ class MainActivity :
                         subtitlesScreen::clearShow,
                         subtitlesScreen::resetAll,
                     ),
-                account = accountSettings.copy(onSignIn = openSignIn),
+                account = accountSettings.copy(onSignIn = openSignIn, discord = discord, onDisconnectDiscord = discordAccount::disconnect),
                 report =
                     ReportBug(
                         report,

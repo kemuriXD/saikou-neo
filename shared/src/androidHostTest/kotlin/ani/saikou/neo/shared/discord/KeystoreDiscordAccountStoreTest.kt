@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class KeystoreDiscordAccountStoreTest {
@@ -74,5 +75,21 @@ class KeystoreDiscordAccountStoreTest {
         store.clearDiscordAccount()
 
         assertNull(store.readDiscordAccount())
+    }
+
+    @Test
+    fun itRemembersThatDiscordEndedItUntilAGrantIsSavedOrCleared() {
+        val store = KeystoreDiscordAccountStore(context, FlipCipher)
+        assertFalse(store.discordEndedIt())
+
+        store.markDiscordEndedIt()
+        assertTrue(KeystoreDiscordAccountStore(context, FlipCipher).discordEndedIt())
+
+        store.saveDiscordAccount(account)
+        assertFalse(store.discordEndedIt())
+
+        store.markDiscordEndedIt()
+        store.clearDiscordAccount()
+        assertFalse(store.discordEndedIt())
     }
 }
