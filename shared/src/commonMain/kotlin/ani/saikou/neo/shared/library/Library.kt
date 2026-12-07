@@ -63,7 +63,48 @@ public enum class ScoreFormat {
     POINT_10,
     POINT_5,
     POINT_3,
+    ;
+
+    /** The highest score in this format. */
+    public val max: Double
+        get() =
+            when (this) {
+                POINT_100 -> 100.0
+                POINT_10_DECIMAL, POINT_10 -> 10.0
+                POINT_5 -> 5.0
+                POINT_3 -> 3.0
+            }
+
+    /** How far one press moves the score. */
+    public val step: Double
+        get() = if (this == POINT_10_DECIMAL) 0.1 else 1.0
+
+    /** [score] moved [presses] steps up, or down when negative, within 0 and [max]. */
+    public fun moved(
+        score: Double,
+        presses: Int,
+    ): Double = (kotlin.math.round((score + presses * step) * 10) / 10).coerceIn(0.0, max)
+
+    /** [score] in this format as AniList's 0 to 100 score, which is what it's saved as. */
+    public fun toRaw(score: Double): Int =
+        when (this) {
+            POINT_100 -> score.toInt()
+            POINT_10_DECIMAL, POINT_10 -> kotlin.math.round(score * 10).toInt()
+            POINT_5 -> score.toInt() * 20
+            POINT_3 -> THREE_POINT_RAW.getOrElse(score.toInt()) { 0 }
+        }.coerceIn(0, 100)
+
+    /** [score] as the user sees it on AniList, or null when it's 0, which means unscored. */
+    public fun show(score: Double): String? =
+        when {
+            score <= 0.0 -> null
+            this == POINT_10_DECIMAL -> (kotlin.math.round(score * 10) / 10).toString().let { if ('.' in it) it else "$it.0" }
+            else -> score.toInt().toString()
+        }
 }
+
+// AniList turns a smiley into these scores, the middle of each range it keeps.
+private val THREE_POINT_RAW = listOf(0, 35, 60, 84)
 
 /** The signed-in user as Library's banner shows them. */
 public data class LibraryProfile(
@@ -75,7 +116,13 @@ public data class LibraryProfile(
     val scoreFormat: ScoreFormat,
     val episodesWatched: Int,
     val minutesWatched: Int,
-)
+) {
+    /** Whole days of watching. */
+    val daysWatched: Int
+        get() = minutesWatched / MINUTES_PER_DAY
+}
+
+private const val MINUTES_PER_DAY = 1440
 
 /** A show on one of the user's lists. */
 public data class LibraryShow(
@@ -107,6 +154,10 @@ public data class LibraryShow(
                 ListStatus.PAUSED -> LibraryList.PAUSED
                 ListStatus.DROPPED -> LibraryList.DROPPED
             }
+
+    /** Episodes still to watch, where the total is known and some are left. */
+    val episodesLeft: Int?
+        get() = episodes?.minus(progress)?.takeIf { it > 0 }
 
     /** An episode before [nextEpisode] has aired and isn't watched yet. */
     val newEpisode: Boolean

@@ -44,7 +44,7 @@ public sealed interface MalChange {
         val episode: Int,
     ) : MalChange
 
-    /** "Where to pick up" set the progress back to [progress] (ADR 0050). */
+    /** The progress was set to [progress], up or down: "where to pick up" (ADR 0050) or an edit from Library (ADR 0087). */
     public data class MovedBack(
         val progress: Int,
     ) : MalChange

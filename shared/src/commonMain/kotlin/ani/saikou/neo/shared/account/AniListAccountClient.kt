@@ -258,6 +258,7 @@ public class AniListAccountClient internal constructor(
                 startedAt = Optional.presentIfNotNull(update.startedAt?.toFuzzyDate()),
                 completedAt = Optional.presentIfNotNull(update.completedAt?.toFuzzyDate()),
                 repeat = Optional.presentIfNotNull(update.repeat),
+                scoreRaw = Optional.presentIfNotNull(update.score),
             )
         val response =
             apollo

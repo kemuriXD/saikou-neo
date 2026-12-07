@@ -1495,4 +1495,171 @@ class AniListSyncTest {
             assertTrue(message.startsWith("AniList: Sending waiting changes failed: IOException: unreadable"), message)
             assertTrue(error is IOException)
         }
+
+    // Edits from Library (ADR 0087).
+    private val scored = ShowEntry(12, ListEntry(ListStatus.WATCHING, 3, hasStartDate = true, score = 60), malId = 21)
+
+    @Test
+    fun progressCanBeSetUpOrDownAndNothingElseChanges() =
+        runTest {
+            val client = FakeClient(scored)
+            val sync = sync(client, MemoryQueue())
+
+            assertTrue(sync.changeProgress(101, 8, forUser = 1))
+            assertTrue(sync.changeProgress(101, 1, forUser = 1))
+
+            assertEquals(listOf(101 to ProgressUpdate(8, null, null), 101 to ProgressUpdate(1, null, null)), client.saved)
+        }
+
+    @Test
+    fun progressStaysWithinTheEpisodesAniListKnows() =
+        runTest {
+            val client = FakeClient(scored)
+            val sync = sync(client, MemoryQueue())
+
+            assertTrue(sync.changeProgress(101, 40, forUser = 1))
+            assertTrue(sync.changeProgress(101, -2, forUser = 1))
+
+            assertEquals(listOf(12, 0), client.saved.map { it.second.progress })
+        }
+
+    @Test
+    fun progressAlreadyThereSendsNothing() =
+        runTest {
+            val client = FakeClient(scored)
+            val sync = sync(client, MemoryQueue())
+            val told = mutableListOf<ListNotice>()
+            backgroundScope.launch { sync.notices.collect { told += it } }
+            runCurrent()
+
+            assertTrue(sync.changeProgress(101, 3, forUser = 1))
+            assertTrue(sync.changeScore(101, 60, forUser = 1))
+
+            assertTrue(client.saved.isEmpty())
+            assertTrue(told.isEmpty())
+        }
+
+    @Test
+    fun aShowNotOnTheListHasNothingToEdit() =
+        runTest {
+            val client = FakeClient(ShowEntry(12, null))
+            val sync = sync(client, MemoryQueue())
+
+            assertFalse(sync.changeProgress(101, 2, forUser = 1))
+            assertFalse(sync.changeScore(101, 80, forUser = 1))
+            assertTrue(client.saved.isEmpty())
+        }
+
+    @Test
+    fun aScoreIsSavedWithTheProgressAsItIs() =
+        runTest {
+            val client = FakeClient(scored)
+
+            assertTrue(sync(client, MemoryQueue()).changeScore(101, 85, forUser = 1))
+
+            assertEquals(listOf(101 to ProgressUpdate(3, null, null, score = 85)), client.saved)
+        }
+
+    @Test
+    fun anEditTellsTheListAndTheNoticeWithTheEntryAsItWas() =
+        runTest {
+            val sync = sync(FakeClient(scored), MemoryQueue())
+            val changes = mutableListOf<ListChange>()
+            val notices = mutableListOf<ListNotice>()
+            backgroundScope.launch { sync.changes.collect { changes += it } }
+            backgroundScope.launch { sync.notices.collect { notices += it } }
+            runCurrent()
+
+            sync.changeProgress(101, 8, forUser = 1)
+            sync.changeScore(101, 85, forUser = 1)
+            runCurrent()
+
+            assertEquals(
+                listOf(ListChange(101, ListStatus.WATCHING, 1, 8), ListChange(101, ListStatus.WATCHING, 1, 3)),
+                changes,
+            )
+            assertEquals(
+                listOf(
+                    NoticeChange.Updated(ListStatus.WATCHING, 8, byEpisode = false),
+                    NoticeChange.Updated(ListStatus.WATCHING, 3, byEpisode = false, score = 85),
+                ),
+                notices.map { it.change },
+            )
+            assertEquals(scored.entry, notices.first().before)
+        }
+
+    @Test
+    fun progressReachesTheMirrorAndScoreDoesNot() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(scored), MemoryQueue(), mirror = mirror)
+
+            sync.changeProgress(101, 8, forUser = 1)
+            sync.changeScore(101, 85, forUser = 1)
+
+            assertEquals(listOf<Pair<Int, MalChange>>(101 to MalChange.MovedBack(8)), mirror.changed)
+            assertEquals(listOf(101), mirror.noticed)
+        }
+
+    @Test
+    fun anEditAniListRefusesIsNotMirroredOrTold() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(scored, failWith = AniListError.Http(400)), MemoryQueue(), mirror = mirror)
+
+            assertFalse(sync.changeProgress(101, 8, forUser = 1))
+            assertFalse(sync.changeScore(101, 85, forUser = 1))
+            assertTrue(mirror.changed.isEmpty())
+        }
+
+    @Test
+    fun editsStopInPrivateModeAndForSomeoneElseButNotWhenUpdateAniListIsOff() =
+        runTest {
+            val client = FakeClient(scored)
+
+            assertFalse(sync(client, MemoryQueue(), settings = Settings(privateMode = true)).changeProgress(101, 8, forUser = 1))
+            assertFalse(sync(client, MemoryQueue(), settings = Settings(privateMode = true)).changeScore(101, 85, forUser = 1))
+            assertFalse(sync(client, MemoryQueue()).changeProgress(101, 8, forUser = 2))
+            assertEquals(0, client.calls)
+
+            // Off covers watching only (ADR 0053): these are presses made on purpose.
+            val off = Settings(updateAniList = UpdateAniList.OFF)
+            assertTrue(sync(client, MemoryQueue(), settings = off).changeProgress(101, 8, forUser = 1))
+            assertTrue(sync(client, MemoryQueue(), settings = off).changeScore(101, 85, forUser = 1))
+        }
+
+    @Test
+    fun anEditDropsAnUpdateWaitingForTheShow() =
+        runTest {
+            val queue = MemoryQueue().apply { put(PendingProgress(101, 9, 1)) }
+
+            sync(FakeClient(scored), queue).changeProgress(101, 2, forUser = 1)
+
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun undoPutsBackAScoreOrProgressTheTvSet() =
+        runTest {
+            val progress = FakeClient(scored.copy(entry = scored.entry?.copy(progress = 8)))
+            val notice = ListNotice(101, 1, null, NoticeChange.Updated(ListStatus.WATCHING, 8, byEpisode = false), scored.entry)
+            assertTrue(sync(progress, MemoryQueue()).undo(notice))
+            assertEquals(listOf(101 to scored.entry), progress.restored)
+
+            val score = FakeClient(scored.copy(entry = scored.entry?.copy(score = 85)))
+            val scoreNotice = notice.copy(change = NoticeChange.Updated(ListStatus.WATCHING, 3, byEpisode = false, score = 85))
+            assertTrue(sync(score, MemoryQueue()).undo(scoreNotice))
+            assertEquals(listOf(101 to scored.entry), score.restored)
+        }
+
+    @Test
+    fun undoOfAScoreStopsWhenTheScoreChangedAgain() =
+        runTest {
+            val client = FakeClient(scored.copy(entry = scored.entry?.copy(score = 90)))
+            val notice =
+                ListNotice(101, 1, null, NoticeChange.Updated(ListStatus.WATCHING, 3, byEpisode = false, score = 85), scored.entry)
+
+            assertFalse(sync(client, MemoryQueue()).undo(notice))
+            assertTrue(client.restored.isEmpty())
+        }
 }

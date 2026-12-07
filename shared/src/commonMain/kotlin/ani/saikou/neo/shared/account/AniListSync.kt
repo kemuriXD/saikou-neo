@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.home.YourList
+import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -46,11 +47,15 @@ public data class ListChange(
 
 /** What a change from this TV did to an entry, for the notice (ADR 0056). */
 public sealed interface NoticeChange {
-    /** The entry is now [status] at [progress]. [byEpisode] when an episode was watched or marked, not a status picked. */
+    /**
+     * The entry is now [status] at [progress]. [byEpisode] when an episode was watched or marked, not a status picked.
+     * [score], out of 100, when the TV set it.
+     */
     public data class Updated(
         val status: ListStatus,
         val progress: Int,
         val byEpisode: Boolean,
+        val score: Int? = null,
     ) : NoticeChange
 
     public data object Removed : NoticeChange
@@ -192,7 +197,8 @@ public class AniListSync(
     private val yourList: YourList? = null,
     private val mirror: ListMirror? = null,
 ) : WatchedEpisodes,
-    WatchingUpdates {
+    WatchingUpdates,
+    EntryEdits {
     private val lock = Mutex()
     private val changed = MutableSharedFlow<ListChange>(extraBufferCapacity = CHANGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -269,7 +275,8 @@ public class AniListSync(
                         val before = notice.before
                         now?.status == change.status &&
                             now.progress == change.progress &&
-                            (before == null || (now.score == before.score && now.notes == before.notes && now.private == before.private))
+                            now.score == (change.score ?: before?.score ?: now.score) &&
+                            (before == null || (now.notes == before.notes && now.private == before.private))
                     }
 
                     else -> {
@@ -344,6 +351,54 @@ public class AniListSync(
             mirrored(animeId, read.value, MalChange.Status(to), noticed = true)
             listChanged(ListChange(animeId, to, forUser, update.progress))
             tell(read.value, animeId, forUser, NoticeChange.Updated(to, update.progress, byEpisode = false))
+            true
+        }
+
+    /**
+     * Sets [animeId]'s progress to [to] on the list of [forUser], up or down, from AniList's entry now (ADR 0087). The
+     * progress and nothing else changes. [to] stays within 0 and the episode count where AniList knows it. False if it
+     * wasn't saved, the show isn't on the list, or someone else is signed in.
+     */
+    override suspend fun changeProgress(
+        animeId: Int,
+        to: Int,
+        forUser: Int,
+    ): Boolean =
+        once(forUser) { token ->
+            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
+            val entry = read.value.entry ?: return@once false
+            val progress = to.coerceIn(0, read.value.episodes?.coerceAtLeast(0) ?: Int.MAX_VALUE)
+            if (progress == entry.progress) return@once true
+            if (client.saveProgress(token, animeId, ProgressUpdate(progress, null, null)) !is AniListResult.Success) return@once false
+            // One still waiting would move it again.
+            if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
+            mirrored(animeId, read.value, MalChange.MovedBack(progress), noticed = true)
+            listChanged(ListChange(animeId, entry.status, forUser, progress))
+            tell(read.value, animeId, forUser, NoticeChange.Updated(entry.status, progress, byEpisode = false))
+            true
+        }
+
+    /**
+     * Sets [animeId]'s score to [score], out of 100, on the list of [forUser] (ADR 0087). Only the score changes, and
+     * MyAnimeList never gets it (ADR 0082). False if it wasn't saved, the show isn't on the list, or someone else is
+     * signed in.
+     */
+    override suspend fun changeScore(
+        animeId: Int,
+        score: Int,
+        forUser: Int,
+    ): Boolean =
+        once(forUser) { token ->
+            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
+            val entry = read.value.entry ?: return@once false
+            val raw = score.coerceIn(0, MAX_SCORE)
+            if (raw == entry.score) return@once true
+            if (client.saveProgress(token, animeId, ProgressUpdate(entry.progress, null, null, score = raw)) !is AniListResult.Success) {
+                return@once false
+            }
+            mirror?.learned(animeId, read.value.malId)
+            listChanged(ListChange(animeId, entry.status, forUser, entry.progress))
+            tell(read.value, animeId, forUser, NoticeChange.Updated(entry.status, entry.progress, byEpisode = false, score = raw))
             true
         }
 
@@ -652,6 +707,8 @@ private data class Told(
 )
 
 private const val TAG = "AniList"
+
+private const val MAX_SCORE = 100
 
 // Changes are never waited on, so a screen that's slow to collect can't hold up sync. Screens that miss one read the
 // entry when they open.
