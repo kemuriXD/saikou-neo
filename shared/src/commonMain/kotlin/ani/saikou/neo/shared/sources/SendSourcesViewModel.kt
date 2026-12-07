@@ -2,6 +2,8 @@ package ani.saikou.neo.shared.sources
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.pairing.OutdatedSide
+import ani.saikou.neo.shared.pairing.PairingFormatException
 import ani.saikou.neo.shared.pairing.PairingRequest
 import ani.saikou.neo.shared.pairing.PairingStop
 import ani.saikou.neo.shared.pairing.PairingStoppedException
@@ -82,6 +84,12 @@ public enum class SendEnd {
     /** The TV couldn't be reached: a wrong or expired code, or no answer. */
     Unreachable,
 
+    /** The TV speaks a newer pairing format, so this phone needs an update (#611). */
+    PhoneOutdated,
+
+    /** The TV speaks an older pairing format, so it needs an update (#611). */
+    TvOutdated,
+
     /** The TV couldn't use what was sent. */
     Refused,
 
@@ -122,6 +130,10 @@ public class SendSourcesViewModel(
                         connect(request)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: PairingFormatException) {
+                        val end = if (e.outdated == OutdatedSide.Phone) SendEnd.PhoneOutdated else SendEnd.TvOutdated
+                        mutableState.value = SendSourcesState.Ended(end)
+                        return@launch
                     } catch (_: Exception) {
                         mutableState.value = SendSourcesState.Ended(SendEnd.Unreachable)
                         return@launch

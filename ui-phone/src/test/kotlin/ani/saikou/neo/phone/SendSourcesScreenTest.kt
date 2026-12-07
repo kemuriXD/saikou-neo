@@ -199,6 +199,16 @@ class SendSourcesScreenTest {
     }
 
     @Test
+    fun aTvOnAnotherFormatSaysWhichToUpdate() {
+        show(SendSourcesState.Ended(SendEnd.TvOutdated))
+
+        compose.onNodeWithText("Update Saikou Neo on your TV").assertIsDisplayed()
+        compose.onNodeWithText("Scan a new code").performClick()
+
+        assertEquals(listOf("scan"), taps)
+    }
+
+    @Test
     fun aTvThatCouldNotBeReachedOffersTryAgainAndANewCode() {
         show(SendSourcesState.Ended(SendEnd.Unreachable))
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -399,7 +400,8 @@ internal fun BoxScope.ConfirmDialog(
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, style = PaneTitle, color = colors.paper)
+        // A title can carry a name from another device, so it never runs past two lines.
+        Text(title, style = PaneTitle, color = colors.paper, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(body, style = Body, color = colors.textMuted)
         NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = 6.dp))
     }
