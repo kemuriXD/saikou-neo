@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +34,8 @@ import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
+import ani.saikou.neo.shared.discord.DiscordTvsState
+import ani.saikou.neo.shared.discord.DiscordTvsViewModel
 import ani.saikou.neo.shared.discord.status.DiscordStatusViewModel
 import ani.saikou.neo.shared.pairing.PairCodeViewModel
 import ani.saikou.neo.shared.pairing.PairTvState
@@ -51,8 +54,8 @@ import kotlinx.coroutines.launch
  * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
  * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
  * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV. Updates is 8.3 to 8.8, from Home or Account.
- * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2. Discord is 10.1 and 10.2 from Account, and DiscordStatus is 10.8 and
- * 10.9 from Discord.
+ * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2. Discord is 10.1 and 10.2 from Account, DiscordPicker is
+ * 10.3, and DiscordStatus is 10.8 and 10.9 from Discord.
  */
 internal enum class PhoneScreen {
     Home,
@@ -69,6 +72,7 @@ internal enum class PhoneScreen {
     MyAnimeList,
     MalPicker,
     Discord,
+    DiscordPicker,
     DiscordStatus,
 }
 
@@ -104,6 +108,7 @@ internal fun PhoneApp(
     updates: PhoneUpdates = PhoneUpdates(),
     mal: MalConnectViewModel? = null,
     discord: DiscordPhoneViewModel? = null,
+    discordTvs: DiscordTvsViewModel? = null,
     discordStatus: DiscordStatusViewModel? = null,
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
@@ -111,6 +116,7 @@ internal fun PhoneApp(
     val browse by rememberUpdatedState(openInBrowser)
     LaunchedEffect(mal) { mal?.browser?.collect { browse(it) } }
     LaunchedEffect(discord) { discord?.browser?.collect { browse(it) } }
+    LaunchedEffect(discordTvs) { discordTvs?.browser?.collect { browse(it) } }
     var screens by rememberSaveable(stateSaver = screensSaver) { mutableStateOf(listOf(PhoneScreen.Home)) }
     val open = { screen: PhoneScreen -> screens = screens + screen }
     val back = { screens = screens.dropLast(1) }
@@ -149,7 +155,7 @@ internal fun PhoneApp(
                     }
                     SignedIn(
                         current,
-                        PhoneModels(pairing, sources, settings, waiting, reports, mal, discord, discordStatus),
+                        PhoneModels(pairing, sources, settings, waiting, reports, mal, discord, discordTvs, discordStatus),
                         PhoneUpdateModel(appUpdate, updates),
                         screens.last(),
                         version,
@@ -219,6 +225,8 @@ private class PhoneModels(
     val mal: MalConnectViewModel?,
     /** Null in builds without a Discord application ID. */
     val discord: DiscordPhoneViewModel?,
+    /** Your TVs on Settings > Discord, with [discord]. */
+    val discordTvs: DiscordTvsViewModel?,
     /** What the Discord status shows. Null in builds without a Discord application ID. */
     val discordStatus: DiscordStatusViewModel?,
 )
@@ -287,6 +295,18 @@ private fun SignedIn(
         if ((pairing.state.value as? PairTvState.CheckCode)?.sending != true) {
             pairing.cancel()
             replace(listOf(PhoneScreen.Home))
+        }
+    }
+
+    // A TV just connected to Discord: back from the picker to Settings > Discord, which says so (10.4).
+    val discordSnackbars = remember { SnackbarHostState() }
+    var justConnected by rememberSaveable { mutableStateOf<String?>(null) }
+    val onScreen by rememberUpdatedState(screen)
+    val goBack by rememberUpdatedState(back)
+    LaunchedEffect(models.discordTvs) {
+        models.discordTvs?.connected?.collect { name ->
+            justConnected = name
+            if (onScreen == PhoneScreen.DiscordPicker) goBack()
         }
     }
 
@@ -380,6 +400,21 @@ private fun SignedIn(
         PhoneScreen.Discord -> {
             models.discord?.let { discord ->
                 val discordState by discord.state.collectAsStateWithLifecycle()
+                val tvs = models.discordTvs
+                val connectedText = justConnected?.let { stringResource(R.string.discord_tvs_connected, it) }
+                LaunchedEffect(connectedText) {
+                    connectedText ?: return@LaunchedEffect
+                    discordSnackbars.showSnackbar(connectedText)
+                    justConnected = null
+                }
+                val signOut = {
+                    // Sign out also disconnects every TV it can reach (10.6, 10.7).
+                    tvs?.signOut()
+                    discord.signOut()
+                }
+                val tvState = tvs?.state?.collectAsStateWithLifecycle()?.value
+                LaunchedEffect(tvs) { tvs?.refresh() }
+                val slots = if (tvs != null && tvState != null) discordTvSlots(tvState, discordTvActions(tvs, open)) else DiscordSlots()
                 val status =
                     models.discordStatus?.let { model ->
                         @Composable {
@@ -389,9 +424,19 @@ private fun SignedIn(
                     }
                 DiscordScreen(
                     discordState,
-                    DiscordActions(back, discord::connect, discord::retry, discord::dismiss, discord::signOut),
+                    DiscordActions(back, discord::connect, discord::retry, discord::dismiss, signOut),
+                    slots,
+                    discordSnackbars,
                     status,
                 )
+            }
+        }
+
+        PhoneScreen.DiscordPicker -> {
+            models.discordTvs?.let { tvs ->
+                val tvState by tvs.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { tvs.refresh() }
+                DiscordPickerScreen(tvState, back, tvs::connect, discordTvActions(tvs, open))
             }
         }
 
@@ -527,4 +572,20 @@ private val screensSaver =
     listSaver<List<PhoneScreen>, String>(
         save = { screens -> screens.map { it.name } },
         restore = { names -> names.map(PhoneScreen::valueOf) },
+    )
+
+private fun discordTvActions(
+    tvs: DiscordTvsViewModel,
+    open: (PhoneScreen) -> Unit,
+) = DiscordTvActions({ open(PhoneScreen.DiscordPicker) }, tvs::disconnect, tvs::retry, tvs::dismiss, tvs::dismissStillShowing)
+
+/** Your TVs on Settings > Discord (10.2), their messages at the top (10.13), and 10.7 once signed out. */
+private fun discordTvSlots(
+    state: DiscordTvsState,
+    actions: DiscordTvActions,
+): DiscordSlots =
+    DiscordSlots(
+        signedInTop = { DiscordTvMessage(state.problem, actions) },
+        signedOutTop = { DiscordStillShowing(state.stillShowing, actions.dismissStillShowing) },
+        tvs = { DiscordTvList(state, actions) },
     )

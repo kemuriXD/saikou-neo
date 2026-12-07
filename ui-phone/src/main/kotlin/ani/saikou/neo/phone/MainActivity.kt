@@ -18,6 +18,7 @@ import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ani.saikou.neo.phone.theme.PhoneTheme
@@ -28,9 +29,12 @@ import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.discord.DiscordAuthClient
+import ani.saikou.neo.shared.discord.DiscordGrantRequest
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
 import ani.saikou.neo.shared.discord.DiscordSignIn
+import ani.saikou.neo.shared.discord.DiscordTvsViewModel
 import ani.saikou.neo.shared.discord.KeystoreDiscordPhoneStore
+import ani.saikou.neo.shared.discord.KeystoreDiscordTvStore
 import ani.saikou.neo.shared.discord.status.DiscordStatusText
 import ani.saikou.neo.shared.discord.status.DiscordStatusViewModel
 import ani.saikou.neo.shared.discord.status.DiscordWatching
@@ -44,8 +48,10 @@ import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
+import ani.saikou.neo.shared.pairing.disconnectDiscordOnTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
 import ani.saikou.neo.shared.pairing.phoneDiscordSettingsSync
+import ani.saikou.neo.shared.pairing.sendDiscordGrantToTv
 import ani.saikou.neo.shared.pairing.sendMalGrantToTv
 import ani.saikou.neo.shared.pairing.thisPhone
 import ani.saikou.neo.shared.pairing.yourTvNames
@@ -68,6 +74,7 @@ import ani.saikou.neo.shared.sources.readLinkForTv
 import ani.saikou.neo.shared.update.AppUpdateViewModel
 import ani.saikou.neo.shared.update.AppUpdatesOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -212,6 +219,45 @@ class MainActivity : ComponentActivity() {
         )[DiscordPhoneViewModel::class.java]
     }
 
+    // What the Discord status shows, kept on the phone and sent to each connected TV (#434). One for the app.
+    private val discordSettings by lazy { phoneDiscordSettingsSync(applicationContext) }
+
+    // Your TVs on Settings > Discord (ADR 0045): a fresh grant for each TV, which goes to it and is forgotten here.
+    private val discordTvs: DiscordTvsViewModel? by lazy {
+        if (BuildConfig.DISCORD_CLIENT_ID.isBlank()) return@lazy null
+        ViewModelProvider(
+            this,
+            viewModelFactory {
+                initializer {
+                    val client = DiscordAuthClient()
+                    val clientId = BuildConfig.DISCORD_CLIENT_ID
+                    val redirect = discordRedirect(applicationContext)
+                    val store = KeystoreDiscordTvStore(applicationContext)
+                    DiscordTvsViewModel(
+                        clientId = clientId,
+                        request =
+                            DiscordGrantRequest(store, clientId, redirect, { System.currentTimeMillis() / 1_000 }) { code, verifier ->
+                                client.exchange(clientId, code, verifier, redirect, System.currentTimeMillis() / 1_000)
+                            },
+                        store = store,
+                        tvStore = PrefsPairedTvStore(applicationContext),
+                        findTvs = { collectReportsFromTvs(applicationContext).also(::showOnYourTvs) },
+                        send = { tv, grant -> sendDiscordGrantToTv(applicationContext, tv, clientId, grant) },
+                        disconnect = { tv -> disconnectDiscordOnTv(applicationContext, tv) },
+                        // Best effort, for a grant no TV kept.
+                        revoke = { grant -> client.revoke(clientId, grant) },
+                        // A TV that just connected gets the status settings straight away, without holding up the list.
+                        onConnected = { tvId ->
+                            discordSettings.addTv(tvId)
+                            lifecycleScope.launch { discordSettings.catchUp() }
+                        },
+                        onDisconnected = { tvId -> discordSettings.removeTv(tvId) },
+                    )
+                }
+            },
+        )[DiscordTvsViewModel::class.java]
+    }
+
     // Discord status (10.8, 10.9): what the status shows, with a preview of a sample episode.
     private val discordStatus: DiscordStatusViewModel? by lazy {
         if (discord == null) return@lazy null
@@ -339,6 +385,7 @@ class MainActivity : ComponentActivity() {
                     updateActions,
                     mal,
                     discord,
+                    discordTvs,
                     discordStatus,
                 )
             }
@@ -376,7 +423,9 @@ class MainActivity : ComponentActivity() {
         if (callback.startsWith(malRedirect(this))) {
             mal?.finish(callback)
         } else if (callback.startsWith(discordRedirect(this))) {
+            // The phone's own sign-in and a TV's each match only their own answer.
             discord?.finish(callback)
+            discordTvs?.finish(callback)
         } else {
             accounts.finishSignIn(callback)
         }

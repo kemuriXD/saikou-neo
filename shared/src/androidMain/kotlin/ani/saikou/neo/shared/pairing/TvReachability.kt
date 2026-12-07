@@ -133,15 +133,25 @@ public suspend fun sendMalGrantToTv(
 
 /**
  * Sends a Discord grant this phone just got for [tv] from the Discord app [clientId] to it, for the TV to check, keep and refresh (ADR 0045). Forget
- * [grant] afterwards: each TV refreshes its own. Throws [TvForgotPhoneException] if the TV removed this phone, and
- * [PairingException] if it can't be reached or doesn't answer.
+ * [grant] afterwards: each TV refreshes its own. Throws [DiscordGrantNotSentException] if the TV wasn't reached, so it
+ * can't have the grant, and [PairingException] if it doesn't answer once it has it.
  */
 public suspend fun sendDiscordGrantToTv(
     context: Context,
     tv: PairedTv,
     clientId: String,
     grant: DiscordGrant,
-): DiscordGrantResult = sendDiscordGrant(reachTv(context, tv), clientId, grant) { System.currentTimeMillis() / 1_000 }
+): DiscordGrantResult {
+    val channel =
+        try {
+            reachTv(context, tv)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw DiscordGrantNotSentException(e)
+        }
+    return sendDiscordGrant(channel, clientId, grant) { System.currentTimeMillis() / 1_000 }
+}
 
 /**
  * Disconnects Discord on [tv]: it clears its status, revokes its grant and deletes it (ADR 0045). Throws
