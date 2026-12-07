@@ -460,6 +460,7 @@ private fun DetailsPage(
                             DetailsSection.WATCH_ORDER -> {
                                 WatchOrderSection(
                                     details = state.details,
+                                    chiaki = state.chiaki,
                                     progress = state.place,
                                     onOpen = {
                                         opened = true

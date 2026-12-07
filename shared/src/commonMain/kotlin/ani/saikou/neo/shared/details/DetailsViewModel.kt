@@ -11,6 +11,8 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AniZipClient
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.ArtLibrary
+import ani.saikou.neo.shared.catalogue.ChiakiEntry
+import ani.saikou.neo.shared.catalogue.ChiakiKind
 import ani.saikou.neo.shared.catalogue.EpisodeKind
 import ani.saikou.neo.shared.catalogue.ShowArt
 import ani.saikou.neo.shared.catalogue.art
@@ -52,6 +54,8 @@ import kotlin.time.Duration.Companion.seconds
 // On a first visit the art takes about twice as long as AniList's details, so Details waits this long for it.
 internal val ART_WAIT = 3.seconds
 
+private const val CARDS_PER_ASK = 50
+
 public sealed interface DetailsState {
     public data object Loading : DetailsState
 
@@ -76,6 +80,8 @@ public sealed interface DetailsState {
         val asks: Boolean = true,
         /** True when AniList failed and [details] is what it last sent for the show (#319). */
         val saved: Boolean = false,
+        /** Chiaki's watch order for the whole series. Null until it answers, or when it doesn't list the show (ADR 0088). */
+        val chiaki: List<ChiakiStep>? = null,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
         public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress)
@@ -140,6 +146,7 @@ public class DetailsViewModel(
     private val asksWhereToPickUp: Boolean = true,
     lastServer: Flow<LastServer?> = flowOf(null),
     installed: Flow<List<InstalledSource>?> = flowOf(null),
+    private val chiaki: suspend (malId: Int) -> List<ChiakiEntry>? = { null },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<DetailsState>(DetailsState.Loading)
     public val state: StateFlow<DetailsState> = mutableState.asStateFlow()
@@ -244,6 +251,12 @@ public class DetailsViewModel(
                     mutableState.update { (it as? DetailsState.Loaded)?.withAniList(progress) ?: it }
                 }
             }
+            // Chiaki's order of the whole series joins Watch order once it and AniList's cards for it are in.
+            var series: List<ChiakiStep>? = null
+            launch {
+                series = chiakiOrder(result.value) ?: return@launch
+                mutableState.update { (it as? DetailsState.Loaded)?.copy(chiaki = series) ?: it }
+            }
             val found = withTimeoutOrNull(ART_WAIT) { art.await() }
             val saved = progress.stateIn(this)
             launch { saved.collect { now -> mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = now) ?: it } } }
@@ -257,6 +270,7 @@ public class DetailsViewModel(
                     aniList = watched,
                     asks = asksWhereToPickUp,
                     saved = result.saved,
+                    chiaki = series,
                 )
             if (found != null) {
                 mutableState.value = loaded.withArt(found)
@@ -266,6 +280,20 @@ public class DetailsViewModel(
             val shown = art.await()
             mutableState.update { (it as DetailsState.Loaded).withArt(shown, logo = Logo.None) }
         }
+    }
+
+    /** Chiaki's order for the show's series, with AniList's cards for its entries, or null without one. */
+    private suspend fun chiakiOrder(details: AnimeDetails): List<ChiakiStep>? {
+        val malId = details.malId ?: return null
+        val order = chiaki(malId) ?: return null
+        val ids = order.filter { it.kind != ChiakiKind.Extra }.mapNotNull { it.aniListId }.distinct()
+        // AniList gives up to 50 cards an ask.
+        val cards =
+            ids
+                .chunked(CARDS_PER_ASK)
+                .flatMap { (client.cards(it) as? AniListResult.Success)?.value.orEmpty() }
+                .associate { it.card.id to it.card }
+        return chiakiSteps(order, cards, animeId, malId)
     }
 
     /**

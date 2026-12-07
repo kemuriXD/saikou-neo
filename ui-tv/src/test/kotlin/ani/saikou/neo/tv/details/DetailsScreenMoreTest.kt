@@ -240,7 +240,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         showWatchOrder(DetailsState.Loaded(franchise, progress = WatchProgress(3, 10.minutes, 24.minutes, null)))
 
         compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected()
-        compose.onNodeWithText("Release order from AniList relations.").assertExists()
+        compose.onNodeWithText("Release order from relations. It only lists what AniList links to this show.").assertExists()
         // The prequel came out in 2025, before this show and its film in 2026.
         val left = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot().left }
         assertTrue(left(8) < left(7))

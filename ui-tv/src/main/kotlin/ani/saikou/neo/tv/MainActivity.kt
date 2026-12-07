@@ -52,6 +52,7 @@ import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AniZipClient
 import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.catalogue.ArtLibrary
+import ani.saikou.neo.shared.catalogue.ChiakiClient
 import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.KitsuClient
 import ani.saikou.neo.shared.catalogue.MalClient
@@ -198,6 +199,7 @@ class MainActivity :
         ArtLibrary(client, aniZip, FanartTvClient(BuildConfig.FANART_TV_API_KEY), TmdbClient(BuildConfig.TMDB_API_KEY))
     }
     private val raters by lazy { Raters(MalClient(), OmdbClient(BuildConfig.OMDB_API_KEY)) }
+    private val chiaki by lazy { ChiakiClient() }
     private val heldKeys =
         HeldKeys(
             systemScale = { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) },
@@ -365,6 +367,7 @@ class MainActivity :
                                             asksWhereToPickUp = !settings.privateMode,
                                             lastServer = app.history.lastServers.map { it[animeId] },
                                             installed = app.sources.installed,
+                                            chiaki = chiaki::watchOrder,
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()
