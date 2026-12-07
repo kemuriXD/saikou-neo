@@ -144,6 +144,8 @@ jobs:
           ANILIST_STABLE_CLIENT_ID: ${{ secrets.ANILIST_STABLE_CLIENT_ID }}
           MAL_PREVIEW_CLIENT_ID: ${{ secrets.MAL_PREVIEW_CLIENT_ID }}
           MAL_STABLE_CLIENT_ID: ${{ secrets.MAL_STABLE_CLIENT_ID }}
+          DISCORD_PREVIEW_CLIENT_ID: ${{ secrets.DISCORD_PREVIEW_CLIENT_ID }}
+          DISCORD_STABLE_CLIENT_ID: ${{ secrets.DISCORD_STABLE_CLIENT_ID }}
         run: ./gradlew --no-daemon :app:assemble${VARIANT}Release
 
       # Fails if the APK is unsigned, and prints the key's fingerprint.
