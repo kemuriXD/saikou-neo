@@ -42,6 +42,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -54,7 +55,8 @@ import ani.saikou.neo.tv.ui.remembersFocus
 /**
  * Settings > Account: the AniList [profile] this TV is signed in to, or null. [onSignIn] opens Sign in, and
  * [onSignOut] forgets the account on this TV once the user says so. [malUser] is the MyAnimeList user the TV mirrors to
- * (ADR 0082), or null, and [onRemoveMal] forgets it once the user says so.
+ * (ADR 0082), or null, and [onRemoveMal] forgets it once the user says so. [discord] is Discord on this TV (ADR 0045),
+ * or null until it's read, and [onDisconnectDiscord] disconnects it once the user says so.
  */
 data class AccountSettings(
     val profile: AniListProfile? = null,
@@ -62,6 +64,8 @@ data class AccountSettings(
     val onSignOut: () -> Unit = {},
     val malUser: String? = null,
     val onRemoveMal: () -> Unit = {},
+    val discord: TvDiscord? = null,
+    val onDisconnectDiscord: () -> Unit = {},
 )
 
 internal const val SIGN_IN_ENTRY_TAG = "settings-sign-in"
@@ -70,14 +74,19 @@ internal const val SIGN_OUT_TAG = "settings-sign-out"
 internal const val SIGN_OUT_DIALOG_TAG = "settings-sign-out-dialog"
 internal const val MAL_REMOVE_TAG = "settings-mal-remove"
 internal const val MAL_REMOVE_DIALOG_TAG = "settings-mal-remove-dialog"
+internal const val DISCORD_DISCONNECT_TAG = "settings-discord-disconnect"
+internal const val DISCORD_DISCONNECT_DIALOG_TAG = "settings-discord-disconnect-dialog"
+internal const val DISCORD_ENDED_TAG = "settings-discord-ended"
 
-/** Where focus goes in Account, and whether Sign out or Remove MyAnimeList is asking. */
+/** Where focus goes in Account, and whether Sign out, Remove MyAnimeList or Disconnect Discord is asking. */
 internal class AccountUi {
     val signIn = FocusRequester()
     val signOut = FocusRequester()
     val removeMal = FocusRequester()
+    val disconnectDiscord = FocusRequester()
     var asking by mutableStateOf(false)
     var askingMal by mutableStateOf(false)
+    var askingDiscord by mutableStateOf(false)
 
     /** Where focus goes once a dialog closes: Sign in after signing out, back to the pill after staying. */
     var focusNext by mutableStateOf<FocusRequester?>(null)
@@ -97,7 +106,7 @@ internal fun AccountPane(
     val colors = NeoTheme.colors
     val profile = account.profile
     val signedOut = profile == null
-    LaunchedEffect(ui.focusNext, profile, account.malUser) {
+    LaunchedEffect(ui.focusNext, profile, account.malUser, account.discord) {
         ui.focusNext?.requestFocus()
         ui.focusNext = null
     }
@@ -163,6 +172,9 @@ internal fun AccountPane(
                 category = category,
             )
             MalSection(account.malUser, onRemove = { ui.askingMal = true }, pillFocus = ui.removeMal, category = category)
+            account.discord?.let { discord ->
+                DiscordSection(discord, onDisconnect = { ui.askingDiscord = true }, pillFocus = ui.disconnectDiscord, category = category)
+            }
         }
     }
 }
@@ -196,6 +208,59 @@ private fun MalSection(
             pillFocus = pillFocus,
             category = category,
         )
+    }
+}
+
+/**
+ * Discord after MyAnimeList (ADR 0045): who's connected with Disconnect Discord, or where to connect on the phone, as only
+ * the phone can. When Discord ended the grant, a warning line says so first.
+ */
+@Composable
+private fun DiscordSection(
+    discord: TvDiscord,
+    onDisconnect: () -> Unit,
+    pillFocus: FocusRequester,
+    category: FocusRequester,
+) {
+    val colors = NeoTheme.colors
+    Text(
+        stringResource(R.string.settings_account_discord).uppercase(),
+        style = Overline,
+        color = colors.textFaint,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    when (discord) {
+        is TvDiscord.Connected -> {
+            SignedInRow(
+                AniListProfile(0, discord.profile.username, discord.profile.avatarUrl),
+                stringResource(R.string.settings_account_discord_from_phone),
+                stringResource(R.string.settings_account_discord_disconnect),
+                DISCORD_DISCONNECT_TAG,
+                onPill = onDisconnect,
+                pillFocus = pillFocus,
+                category = category,
+            )
+        }
+
+        is TvDiscord.NotConnected -> {
+            if (discord.endedByDiscord) {
+                Row(
+                    Modifier.testTag(DISCORD_ENDED_TAG),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(14.dp))
+                    Text(stringResource(R.string.settings_account_discord_ended), style = Small, color = colors.textMuted)
+                }
+            }
+            Text(
+                stringResource(
+                    if (discord.endedByDiscord) R.string.settings_account_discord_ended_again else R.string.settings_account_discord_none,
+                ),
+                style = Body,
+                color = colors.textMuted,
+            )
+        }
     }
 }
 
@@ -282,6 +347,25 @@ internal fun BoxScope.RemoveMalDialog(
         onStay = onKeep,
         onGo = onRemove,
         tag = MAL_REMOVE_DIALOG_TAG,
+    )
+}
+
+/** Disconnect Discord? Like Sign out, with Stay connected focused first, and Back stays connected. */
+@Composable
+internal fun BoxScope.DisconnectDiscordDialog(
+    active: Boolean,
+    onStay: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.settings_account_discord_disconnect_title),
+        body = stringResource(R.string.settings_account_discord_disconnect_body),
+        stay = stringResource(R.string.settings_account_discord_stay),
+        go = stringResource(R.string.settings_account_discord_disconnect_confirm),
+        active = active,
+        onStay = onStay,
+        onGo = onDisconnect,
+        tag = DISCORD_DISCONNECT_DIALOG_TAG,
     )
 }
 

@@ -76,6 +76,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.AudioDefault
 import ani.saikou.neo.shared.settings.NextEpisode
@@ -601,6 +602,25 @@ private fun SettingsPage(
                     // The pill goes with it, so focus moves up to Sign out.
                     accountUi.focusNext = accountUi.signOut
                     account.onRemoveMal()
+                },
+            )
+        }
+        SlidingPanel(Unit.takeIf { accountUi.askingDiscord && account.profile != null && account.discord is TvDiscord.Connected }) {
+            _,
+            active,
+            _,
+            ->
+            DisconnectDiscordDialog(
+                active,
+                onStay = {
+                    accountUi.askingDiscord = false
+                    accountUi.focusNext = accountUi.disconnectDiscord
+                },
+                onDisconnect = {
+                    accountUi.askingDiscord = false
+                    // The pill goes with it, so focus moves up to the row above.
+                    accountUi.focusNext = if (account.malUser != null) accountUi.removeMal else accountUi.signOut
+                    account.onDisconnectDiscord()
                 },
             )
         }

@@ -244,6 +244,16 @@
     <string name="settings_account_mal_remove_title">Remove MyAnimeList?</string>
     <string name="settings_account_mal_remove_body">This TV stops sending your list changes to MyAnimeList. AniList stays signed in. You can connect again from your phone.</string>
     <string name="settings_account_mal_keep">Keep MyAnimeList</string>
+    <string name="settings_account_discord">Discord</string>
+    <string name="settings_account_discord_from_phone">Connected from your phone</string>
+    <string name="settings_account_discord_none">Discord isn’t connected. To show what you’re watching as your Discord status, on your phone go to Account &gt; Discord &gt; Connect to a TV.</string>
+    <string name="settings_account_discord_ended">Discord disconnected Saikou Neo, so your status stopped.</string>
+    <string name="settings_account_discord_ended_again">To show it again, on your phone go to Account &gt; Discord &gt; Connect to a TV.</string>
+    <string name="settings_account_discord_disconnect">Disconnect Discord</string>
+    <string name="settings_account_discord_disconnect_title">Disconnect Discord?</string>
+    <string name="settings_account_discord_disconnect_body">This TV stops showing your status and deletes its Discord sign-in. You can connect it again from your phone.</string>
+    <string name="settings_account_discord_stay">Stay connected</string>
+    <string name="settings_account_discord_disconnect_confirm">Disconnect</string>
     <string name="settings_account_watching">Watching on this TV</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>

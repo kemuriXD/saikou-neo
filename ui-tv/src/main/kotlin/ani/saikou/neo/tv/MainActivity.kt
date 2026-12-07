@@ -70,9 +70,11 @@ import ani.saikou.neo.shared.library.LibraryViewModel
 import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
+import ani.saikou.neo.shared.pairing.TvDiscordViewModel
 import ani.saikou.neo.shared.pairing.TvReachability
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.shared.pairing.TvSignInViewModel
+import ani.saikou.neo.shared.pairing.discordOnThisTv
 import ani.saikou.neo.shared.pairing.openTvPairing
 import ani.saikou.neo.shared.pairing.openTvSourcesPairing
 import ani.saikou.neo.shared.pairing.thisTv
@@ -832,6 +834,13 @@ class MainActivity :
                 )
             }
         val checks by checksScreen.checks.collectAsStateWithLifecycle()
+        // Discord on this TV (ADR 0045), read and checked with Discord each time Settings opens.
+        val discordScreen =
+            viewModel {
+                val discord = discordOnThisTv(applicationContext)
+                TvDiscordViewModel(discord::read, discord::check, discord::disconnect)
+            }
+        val discord by discordScreen.state.collectAsStateWithLifecycle()
         val updatesState by updates.state.collectAsStateWithLifecycle()
         val subtitlesScreen = viewModel { SubtitleSettingsViewModel(app.settingsStore.subtitles, app.settingsStore::updateSubtitles) }
         val subtitles by subtitlesScreen.state.collectAsStateWithLifecycle()
@@ -923,7 +932,7 @@ class MainActivity :
                         subtitlesScreen::clearShow,
                         subtitlesScreen::resetAll,
                     ),
-                account = accountSettings.copy(onSignIn = openSignIn),
+                account = accountSettings.copy(onSignIn = openSignIn, discord = discord, onDisconnectDiscord = discordScreen::disconnect),
                 report =
                     ReportBug(
                         report,
