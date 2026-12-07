@@ -40,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -462,7 +463,9 @@ private fun DetailsPage(
                             }
 
                             DetailsSection.WATCH_ORDER -> {
-                                LaunchedEffect(Unit) { onWatchOrderShown() }
+                                // The latest callback, so a new one doesn't restart the effect and ask again.
+                                val shown by rememberUpdatedState(onWatchOrderShown)
+                                LaunchedEffect(Unit) { shown() }
                                 WatchOrderSection(
                                     details = state.details,
                                     chiaki = state.chiaki,
