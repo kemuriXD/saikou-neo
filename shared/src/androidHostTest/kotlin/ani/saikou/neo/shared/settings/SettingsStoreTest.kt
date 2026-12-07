@@ -25,7 +25,9 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsStoreTest {
     private val folder = createTempDirectory("settings").toFile()
@@ -44,6 +46,39 @@ class SettingsStoreTest {
         scopes.forEach { it.cancel() }
         folder.deleteRecursively()
     }
+
+    @Test
+    fun aNewInstallHasNotDoneSetup() =
+        runBlocking {
+            val (store, _) = store()
+
+            assertFalse(store.setupDone.first())
+        }
+
+    @Test
+    fun anUpdateFromAnAlphaHasNotDoneSetup() =
+        runBlocking {
+            val (before, scope) = store()
+            before.update { it.copy(subOrDub = SubOrDub.DUB) }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (after, _) = store()
+
+            assertFalse(after.setupDone.first())
+        }
+
+    @Test
+    fun setupStaysDoneAfterARestartAndASettingsChange() =
+        runBlocking {
+            val (before, scope) = store()
+            before.setSetupDone(true)
+            before.update { it.copy(privateMode = true) }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (after, _) = store()
+
+            assertTrue(after.setupDone.first())
+        }
 
     @Test
     fun aNewInstallHasTheDefaults() =
@@ -70,6 +105,19 @@ class SettingsStoreTest {
                 Settings(showUnairedAnime = true, showUpcomingEpisodes = true, privateMode = true, subOrDub = SubOrDub.DUB),
                 second.settings.first(),
             )
+        }
+
+    @Test
+    fun textSizeStartsAtDefaultAndKeepsItsChoiceAfterARestart() =
+        runBlocking {
+            val (first, scope) = store()
+            assertEquals(TextSize.DEFAULT, first.settings.first().textSize)
+            first.update { it.with(Setting.TEXT_SIZE, TextSize.LARGER) }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(TextSize.LARGER, second.settings.first()[Setting.TEXT_SIZE])
         }
 
     @Test

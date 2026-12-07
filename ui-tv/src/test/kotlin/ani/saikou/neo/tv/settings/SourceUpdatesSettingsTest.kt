@@ -86,8 +86,8 @@ class SourceUpdatesSettingsTest {
             }
         }
         if (intoSources) {
-            // Down to Sources, after Browsing, Schedule, Playback and Subtitles, then into it.
-            press(Key.DirectionDown, times = 4)
+            // Down to Sources, after Browsing, Schedule, Playback, Subtitles and Display, then into it.
+            press(Key.DirectionDown, times = 5)
             press(Key.DirectionRight)
         }
     }
@@ -277,7 +277,7 @@ class SourceUpdatesSettingsTest {
         show(installing, intoSources = false)
 
         // Down to Sources, which shows its pane.
-        press(Key.DirectionDown, times = 4)
+        press(Key.DirectionDown, times = 5)
 
         text("Updating 1 of 2").assertIsDisplayed()
         compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsNotFocused()
