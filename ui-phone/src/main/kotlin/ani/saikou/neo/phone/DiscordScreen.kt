@@ -53,6 +53,7 @@ internal class DiscordActions(
 internal fun DiscordScreen(
     state: DiscordPhoneState,
     actions: DiscordActions,
+    status: (@Composable () -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking && state.profile != null) {
@@ -67,7 +68,7 @@ internal fun DiscordScreen(
             state.loading -> {}
 
             profile != null -> {
-                SignedIn(profile) { asking = true }
+                SignedIn(profile, status) { asking = true }
             }
 
             else -> {
@@ -97,10 +98,11 @@ private fun SignedOut(
     Muted(stringResource(R.string.discord_privacy))
 }
 
-/** 10.2: the Discord profile, as Account shows AniList's, and Sign out of Discord. TVs and the status come later. */
+/** 10.2: the Discord profile, as Account shows AniList's, Your status, and Sign out of Discord. */
 @Composable
 private fun SignedIn(
     profile: DiscordProfile,
+    status: (@Composable () -> Unit)?,
     onSignOut: () -> Unit,
 ) {
     Row(
@@ -117,6 +119,7 @@ private fun SignedIn(
             Muted(stringResource(R.string.discord_signed_in_as, profile.username))
         }
     }
+    status?.invoke()
     OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
         Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
         Spacer(Modifier.size(8.dp))
