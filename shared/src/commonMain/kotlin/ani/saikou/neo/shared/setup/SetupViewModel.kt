@@ -17,12 +17,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The screens of first-run setup, in the order they show. */
 public enum class SetupStep { HOW_YOU_WATCH, YOUR_LIST, ADD_A_SOURCE }
+
+/** A value of setup's one row for openings and endings. */
+public sealed interface OpeningsAndEndings {
+    /** The same thing for both. */
+    public data class Both(
+        val choice: SkipChoice,
+    ) : OpeningsAndEndings
+
+    /** Settings has them set differently. */
+    public data class Custom(
+        val openings: SkipChoice,
+        val endings: SkipChoice,
+    ) : OpeningsAndEndings
+}
 
 /** What setup shows. */
 public data class SetupState(
@@ -35,11 +50,19 @@ public data class SetupState(
     val account: AniListProfile?,
     /** The installed sources, or null until they've been read. */
     val sources: List<InstalledSource>?,
+    /** The different values openings and endings had during this setup, so they can be picked again. */
+    private val custom: OpeningsAndEndings.Custom?,
 ) {
-    /** The one choice for openings and endings, or null when Settings has them set differently. */
-    val openingsAndEndings: SkipChoice?
-        get() = settings.skipOpenings.takeIf { it == settings.skipEndings }
+    val openingsAndEndings: OpeningsAndEndings
+        get() = settings.custom() ?: OpeningsAndEndings.Both(settings.skipOpenings)
+
+    /** What the row offers, with Custom first when there is one. */
+    val openingsAndEndingsChoices: List<OpeningsAndEndings>
+        get() = listOfNotNull(custom) + SkipChoice.entries.map(OpeningsAndEndings::Both)
 }
+
+private fun Settings.custom(): OpeningsAndEndings.Custom? =
+    if (skipOpenings == skipEndings) null else OpeningsAndEndings.Custom(skipOpenings, skipEndings)
 
 /**
  * First-run setup. A choice is saved as soon as it's made, so going on, going back or skipping never changes a setting
@@ -54,9 +77,14 @@ public class SetupViewModel(
     private val step = MutableStateFlow(SetupStep.HOW_YOU_WATCH)
     private val account = MutableStateFlow<AniListProfile?>(null)
 
+    private val custom = MutableStateFlow<OpeningsAndEndings.Custom?>(null)
+    private val watching =
+        combine(store.settings.onEach { settings -> settings.custom()?.let { custom.value = it } }, custom, ::Pair)
+
     public val state: StateFlow<SetupState?> =
-        combine(store.setupDone, step, store.settings, account, sources, ::SetupState)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        combine(store.setupDone, step, watching, account, sources) { done, step, (settings, custom), account, sources ->
+            SetupState(done, step, settings, account, sources, custom)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         refresh()
@@ -69,7 +97,13 @@ public class SetupViewModel(
 
     public fun chooseSubOrDub(choice: SubOrDub): Unit = change { it.copy(subOrDub = choice) }
 
-    public fun chooseOpeningsAndEndings(choice: SkipChoice): Unit = change { it.copy(skipOpenings = choice, skipEndings = choice) }
+    public fun chooseOpeningsAndEndings(choice: OpeningsAndEndings): Unit =
+        change {
+            when (choice) {
+                is OpeningsAndEndings.Both -> it.copy(skipOpenings = choice.choice, skipEndings = choice.choice)
+                is OpeningsAndEndings.Custom -> it.copy(skipOpenings = choice.openings, skipEndings = choice.endings)
+            }
+        }
 
     public fun chooseNextEpisode(choice: NextEpisode): Unit = change { it.copy(nextEpisode = choice) }
 
@@ -92,6 +126,7 @@ public class SetupViewModel(
     /** Run setup again, from the first step. Every setting stays as it is. */
     public fun runAgain() {
         step.value = SetupStep.HOW_YOU_WATCH
+        custom.value = null
         refresh()
         setDone(false)
     }

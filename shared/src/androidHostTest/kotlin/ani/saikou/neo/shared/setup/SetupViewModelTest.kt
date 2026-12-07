@@ -79,7 +79,8 @@ class SetupViewModelTest {
             assertFalse(state.done)
             assertEquals(SetupStep.HOW_YOU_WATCH, state.step)
             assertEquals(SubOrDub.DUB, state.settings.subOrDub)
-            assertEquals(SkipChoice.Ask, state.openingsAndEndings)
+            assertEquals(OpeningsAndEndings.Both(SkipChoice.Ask), state.openingsAndEndings)
+            assertEquals(SkipChoice.entries.map(OpeningsAndEndings::Both), state.openingsAndEndingsChoices)
         }
 
     @Test
@@ -88,7 +89,7 @@ class SetupViewModelTest {
             val viewModel = viewModel()
 
             viewModel.chooseSubOrDub(SubOrDub.SUB)
-            viewModel.chooseOpeningsAndEndings(SkipChoice.SkipOnItsOwn)
+            viewModel.chooseOpeningsAndEndings(OpeningsAndEndings.Both(SkipChoice.SkipOnItsOwn))
             viewModel.chooseNextEpisode(NextEpisode.OFF)
 
             val wanted =
@@ -102,16 +103,55 @@ class SetupViewModelTest {
         }
 
     @Test
-    fun openingsAndEndingsSetApartShowNoChoiceAndStayApart() =
+    fun openingsAndEndingsSetApartAreCustomAndStayApart() =
         withinSeconds {
-            store.update { it.copy(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Never) }
+            store.update { it.copy(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Ask) }
             val viewModel = viewModel()
+            val custom = OpeningsAndEndings.Custom(SkipChoice.SkipOnItsOwn, SkipChoice.Ask)
 
-            assertNull(viewModel.await().openingsAndEndings)
+            val state = viewModel.await()
+            assertEquals(custom, state.openingsAndEndings)
+            assertEquals(listOf(custom) + SkipChoice.entries.map(OpeningsAndEndings::Both), state.openingsAndEndingsChoices)
+            viewModel.chooseOpeningsAndEndings(custom)
             repeat(3) { viewModel.next() }
             viewModel.await { it.done }
 
-            assertEquals(Settings(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Never), store.settings.first())
+            val wanted = Settings(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Ask)
+            assertEquals(wanted, store.settings.first())
+        }
+
+    @Test
+    fun customIsStillOfferedAfterPickingAnotherAndPutsBothBack() =
+        withinSeconds {
+            store.update { it.copy(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Ask) }
+            val viewModel = viewModel()
+            val custom = OpeningsAndEndings.Custom(SkipChoice.SkipOnItsOwn, SkipChoice.Ask)
+            val never = OpeningsAndEndings.Both(SkipChoice.Never)
+            viewModel.await()
+
+            viewModel.chooseOpeningsAndEndings(never)
+            val picked = viewModel.await { it.openingsAndEndings == never }
+            assertEquals(custom, picked.openingsAndEndingsChoices.first())
+            assertEquals(Settings(skipOpenings = SkipChoice.Never, skipEndings = SkipChoice.Never), picked.settings)
+            viewModel.chooseOpeningsAndEndings(custom)
+
+            viewModel.await { it.openingsAndEndings == custom }
+        }
+
+    @Test
+    fun runningAgainForgetsAnEarlierCustom() =
+        withinSeconds {
+            store.update { it.copy(skipEndings = SkipChoice.Never) }
+            val viewModel = viewModel()
+            viewModel.await()
+            viewModel.chooseOpeningsAndEndings(OpeningsAndEndings.Both(SkipChoice.Ask))
+            viewModel.skip()
+            viewModel.await { it.done }
+
+            viewModel.runAgain()
+
+            val state = viewModel.await { !it.done && it.openingsAndEndingsChoices.size == SkipChoice.entries.size }
+            assertEquals(OpeningsAndEndings.Both(SkipChoice.Ask), state.openingsAndEndings)
         }
 
     @Test
