@@ -155,6 +155,23 @@ class SetupViewModelTest {
         }
 
     @Test
+    fun runningAgainOffersCustomWhenTheyDifferNow() =
+        withinSeconds {
+            val viewModel = viewModel()
+            viewModel.skip()
+            viewModel.await { it.done }
+            store.update { it.copy(skipEndings = SkipChoice.Never) }
+            val custom = OpeningsAndEndings.Custom(SkipChoice.Ask, SkipChoice.Never)
+            viewModel.await { it.openingsAndEndings == custom }
+
+            viewModel.runAgain()
+
+            val state = viewModel.await { !it.done }
+            assertEquals(custom, state.openingsAndEndings)
+            assertEquals(custom, state.openingsAndEndingsChoices.first())
+        }
+
+    @Test
     fun nextGoesThroughTheStepsAndTheLastOneFinishes() =
         withinSeconds {
             val viewModel = viewModel()

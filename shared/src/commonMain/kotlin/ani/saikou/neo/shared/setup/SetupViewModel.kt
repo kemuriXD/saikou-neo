@@ -126,7 +126,8 @@ public class SetupViewModel(
     /** Run setup again, from the first step. Every setting stays as it is. */
     public fun runAgain() {
         step.value = SetupStep.HOW_YOU_WATCH
-        custom.value = null
+        // The settings may not change again, so Custom is offered now if they already differ.
+        custom.value = state.value?.settings?.custom()
         refresh()
         setDone(false)
     }
