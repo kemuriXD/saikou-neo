@@ -47,6 +47,7 @@
     <ID>ViewModelForwarding:PlayerScreen.kt:PlayerControls(state, phase.answered, request, actions, playback, controls, looks) { subtitlesAbove = it }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val checksScreen = viewModel { SourceChecksViewModel( SourceChecker( app.sources::extension, app.sourceHost.services, sourceThreads, siteChecking = app.sourceHost.siteChecking, ), ) }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val fromPhoneHost = viewModel { FromPhoneHost() }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val phonesScreen = viewModel { PairedPhonesViewModel(pairedPhoneStore) }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val report = viewModel(viewModelStoreOwner = host, key = "report-from-error-${open.id}") { ReportBugViewModel( open.context, preview = reports::preview, picked = open.category, phones = PairedPhoneHandOffs(app), ) { category, context -&gt; val jpeg = open.shot?.let { withContext(Dispatchers.Default) { reportJpeg(it) } } reports.send(category, "", screenshot = jpeg, context = context) } }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val settingsScreen = viewModel { SettingsViewModel(app.settingsStore) }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val sourcesScreen = viewModel { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) }</ID>

@@ -38,8 +38,10 @@ private const val TAG = "Pairing"
  * - Each attempt is a new TCP connection. The phone picks a new key pair and a 32-byte nonce for it.
  *
  * The handshake, in order:
- * 1. Phone sends one 98-byte frame: `0x01` (the protocol version), its 65-byte public key, then
- *    [pairingCommitment] of that key and its nonce. Any other size or version, and the TV drops the attempt.
+ * 1. Phone sends one 98-byte frame: `0x01` (pairing, format 1), its 65-byte public key, then
+ *    [pairingCommitment] of that key and its nonce. Any other size, and the TV drops the attempt. The first byte is
+ *    `2F - 1` for pairing format `F` ([PAIRING_FORMAT]). A TV that doesn't know it sends one frame holding its own
+ *    format as a single byte, then drops the attempt, so the phone can say which side to update (#611).
  * 2. TV sends one frame: its own 32-byte nonce, new for this attempt.
  * 3. Phone sends its 32-byte nonce, then `seal("saikou-neo/hello")`, as two frames without waiting in between.
  * 4. TV checks the nonce against the commitment and opens the hello. If either fails, the attempt is dropped.
@@ -105,6 +107,7 @@ public class PairingListener(
     private val sessionId: ByteArray,
     private val server: ServerSocket,
     private val handshakeTimeoutMillis: Long = 5_000,
+    private val format: Int = PAIRING_FORMAT,
 ) : Closeable {
     private val unfinished = AtomicInteger()
     private val perAddress = HashMap<InetAddress, ArrayDeque<Socket>>()
@@ -255,7 +258,8 @@ public class PairingListener(
         socket.soTimeout = FIRST_FRAME_MILLIS
         val hello = socket.readFrame()
         socket.soTimeout = 0
-        if (hello.size != HELLO_FRAME_SIZE || hello[0] != PROTOCOL_VERSION) throw PairingException("Unknown pairing hello")
+        if (hello[0] != pairingHello(format)) socket.refuseFormat(format)
+        if (hello.size != HELLO_FRAME_SIZE) throw PairingException("Unknown pairing hello")
         val phoneKey = hello.copyOfRange(1, 1 + PUBLIC_KEY_SIZE)
         val commitment = hello.copyOfRange(1 + PUBLIC_KEY_SIZE, hello.size)
         val tvNonce = newPairingNonce()
@@ -277,7 +281,8 @@ public class PairingListener(
 
 /**
  * The phone's side of pairing: connects to the TV at [host]:[port] and runs the handshake within [timeoutMillis].
- * Throws [PairingException] if the TV can't be reached or isn't the one holding [tvPublicKey].
+ * Throws [PairingFormatException] if the TV speaks another pairing format than [format], and [PairingException] if the
+ * TV can't be reached or isn't the one holding [tvPublicKey].
  */
 public suspend fun connectToTv(
     host: String,
@@ -285,6 +290,7 @@ public suspend fun connectToTv(
     tvPublicKey: ByteArray,
     sessionId: ByteArray,
     timeoutMillis: Long = 10_000,
+    format: Int = PAIRING_FORMAT,
 ): PairingChannel {
     val socket = Socket()
     return try {
@@ -292,8 +298,8 @@ public suspend fun connectToTv(
             socket.connect(InetSocketAddress(host, port), timeoutMillis.toInt())
             val own = PairingKeyPair.generate()
             val phoneNonce = newPairingNonce()
-            socket.writeFrame(byteArrayOf(PROTOCOL_VERSION) + own.publicKey + pairingCommitment(own.publicKey, phoneNonce))
-            val tvNonce = socket.readFrame()
+            socket.writeFrame(byteArrayOf(pairingHello(format)) + own.publicKey + pairingCommitment(own.publicKey, phoneNonce))
+            val tvNonce = socket.readFrame().also { checkFormatAnswer(it, format) }
             val cipher = PairingCipher.create(PairingRole.PHONE, own, tvPublicKey, sessionId, tvNonce, phoneNonce)
             socket.writeFrame(phoneNonce)
             socket.writeFrame(cipher.seal(HELLO))
@@ -307,7 +313,6 @@ public suspend fun connectToTv(
     }
 }
 
-private const val PROTOCOL_VERSION: Byte = 1
 private const val PUBLIC_KEY_SIZE = 65
 private const val HELLO_FRAME_SIZE = 1 + PUBLIC_KEY_SIZE + 32
 private const val MAX_FRAME = 65_536
@@ -349,6 +354,22 @@ private inline fun <T> wrapIo(block: () -> T): T =
     } catch (e: IOException) {
         throw PairingException("The pairing connection failed", e)
     }
+
+/** Tells a peer whose first byte this side doesn't know which pairing [format] it speaks, then drops it (#611). */
+internal fun Socket.refuseFormat(format: Int): Nothing {
+    writeFrame(byteArrayOf(format.toByte()))
+    throw PairingException("A hello from another pairing format")
+}
+
+/** Throws [PairingFormatException] if [answer] is a TV saying it speaks another format than [format]. */
+internal fun checkFormatAnswer(
+    answer: ByteArray,
+    format: Int,
+) {
+    if (answer.size != 1) return
+    val outdated = outdatedSide(answer[0].toInt() and 0xFF, format) ?: throw PairingException("Unexpected answer from the TV")
+    throw PairingFormatException(outdated)
+}
 
 internal fun Socket.writeFrame(bytes: ByteArray) {
     DataOutputStream(getOutputStream()).apply {

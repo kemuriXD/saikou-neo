@@ -115,17 +115,20 @@ public object PairingMessages {
         )
 
     /**
-     * The TV's name as the phone shows it: line breaks and other control characters become spaces, and invisible
-     * format characters such as direction overrides go, so a name can't break or reorder the screen around it.
+     * A device's name as the other side shows it: line breaks, line and paragraph separators and other control
+     * characters become spaces, and invisible format characters such as direction overrides go, so a name can't break
+     * or reorder the screen around it.
      */
     private fun cleanName(name: String): String =
         name
-            .map { if (Character.getType(it) == Character.CONTROL.toInt()) ' ' else it }
+            .map { if (Character.getType(it).toByte() in BREAKS) ' ' else it }
             .filterNot { Character.getType(it) == Character.FORMAT.toInt() }
             .joinToString("")
             .split(' ')
             .filter { it.isNotEmpty() }
             .joinToString(" ")
+
+    private val BREAKS = setOf(Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR)
 
     internal fun message(type: String): JSONObject = JSONObject().put("v", VERSION).put("type", type)
 

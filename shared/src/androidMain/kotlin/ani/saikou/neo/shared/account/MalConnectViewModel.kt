@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.MalGrantResult
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
 import ani.saikou.neo.shared.pairing.PairingException
+import ani.saikou.neo.shared.pairing.PairingFormatException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,12 @@ public sealed interface MalProblem {
 
     public data class OutOfReach(
         val tvName: String,
+    ) : MalProblem
+
+    /** The TV speaks another pairing format, so the [outdated] side needs an update first (#611). */
+    public data class WrongFormat(
+        val tvName: String,
+        val outdated: OutdatedSide,
     ) : MalProblem
 
     /** The TV keeps MyAnimeList only while it's signed in to AniList. */
@@ -223,6 +231,8 @@ public class MalConnectViewModel(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: PairingFormatException) {
+            return MalProblem.WrongFormat(tv.name, e.outdated)
         } catch (_: PairingException) {
             return MalProblem.OutOfReach(tv.name)
         } catch (_: GeneralSecurityException) {

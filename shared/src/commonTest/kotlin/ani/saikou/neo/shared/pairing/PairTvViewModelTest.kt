@@ -571,6 +571,46 @@ class PairTvViewModelTest {
         }
 
     @Test
+    fun aTvOnAnotherPairingFormatSaysWhichSideToUpdate() =
+        runTest(main) {
+            for (side in OutdatedSide.entries) {
+                val model = viewModel { connectForPairing(it, lookup = { error("not called") }) { _, _, _, _ -> error("not called") } }
+
+                model.start(PairingRequest.WrongFormat(side))
+                advanceUntilIdle()
+
+                assertEquals(PairTvState.WrongFormat(side), model.state.value)
+            }
+        }
+
+    @Test
+    fun aHandshakeOnAnotherFormatSaysWhichSideToUpdate() =
+        runTest(main) {
+            val model = viewModel { throw PairingFormatException(OutdatedSide.Phone) }
+
+            model.start(PairingRequest.Scanned(invite))
+            advanceUntilIdle()
+
+            assertEquals(PairTvState.WrongFormat(OutdatedSide.Phone), model.state.value)
+        }
+
+    @Test
+    fun yourTvsShowWhichOnesNeedAnUpdateUntilTheyAreReachedOnTheSameFormat() =
+        runTest(main) {
+            val model = viewModel(MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)))) { error("not called") }
+
+            model.showOutdated(mapOf("tv-1" to OutdatedSide.Tv), reached = emptySet())
+            assertEquals(mapOf("tv-1" to OutdatedSide.Tv), model.outdated.value)
+
+            // Not found this time: it keeps what the phone last learned.
+            model.showOutdated(emptyMap(), reached = emptySet())
+            assertEquals(mapOf("tv-1" to OutdatedSide.Tv), model.outdated.value)
+
+            model.showOutdated(emptyMap(), reached = setOf("tv-1"))
+            assertEquals(emptyMap<String, OutdatedSide>(), model.outdated.value)
+        }
+
+    @Test
     fun aTypedCodeConnectsToTheTvItLooksUp() =
         runTest(main) {
             var reached: String? = null

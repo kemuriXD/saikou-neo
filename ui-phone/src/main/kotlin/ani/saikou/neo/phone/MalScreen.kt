@@ -219,6 +219,10 @@ private fun MalMessage(
             is MalProblem.NotSignedIn -> {
                 stringResource(R.string.mal_not_signed_in_title, problem.tvName) to stringResource(R.string.mal_not_signed_in_body)
             }
+
+            is MalProblem.WrongFormat -> {
+                updateText(problem.outdated)
+            }
         }
     Column(
         Modifier
@@ -232,8 +236,8 @@ private fun MalMessage(
         Muted(body)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.mal_dismiss)) }
-            // Signing in again can't help a TV that isn't signed in to AniList.
-            if (problem !is MalProblem.NotSignedIn) {
+            // Signing in again can't help a TV that isn't signed in to AniList or needs an update.
+            if (problem !is MalProblem.NotSignedIn && problem !is MalProblem.WrongFormat) {
                 Button(
                     onClick = actions.retry,
                     colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),

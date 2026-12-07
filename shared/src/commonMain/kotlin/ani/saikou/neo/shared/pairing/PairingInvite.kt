@@ -15,7 +15,8 @@ import kotlin.io.encoding.Base64
  * - `key` is the TV's 65-byte uncompressed P-256 public key, and `session` its 32-byte session ID, both in URL-safe
  *   Base64 without padding.
  *
- * A phone reads only version 1, and refuses a code with any field missing, repeated or extra.
+ * `v` is the pairing format ([PAIRING_FORMAT]). A code with another format is read by `v` alone, so the phone can say
+ * which device to update (#611). On its own format, the phone refuses a code with any field missing, repeated or extra.
  */
 public class PairingInvite(
     public val host: String,
@@ -43,13 +44,22 @@ public class PairingInvite(
         private val FIELDS = setOf("v", "host", "port", "key", "session")
 
         /** The invite in a scanned QR code, or null if the code is anything else. */
-        public fun parse(text: String): PairingInvite? {
-            if (!text.startsWith(PREFIX)) return null
+        public fun parse(text: String): PairingInvite? = (read(text) as? ScannedCode.Invite)?.invite
+
+        /** What a scanned QR code is to a phone on [format]: an invite, a TV on another format, or not ours. */
+        public fun read(
+            text: String,
+            format: Int = PAIRING_FORMAT,
+        ): ScannedCode {
+            if (!text.startsWith(PREFIX)) return ScannedCode.NotOurs
+            val theirs = readFormat(text.removePrefix(PREFIX).substringBefore('&')) ?: return ScannedCode.NotOurs
+            outdatedSide(theirs, format)?.let { return ScannedCode.WrongFormat(it) }
             val pairs = text.substringAfter('?').split('&').map { it.substringBefore('=', "") to it.substringAfter('=', "") }
             val fields = pairs.toMap()
-            if (pairs.size != FIELDS.size || fields.keys != FIELDS || fields["v"] != VERSION) return null
-            val port = fields.getValue("port").toIntOrNull() ?: return null
+            if (pairs.size != FIELDS.size || fields.keys != FIELDS) return ScannedCode.NotOurs
+            val port = fields.getValue("port").toIntOrNull() ?: return ScannedCode.NotOurs
             return checked(fields.getValue("host"), port, fields.getValue("key"), fields.getValue("session"))
+                ?.let(ScannedCode::Invite) ?: ScannedCode.NotOurs
         }
 
         /** The invite from fields as the QR code writes them, or null if any of them is wrong. */
@@ -65,7 +75,7 @@ public class PairingInvite(
             return PairingInvite(host, port, publicKey, sessionId)
         }
 
-        internal const val VERSION = "1"
+        internal const val VERSION = "$PAIRING_FORMAT"
         internal val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
         private fun decode(value: String): ByteArray? =
@@ -93,4 +103,19 @@ public class PairingInvite(
         private const val UNCOMPRESSED: Byte = 0x04
         private const val PAIRING_SESSION_ID_BYTES = 32
     }
+}
+
+/** What a scanned QR code turned out to be. */
+public sealed interface ScannedCode {
+    public data class Invite(
+        val invite: PairingInvite,
+    ) : ScannedCode
+
+    /** A TV's code on another pairing format: the [outdated] side needs an update. */
+    public data class WrongFormat(
+        val outdated: OutdatedSide,
+    ) : ScannedCode
+
+    /** Any other QR code. */
+    public data object NotOurs : ScannedCode
 }

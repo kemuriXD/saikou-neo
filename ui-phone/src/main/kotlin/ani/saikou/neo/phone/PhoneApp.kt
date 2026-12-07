@@ -242,6 +242,7 @@ private fun SignedIn(
     val reports = models.reports
     val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }
     val tvs by pairing.tvs.collectAsStateWithLifecycle()
+    val outdated by pairing.outdated.collectAsStateWithLifecycle()
     val waiting by models.waiting.reports.collectAsStateWithLifecycle()
     val appUpdate = updates.state
     // Each report gets a model of its own, so a new one starts empty. Finish names the TV report by its code.
@@ -290,6 +291,7 @@ private fun SignedIn(
                 account.profile,
                 onAccount = { open(PhoneScreen.Account) },
                 tvs = tvs,
+                outdated = outdated,
                 onScan = { open(PhoneScreen.Scan) },
                 onType = { openType() },
                 onRemoveTv = { pairing.removeTv(it.id) },
