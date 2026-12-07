@@ -257,9 +257,12 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** Your TVs show what reaching them found: signed in or out (#602), and which need an update (#611). */
+    /**
+     * Your TVs show what reaching them found: which are in reach and which need pairing again (#428), signed in or out
+     * (#602), and which need an update (#611).
+     */
     private fun showOnYourTvs(collected: CollectedFromTvs) {
-        pairing.showSignIns(collected.signedIn)
+        pairing.showReached(collected.reached, collected.signedIn, collected.removedPhone)
         pairing.showOutdated(collected.outdated, reached = collected.reached)
     }
 
@@ -298,8 +301,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Reports sent from a TV wait there until this phone collects them (ADR 0063).
-        waiting.refresh()
+        // Reports sent from a TV wait there until this phone collects them (ADR 0063). Looking again while the app is
+        // open keeps Your TVs' reach up to date (#428).
+        waiting.startLooking()
+    }
+
+    override fun onStop() {
+        waiting.stopLooking()
+        super.onStop()
     }
 
     override fun onResume() {
