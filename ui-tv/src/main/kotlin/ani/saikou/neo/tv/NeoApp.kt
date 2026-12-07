@@ -385,5 +385,7 @@ open class NeoApp :
     }
 }
 
-// The app's logo among the Discord app's art assets, shown when there's no cover or it's hidden.
-private const val DISCORD_LOGO = "logo"
+// The app's logo, shown on the cover's corner or when there's no cover. Discord's headless sessions don't look art
+// assets up by name, so it goes out as a web address, as the cover does.
+internal const val DISCORD_LOGO =
+    "https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png"
