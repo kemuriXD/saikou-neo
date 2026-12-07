@@ -36,11 +36,13 @@ class DiscordSettingsLinkTest {
 
     private class MemoryTvSettings : TvDiscordSettingsStore {
         var saved: DiscordStatusSettings? = null
+        var writes = true
 
         override fun read() = saved ?: DiscordStatusSettings()
 
-        override fun save(settings: DiscordStatusSettings) {
-            saved = settings
+        override fun save(settings: DiscordStatusSettings): Boolean {
+            if (writes) saved = settings
+            return writes
         }
     }
 
@@ -81,6 +83,17 @@ class DiscordSettingsLinkTest {
             assertTrue(sendDiscordSettings(phone(listener), hidden))
 
             assertEquals(hidden, store.saved)
+            listener.close()
+        }
+
+    @Test
+    fun aTvThatCannotWriteThemSaysItKeptNothing() =
+        linked {
+            val listener = tv()
+            store.writes = false
+
+            assertFalse(sendDiscordSettings(phone(listener), hidden))
+
             listener.close()
         }
 

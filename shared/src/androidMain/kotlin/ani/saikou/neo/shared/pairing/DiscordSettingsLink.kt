@@ -63,16 +63,15 @@ internal object DiscordSettingsMessages {
     ) = if (bytes.size > MAX_MESSAGE) null else PairingMessages.read(bytes, type)
 }
 
-/** The TV's side, once a phone sent [request], status settings: keeps them in [store] when usable and says so. */
+/** The TV's side, once a phone sent [request], status settings: keeps them in [store] when usable, and says whether it did. */
 internal fun serveDiscordSettings(
     channel: PairingChannel,
     request: ByteArray,
     store: TvDiscordSettingsStore,
 ) {
-    val settings = DiscordSettingsMessages.readSettings(request)
-    settings?.let(store::save)
-    AppLog.i(TAG, "A paired phone sent Discord status settings: ${if (settings != null) "saved" else "refused"}")
-    channel.send(DiscordSettingsMessages.result(settings != null))
+    val saved = DiscordSettingsMessages.readSettings(request)?.let(store::save) == true
+    AppLog.i(TAG, "A paired phone sent Discord status settings: ${if (saved) "saved" else "refused"}")
+    channel.send(DiscordSettingsMessages.result(saved))
 }
 
 /**

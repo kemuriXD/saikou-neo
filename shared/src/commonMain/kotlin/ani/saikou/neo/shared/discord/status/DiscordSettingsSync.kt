@@ -32,7 +32,8 @@ public interface DiscordSettingsStore {
 public interface TvDiscordSettingsStore {
     public fun read(): DiscordStatusSettings
 
-    public fun save(settings: DiscordStatusSettings)
+    /** Keeps [settings], and says whether they were written. */
+    public fun save(settings: DiscordStatusSettings): Boolean
 }
 
 /**

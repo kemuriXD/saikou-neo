@@ -46,9 +46,8 @@ public class PrefsTvDiscordSettingsStore(
         } ?: DiscordStatusSettings()
     }
 
-    override fun save(settings: DiscordStatusSettings) {
+    override fun save(settings: DiscordStatusSettings): Boolean =
         preferences.edit().putString(TV, settingsJson(settings).toString()).commit()
-    }
 }
 
 /** [settings] as a JSON object of named switches. */
