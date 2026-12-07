@@ -1,7 +1,9 @@
 package ani.saikou.neo.shared.discord
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The Discord grant a phone sent this TV, who it belongs to, and [clientId], the Discord app that issued it, which must
@@ -76,41 +78,52 @@ public class DiscordTvAccess(
             val left = grant.expiresAtEpochSeconds - now()
             val wasRefused = refused != null && refused == grant.accessToken
             if (!wasRefused && left > REFRESH_BEFORE_SECONDS) return@withLock DiscordToken.Ready(grant.accessToken)
-            val result = renew(account.clientId, grant)
-            val written =
-                when {
-                    result is DiscordAuthResult.Success -> {
-                        writeIfUnchanged(
-                            grant,
-                        ) { store.saveDiscordAccount(DiscordTvAccount(account.profile, result.value, account.clientId)) }
-                    }
+            // Once asked, Discord retires the old refresh token, so the new grant is kept or revoked even if the caller
+            // is cancelled meanwhile. Otherwise it would stay live with Discord with nothing left to end it.
+            withContext(NonCancellable) { refresh(account, grant, wasRefused, left) }
+        }
 
-                    result is DiscordAuthResult.Failure && result.error == DiscordAuthError.InvalidGrant -> {
-                        writeIfUnchanged(grant) {
-                            store.clearDiscordAccount()
-                            store.markDiscordEndedIt()
-                        }
-                    }
+    private suspend fun refresh(
+        account: DiscordTvAccount,
+        grant: DiscordGrant,
+        wasRefused: Boolean,
+        left: Long,
+    ): DiscordToken {
+        val result = renew(account.clientId, grant)
+        val written =
+            when {
+                result is DiscordAuthResult.Success -> {
+                    writeIfUnchanged(
+                        grant,
+                    ) { store.saveDiscordAccount(DiscordTvAccount(account.profile, result.value, account.clientId)) }
+                }
 
-                    else -> {
-                        true
+                result is DiscordAuthResult.Failure && result.error == DiscordAuthError.InvalidGrant -> {
+                    writeIfUnchanged(grant) {
+                        store.clearDiscordAccount()
+                        store.markDiscordEndedIt()
                     }
                 }
-            if (!written && result is DiscordAuthResult.Success) drop(account.clientId, result.value)
-            when {
-                // A phone sent a grant or a Disconnect meanwhile: that wins, and this refresh is dropped.
-                !written -> store.readDiscordAccount()?.let { DiscordToken.Ready(it.grant.accessToken) } ?: DiscordToken.Disconnected
 
-                result is DiscordAuthResult.Success -> DiscordToken.Ready(result.value.accessToken)
-
-                (result as DiscordAuthResult.Failure).error == DiscordAuthError.InvalidGrant -> DiscordToken.Disconnected
-
-                // Couldn't refresh early, such as with no network: the old token still works for now.
-                !wasRefused && left > 0 -> DiscordToken.Ready(grant.accessToken)
-
-                else -> DiscordToken.Unavailable
+                else -> {
+                    true
+                }
             }
+        if (!written && result is DiscordAuthResult.Success) drop(account.clientId, result.value)
+        return when {
+            // A phone sent a grant or a Disconnect meanwhile: that wins, and this refresh is dropped.
+            !written -> store.readDiscordAccount()?.let { DiscordToken.Ready(it.grant.accessToken) } ?: DiscordToken.Disconnected
+
+            result is DiscordAuthResult.Success -> DiscordToken.Ready(result.value.accessToken)
+
+            (result as DiscordAuthResult.Failure).error == DiscordAuthError.InvalidGrant -> DiscordToken.Disconnected
+
+            // Couldn't refresh early, such as with no network: the old token still works for now.
+            !wasRefused && left > 0 -> DiscordToken.Ready(grant.accessToken)
+
+            else -> DiscordToken.Unavailable
         }
+    }
 
     /** Runs [write] if the saved grant is still [grant], and says whether it did. */
     private suspend fun writeIfUnchanged(

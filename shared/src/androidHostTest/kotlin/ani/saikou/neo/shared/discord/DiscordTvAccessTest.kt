@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.discord
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -155,6 +156,28 @@ class DiscordTvAccessTest {
             assertNull(store.account)
             // Settings says Discord ended it, rather than just not connected.
             assertTrue(store.discordEndedIt())
+        }
+
+    @Test
+    fun aRefreshThatsCancelledStillKeepsTheGrantDiscordIssued() =
+        runTest {
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
+            val gate = CompletableDeferred<Unit>()
+            val access =
+                access {
+                    gate.await()
+                    DiscordAuthResult.Success(grant("new"))
+                }
+
+            // Settings closes or Disconnect cancels the check while Discord is already swapping the refresh token.
+            val asking = launch { access.token() }
+            testScheduler.runCurrent()
+            asking.cancel()
+            gate.complete(Unit)
+            asking.join()
+
+            // Discord retired the old refresh token, so the new grant must be kept, not lost.
+            assertEquals("new-refresh", store.account?.grant?.refreshToken)
         }
 
     @Test

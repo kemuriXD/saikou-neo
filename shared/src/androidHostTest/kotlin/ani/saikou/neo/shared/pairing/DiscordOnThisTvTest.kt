@@ -7,6 +7,8 @@ import ani.saikou.neo.shared.discord.DiscordProfile
 import ani.saikou.neo.shared.discord.DiscordTvAccess
 import ani.saikou.neo.shared.discord.DiscordTvAccount
 import ani.saikou.neo.shared.discord.MemoryDiscordStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -141,6 +143,36 @@ class DiscordOnThisTvTest {
             assertEquals(listOf("clear status old-access", "revoke old-refresh"), events)
             // The person disconnected it, so there's no warning about Discord.
             assertEquals(TvDiscord.NotConnected(endedByDiscord = false), thisTv.read())
+        }
+
+    @Test
+    fun aDisconnectThatsCancelledStillRevokesTheGrant() =
+        runTest {
+            connect()
+            val gate = CompletableDeferred<Unit>()
+            val slowClear =
+                DiscordOnThisTv(
+                    DiscordOnTv(
+                        store,
+                        { check(it) },
+                        { _, it ->
+                            events += "revoke ${it.refreshToken}"
+                            DiscordAuthResult.Success(Unit)
+                        },
+                        { gate.await() },
+                    ) { now },
+                    DiscordTvAccess(store, { _, it -> renew(it) }, { _, _ -> }) { now },
+                )
+
+            val disconnecting = launch { slowClear.disconnect() }
+            testScheduler.runCurrent()
+            disconnecting.cancel()
+            gate.complete(Unit)
+            disconnecting.join()
+
+            // The grant left the TV, so Discord must end it too.
+            assertNull(store.account)
+            assertEquals(listOf("revoke old-refresh"), events)
         }
 
     @Test

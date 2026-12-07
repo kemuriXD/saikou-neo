@@ -10,6 +10,7 @@ import ani.saikou.neo.shared.discord.discordAccountWrites
 import ani.saikou.neo.shared.log.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -285,9 +286,12 @@ internal suspend fun disconnectDiscord(discord: DiscordOnTv) {
             discordGeneration++
             discord.store.readDiscordAccount().also { discord.store.clearDiscordAccount() }
         }
+    // The grant has left the TV, so Discord must end it too, even if whoever asked stops waiting.
     if (account != null) {
-        discord.clearStatus(account.grant)
-        revokeQuietly(discord, account.clientId, account.grant)
+        withContext(NonCancellable) {
+            discord.clearStatus(account.grant)
+            revokeQuietly(discord, account.clientId, account.grant)
+        }
     }
 }
 
