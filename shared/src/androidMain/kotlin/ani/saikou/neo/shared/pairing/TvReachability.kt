@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.pairing
 
 import android.content.Context
+import android.os.Build
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
@@ -17,6 +18,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.ServerSocket
 
@@ -126,7 +129,9 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
     return withContext(Dispatchers.IO) {
-        collectFrom(PrefsPairedTvStore(app).readTvs(), PrefsReportsFromTvsStore(app)) { reachTv(app, it) }
+        // Before Android 14, service discovery resolves one service at a time and turns the others away.
+        val maxAtOnce = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) Int.MAX_VALUE else 1
+        collectFrom(PrefsPairedTvStore(app).readTvs(), PrefsReportsFromTvsStore(app), maxAtOnce) { reachTv(app, it) }
     }
 }
 
@@ -145,41 +150,23 @@ private sealed interface FromOneTv {
 }
 
 /**
- * [collectReportsFromTvs] for [tvs], reaching each through [reach] and saving to [inbox]. The TVs are reached at the
- * same time, so one that's away doesn't hold up the rest; [inbox] is only used by one at a time.
+ * [collectReportsFromTvs] for [tvs], reaching each through [reach] and saving to [inbox]. Up to [maxAtOnce] TVs are
+ * reached at the same time, so one that's away doesn't hold up the rest; [inbox] is only used by one at a time.
  */
 internal suspend fun collectFrom(
     tvs: List<PairedTv>,
     inbox: ReportsFromTvsStore,
+    maxAtOnce: Int = Int.MAX_VALUE,
     reach: suspend (PairedTv) -> PairingChannel,
 ): CollectedFromTvs {
     val inboxLock = Any()
+    val reaching = Semaphore(maxAtOnce.coerceIn(1, maxOf(tvs.size, 1)))
     val results =
         coroutineScope {
             tvs
                 .filter { it.key != null }
-                .map { tv ->
-                    async {
-                        try {
-                            FromOneTv.Reached(
-                                tv,
-                                collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } },
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: TvForgotPhoneException) {
-                            AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
-                            FromOneTv.RemovedPhone(tv)
-                        } catch (e: PairingException) {
-                            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
-                            FromOneTv.Missed
-                        } catch (e: Exception) {
-                            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
-                            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
-                            FromOneTv.Missed
-                        }
-                    }
-                }.awaitAll()
+                .map { tv -> async { reaching.withPermit { collectOne(tv, inbox, inboxLock, reach) } } }
+                .awaitAll()
         }
     val reached = results.filterIsInstance<FromOneTv.Reached>()
     return CollectedFromTvs(
@@ -191,6 +178,29 @@ internal suspend fun collectFrom(
         removedPhone = results.filterIsInstance<FromOneTv.RemovedPhone>().map { it.tv.id }.toSet(),
     )
 }
+
+/** Reaches [tv] for [collectFrom], saving its reports to [inbox] while holding [inboxLock]. */
+private suspend fun collectOne(
+    tv: PairedTv,
+    inbox: ReportsFromTvsStore,
+    inboxLock: Any,
+    reach: suspend (PairedTv) -> PairingChannel,
+): FromOneTv =
+    try {
+        FromOneTv.Reached(tv, collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: TvForgotPhoneException) {
+        AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
+        FromOneTv.RemovedPhone(tv)
+    } catch (e: PairingException) {
+        AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+        FromOneTv.Missed
+    } catch (e: Exception) {
+        // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+        AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+        FromOneTv.Missed
+    }
 
 private fun CollectedReport.from(tv: PairedTv) = ReportFromTv(code, secret, sentAtEpochSeconds, tv.id, tv.name)
 

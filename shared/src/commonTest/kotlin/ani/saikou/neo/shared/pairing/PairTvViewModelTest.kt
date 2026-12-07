@@ -558,6 +558,25 @@ class PairTvViewModelTest {
         }
 
     @Test
+    fun aTvRemovedWhileTheLookIsSavedStaysRemoved() =
+        runTest(main) {
+            val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 100, tvKey)
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey), bedroom))
+            // Saving on a dispatcher of its own lets the two changes overlap, as they can in the app.
+            val io = StandardTestDispatcher(testScheduler)
+            val model = PairTvViewModel({ error("not called") }, { token }, { thisPhone }, store, io = io)
+            advanceUntilIdle()
+
+            model.showReached(setOf("tv-1"), mapOf("tv-1" to false), emptySet())
+            model.removeTv("tv-2")
+            advanceUntilIdle()
+
+            val expected = listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false))
+            assertEquals(expected, model.tvs.value)
+            assertEquals(expected, store.tvs)
+        }
+
+    @Test
     fun aTvThatRemovedThisPhoneNeedsPairingAgainAndStaysSo() =
         runTest(main) {
             val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)))

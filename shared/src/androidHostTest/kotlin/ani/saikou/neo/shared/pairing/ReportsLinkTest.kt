@@ -260,6 +260,26 @@ class ReportsLinkTest {
         }
 
     @Test
+    fun beforeAndroid14TheTvsAreReachedOneAtATime() =
+        linked {
+            val key = tvIdentity.publicKey()
+            val tvs = listOf(PairedTv("a", "Bedroom", 1, key), PairedTv("b", "Kitchen", 1, key), PairedTv("c", "Hall", 1, key))
+            val running =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            var most = 0
+
+            collectFrom(tvs, MemoryInbox(), maxAtOnce = 1) {
+                most = maxOf(most, running.incrementAndGet())
+                kotlinx.coroutines.delay(50)
+                running.decrementAndGet()
+                throw PairingException("No TV answered")
+            }
+
+            assertEquals(1, most)
+        }
+
+    @Test
     fun reportsWithABadCodeAreLeftOut() {
         val reports =
             """{"code":"SN-4K7QX","secret":"$SECRET","sentAt":5},{"code":"<b>","secret":"$SECRET","sentAt":5},""" +
