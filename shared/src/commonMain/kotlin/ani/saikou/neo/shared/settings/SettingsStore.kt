@@ -50,6 +50,7 @@ private val TextSizeKey = stringPreferencesKey("text_size")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
 private val LibrarySortKey = stringPreferencesKey("library_sort")
+private val SetupDoneKey = booleanPreferencesKey("setup_done")
 
 // Each "user:show=yes" or "user:show=no", one per show and user.
 private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
@@ -95,6 +96,14 @@ public class SettingsStore private constructor(
             saved[QualityKey] = changed.quality.name
             saved[TextSizeKey] = changed.textSize.name
         }
+    }
+
+    /** Whether first-run setup was finished or skipped. A new install, or one updated from before setup, reads false. */
+    public val setupDone: Flow<Boolean> =
+        dataStore.data.map { it[SetupDoneKey] ?: false }
+
+    public suspend fun setSetupDone(done: Boolean) {
+        dataStore.edit { it[SetupDoneKey] = done }
     }
 
     override suspend fun answer(
