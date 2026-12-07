@@ -55,13 +55,11 @@ public sealed interface DiscordCallback {
 }
 
 /**
- * Discord's authorization code grant with PKCE (S256) as a public client, so there's no client secret. Adapted from
- * Dartotsu's Discord sign-in, with its owners' permission.
+ * Discord's authorization code grant with PKCE (S256) as a public client, so there's no client secret. Stable and
+ * preview builds each have their own Discord app, so the client ID comes from the build. Adapted from Dartotsu's Discord
+ * sign-in, with its owners' permission.
  */
 public object DiscordSignIn {
-    /** Saikou Neo's Discord application. It's public: a public client has no secret. */
-    public const val APPLICATION_ID: String = "1572921668064510022"
-
     /** `sdk.social_layer_presence` lets the app set the status; `identify` reads the profile. */
     public const val SCOPES: String = "identify openid sdk.social_layer_presence"
 
