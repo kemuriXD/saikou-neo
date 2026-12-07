@@ -244,7 +244,9 @@ internal fun SubtitlesPage(
     val asker = remember { FocusRequester() }
     var answered by remember { mutableStateOf(false) }
     LaunchedEffect(answered) {
-        if (answered) runCatching { asker.requestFocus() }
+        if (answered) {
+            val _ = runCatching { asker.requestFocus() }
+        }
         answered = false
     }
     // A deleted look's editor goes back to the looks, and an empty list of shows back to the first page.
@@ -455,7 +457,7 @@ private fun MainPage(
     modifier: Modifier,
 ) {
     val rows = remember { SubsRow.entries.associateWith { FocusRequester() } }
-    LaunchedEffect(Unit) { runCatching { rows.getValue(first).requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { rows.getValue(first).requestFocus() } }
     val scroll = rememberScrollState()
     ScrolledList(scroll, stringResource(R.string.subs_more_above), stringResource(R.string.subs_more_below), modifier) {
         @Composable
@@ -855,7 +857,7 @@ private fun LooksPage(
 ) {
     val colors = NeoTheme.colors
     val tiles = remember(settings.looks) { settings.looks.associateWith { FocusRequester() } }
-    LaunchedEffect(Unit) { runCatching { tiles[first]?.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { tiles[first]?.requestFocus() } }
     val inUseText = stringResource(R.string.subs_tile_in_use)
     val builtInText = stringResource(R.string.subs_tile_built_in)
     val mineText = stringResource(R.string.subs_tile_mine)
@@ -971,7 +973,7 @@ private fun EditorPage(
     modifier: Modifier,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(look) { runCatching { first.requestFocus() } }
+    LaunchedEffect(look) { val _ = runCatching { first.requestFocus() } }
     val scroll = rememberScrollState()
     ScrolledList(scroll, null, null, modifier) {
         @Composable
@@ -1055,7 +1057,7 @@ private fun ShowsPage(
     // At first focus goes to the top show, and after a clear to the one that took its place.
     LaunchedEffect(shows.size) {
         val at = shows.getOrNull(cleared.coerceAtMost(shows.lastIndex)) ?: return@LaunchedEffect
-        runCatching { rows.getValue(at.key).requestFocus() }
+        val _ = runCatching { rows.getValue(at.key).requestFocus() }
     }
     val about = stringResource(R.string.subs_shows_list_about)
     val title = stringResource(R.string.subs_shows)
