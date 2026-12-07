@@ -32,6 +32,14 @@ public sealed interface DiscordGrantResult {
 }
 
 /**
+ * The phone didn't reach the TV, so the grant never left it. [reason] says why: [TvForgotPhoneException],
+ * [PairingFormatException], another [PairingException], or the Keystore or network failing.
+ */
+public class DiscordGrantNotSentException(
+    public val reason: Exception,
+) : PairingException("The TV wasn't reached: ${reason.message}", reason)
+
+/**
  * What the TV needs for Discord on the link: where it keeps the grant, [check] to ask Discord who a grant belongs to,
  * [revoke] to end one, and [clearStatus] to take down the status it shows with a grant (#431).
  */
