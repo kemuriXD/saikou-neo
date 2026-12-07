@@ -55,6 +55,13 @@
     <string name="home_tv_paired">Signed in · Paired %1$s</string>
     <!-- %1$s is the day and month the TV was paired. The TV said it had signed out the last time the phone reached it. -->
     <string name="home_tv_signed_out">Signed out · Paired %1$s</string>
+    <!-- #428 The phone reached the TV the last time it looked, so it can send things to it now. -->
+    <string name="home_tv_in_reach">Signed in · In reach now</string>
+    <string name="home_tv_signed_out_in_reach">Signed out · In reach now</string>
+    <!-- #428 The TV was paired before saved keys, or it removed this phone, so the phone can't reach it until they pair again. -->
+    <string name="home_tv_pair_again">Pair again to reach it</string>
+    <string name="home_pair_again">Pair again</string>
+    <string name="home_pair_again_body">Scan the code in the TV’s Settings > Account</string>
     <!-- 2.3 to 2.5 A TV's options, and removing it (ADR 0040: removing only forgets it on the phone). -->
     <!-- %1$s is the TV's name. -->
     <string name="home_tv_options">Options for %1$s</string>
@@ -335,6 +342,27 @@
     <string name="account_connections">Connections</string>
     <string name="account_mal">MyAnimeList</string>
     <string name="account_mal_body">Keep it in step with your TV’s list</string>
+    <string name="account_discord">Discord</string>
+    <string name="account_discord_body">Show what you’re watching as your status</string>
+
+    <!-- 10.1, 10.2, 10.6, 10.10 and 10.11 Discord (ADR 0045) -->
+    <string name="discord_title">Discord</string>
+    <string name="discord_body">Show what you’re watching on a TV as your Discord status. Sign in to Discord on this phone, then pick the TVs that should show it.</string>
+    <string name="discord_connect">Connect Discord</string>
+    <string name="discord_privacy">Discord opens in your browser. Saikou Neo gets your username and avatar and can set your status. It can’t see your messages or friends.</string>
+    <string name="discord_signed_in_as">Signed in to Discord as %1$s</string>
+    <string name="discord_sign_out">Sign out of Discord</string>
+    <string name="discord_sign_out_title">Sign out of Discord?</string>
+    <string name="discord_sign_out_body">This also disconnects every TV this phone can reach. If one can’t be reached, you’ll see which.</string>
+    <string name="discord_sign_out_cancel">Cancel</string>
+    <string name="discord_sign_out_confirm">Sign out</string>
+    <string name="discord_dismiss">Dismiss</string>
+    <string name="discord_try_again">Try again</string>
+    <string name="discord_cancelled_title">Discord sign-in cancelled</string>
+    <string name="discord_cancelled_body">Nothing was connected. You can try again whenever you like.</string>
+    <string name="discord_failed_title">Discord sign-in didn’t work</string>
+    <string name="discord_failed_body">Discord didn’t finish signing you in. Check this phone is online, then try again.</string>
+    <string name="discord_no_browser">There’s no browser on this phone to open discord.com.</string>
 
     <!-- 9.1 to 9.6 MyAnimeList (ADR 0082) -->
     <string name="mal_title">MyAnimeList</string>

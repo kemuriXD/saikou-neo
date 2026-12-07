@@ -4,12 +4,14 @@ import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.InetAddress
@@ -208,6 +210,77 @@ class ReportsLinkTest {
             assertEquals(mapOf("newer" to OutdatedSide.Phone), got.outdated)
             assertEquals(setOf(TV_ID), got.reached)
             listener.close()
+        }
+
+    @Test
+    fun eachTvReachedIsListedAndOnesThatRemovedThisPhoneAreToo() =
+        linked {
+            val listener = tv()
+            val key = tvIdentity.publicKey()
+            val tvs =
+                listOf(
+                    PairedTv("away", "Bedroom", 1, key),
+                    PairedTv("removed", "Kitchen", 1, key),
+                    PairedTv(TV_ID, "Living room", 1, key),
+                    PairedTv("old", "Old TV", 1, null),
+                )
+
+            val got =
+                collectFrom(tvs, MemoryInbox()) { tv ->
+                    when (tv.id) {
+                        "away" -> throw PairingException("The TV isn't on this network with the app open")
+                        "removed" -> throw TvForgotPhoneException()
+                        else -> phone(listener)
+                    }
+                }
+
+            assertEquals(setOf(TV_ID), got.reached)
+            assertEquals(setOf("removed"), got.removedPhone)
+            listener.close()
+        }
+
+    @Test
+    fun aSlowTvDoesNotHoldUpTheOthers() =
+        linked {
+            val listener = tv()
+            val key = tvIdentity.publicKey()
+            val tvs = listOf(PairedTv("slow", "Bedroom", 1, key), PairedTv(TV_ID, "Living room", 1, key))
+            val reachedFast = CompletableDeferred<Unit>()
+            var slowSawTheOther = false
+
+            val got =
+                collectFrom(tvs, MemoryInbox()) { tv ->
+                    if (tv.id == "slow") {
+                        // Waits for the other TV, which only comes first if they're reached at the same time.
+                        slowSawTheOther = withTimeoutOrNull(2_000) { reachedFast.await() } != null
+                        throw PairingException("No TV answered")
+                    }
+                    phone(listener).also { reachedFast.complete(Unit) }
+                }
+
+            assertTrue(slowSawTheOther)
+            assertEquals(setOf(TV_ID), got.reached)
+            listener.close()
+        }
+
+    @Test
+    fun beforeAndroid14TheTvsAreReachedOneAtATime() =
+        linked {
+            val key = tvIdentity.publicKey()
+            val tvs = listOf(PairedTv("a", "Bedroom", 1, key), PairedTv("b", "Kitchen", 1, key), PairedTv("c", "Hall", 1, key))
+            val running =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            var most = 0
+
+            collectFrom(tvs, MemoryInbox(), maxAtOnce = 1) {
+                most = maxOf(most, running.incrementAndGet())
+                kotlinx.coroutines.delay(50)
+                running.decrementAndGet()
+                throw PairingException("No TV answered")
+            }
+
+            assertEquals(1, most)
         }
 
     @Test

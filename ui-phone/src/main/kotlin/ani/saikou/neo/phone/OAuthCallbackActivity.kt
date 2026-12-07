@@ -5,7 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 
 /**
- * Where the browser comes back to after signing in to AniList or MyAnimeList. It passes the answer to [MainActivity],
+ * Where the browser comes back to after signing in to AniList, MyAnimeList or Discord. It passes the answer to [MainActivity],
  * which checks it against the sign-in it started, and closes. It shows nothing and keeps no history.
  */
 class OAuthCallbackActivity : ComponentActivity() {
