@@ -110,7 +110,10 @@ class DiscordStatusViewModelTest {
 
         model.choose(DiscordStatusOption.AniListButton, false)
 
-        assertTrue(model.state.value.preview.buttons.isEmpty())
+        assertTrue(
+            model.state.value.preview.buttons
+                .isEmpty(),
+        )
         assertFalse(model.state.value.settings.aniListButton)
     }
 
@@ -119,7 +122,10 @@ class DiscordStatusViewModelTest {
         val model = runTestModel()
 
         model.choose(DiscordStatusOption.Title, false)
-        assertTrue(model.state.value.preview.buttons.isEmpty())
+        assertTrue(
+            model.state.value.preview.buttons
+                .isEmpty(),
+        )
         model.choose(DiscordStatusOption.Title, true)
 
         assertEquals(1, model.state.value.preview.buttons.size)
@@ -161,8 +167,16 @@ class DiscordStatusViewModelTest {
             val model = model()
             advanceUntilIdle()
 
-            assertEquals(listOf(LIVING_ROOM, DEN), model.state.value.tvs.map { it.id })
-            assertEquals(listOf("Living room TV", "Den Fire TV"), model.state.value.tvs.map { it.name })
+            assertEquals(
+                listOf(LIVING_ROOM, DEN),
+                model.state.value.tvs
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("Living room TV", "Den Fire TV"),
+                model.state.value.tvs
+                    .map { it.name },
+            )
         }
 
     @Test
@@ -172,7 +186,11 @@ class DiscordStatusViewModelTest {
             val model = model()
             advanceUntilIdle()
 
-            assertEquals(listOf(LIVING_ROOM, DEN), model.state.value.tvs.map { it.id })
+            assertEquals(
+                listOf(LIVING_ROOM, DEN),
+                model.state.value.tvs
+                    .map { it.id },
+            )
         }
 
     @Test
@@ -184,7 +202,8 @@ class DiscordStatusViewModelTest {
 
             assertEquals(
                 listOf(TvSettingsSync.UpToDate, TvSettingsSync.Behind),
-                model.state.value.tvs.map { it.sync },
+                model.state.value.tvs
+                    .map { it.sync },
             )
         }
 
@@ -198,10 +217,18 @@ class DiscordStatusViewModelTest {
             model.choose(DiscordStatusOption.Progress, false)
             runCurrent()
 
-            assertEquals(listOf(TvSettingsSync.Sending, TvSettingsSync.Sending), model.state.value.tvs.map { it.sync })
+            assertEquals(
+                listOf(TvSettingsSync.Sending, TvSettingsSync.Sending),
+                model.state.value.tvs
+                    .map { it.sync },
+            )
             gate?.complete(Unit)
             advanceUntilIdle()
-            assertEquals(listOf(TvSettingsSync.UpToDate, TvSettingsSync.UpToDate), model.state.value.tvs.map { it.sync })
+            assertEquals(
+                listOf(TvSettingsSync.UpToDate, TvSettingsSync.UpToDate),
+                model.state.value.tvs
+                    .map { it.sync },
+            )
         }
 
     @Test
@@ -215,7 +242,11 @@ class DiscordStatusViewModelTest {
             model.refresh()
             advanceUntilIdle()
 
-            assertEquals(listOf(TvSettingsSync.UpToDate, TvSettingsSync.UpToDate), model.state.value.tvs.map { it.sync })
+            assertEquals(
+                listOf(TvSettingsSync.UpToDate, TvSettingsSync.UpToDate),
+                model.state.value.tvs
+                    .map { it.sync },
+            )
         }
 
     private fun runTestModel(): DiscordStatusViewModel {

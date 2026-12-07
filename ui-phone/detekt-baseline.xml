@@ -6,7 +6,7 @@
     <ID>InjectDispatcher:MainActivity.kt:MainActivity$IO</ID>
     <ID>LambdaParameterInRestartableEffect:PhoneApp.kt:leave: (then: PhoneScreen?) -&gt; Unit</ID>
     <ID>LambdaParameterInRestartableEffect:ReportRoute.kt:gone: () -&gt; Unit</ID>
-    <ID>ViewModelForwarding:PhoneApp.kt:PhoneModels(pairing, sources, settings, waiting, reports, mal, discord)</ID>
+    <ID>ViewModelForwarding:PhoneApp.kt:PhoneModels(pairing, sources, settings, waiting, reports, mal, discord, discordStatus)</ID>
     <ID>ViewModelInjection:PhoneApp.kt:val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }</ID>
     <ID>ViewModelInjection:PhoneApp.kt:val model = viewModel(key = "report-$reportRun") { opening.let { reports.newReport( it?.shot, it?.context ?: CrashContext.snapshot(), ) } }</ID>
   </CurrentIssues>

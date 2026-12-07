@@ -356,6 +356,40 @@
     <string name="discord_failed_title">Discord sign-in didn’t work</string>
     <string name="discord_failed_body">Discord didn’t finish signing you in. Check this phone is online, then try again.</string>
     <string name="discord_no_browser">There’s no browser on this phone to open discord.com.</string>
+    <!-- 10.2 Your status, and 10.8 and 10.9 Discord status. -->
+    <string name="discord_your_status">Your status</string>
+    <string name="discord_status_row">What your status shows</string>
+    <string name="discord_status_row_nothing">Only that you’re watching anime</string>
+    <string name="discord_status_part_title">title</string>
+    <string name="discord_status_part_cover">cover</string>
+    <string name="discord_status_part_episode">episode</string>
+    <string name="discord_status_part_progress">progress</string>
+    <string name="discord_status_part_anilist">an AniList button</string>
+    <string name="discord_status_list_and">%1$s and %2$s</string>
+    <string name="discord_status_list_comma">%1$s, %2$s</string>
+    <string name="discord_status_title">Discord status</string>
+    <string name="discord_status_body">This is how your Discord profile looks while you watch on a connected TV. When nothing is playing, your status is cleared.</string>
+    <string name="discord_status_watching">Watching %1$s</string>
+    <string name="discord_status_watching_anime">Watching anime</string>
+    <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
+    <string name="discord_status_episode">Episode %1$d</string>
+    <string name="discord_status_view_on_anilist">View on AniList</string>
+    <string name="discord_status_sample_title" translatable="false">Frieren: Beyond Journey’s End</string>
+    <string name="discord_status_what">What it shows</string>
+    <string name="discord_status_show_title">Show the title</string>
+    <string name="discord_status_show_title_body">The show’s name, like %1$s</string>
+    <string name="discord_status_show_cover">Show the cover</string>
+    <string name="discord_status_show_cover_body">The show’s poster. Off shows the Saikou Neo logo</string>
+    <string name="discord_status_show_episode">Show the episode</string>
+    <string name="discord_status_show_progress">Show progress</string>
+    <string name="discord_status_show_progress_body">How far into the episode you are</string>
+    <string name="discord_status_show_anilist">Show an AniList button</string>
+    <string name="discord_status_show_anilist_body">Friends can open the show on AniList</string>
+    <string name="discord_status_show_anilist_off">Off while the title is hidden</string>
+    <string name="discord_status_your_tvs">Your TVs</string>
+    <string name="discord_status_tv_up_to_date">Up to date</string>
+    <string name="discord_status_tv_sending">Updating…</string>
+    <string name="discord_status_tv_behind">Out of reach · Updates when it’s back in reach</string>
 
     <!-- 9.1 to 9.6 MyAnimeList (ADR 0082) -->
     <string name="mal_title">MyAnimeList</string>

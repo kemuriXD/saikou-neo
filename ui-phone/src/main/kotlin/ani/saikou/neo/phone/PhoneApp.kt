@@ -33,6 +33,7 @@ import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
+import ani.saikou.neo.shared.discord.status.DiscordStatusViewModel
 import ani.saikou.neo.shared.pairing.PairCodeViewModel
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairTvViewModel
@@ -50,7 +51,8 @@ import kotlinx.coroutines.launch
  * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
  * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
  * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV. Updates is 8.3 to 8.8, from Home or Account.
- * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2. Discord is 10.1 and 10.2 from Account.
+ * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2. Discord is 10.1 and 10.2 from Account, and DiscordStatus is 10.8 and
+ * 10.9 from Discord.
  */
 internal enum class PhoneScreen {
     Home,
@@ -67,6 +69,7 @@ internal enum class PhoneScreen {
     MyAnimeList,
     MalPicker,
     Discord,
+    DiscordStatus,
 }
 
 /** The screen's name in crash reports: the account [state]'s screen, or the [top] one once signed in. */
@@ -101,6 +104,7 @@ internal fun PhoneApp(
     updates: PhoneUpdates = PhoneUpdates(),
     mal: MalConnectViewModel? = null,
     discord: DiscordPhoneViewModel? = null,
+    discordStatus: DiscordStatusViewModel? = null,
 ) {
     val state by accounts.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts) { accounts.browser.collect(openInBrowser) }
@@ -145,7 +149,7 @@ internal fun PhoneApp(
                     }
                     SignedIn(
                         current,
-                        PhoneModels(pairing, sources, settings, waiting, reports, mal, discord),
+                        PhoneModels(pairing, sources, settings, waiting, reports, mal, discord, discordStatus),
                         PhoneUpdateModel(appUpdate, updates),
                         screens.last(),
                         version,
@@ -215,6 +219,8 @@ private class PhoneModels(
     val mal: MalConnectViewModel?,
     /** Null in builds without a Discord application ID. */
     val discord: DiscordPhoneViewModel?,
+    /** What the Discord status shows. Null in builds without a Discord application ID. */
+    val discordStatus: DiscordStatusViewModel?,
 )
 
 /** In-app updates (#642): where they are, null in builds that don't check, and what Updates does. */
@@ -372,7 +378,34 @@ private fun SignedIn(
         PhoneScreen.Discord -> {
             models.discord?.let { discord ->
                 val discordState by discord.state.collectAsStateWithLifecycle()
-                DiscordScreen(discordState, DiscordActions(back, discord::connect, discord::retry, discord::dismiss, discord::signOut))
+                val status =
+                    models.discordStatus?.let { model ->
+                        @Composable {
+                            val page by model.state.collectAsStateWithLifecycle()
+                            YourDiscordStatus(page.settings) { open(PhoneScreen.DiscordStatus) }
+                        }
+                    }
+                DiscordScreen(
+                    discordState,
+                    DiscordActions(back, discord::connect, discord::retry, discord::dismiss, discord::signOut),
+                    status,
+                )
+            }
+        }
+
+        PhoneScreen.DiscordStatus -> {
+            val discord = models.discord
+            val model = models.discordStatus
+            if (discord != null && model != null) {
+                val profile =
+                    discord.state
+                        .collectAsStateWithLifecycle()
+                        .value.profile
+                val page by model.state.collectAsStateWithLifecycle()
+                // Each time it shows, Your TVs are read again and any TV behind is caught up.
+                LaunchedEffect(Unit) { model.refresh() }
+                // Signed out meanwhile: there's no profile to preview.
+                if (profile == null) LaunchedEffect(back) { back() } else DiscordStatusScreen(page, profile, back, model::choose)
             }
         }
 
