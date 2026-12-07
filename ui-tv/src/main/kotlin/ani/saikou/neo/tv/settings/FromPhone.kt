@@ -183,7 +183,7 @@ private fun ColumnScope.BoardMessage(
         NeoButtonRow(Modifier.padding(top = 14.dp)) {
             val focused = Modifier.focusRequester(first)
             val cancel = stringResource(R.string.sign_in_cancel)
-            if (setup != null) setup.buttons(focused) else Buttons(state, focused, cancel, fromPhone)
+            if (setup != null) setup.buttons(focused) else Buttons(state, cancel, fromPhone, focused)
         }
         LaunchedEffect(Unit) {
             focusManager.clearFocus()
@@ -196,19 +196,20 @@ private fun ColumnScope.BoardMessage(
 @Composable
 private fun Buttons(
     state: FromPhoneState,
-    focused: Modifier,
     cancel: String,
     fromPhone: FromPhone,
+    // On the button that takes focus first.
+    modifier: Modifier,
 ) {
     when (state) {
         is FromPhoneState.CheckCode -> {
             if (state.confirmed) {
-                NeoButton(cancel, onClick = fromPhone.onClose, modifier = focused)
+                NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
             } else {
                 NeoButton(
                     stringResource(R.string.from_phone_it_matches),
                     onClick = { fromPhone.onMatch(state.checkCode) },
-                    modifier = focused,
+                    modifier = modifier,
                 )
                 // Cancel here means the codes don't match, so the phone hears that someone else may be listening.
                 NeoButton(
@@ -222,16 +223,16 @@ private fun Buttons(
         }
 
         FromPhoneState.Connecting, is FromPhoneState.Picking -> {
-            NeoButton(cancel, onClick = fromPhone.onClose, modifier = focused)
+            NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
         }
 
         FromPhoneState.NoNetwork -> {
-            NeoButton(stringResource(R.string.sign_in_try_again), onClick = fromPhone.onNewCode, modifier = focused)
+            NeoButton(stringResource(R.string.sign_in_try_again), onClick = fromPhone.onNewCode, modifier = modifier)
             NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
         }
 
         else -> {
-            NeoButton(stringResource(R.string.sign_in_new_code), onClick = fromPhone.onNewCode, modifier = focused)
+            NeoButton(stringResource(R.string.sign_in_new_code), onClick = fromPhone.onNewCode, modifier = modifier)
             NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
         }
     }
