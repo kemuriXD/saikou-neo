@@ -33,6 +33,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.discord.DiscordProfile
+import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.QualityDefault
 import ani.saikou.neo.shared.settings.ScheduleRelease
@@ -504,6 +506,149 @@ class SettingsScreenTest {
 
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(SIGN_OUT_TAG).assertContentDescriptionEquals("Hikari, Signed in from your phone. Sign out")
+        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
+    }
+
+    private val discordUser = DiscordProfile("80351110224678912", "kemuri", "Kemuri", "https://cdn.discordapp.com/embed/avatars/0.png")
+
+    private fun withDiscord(
+        discord: TvDiscord?,
+        malUser: String? = "kemuri_ml",
+        onDisconnect: () -> Unit = {},
+    ) {
+        val account =
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                malUser = malUser,
+                discord = discord,
+                onDisconnectDiscord = onDisconnect,
+            )
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
+        }
+    }
+
+    // From the categories to Disconnect Discord: Sign in, Sign out, Remove MyAnimeList, then it.
+    private fun toDisconnectDiscord() {
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 3)
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun accountShowsWhichDiscordUserIsConnectedUnderMyAnimeList() {
+        withDiscord(TvDiscord.Connected(discordUser))
+
+        compose.onNodeWithText("DISCORD").assertIsDisplayed()
+        compose
+            .onNodeWithTag(DISCORD_DISCONNECT_TAG)
+            .assertContentDescriptionEquals("kemuri, Connected from your phone. Disconnect Discord")
+        val mal = compose.onNodeWithTag(MAL_REMOVE_TAG).getUnclippedBoundsInRoot()
+        val discord = compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).getUnclippedBoundsInRoot()
+        assertTrue(discord.top > mal.bottom)
+        toDisconnectDiscord()
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutDiscordAccountSaysWhereToConnectOnThePhone() {
+        withDiscord(TvDiscord.NotConnected(endedByDiscord = false))
+
+        compose.onNodeWithText("DISCORD").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Discord isn’t connected. To show what you’re watching as your Discord status, on your phone go to " +
+                    "Account > Discord > Connect to a TV.",
+            ).assertIsDisplayed()
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DISCORD_ENDED_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aGrantDiscordEndedShowsAsNotConnectedWithAWarning() {
+        withDiscord(TvDiscord.NotConnected(endedByDiscord = true))
+
+        compose.onNodeWithTag(DISCORD_ENDED_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Discord disconnected Saikou Neo, so your status stopped.").assertIsDisplayed()
+        compose.onNodeWithText("To show it again, on your phone go to Account > Discord > Connect to a TV.").assertIsDisplayed()
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun discordStaysOutOfTheWayUntilItIsRead() {
+        withDiscord(null)
+
+        compose.onNodeWithText("DISCORD").assertDoesNotExist()
+    }
+
+    @Test
+    fun disconnectDiscordAsksFirstWithStayConnectedFocused() {
+        var disconnects = 0
+        withDiscord(TvDiscord.Connected(discordUser)) { disconnects++ }
+        toDisconnectDiscord()
+
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Disconnect Discord?").assertIsDisplayed()
+        compose.onNodeWithText("Stay connected").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(0, disconnects)
+        compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
+
+        press(Key.DirectionCenter)
+        back()
+        assertEquals(0, disconnects)
+        compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun disconnectingDiscordFocusesTheRowAboveIt() {
+        val account = mutableStateOf(AccountSettings())
+        account.value =
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                malUser = "kemuri_ml",
+                discord = TvDiscord.Connected(discordUser),
+                onDisconnectDiscord = { account.value = account.value.copy(discord = TvDiscord.NotConnected(endedByDiscord = false)) },
+            )
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
+        }
+        toDisconnectDiscord()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun disconnectingDiscordWithoutMyAnimeListFocusesSignOut() {
+        var disconnects = 0
+        val account = mutableStateOf(AccountSettings())
+        account.value =
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                discord = TvDiscord.Connected(discordUser),
+                onDisconnectDiscord = {
+                    disconnects++
+                    account.value = account.value.copy(discord = TvDiscord.NotConnected(endedByDiscord = false))
+                },
+            )
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        assertEquals(1, disconnects)
         compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
     }
 

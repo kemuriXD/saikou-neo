@@ -8,6 +8,7 @@ import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
 import ani.saikou.neo.shared.discord.DiscordAuthClient
 import ani.saikou.neo.shared.discord.DiscordGrant
+import ani.saikou.neo.shared.discord.DiscordTvAccess
 import ani.saikou.neo.shared.discord.KeystoreDiscordAccountStore
 import ani.saikou.neo.shared.discord.status.PrefsTvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
@@ -158,24 +159,49 @@ public suspend fun disconnectDiscordOnTv(
 public fun discordOnTv(
     context: Context,
     clearStatus: suspend (DiscordGrant) -> Unit = {},
-): DiscordOnTv {
-    // Short waits, so checking a grant and revoking one both fit in a phone's connection.
-    val client =
-        DiscordAuthClient(
-            OkHttpClient
-                .Builder()
-                .connectTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
-                .writeTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
-                .build(),
+): DiscordOnTv = discordOnTv(context, discordClient(), clearStatus)
+
+private fun discordOnTv(
+    context: Context,
+    client: DiscordAuthClient,
+    clearStatus: suspend (DiscordGrant) -> Unit,
+) = DiscordOnTv(
+    KeystoreDiscordAccountStore(context.applicationContext),
+    client::profile,
+    client::revoke,
+    clearStatus,
+) { System.currentTimeMillis() / 1_000 }
+
+/**
+ * Discord for this TV's Settings > Account (#437): who's connected, whether Discord still takes the grant, and
+ * Disconnect. [clearStatus] is as for [discordOnTv].
+ */
+public fun discordOnThisTv(
+    context: Context,
+    clearStatus: suspend (DiscordGrant) -> Unit = {},
+): DiscordOnThisTv {
+    val client = discordClient()
+    val discord = discordOnTv(context, client, clearStatus)
+    val access =
+        DiscordTvAccess(
+            discord.store,
+            renew = { clientId, grant -> client.refresh(clientId, grant, discord.now()) },
+            drop = { clientId, grant -> client.revoke(clientId, grant) },
+            now = discord.now,
         )
-    return DiscordOnTv(
-        KeystoreDiscordAccountStore(context.applicationContext),
-        client::profile,
-        client::revoke,
-        clearStatus,
-    ) { System.currentTimeMillis() / 1_000 }
+    return DiscordOnThisTv(discord, access)
 }
+
+// Short waits, so checking a grant and revoking one both fit in a phone's connection.
+private fun discordClient() =
+    DiscordAuthClient(
+        OkHttpClient
+            .Builder()
+            .connectTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+            .build(),
+    )
 
 /** The TV's reports waiting for its paired phones (ADR 0063). */
 public fun reportsForPhones(context: Context): ReportsForPhones {
