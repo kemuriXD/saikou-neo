@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.pairing
 
 import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.account.connectedUser
+import ani.saikou.neo.shared.discord.status.TvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.REPORT_CODE
 import ani.saikou.neo.shared.report.REPORT_SECRET
@@ -132,9 +133,10 @@ internal object ReportMessages {
 /**
  * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
  * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
- * ([MalGrantMessages]), or to connect or disconnect Discord with [discord] ([DiscordLinkMessages]). Anything else ends
- * the connection, as does a Discord message on a TV given no [discord]. [signedIn] says whether the TV is signed in to AniList,
- * without reading the account, and [aniListUser] reads who is.
+ * ([MalGrantMessages]), to connect or disconnect Discord with [discord] ([DiscordLinkMessages]), or to give it
+ * Discord status settings to keep in [discordSettings] ([DiscordSettingsMessages]). Anything else ends the connection,
+ * as does a Discord message on a TV given no [discord], or settings on one given no [discordSettings]. [signedIn] says
+ * whether the TV is signed in to AniList, without reading the account, and [aniListUser] reads who is.
  */
 internal suspend fun servePhone(
     reached: ReachedPhone,
@@ -143,6 +145,7 @@ internal suspend fun servePhone(
     aniListUser: () -> Int?,
     malAccounts: MalAccountStore,
     discord: DiscordOnTv? = null,
+    discordSettings: TvDiscordSettingsStore? = null,
     now: () -> Long,
 ): Unit =
     withContext(Dispatchers.IO) {
@@ -162,6 +165,10 @@ internal suspend fun servePhone(
 
             discord != null && DiscordLinkMessages.isDisconnect(request) -> {
                 serveDiscordDisconnect(reached.channel, discord)
+            }
+
+            discordSettings != null && DiscordSettingsMessages.isSettings(request) -> {
+                serveDiscordSettings(reached.channel, request, discordSettings)
             }
         }
     }

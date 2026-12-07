@@ -10,6 +10,7 @@ import ani.saikou.neo.shared.discord.DiscordAuthClient
 import ani.saikou.neo.shared.discord.DiscordGrant
 import ani.saikou.neo.shared.discord.DiscordTvAccess
 import ani.saikou.neo.shared.discord.KeystoreDiscordAccountStore
+import ani.saikou.neo.shared.discord.status.PrefsTvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
 import kotlinx.coroutines.CancellationException
@@ -36,8 +37,9 @@ private const val DISCORD_WAIT_SECONDS = 5L
  * Lets paired phones reach this TV while the app is open (ADR 0044): listens on the TV's local network address and
  * advertises the port under the TV's ID. Call [start] when the app comes to the foreground and [stop] when it leaves.
  * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063) and
- * tells it whether this TV is signed in (#602), keeps the MyAnimeList sign-in it sent (ADR 0082), or connects or
- * disconnects Discord (ADR 0045); its connection closes when [onPhone] returns.
+ * tells it whether this TV is signed in (#602), keeps the MyAnimeList sign-in it sent (ADR 0082), connects or
+ * disconnects Discord, or keeps the Discord status settings it sent (ADR 0045); its connection closes when [onPhone]
+ * returns.
  */
 public class TvReachability(
     context: Context,
@@ -51,6 +53,7 @@ public class TvReachability(
             { aniList.readAccount()?.profile?.id },
             KeystoreMalAccountStore(app),
             discordOnTv(app),
+            discordSettings = PrefsTvDiscordSettingsStore(app),
         ) { System.currentTimeMillis() / 1_000 }
     },
 ) {
