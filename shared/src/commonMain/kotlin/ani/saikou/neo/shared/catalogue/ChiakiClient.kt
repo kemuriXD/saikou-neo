@@ -39,18 +39,22 @@ public data class ChiakiEntry(
     /** When it started, or a film came out. */
     val started: AirDate?,
     val kind: ChiakiKind,
+    /** Other entries by MAL id, each with what it is to this one in MAL's words, such as `Sequel` or `Summary`. */
+    val related: Map<Int, String> = emptyMap(),
 )
 
 /**
  * Reads Chiaki's watch order for a series: every entry, by air date, recaps and shorts included (ADR 0088). Chiaki has no
- * API, so this reads its page for one show at a time and keeps what it found for the session. It allows about 15 quick
- * requests from an address before it blocks it for a while, so nothing here asks twice for a show it already has.
+ * API, so this reads its page for one show at a time and keeps what it found, for the session and on a [ChiakiShelf]. It allows about 15 quick
+ * requests from an address before it blocks it for a while, so nothing here asks twice for a series it already has.
  */
 public class ChiakiClient internal constructor(
     private val engine: HttpEngine,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val shelf: ChiakiShelf? = null,
 ) {
-    public constructor() : this(DefaultHttpEngine(TIMEOUT_MILLIS))
+    /** Keeps answers on [shelf], when given, so a series isn't asked for again after the app restarts. */
+    public constructor(shelf: ChiakiShelf? = null) : this(DefaultHttpEngine(TIMEOUT_MILLIS), shelf = shelf)
 
     // The last few shows' orders, oldest first. A map keeps the order things were put in.
     private val kept = mutableMapOf<Int, List<ChiakiEntry>>()
@@ -59,15 +63,31 @@ public class ChiakiClient internal constructor(
     /** The series [malId] belongs to, in Chiaki's order, or null when Chiaki doesn't list it or can't answer. */
     public suspend fun watchOrder(malId: Int): List<ChiakiEntry>? {
         // Asking for a show again moves it to the end, so the one left alone longest goes first.
-        keptLock.withLock { kept.remove(malId)?.also { kept[malId] = it } }?.let { return it }
+        // Chiaki's order is the same for every show in a series, so a kept one that lists this show is its answer too.
+        keptLock
+            .withLock {
+                val key =
+                    kept.keys.firstOrNull { it == malId } ?: kept.entries.firstOrNull { (_, order) -> order.any { it.malId == malId } }?.key
+                key?.let { kept.remove(it)?.also { order -> kept[it] = order } }
+            }?.let { return it }
+        shelf?.series(malId)?.let { order ->
+            keep(malId, order)
+            return order
+        }
         val order = page("$CHIAKI_URL/?/tools/watch_order/id/$malId")?.let(::chiakiWatchOrder)?.takeIf { it.isNotEmpty() }
         if (order != null) {
-            keptLock.withLock {
-                kept[malId] = order
-                if (kept.size > KEPT_SHOWS) kept.remove(kept.keys.first())
-            }
+            keep(malId, order)
+            shelf?.keep(order)
         }
         return order
+    }
+
+    private suspend fun keep(
+        malId: Int,
+        order: List<ChiakiEntry>,
+    ) = keptLock.withLock {
+        kept[malId] = order
+        if (kept.size > KEPT_SHOWS) kept.remove(kept.keys.first())
     }
 
     private suspend fun page(url: String): String? =
@@ -102,6 +122,7 @@ private val ATTRIBUTE = Regex("""([\w-]+)=(?:"([^"]*)"|'([^']*)')""")
 private val TITLE = Regex("""<span class="wo_title">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
 private val META = Regex("""<span class="wo_meta">(.*?)<span class="wo_rating">""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("""\s+""")
+private val RELATED = Regex(""""(\d+)"\s*:\s*"([^"]*)"""")
 
 // Chiaki's type numbers, which are MAL's: 6 music, 7 advert, 8 trailer.
 private val EXTRA_TYPES = setOf(6, 7, 8)
@@ -137,7 +158,11 @@ private fun entry(
             .orEmpty()
     val type = attributes["data-type"]?.toIntOrNull()
     // An entry that relates to a "Full Story" sums one up.
-    val recap = attributes["data-related"].orEmpty().contains("\"Full Story\"")
+    val related =
+        RELATED
+            .findAll(unescape(attributes["data-related"].orEmpty()))
+            .associate { it.groupValues[1].toInt() to it.groupValues[2] }
+    val recap = "Full Story" in related.values
     val secondary = "wo_row_secondary" in attributes["class"].orEmpty()
     return ChiakiEntry(
         malId = malId,
@@ -157,6 +182,7 @@ private fun entry(
                 recap || secondary -> ChiakiKind.Optional
                 else -> ChiakiKind.Main
             },
+        related = related,
     )
 }
 

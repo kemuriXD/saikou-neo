@@ -31,6 +31,9 @@ public class MalClient internal constructor(
     /** The show's MAL score out of 100, or null when nobody has scored it or Tenrai can't answer. */
     public suspend fun score(malId: Int): Int? = engine.getJson("$TENRAI_URL/anime/$malId", io, TAG) { score() }
 
+    /** The show's cover on MAL, for an entry AniList doesn't have, or null when Tenrai can't answer. */
+    public suspend fun cover(malId: Int): String? = engine.getJson("$TENRAI_URL/anime/$malId", io, TAG) { cover() }
+
     /**
      * The show's filler and recap episodes by number. An episode MAL marks as both is a recap. Tenrai lists 100 episodes
      * a page, so a long show takes a page a request, a little apart. If a later page fails, the episodes before it are
@@ -80,6 +83,39 @@ private fun JsonReader.score(): Int? {
     endObject()
     return score
 }
+
+/** Reads `data.images.jpg`, the large image if there is one, and skips everything else. */
+private fun JsonReader.cover(): String? {
+    var cover: String? = null
+    beginObject()
+    while (hasNext()) {
+        if (nextName() == "data" &&
+            peek() == JsonReader.Token.BEGIN_OBJECT
+        ) {
+            cover = within("images") { within("jpg") { image() } }
+        } else {
+            skipValue()
+        }
+    }
+    endObject()
+    return cover
+}
+
+/** Reads the object field [name] of the object here with [read], skipping the rest. */
+private fun JsonReader.within(
+    name: String,
+    read: JsonReader.() -> String?,
+): String? {
+    var found: String? = null
+    beginObject()
+    while (hasNext()) {
+        if (nextName() == name && peek() == JsonReader.Token.BEGIN_OBJECT) found = read() else skipValue()
+    }
+    endObject()
+    return found
+}
+
+private fun JsonReader.image(): String? = readFields().let { it["large_image_url"] ?: it["image_url"] }
 
 private class EpisodePage(
     val kinds: Map<Int, EpisodeKind>,

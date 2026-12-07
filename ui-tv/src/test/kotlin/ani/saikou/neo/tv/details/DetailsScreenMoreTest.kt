@@ -240,54 +240,46 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         showWatchOrder(DetailsState.Loaded(franchise, progress = WatchProgress(3, 10.minutes, 24.minutes, null)))
 
         compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected()
-        compose.onNodeWithText("Release order from AniList relations.").assertExists()
+        compose.onNodeWithText("Release order from relations. It only lists what AniList links to this show.").assertExists()
         // The prequel came out in 2025, before this show and its film in 2026.
         val left = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot().left }
         assertTrue(left(8) < left(7))
         assertTrue(left(7) < left(9))
-        compose.onNodeWithText("YOU ARE HERE").assertExists()
+        compose.onNodeWithText("You are here").assertExists()
         compose.onNodeWithText("E3 · TV · 12 eps").assertExists()
-        compose.onNodeWithText("Movie · 12 eps").assertExists()
+        // A film gives its year rather than its one episode.
+        compose.onNodeWithText("Movie · 2026").assertExists()
         // The others say how they're related to this show.
-        compose.onNodeWithText("PREQUEL").assertExists()
-        compose.onNodeWithText("SIDE STORY").assertExists()
+        compose.onNodeWithText("Prequel").assertExists()
+        compose.onNodeWithText("Side story").assertExists()
     }
 
-    // Shows in a franchise often share the start of their titles, so a title has two lines, and every title the room
-    // for them, so the lines under the titles stay level.
+    // A long title wraps to two lines, and every step's card is the same height, so the row stays level.
     @Test
-    fun watchOrderTitlesTakeTwoLinesAndTheLinesUnderThemStayLevel() {
+    fun aLongTitleTakesTwoLinesAndTheCardsStayLevel() {
         val long = card(9).copy(title = AnimeTitle(null, "Show 9: The Movie of the Long Title That Goes On", null), format = "MOVIE")
         showWatchOrder(
             DetailsState.Loaded(
-                franchise.copy(
-                    related =
-                        franchise.related.map {
-                            if (it.card.id ==
-                                9
-                            ) {
-                                it.copy(card = long)
-                            } else {
-                                it
-                            }
-                        },
-                ),
+                franchise.copy(related = franchise.related.map { if (it.card.id == 9) it.copy(card = long) else it }),
             ),
         )
 
-        val top = { text: String -> compose.onAllNodesWithText(text)[0].getUnclippedBoundsInRoot().top }
-        assertEquals(top("TV · 12 eps"), top("Movie · 12 eps"))
-        assertTrue(compose.onNodeWithText(long.title.english!!).getUnclippedBoundsInRoot().let { it.bottom - it.top } > 30.dp)
+        val bounds = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot() }
+        assertEquals(bounds(8).bottom, bounds(9).bottom)
+        assertTrue(
+            compose.onNodeWithText(long.title.english!!, useUnmergedTree = true).getUnclippedBoundsInRoot().let { it.bottom - it.top } >
+                30.dp,
+        )
     }
 
-    // A focused poster grows, so its label sits 16 dp below it to stay clear.
+    // How a step is related sits on its card, under the title, as in the design.
     @Test
-    fun aWatchOrderLabelSitsClearOfItsPoster() {
+    fun aStepsRelationSitsOnItsCard() {
         showWatchOrder(DetailsState.Loaded(franchise))
 
-        val poster = compose.onNodeWithTag(watchOrderTag(9)).getUnclippedBoundsInRoot()
-        val label = compose.onNodeWithText("SIDE STORY").getUnclippedBoundsInRoot()
-        assertEquals(16f, (label.top - poster.bottom).value, 0.5f)
+        val step = compose.onNodeWithTag(watchOrderTag(9)).getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("Side story", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(label.top > step.top && label.bottom < step.bottom)
     }
 
     @Test

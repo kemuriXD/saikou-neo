@@ -13,6 +13,8 @@ import ani.saikou.neo.shared.catalogue.AniZipEngine
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.ArtSources
+import ani.saikou.neo.shared.catalogue.ChiakiEntry
+import ani.saikou.neo.shared.catalogue.ChiakiKind
 import ani.saikou.neo.shared.catalogue.EpisodeKind
 import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.FanartTvEngine
@@ -109,6 +111,9 @@ class DetailsViewModelTest {
         installed: List<InstalledSource>? = null,
         saved: SavedResponses? = null,
         isOnline: () -> Boolean = { true },
+        chiaki: List<ChiakiEntry>? = null,
+        chiakiAsked: () -> Unit = {},
+        malCovers: MutableList<Int> = mutableListOf(),
     ) = DetailsViewModel(
         clientFor(engine, main, isOnline = isOnline, saved = saved),
         library,
@@ -126,6 +131,14 @@ class DetailsViewModelTest {
         asksWhereToPickUp = asksWhereToPickUp,
         lastServer = flowOf(lastServer),
         installed = flowOf(installed),
+        chiaki = {
+            chiakiAsked()
+            chiaki
+        },
+        malCover = {
+            malCovers += it
+            "mal-$it"
+        },
     )
 
     private fun library(
@@ -134,6 +147,76 @@ class DetailsViewModelTest {
         fanartTv: FanartTvClient = FanartTvClient(null, OfflineEngine, main),
         tmdb: TmdbClient = TmdbClient(null, OfflineEngine, main),
     ) = ArtLibrary(ArtSources(clientFor(engine, main), aniZip, fanartTv, tmdb), CoroutineScope(main))
+
+    private fun chiakiEntry(
+        malId: Int,
+        aniListId: Int?,
+        kind: ChiakiKind = ChiakiKind.Main,
+    ) = ChiakiEntry(malId, aniListId, "Entry $malId", "TV", 12, 24, AirDate(2020, 1, 1), kind)
+
+    @Test
+    fun watchOrderHasChiakisSeriesWithAniListsCards() =
+        runTest(main) {
+            val engine = QueryEngine("details", mapOf("query AnimeCards" to "cards"))
+            val malCovers = mutableListOf<Int>()
+            val viewModel =
+                detailsViewModel(
+                    engine,
+                    malCovers = malCovers,
+                    chiaki =
+                        listOf(
+                            chiakiEntry(1000, 1000),
+                            chiakiEntry(61987, 195516),
+                            chiakiEntry(7, null, ChiakiKind.Optional),
+                            chiakiEntry(8, 1001, ChiakiKind.Extra),
+                            chiakiEntry(1002, 1002),
+                        ),
+                )
+            advanceUntilIdle()
+
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            val steps = assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki!!
+            assertEquals(listOf(1000, -7, 1002), steps.filterNot { it.here }.map { it.card.id })
+            assertEquals(listOf(false, true, false, false), steps.map { it.here })
+            assertEquals(listOf(false, false, true, false), steps.map { it.optional })
+            assertEquals("The Apothecary Diaries Season 3", steps[0].card.title.english)
+            // One ask for the cards, without the extra's.
+            assertEquals(1, engine.requestBodies.count { "query AnimeCards" in it })
+            assertTrue(engine.requestBodies.single { "query AnimeCards" in it }.contains("[1000,195516,1002]"))
+            // Only the entry AniList doesn't have needs MAL's cover.
+            assertEquals(listOf(7), malCovers)
+            assertEquals("mal-7", steps[2].card.coverImageUrl)
+        }
+
+    @Test
+    fun aShowChiakiDoesNotListHasNoChiakiOrder() =
+        runTest(main) {
+            val viewModel = detailsViewModel(chiaki = null)
+            advanceUntilIdle()
+
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            assertNull(assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki)
+        }
+
+    // Chiaki blocks an address after about 15 quick requests, so opening a show doesn't ask it, and Watch order asks once.
+    @Test
+    fun chiakiIsAskedOnceWatchOrderIsShownAndOnlyOnce() =
+        runTest(main) {
+            var asked = 0
+            val viewModel = detailsViewModel(chiaki = listOf(chiakiEntry(61987, 195516)), chiakiAsked = { asked++ })
+            advanceUntilIdle()
+            assertEquals(0, asked)
+
+            viewModel.showWatchOrder()
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            assertEquals(1, asked)
+        }
 
     @Test
     fun startsLoading() {
