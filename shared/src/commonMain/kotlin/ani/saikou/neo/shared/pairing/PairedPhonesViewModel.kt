@@ -3,7 +3,6 @@ package ani.saikou.neo.shared.pairing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.log.AppLog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -72,33 +71,22 @@ public class PairedPhonesViewModel(
         shown.update { it.copy(asking = null) }
         viewModelScope.launch {
             turns.withLock {
+                // The store blocks without suspending, so nothing in it can be a cancellation.
                 val removed =
                     withContext(io) {
-                        try {
-                            phones.updatePhones { saved -> saved.filterNot { it.id == phone.id } }
-                            true
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            AppLog.w(TAG, "Couldn't remove a paired phone", e)
-                            false
-                        }
+                        runCatching { phones.updatePhones { saved -> saved.filterNot { it.id == phone.id } } }
+                            .onFailure { AppLog.w(TAG, "Couldn't remove a paired phone", it) }
                     }
-                if (removed) show(read())
+                if (removed.isSuccess) show(read())
             }
         }
     }
 
     private suspend fun read(): List<PairedPhone> =
         withContext(io) {
-            try {
-                phones.readPhones()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Couldn't read the paired phones", e)
-                emptyList()
-            }
+            runCatching { phones.readPhones() }
+                .onFailure { AppLog.w(TAG, "Couldn't read the paired phones", it) }
+                .getOrDefault(emptyList())
         }
 
     private fun show(saved: List<PairedPhone>) {

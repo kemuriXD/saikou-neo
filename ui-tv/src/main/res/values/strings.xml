@@ -240,6 +240,15 @@
     <string name="settings_account_mal">MyAnimeList</string>
     <string name="settings_account_mal_from_phone">Connected from your phone</string>
     <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.</string>
+    <string name="settings_phones">Paired phones</string>
+    <string name="settings_phones_intro">Phones that can reach this TV while Saikou Neo is open on it. Remove one you no longer use.</string>
+    <string name="settings_phones_paired">Paired %1$s</string>
+    <string name="settings_phones_remove">Remove</string>
+    <string name="settings_phones_remove_title">Remove %1$s?</string>
+    <string name="settings_phones_remove_body">That phone can’t reach this TV any more. To use it again, pair it again.</string>
+    <string name="settings_phones_keep">Keep it</string>
+    <string name="settings_phones_empty_title">No paired phones</string>
+    <string name="settings_phones_empty_body">When you sign in with your phone, that phone shows up here.</string>
     <string name="settings_account_mal_remove">Remove MyAnimeList</string>
     <string name="settings_account_mal_remove_title">Remove MyAnimeList?</string>
     <string name="settings_account_mal_remove_body">This TV stops sending your list changes to MyAnimeList. AniList stays signed in. You can connect again from your phone.</string>

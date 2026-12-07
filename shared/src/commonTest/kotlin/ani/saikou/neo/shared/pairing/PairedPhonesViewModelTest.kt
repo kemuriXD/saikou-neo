@@ -181,6 +181,10 @@ class PairedPhonesViewModelTest {
             advanceUntilIdle()
 
             assertNull(model.state.value.asking)
-            assertTrue(model.state.value.phones.orEmpty().isNotEmpty())
+            assertTrue(
+                model.state.value.phones
+                    .orEmpty()
+                    .isNotEmpty(),
+            )
         }
 }
