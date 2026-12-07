@@ -117,12 +117,11 @@ class SettingsScreenTest {
         panel().assertDoesNotExist()
     }
 
-    // #565: Slow TV mode made no difference on a Fire TV, so it and its Display category are gone.
+    // #565: Slow TV mode made no difference on a Fire TV, so it's gone. Display came back for text size (#708).
     @Test
-    fun hasNoDisplayCategoryOrSlowTvMode() {
+    fun hasNoSlowTvMode() {
         show()
 
-        compose.onNodeWithText("Display").assertDoesNotExist()
         compose.onNodeWithText("Slow TV mode").assertDoesNotExist()
     }
 
@@ -733,7 +732,8 @@ class SettingsScreenTest {
         category(SettingsCategory.SCHEDULE).assertTopPositionInRootIsEqualTo(128.dp)
         category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(176.dp)
         category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(224.dp)
-        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(272.dp)
+        category(SettingsCategory.DISPLAY).assertTopPositionInRootIsEqualTo(272.dp)
+        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(320.dp)
         setting(Setting.UNAIRED_ANIME)
             .assertLeftPositionInRootIsEqualTo(306.dp)
             .assertTopPositionInRootIsEqualTo(114.dp)
@@ -764,12 +764,19 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun textSizeStartsAtDefaultAndOffersFourSizes() {
+    fun displayHasTextSizeStartingAtDefaultWithFourSizes() {
         show()
-        setting(Setting.TEXT_SIZE).assert(hasText("Text size") and hasText("Default"))
+        setting(Setting.TEXT_SIZE).assertDoesNotExist()
 
+        // Down past Schedule, Playback and Subtitles to Display, then into it.
+        press(Key.DirectionDown, times = 4)
+        category(SettingsCategory.DISPLAY).assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("How things look on this TV.").assertIsDisplayed()
+        setting(
+            Setting.TEXT_SIZE,
+        ).assert(hasText("Text size") and hasText("Makes text bigger or smaller across the app") and hasText("Default"))
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 3)
+        setting(Setting.TEXT_SIZE).assertIsFocused()
         press(Key.DirectionCenter)
 
         choice(Setting.TEXT_SIZE, TextSize.DEFAULT).assertIsFocused().assertIsSelected()

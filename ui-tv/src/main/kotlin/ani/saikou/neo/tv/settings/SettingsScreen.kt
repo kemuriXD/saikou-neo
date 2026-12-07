@@ -144,7 +144,7 @@ enum class SettingsCategory(
     BROWSING(
         R.string.settings_browsing,
         R.string.settings_browsing_intro,
-        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS, Setting.TEXT_SIZE),
+        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS),
     ),
     SCHEDULE(
         R.string.settings_schedule,
@@ -167,6 +167,7 @@ enum class SettingsCategory(
 
     // Opens its own page rather than listing settings.
     SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, emptyList()),
+    DISPLAY(R.string.settings_display, R.string.settings_display_intro, listOf(Setting.TEXT_SIZE)),
 
     // Lists the installed sources rather than settings.
     SOURCES(R.string.settings_sources, R.string.settings_sources_intro, emptyList()),

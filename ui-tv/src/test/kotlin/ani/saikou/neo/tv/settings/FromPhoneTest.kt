@@ -85,8 +85,8 @@ class FromPhoneTest {
             }
         }
         if (intoSources) {
-            // Down to Sources, after Browsing, Schedule, Playback and Subtitles, then into it.
-            press(Key.DirectionDown, times = 4)
+            // Down to Sources, after Browsing, Schedule, Playback, Subtitles and Display, then into it.
+            press(Key.DirectionDown, times = 5)
             press(Key.DirectionRight)
         }
     }
