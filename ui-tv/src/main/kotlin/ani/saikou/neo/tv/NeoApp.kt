@@ -267,7 +267,7 @@ open class NeoApp :
             text =
                 DiscordStatusText(
                     appName = getString(R.string.app_name),
-                    logoImage = DISCORD_LOGO,
+                    logoImage = getString(R.string.discord_logo),
                     watchingAnime = getString(R.string.discord_status_watching_anime),
                     episode = { number, total ->
                         if (total == null) {
@@ -384,8 +384,3 @@ open class NeoApp :
         const val RUN_KEY = "run"
     }
 }
-
-// The app's logo, shown on the cover's corner or when there's no cover. Discord's headless sessions don't look art
-// assets up by name, so it goes out as a web address, as the cover does.
-internal const val DISCORD_LOGO =
-    "https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png"

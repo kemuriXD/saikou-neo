@@ -1166,4 +1166,6 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <!-- The app's icon on the web, for the Discord status. Discord's headless sessions don't look art assets up by name. -->
+    <string name="discord_logo" translatable="false">https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png</string>
 </resources>
