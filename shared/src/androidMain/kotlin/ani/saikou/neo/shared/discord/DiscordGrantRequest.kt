@@ -55,12 +55,15 @@ public class DiscordGrantRequest(
 ) {
     /**
      * Starts a sign-in, for the TV with [tvId] or for the phone when null, and gives the link to open in the browser. One
-     * for a TV skips the consent screen.
+     * for a TV skips the consent screen unless [skipConsent] says otherwise, such as when Discord asked to show it.
      */
-    public fun start(tvId: String?): String {
+    public fun start(
+        tvId: String?,
+        skipConsent: Boolean = tvId != null,
+    ): String {
         val attempt = DiscordSignInAttempt(DiscordSignIn.newState(), DiscordSignIn.newVerifier(), now())
         attempts.saveAttempt(DiscordPendingSignIn(attempt, tvId))
-        return DiscordSignIn.authorizeUrl(clientId, redirectUri, attempt.verifier, attempt.state, skipConsent = tvId != null)
+        return DiscordSignIn.authorizeUrl(clientId, redirectUri, attempt.verifier, attempt.state, skipConsent)
     }
 
     /** Reads the browser's answer at [uri] and, when it carries a code, swaps it for a grant. */

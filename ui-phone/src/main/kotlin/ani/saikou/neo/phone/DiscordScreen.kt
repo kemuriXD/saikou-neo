@@ -17,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,13 @@ internal class DiscordActions(
     val signOut: () -> Unit = {},
 )
 
+/** What else Settings > Discord shows, each in its own place: Your TVs (#433) after the profile, and their messages at the top. */
+internal class DiscordSlots(
+    val signedInTop: @Composable () -> Unit = {},
+    val signedOutTop: @Composable () -> Unit = {},
+    val tvs: @Composable () -> Unit = {},
+)
+
 /**
  * 10.1 Discord, not signed in, with 10.10 and 10.11 at the top when the last sign-in didn't work; and 10.2 signed in,
  * with who the phone is signed in as and Sign out of Discord, which asks first (10.6) (ADR 0045).
@@ -53,6 +61,8 @@ internal class DiscordActions(
 internal fun DiscordScreen(
     state: DiscordPhoneState,
     actions: DiscordActions,
+    slots: DiscordSlots = DiscordSlots(),
+    snackbars: SnackbarHostState? = null,
     status: (@Composable () -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -62,16 +72,18 @@ internal fun DiscordScreen(
             actions.signOut()
         }
     }
-    ConnectionPage(stringResource(R.string.discord_title), actions.back) {
+    ConnectionPage(stringResource(R.string.discord_title), actions.back, snackbars) {
         val profile = state.profile
         when {
             state.loading -> {}
 
             profile != null -> {
-                SignedIn(profile, status) { asking = true }
+                slots.signedInTop()
+                SignedIn(profile, slots.tvs, status) { asking = true }
             }
 
             else -> {
+                slots.signedOutTop()
                 SignedOut(state, actions)
             }
         }
@@ -98,10 +110,11 @@ private fun SignedOut(
     Muted(stringResource(R.string.discord_privacy))
 }
 
-/** 10.2: the Discord profile, as Account shows AniList's, Your status, and Sign out of Discord. */
+/** 10.2: the Discord profile, as Account shows AniList's, then [tvs], Your status, and Sign out of Discord. */
 @Composable
 private fun SignedIn(
     profile: DiscordProfile,
+    tvs: @Composable () -> Unit,
     status: (@Composable () -> Unit)?,
     onSignOut: () -> Unit,
 ) {
@@ -119,6 +132,7 @@ private fun SignedIn(
             Muted(stringResource(R.string.discord_signed_in_as, profile.username))
         }
     }
+    tvs()
     status?.invoke()
     OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
         Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Discord: Your TVs, Connect to a TV and Disconnect (frames 10.2 to 10.5, 10.7, 10.12 and 10.13). -->
+<resources>
+    <string name="discord_tvs_body">Pick a TV. What you watch on it shows as your Discord status.</string>
+    <string name="discord_tvs_connect">Connect to a TV</string>
+    <string name="discord_tvs_your_tvs">Your TVs</string>
+    <string name="discord_tvs_none">No TVs yet. Pair a TV from Home, then connect it here.</string>
+    <string name="discord_tvs_showing">Showing your status</string>
+    <string name="discord_tvs_not_connected">Not connected</string>
+    <string name="discord_tvs_out_of_reach_suffix">%1$s · Out of reach</string>
+    <string name="discord_tvs_connecting">Connecting…</string>
+    <string name="discord_tvs_disconnecting">Disconnecting…</string>
+    <string name="discord_tvs_more">More for %1$s</string>
+    <string name="discord_tvs_disconnect">Disconnect</string>
+    <string name="discord_tvs_disconnect_title">Disconnect %1$s?</string>
+    <string name="discord_tvs_disconnect_body">It stops showing your status and forgets your Discord sign-in. You can connect it again from this phone.</string>
+    <string name="discord_tvs_cancel">Cancel</string>
+    <string name="discord_tvs_connected">%1$s now shows your status</string>
+
+    <string name="discord_tvs_pick_body">Pick the TV that should show your status. Saikou Neo needs to be open on it, on the same Wi-Fi as this phone.</string>
+    <string name="discord_tvs_pick_looking">Looking for your TVs…</string>
+    <string name="discord_tvs_pick_all_connected">Every one of Your TVs already shows your status.</string>
+    <string name="discord_tvs_pick_ready">Ready to connect</string>
+    <string name="discord_tvs_pick_in_reach">In reach now</string>
+    <string name="discord_tvs_pick_out_of_reach">Out of reach</string>
+    <string name="discord_tvs_pick_away">Open Saikou Neo on it and join the same Wi-Fi</string>
+    <string name="discord_tvs_pick_pair_again">Pair again first</string>
+    <string name="discord_tvs_pick_pair_again_body">Paired with an older version. Pair it again from Home on this phone.</string>
+
+    <string name="discord_tvs_out_of_reach_title">Couldn’t reach %1$s</string>
+    <string name="discord_tvs_out_of_reach_body">Nothing was sent. Make sure Saikou Neo is open on that TV and it’s on the same Wi-Fi as this phone.</string>
+    <string name="discord_tvs_couldnt_disconnect_body">It still shows your status. Open Saikou Neo on that TV and try again, or disconnect it there in Settings &gt; Account.</string>
+    <string name="discord_tvs_pair_again_title">Pair %1$s again first</string>
+    <string name="discord_tvs_pair_again_body">That TV doesn’t know this phone any more. Pair it again from Home, then connect it here.</string>
+    <string name="discord_tvs_failed_title">Couldn’t connect the TV</string>
+    <string name="discord_tvs_failed_body">Discord or the TV didn’t accept the sign-in, so nothing changed. Try again in a moment.</string>
+
+    <string name="discord_tvs_and">%1$s and %2$s</string>
+    <plurals name="discord_tvs_still_showing_title">
+        <item quantity="one">%1$s still shows your status</item>
+        <item quantity="other">%1$s still show your status</item>
+    </plurals>
+    <plurals name="discord_tvs_still_showing_body">
+        <item quantity="one">It was out of reach when you signed out. On that TV, go to Settings &gt; Account and choose Disconnect Discord.</item>
+        <item quantity="other">They were out of reach when you signed out. On each TV, go to Settings &gt; Account and choose Disconnect Discord.</item>
+    </plurals>
+</resources>
