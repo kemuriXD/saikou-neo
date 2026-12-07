@@ -1,0 +1,83 @@
+package ani.saikou.neo.shared.library
+
+import ani.saikou.neo.shared.account.ListStatus
+
+/** The changes Library's edit panel makes to the signed-in user's AniList entry (ADR 0087). `AniListSync` does them. */
+public interface EntryEdits {
+    public suspend fun changeStatus(
+        animeId: Int,
+        to: ListStatus,
+        forUser: Int,
+    ): Boolean
+
+    public suspend fun changeProgress(
+        animeId: Int,
+        to: Int,
+        forUser: Int,
+    ): Boolean
+
+    /** [score] is out of 100. */
+    public suspend fun changeScore(
+        animeId: Int,
+        score: Int,
+        forUser: Int,
+    ): Boolean
+
+    public suspend fun remove(
+        animeId: Int,
+        forUser: Int,
+    ): Boolean
+}
+
+/**
+ * A show's entry as the edit panel shows it while it's being changed: the [show] as it was, and the [status], [score] (in
+ * the user's [scoreFormat]) and [progress] picked so far. Nothing is sent until [save].
+ */
+public data class EditDraft(
+    val show: LibraryShow,
+    val scoreFormat: ScoreFormat,
+    val status: ListStatus = show.status,
+    val score: Double = show.score,
+    val progress: Int = show.progress,
+) {
+    val statusChanged: Boolean get() = status != show.status
+    val scoreChanged: Boolean get() = score != show.score
+    val progressChanged: Boolean get() = progress != show.progress
+    val changed: Boolean get() = statusChanged || scoreChanged || progressChanged
+
+    /** The most episodes progress can reach: the show's total, or an arbitrary ceiling where AniList doesn't know it. */
+    val maxProgress: Int get() = show.episodes ?: UNKNOWN_TOTAL_CEILING
+
+    /** MyAnimeList follows status and progress, never the score (ADR 0082), so a draft with only a score for it is AniList only. */
+    val reachesMyAnimeList: Boolean get() = statusChanged || progressChanged
+
+    /** The next status after this one in the lists' order, or the one before when [presses] is negative. */
+    public fun statusMoved(presses: Int): EditDraft {
+        val order = ListOrder
+        val at = order.indexOf(if (status == ListStatus.REWATCHING) ListStatus.WATCHING else status)
+        return copy(status = order[(at + presses).mod(order.size)])
+    }
+
+    public fun scoreMoved(presses: Int): EditDraft = copy(score = scoreFormat.moved(score, presses))
+
+    public fun progressMoved(presses: Int): EditDraft = copy(progress = (progress + presses).coerceIn(0, maxProgress))
+
+    /**
+     * Sends what changed for [userId]: the status, then the progress, then the score, stopping at the first one AniList
+     * doesn't take. True once all of them are saved, including when nothing changed.
+     */
+    public suspend fun save(
+        edits: EntryEdits,
+        userId: Int,
+    ): Boolean {
+        val id = show.id
+        if (statusChanged && !edits.changeStatus(id, status, userId)) return false
+        if (progressChanged && !edits.changeProgress(id, progress, userId)) return false
+        if (scoreChanged && !edits.changeScore(id, scoreFormat.toRaw(score), userId)) return false
+        return true
+    }
+}
+
+private val ListOrder = listOf(ListStatus.WATCHING, ListStatus.PLANNING, ListStatus.COMPLETED, ListStatus.PAUSED, ListStatus.DROPPED)
+
+private const val UNKNOWN_TOTAL_CEILING = 9999

@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,9 +49,11 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.shared.library.LibraryContent
 import ani.saikou.neo.shared.library.LibraryFilter
 import ani.saikou.neo.shared.library.LibraryList
+import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.LibrarySort
 import ani.saikou.neo.shared.library.LibraryState
 import ani.saikou.neo.tv.R
@@ -62,6 +66,7 @@ import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
 /** What Library can ask for. */
@@ -75,6 +80,14 @@ class LibraryActions(
     val onBrowse: () -> Unit,
     val onHome: () -> Unit,
     val onSignIn: () -> Unit,
+    /** Whether shows can be edited: off in private mode, where nothing is sent to AniList. */
+    val canEdit: Boolean = true,
+    /** Whether MyAnimeList is connected, so the edit panel shows it. */
+    val malConnected: Boolean = false,
+    /** Sends a draft's changes. True when AniList took them all. */
+    val onSave: suspend (EditDraft) -> Boolean = { true },
+    /** Takes a show off your list. True when it went. */
+    val onRemove: suspend (LibraryShow) -> Boolean = { true },
 )
 
 internal fun libraryPosterTag(index: Int) = "library-poster-$index"
@@ -130,6 +143,17 @@ fun LibraryScreen(
         }
     }
 
+    var editing by remember { mutableStateOf<EditDraft?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun close() {
+        editing = null
+        failed = false
+    }
+    var refocus by remember { mutableIntStateOf(0) }
+
     Box(modifier.fillMaxSize().background(colors.ink)) {
         Banner(ready?.profile?.bannerUrl)
         Header(
@@ -173,6 +197,13 @@ fun LibraryScreen(
                         content,
                         actions,
                         target = target,
+                        refocus = refocus,
+                        onEdit =
+                            if (actions.canEdit) {
+                                { show -> editing = EditDraft(show, content.profile.scoreFormat) }
+                            } else {
+                                null
+                            },
                         onFocused = { id ->
                             focusedId = id
                             hasFocus = true
@@ -188,6 +219,44 @@ fun LibraryScreen(
                     Loading(state.choice.list)
                 }
             }
+        }
+        editing?.let { draft ->
+            EditEntryPanel(
+                draft = draft,
+                onDraft = { editing = it },
+                malConnected = actions.malConnected,
+                saving = saving,
+                failed = failed,
+                onSave = {
+                    saving = true
+                    failed = false
+                    scope.launch {
+                        val done = if (draft.changed) actions.onSave(draft) else true
+                        saving = false
+                        if (done) {
+                            close()
+                            refocus++
+                        } else {
+                            failed = true
+                        }
+                    }
+                },
+                onRemove = {
+                    saving = true
+                    failed = false
+                    scope.launch {
+                        val done = actions.onRemove(draft.show)
+                        saving = false
+                        if (done) {
+                            close()
+                            val _ = runCatching { listFocus.requestFocus() }
+                        } else {
+                            failed = true
+                        }
+                    }
+                },
+                onClose = ::close,
+            )
         }
     }
 }
@@ -305,6 +374,8 @@ private fun ReadyContent(
     ready: LibraryContent.Ready,
     actions: LibraryActions,
     target: Int?,
+    refocus: Int,
+    onEdit: ((LibraryShow) -> Unit)?,
     onFocused: (Int) -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -332,11 +403,12 @@ private fun ReadyContent(
     ) {
         itemsIndexed(ready.shows, key = { _, show -> show.id }) { index, show ->
             val requester = remember { FocusRequester() }
-            if (show.id == target) LaunchedEffect(Unit) { requester.requestFocus() }
+            if (show.id == target) LaunchedEffect(refocus) { val _ = runCatching { requester.requestFocus() } }
             LibraryPoster(
                 show = show,
                 scoreFormat = ready.profile.scoreFormat,
                 onClick = { actions.onOpen(show.id) },
+                onLongClick = onEdit?.let { edit -> { edit(show) } },
                 modifier =
                     Modifier
                         .testTag(libraryPosterTag(index))

@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.home.YourList
+import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -196,7 +197,8 @@ public class AniListSync(
     private val yourList: YourList? = null,
     private val mirror: ListMirror? = null,
 ) : WatchedEpisodes,
-    WatchingUpdates {
+    WatchingUpdates,
+    EntryEdits {
     private val lock = Mutex()
     private val changed = MutableSharedFlow<ListChange>(extraBufferCapacity = CHANGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -357,7 +359,7 @@ public class AniListSync(
      * progress and nothing else changes. [to] stays within 0 and the episode count where AniList knows it. False if it
      * wasn't saved, the show isn't on the list, or someone else is signed in.
      */
-    public suspend fun changeProgress(
+    override suspend fun changeProgress(
         animeId: Int,
         to: Int,
         forUser: Int,
@@ -381,7 +383,7 @@ public class AniListSync(
      * MyAnimeList never gets it (ADR 0082). False if it wasn't saved, the show isn't on the list, or someone else is
      * signed in.
      */
-    public suspend fun changeScore(
+    override suspend fun changeScore(
         animeId: Int,
         score: Int,
         forUser: Int,

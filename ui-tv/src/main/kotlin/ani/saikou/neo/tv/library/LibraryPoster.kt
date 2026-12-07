@@ -52,6 +52,7 @@ internal fun LibraryPoster(
     scoreFormat: ScoreFormat,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
@@ -61,6 +62,7 @@ internal fun LibraryPoster(
     Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = modifier.size(112.dp, 168.dp).onFocusChanged { focused = it.isFocused },
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
