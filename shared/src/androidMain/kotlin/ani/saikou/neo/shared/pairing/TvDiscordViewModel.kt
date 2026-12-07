@@ -24,16 +24,12 @@ public class TvDiscordViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<TvDiscord?>(null)
 
-    /** Null until read. */
+    /** Null until [refresh] reads it. */
     public val state: StateFlow<TvDiscord?> = mutableState.asStateFlow()
 
     private var reading: Job? = null
 
-    init {
-        refresh()
-    }
-
-    /** Reads it again and asks Discord, such as when Settings opens. */
+    /** Reads it and asks Discord, when Settings opens. Until then nothing's read, so the app doesn't call Discord at start. */
     public fun refresh() {
         val running = reading
         reading =

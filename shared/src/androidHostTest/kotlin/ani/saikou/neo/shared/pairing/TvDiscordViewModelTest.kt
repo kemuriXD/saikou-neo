@@ -32,7 +32,11 @@ class TvDiscordViewModelTest {
         runTest(main) {
             val discordAnswers = CompletableDeferred<TvDiscord>()
             val model = TvDiscordViewModel({ connected }, { discordAnswers.await() }, {}, io = main)
+            advanceUntilIdle()
+            // Nothing's read, and Discord isn't asked, until Settings opens.
             assertNull(model.state.value)
+
+            model.refresh()
 
             advanceUntilIdle()
             assertEquals(connected, model.state.value)
@@ -47,6 +51,7 @@ class TvDiscordViewModelTest {
         runTest(main) {
             var kept: TvDiscord = TvDiscord.NotConnected(endedByDiscord = false)
             val model = TvDiscordViewModel({ kept }, { kept }, {}, io = main)
+            model.refresh()
             advanceUntilIdle()
 
             kept = connected
@@ -62,6 +67,7 @@ class TvDiscordViewModelTest {
             var disconnects = 0
             val neverAnswers = CompletableDeferred<TvDiscord>()
             val model = TvDiscordViewModel({ connected }, { neverAnswers.await() }, { disconnects++ }, io = main)
+            model.refresh()
             advanceUntilIdle()
 
             model.disconnect()
