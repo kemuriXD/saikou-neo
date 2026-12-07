@@ -232,7 +232,7 @@ private fun DiscordSection(
     when (discord) {
         is TvDiscord.Connected -> {
             SignedInRow(
-                AniListProfile(0, discord.profile.username, discord.profile.avatarUrl),
+                AniListProfile(0, discord.profile.username, siteUrl = null, avatarUrl = discord.profile.avatarUrl),
                 stringResource(R.string.settings_account_discord_from_phone),
                 stringResource(R.string.settings_account_discord_disconnect),
                 DISCORD_DISCONNECT_TAG,
