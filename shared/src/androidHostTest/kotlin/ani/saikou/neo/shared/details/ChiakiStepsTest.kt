@@ -19,7 +19,7 @@ class ChiakiStepsTest {
         kind: ChiakiKind = ChiakiKind.Main,
         format: String? = "TV",
         related: Map<Int, String> = emptyMap(),
-    ) = ChiakiEntry(malId, aniListId, "Entry $malId", format, 12, 24, AirDate(2010, 1, 1), kind, "chiaki-$malId", related)
+    ) = ChiakiEntry(malId, aniListId, "Entry $malId", format, 12, 24, AirDate(2010, 1, 1), kind, related = related)
 
     private fun card(id: Int) = AnimeCard(id, AnimeTitle("AniList $id", null, null), "cover-$id", null, null, "TV", 12, null, null, 2010)
 
@@ -52,13 +52,20 @@ class ChiakiStepsTest {
     }
 
     @Test
-    fun anEntryAniListDoesNotHaveShowsChiakisTitleAndCoverAndCannotOpen() {
-        val steps = chiakiSteps(listOf(entry(1), entry(2, aniListId = null, format = "TV Special")), mapOf(1 to card(1)), 1, 1)!!
+    fun anEntryAniListDoesNotHaveShowsChiakisTitleAndMalsCoverAndCannotOpen() {
+        val steps =
+            chiakiSteps(
+                listOf(entry(1), entry(2, aniListId = null, format = "TV Special")),
+                mapOf(1 to card(1)),
+                1,
+                1,
+                covers = mapOf(2 to "mal-2"),
+            )!!
 
         val recap = steps[1]
         assertFalse(recap.openable)
         assertEquals("Entry 2", recap.card.title.romaji)
-        assertEquals("chiaki-2", recap.card.coverImageUrl)
+        assertEquals("mal-2", recap.card.coverImageUrl)
         assertEquals("SPECIAL", recap.card.format)
         assertEquals(2010, recap.card.seasonYear)
         assertTrue(steps[0].openable)

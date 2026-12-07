@@ -33,7 +33,7 @@ public fun AnimeDetails.nextEntry(): AnimeCard? =
 
 /** One entry in Chiaki's watch order for the show on Details (ADR 0088). */
 public data class ChiakiStep(
-    /** AniList's card, or one with Chiaki's title and cover when AniList doesn't have the entry. */
+    /** AniList's card, or one with Chiaki's title and MAL's cover when AniList doesn't have the entry. */
     val card: AnimeCard,
     /** A recap or a short side entry, which the story doesn't need. */
     val optional: Boolean,
@@ -47,14 +47,15 @@ public data class ChiakiStep(
 
 /**
  * Chiaki's [order] as steps, with AniList's [cards] by id, leaving out music videos, trailers and adverts. The show on
- * Details is [animeId] on AniList, or [malId] on MAL where Chiaki has no AniList id for it. Null when nothing is left but
- * this show.
+ * Details is [animeId] on AniList, or [malId] on MAL where Chiaki has no AniList id for it. An entry AniList doesn't have
+ * takes its cover from [covers], by MAL id. Null when nothing is left but this show.
  */
 internal fun chiakiSteps(
     order: List<ChiakiEntry>,
     cards: Map<Int, AnimeCard>,
     animeId: Int,
     malId: Int?,
+    covers: Map<Int, String> = emptyMap(),
 ): List<ChiakiStep>? {
     fun isHere(entry: ChiakiEntry) = entry.aniListId == animeId || entry.malId == malId
     val here = order.firstOrNull(::isHere)
@@ -62,7 +63,7 @@ internal fun chiakiSteps(
         order.filter { it.kind != ChiakiKind.Extra }.map { entry ->
             val card = entry.aniListId?.let(cards::get)
             ChiakiStep(
-                card = card ?: entry.standIn(),
+                card = card ?: entry.standIn(covers[entry.malId]),
                 optional = entry.kind == ChiakiKind.Optional,
                 openable = card != null,
                 here = isHere(entry),
@@ -98,7 +99,7 @@ private val INVERSE_RELATIONS =
     )
 
 /** A card for an entry AniList doesn't have, from what Chiaki says. Its id is negative, so it never meets an AniList one. */
-private fun ChiakiEntry.standIn(): AnimeCard =
+private fun ChiakiEntry.standIn(cover: String?): AnimeCard =
     AnimeCard(
         id = -malId,
         title = AnimeTitle(romaji = title, english = null, native = null),

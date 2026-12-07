@@ -61,7 +61,7 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
     fun chiakisStepsSayHowTheyAreRelated() {
         showWatchOrder(DetailsState.Loaded(franchise, chiaki = series))
 
-        compose.onNodeWithText("PREQUEL").assertExists()
+        compose.onNodeWithText("Prequel").assertExists()
     }
 
     @Test

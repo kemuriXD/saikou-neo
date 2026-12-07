@@ -198,7 +198,8 @@ class MainActivity :
     private val library by lazy {
         ArtLibrary(client, aniZip, FanartTvClient(BuildConfig.FANART_TV_API_KEY), TmdbClient(BuildConfig.TMDB_API_KEY))
     }
-    private val raters by lazy { Raters(MalClient(), OmdbClient(BuildConfig.OMDB_API_KEY)) }
+    private val mal by lazy { MalClient() }
+    private val raters by lazy { Raters(mal, OmdbClient(BuildConfig.OMDB_API_KEY)) }
     private val chiaki by lazy { ChiakiClient() }
     private val heldKeys =
         HeldKeys(
@@ -368,6 +369,7 @@ class MainActivity :
                                             lastServer = app.history.lastServers.map { it[animeId] },
                                             installed = app.sources.installed,
                                             chiaki = chiaki::watchOrder,
+                                            malCover = mal::cover,
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()

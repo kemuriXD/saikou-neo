@@ -39,8 +39,6 @@ public data class ChiakiEntry(
     /** When it started, or a film came out. */
     val started: AirDate?,
     val kind: ChiakiKind,
-    /** Chiaki's cover for the entry. */
-    val cover: String? = null,
     /** Other entries by MAL id, each with what it is to this one in MAL's words, such as `Sequel` or `Summary`. */
     val related: Map<Int, String> = emptyMap(),
 )
@@ -48,7 +46,7 @@ public data class ChiakiEntry(
 /**
  * Reads Chiaki's watch order for a series: every entry, by air date, recaps and shorts included (ADR 0088). Chiaki has no
  * API, so this reads its page for one show at a time and keeps what it found for the session. It allows about 15 quick
- * requests from an address before it blocks it for a while, so nothing here asks twice for a show it already has.
+ * requests from an address before it blocks it for a while, so nothing here asks twice for a series it already has.
  */
 public class ChiakiClient internal constructor(
     private val engine: HttpEngine,
@@ -63,7 +61,13 @@ public class ChiakiClient internal constructor(
     /** The series [malId] belongs to, in Chiaki's order, or null when Chiaki doesn't list it or can't answer. */
     public suspend fun watchOrder(malId: Int): List<ChiakiEntry>? {
         // Asking for a show again moves it to the end, so the one left alone longest goes first.
-        keptLock.withLock { kept.remove(malId)?.also { kept[malId] = it } }?.let { return it }
+        // Chiaki's order is the same for every show in a series, so a kept one that lists this show is its answer too.
+        keptLock
+            .withLock {
+                val key =
+                    kept.keys.firstOrNull { it == malId } ?: kept.entries.firstOrNull { (_, order) -> order.any { it.malId == malId } }?.key
+                key?.let { kept.remove(it)?.also { order -> kept[it] = order } }
+            }?.let { return it }
         val order = page("$CHIAKI_URL/?/tools/watch_order/id/$malId")?.let(::chiakiWatchOrder)?.takeIf { it.isNotEmpty() }
         if (order != null) {
             keptLock.withLock {
@@ -106,7 +110,6 @@ private val ATTRIBUTE = Regex("""([\w-]+)=(?:"([^"]*)"|'([^']*)')""")
 private val TITLE = Regex("""<span class="wo_title">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
 private val META = Regex("""<span class="wo_meta">(.*?)<span class="wo_rating">""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("""\s+""")
-private val COVER = Regex("""wo_avatar_big"[^>]*url\('([^']+)'\)""")
 private val RELATED = Regex(""""(\d+)"\s*:\s*"([^"]*)"""")
 
 // Chiaki's type numbers, which are MAL's: 6 music, 7 advert, 8 trailer.
@@ -167,17 +170,11 @@ private fun entry(
                 recap || secondary -> ChiakiKind.Optional
                 else -> ChiakiKind.Main
             },
-        // Chiaki's covers sit under its own address, as "media/a/00/5081.jpg".
-        cover =
-            COVER.find(body)?.groupValues?.get(1)?.let { path ->
-                if (path.startsWith("http")) path else "$CHIAKI_SITE/${path.removePrefix("/")}"
-            },
         related = related,
     )
 }
 
 private const val SECONDS_PER_MINUTE = 60
-private const val CHIAKI_SITE = "https://chiaki.site"
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val FULL_DATE = Regex("""^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})""")

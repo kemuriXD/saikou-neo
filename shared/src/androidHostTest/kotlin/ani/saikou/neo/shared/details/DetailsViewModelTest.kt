@@ -113,6 +113,7 @@ class DetailsViewModelTest {
         isOnline: () -> Boolean = { true },
         chiaki: List<ChiakiEntry>? = null,
         chiakiAsked: () -> Unit = {},
+        malCovers: MutableList<Int> = mutableListOf(),
     ) = DetailsViewModel(
         clientFor(engine, main, isOnline = isOnline, saved = saved),
         library,
@@ -134,6 +135,10 @@ class DetailsViewModelTest {
             chiakiAsked()
             chiaki
         },
+        malCover = {
+            malCovers += it
+            "mal-$it"
+        },
     )
 
     private fun library(
@@ -153,9 +158,11 @@ class DetailsViewModelTest {
     fun watchOrderHasChiakisSeriesWithAniListsCards() =
         runTest(main) {
             val engine = QueryEngine("details", mapOf("query AnimeCards" to "cards"))
+            val malCovers = mutableListOf<Int>()
             val viewModel =
                 detailsViewModel(
                     engine,
+                    malCovers = malCovers,
                     chiaki =
                         listOf(
                             chiakiEntry(1000, 1000),
@@ -178,6 +185,9 @@ class DetailsViewModelTest {
             // One ask for the cards, without the extra's.
             assertEquals(1, engine.requestBodies.count { "query AnimeCards" in it })
             assertTrue(engine.requestBodies.single { "query AnimeCards" in it }.contains("[1000,195516,1002]"))
+            // Only the entry AniList doesn't have needs MAL's cover.
+            assertEquals(listOf(7), malCovers)
+            assertEquals("mal-7", steps[2].card.coverImageUrl)
         }
 
     @Test

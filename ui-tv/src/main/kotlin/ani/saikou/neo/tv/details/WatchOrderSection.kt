@@ -2,6 +2,7 @@ package ani.saikou.neo.tv.details
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -32,11 +36,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
@@ -45,13 +57,16 @@ import ani.saikou.neo.shared.details.ChiakiStep
 import ani.saikou.neo.shared.details.watchOrder
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.home.PosterCard
+import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.home.formatName
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
+import ani.saikou.neo.tv.ui.placeholder
+import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
+import coil3.compose.AsyncImage
 
 internal fun watchOrderTag(animeId: Int) = "watch-order-$animeId"
 
@@ -63,8 +78,12 @@ internal fun watchOrderListTag(list: WatchOrderList) = "watch-order-list-${list.
 /** Whose order Watch order shows. */
 internal enum class WatchOrderList { CHIAKI, ANILIST }
 
-// Each step is a numbered dot on a line, over a poster.
+// Each step is a numbered dot on a line, over a card, as in the design.
 private val DotSize = 28.dp
+private val StepWidth = 156.dp
+private val StepCardHeight = 184.dp
+private val StepGap = 16.dp
+private val ArtHeight = 84.dp
 private val LineWidth = 2.dp
 private val PillHeight = 30.dp
 
@@ -72,7 +91,7 @@ private val PillHeight = 30.dp
 private data class PathStep(
     val card: AnimeCard,
     val here: Boolean,
-    /** How AniList relates it to this show. Null for this show, and for Chiaki's steps. */
+    /** How it's related to this show. Null for this show, and when the list doesn't say. */
     val relation: Relation?,
     val optional: Boolean,
     val openable: Boolean,
@@ -146,7 +165,8 @@ internal fun WatchOrderSection(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(dimensions.space4)) {
+        // The page has no margin on the right, so the note row keeps its own.
+        Row(Modifier.padding(end = dimensions.gridMargin), horizontalArrangement = Arrangement.spacedBy(dimensions.space4)) {
             Text(
                 text =
                     stringResource(
@@ -186,7 +206,7 @@ internal fun WatchOrderSection(
                             }
                         }.focusGroup(),
                 contentPadding = PaddingValues(horizontal = dimensions.gridMargin, vertical = dimensions.space4),
-                horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
+                horizontalArrangement = Arrangement.spacedBy(StepGap),
             ) {
                 // Chiaki can list two entries that AniList has as one, so the place counts too.
                 itemsIndexed(steps, key = { index, step -> "$list-$index-${step.card.id}" }) { index, step ->
@@ -212,8 +232,9 @@ internal fun WatchOrderSection(
 }
 
 /**
- * One step: its number on the line, pink once [reached], then its poster with how it's related above the title, and
- * its format and episodes below. The line on to the next step is pink once [lineReached].
+ * One step: its number on the line, pink once [reached], then a card with its art, title and format, and a pink line
+ * saying how it's related, from the "Watch order step" in the design. The line on to the next step is pink once
+ * [lineReached].
  */
 @Composable
 private fun Step(
@@ -233,14 +254,13 @@ private fun Step(
     val dot by animateColorAsState(if (reached) colors.pink else colors.ink, fill, label = "dot")
     val ring by animateColorAsState(if (reached) colors.pink else colors.line, fill, label = "ring")
     val line by animateColorAsState(if (lineReached) colors.pink else colors.line, fill, label = "line")
-    Column(Modifier.width(dimensions.cardPosterWidth), verticalArrangement = Arrangement.spacedBy(dimensions.space3)) {
+    Column(Modifier.width(StepWidth), verticalArrangement = Arrangement.spacedBy(dimensions.space3)) {
         // The line runs on from each dot to the next one's middle.
-        val gap = dimensions.gridGutter
         Box(
             Modifier.fillMaxWidth().height(DotSize).drawBehind {
                 if (last) return@drawBehind
                 val y = size.height / 2
-                drawLine(line, Offset(DotSize.toPx() / 2, y), Offset(size.width + gap.toPx() + DotSize.toPx() / 2, y), LineWidth.toPx())
+                drawLine(line, Offset(DotSize.toPx() / 2, y), Offset(size.width + StepGap.toPx() + DotSize.toPx() / 2, y), LineWidth.toPx())
             },
         ) {
             Box(
@@ -260,29 +280,101 @@ private fun Step(
         }
         val relation = step.relation
         val episodes = card.episodes?.let { pluralStringResource(R.plurals.details_header_episodes, it, it) }
-        val optional = if (step.optional) stringResource(R.string.details_watch_order_optional) else null
-        PosterCard(
+        StepCard(
             card = card,
             onClick = onClick,
             modifier = modifier,
-            // The episode this TV got to leads the line under this show's title, as a poster's label has no room for it.
+            // The episode this TV got to leads the line under this show's title. A film gives its year, not "1 ep".
             caption =
                 listOfNotNull(
                     progress?.takeIf { step.here }?.let { stringResource(R.string.details_on_episode, it.episode) },
                     card.formatName(),
-                    episodes,
-                    optional,
+                    if (card.format == "MOVIE") card.seasonYear?.toString() else episodes,
+                    if (step.optional) stringResource(R.string.details_watch_order_optional) else null,
                 ).joinToString(" · "),
-            overline =
+            status =
                 when {
                     step.here -> stringResource(R.string.details_you_are_here)
                     relation != null -> stringResource(relationNames.getValue(relation))
                     else -> null
                 },
-            // This show stands apart from the relations in pink.
-            overlineColor = if (step.here) colors.paper else colors.pink,
-            // Shows in a franchise often share the start of their titles.
-            titleLines = 2,
         )
     }
 }
+
+/** The card under a step's dot: [card]'s art across the top, its title, [caption], and a pink [status] if there is one. */
+@Composable
+private fun StepCard(
+    card: AnimeCard,
+    caption: String,
+    status: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NeoTheme.colors
+    val dimensions = NeoTheme.dimensions
+    val shape = RoundedCornerShape(dimensions.radiusLg)
+    var focused by remember { mutableStateOf(false) }
+    // Wide art suits the card, so a banner comes first. The art pulses until its picture is in, or can't come.
+    val art = card.bannerImageUrl ?: card.coverImageUrl
+    var loading by remember(art) { mutableStateOf(art != null) }
+    Card(
+        onClick = onClick,
+        modifier = modifier.size(StepWidth, StepCardHeight).onFocusChanged { focused = it.isFocused },
+        shape = CardDefaults.shape(shape),
+        colors = CardDefaults.colors(containerColor = colors.surface, focusedContainerColor = colors.focus),
+        scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
+        border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
+        glow = CardDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.32f), dimensions.glowFocus)),
+    ) {
+        Column(
+            Modifier.padding(start = dimensions.space2, top = dimensions.space2, end = dimensions.space2, bottom = dimensions.space3),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            AsyncImage(
+                model = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = if (card.bannerImageUrl != null) Alignment.Center else Alignment.TopCenter,
+                onSuccess = { loading = false },
+                onError = { loading = false },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(ArtHeight)
+                        .clip(RoundedCornerShape(dimensions.radiusSm))
+                        .placeholder(if (focused) colors.onFocusTonal else colors.surfaceRaised, RectangleShape, rememberPulse(loading)),
+            )
+            Text(
+                text = card.displayTitle(),
+                style = StepTitle,
+                color = if (focused) colors.onFocus else colors.paper,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = caption,
+                style = StepCaption,
+                color = if (focused) colors.onFocusMuted else colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            status?.let {
+                Text(
+                    text = it,
+                    style = StepCaption.copy(fontWeight = FontWeight.Bold),
+                    color = if (focused) colors.pinkDeep else colors.pink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+// The design's lines on a step's card.
+private val StepTitle
+    @Composable get() = NeoTheme.typography.label.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+
+private val StepCaption
+    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)

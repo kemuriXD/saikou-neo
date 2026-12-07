@@ -147,6 +147,8 @@ public class DetailsViewModel(
     lastServer: Flow<LastServer?> = flowOf(null),
     installed: Flow<List<InstalledSource>?> = flowOf(null),
     private val chiaki: suspend (malId: Int) -> List<ChiakiEntry>? = { null },
+    /** MAL's cover for an entry, for the few in Chiaki's order that AniList doesn't have. */
+    private val malCover: suspend (malId: Int) -> String? = { null },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<DetailsState>(DetailsState.Loading)
     public val state: StateFlow<DetailsState> = mutableState.asStateFlow()
@@ -302,8 +304,16 @@ public class DetailsViewModel(
             ids
                 .chunked(CARDS_PER_ASK)
                 .flatMap { (client.cards(it) as? AniListResult.Success)?.value.orEmpty() }
-                .associate { it.card.id to it.card }
-        return chiakiSteps(order, cards, animeId, malId)
+                .associate { it.card.id to it.card } + (details.card.id to details.card)
+        // Chiaki's own covers turn app requests away, so the few entries AniList lacks take MAL's.
+        val covers =
+            order
+                .filter { it.kind != ChiakiKind.Extra && it.aniListId?.let(cards::containsKey) != true }
+                .map { it.malId }
+                .distinct()
+                .mapNotNull { id -> malCover(id)?.let { id to it } }
+                .toMap()
+        return chiakiSteps(order, cards, animeId, malId, covers)
     }
 
     /**

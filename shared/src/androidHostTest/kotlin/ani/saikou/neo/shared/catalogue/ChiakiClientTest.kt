@@ -48,7 +48,6 @@ class ChiakiClientTest {
                     episodeMinutes = 25,
                     started = AirDate(2009, 7, 3),
                     kind = ChiakiKind.Main,
-                    cover = "https://chiaki.site/media/a/00/5081.jpg",
                     related = mapOf(6948 to "Summary", 11597 to "Sequel"),
                 ),
                 order.first(),
@@ -123,6 +122,18 @@ class ChiakiClientTest {
             client.watchOrder(5081)
             client.watchOrder(5081)
 
+            assertEquals(1, engine.urls.size)
+        }
+
+    @Test
+    fun anotherShowInAKeptSeriesIsNotAskedFor() =
+        runTest {
+            val engine = chiaki()
+            val client = ChiakiClient(engine)
+
+            val series = client.watchOrder(5081)
+            // Nisemonogatari is in Bakemonogatari's series, and Chiaki's order is the same for every show in it.
+            assertEquals(series, client.watchOrder(11597))
             assertEquals(1, engine.urls.size)
         }
 
