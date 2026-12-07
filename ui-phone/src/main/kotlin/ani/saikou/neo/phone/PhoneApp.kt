@@ -248,6 +248,7 @@ private fun SignedIn(
     val reports = models.reports
     val codes: PairCodeViewModel = viewModel { PairCodeViewModel() }
     val tvs by pairing.tvs.collectAsStateWithLifecycle()
+    val reachable by pairing.reachable.collectAsStateWithLifecycle()
     val outdated by pairing.outdated.collectAsStateWithLifecycle()
     val waiting by models.waiting.reports.collectAsStateWithLifecycle()
     val appUpdate = updates.state
@@ -297,6 +298,7 @@ private fun SignedIn(
                 account.profile,
                 onAccount = { open(PhoneScreen.Account) },
                 tvs = tvs,
+                reachable = reachable,
                 outdated = outdated,
                 onScan = { open(PhoneScreen.Scan) },
                 onType = { openType() },

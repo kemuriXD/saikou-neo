@@ -38,7 +38,8 @@ public data class CollectedFromTv(
 
 /**
  * What the phone got from Your TVs: the reports, and by TV ID, whether each TV it reached is signed in (#602) and has
- * MyAnimeList (#663).
+ * MyAnimeList (#663). [reached] has the ID of every TV it got through to, and [removedPhone] every TV that said it
+ * removed this phone, which has to pair again (#428).
  */
 public data class CollectedFromTvs(
     val reports: List<ReportFromTv>,
@@ -46,6 +47,7 @@ public data class CollectedFromTvs(
     val myAnimeList: Map<String, Boolean> = emptyMap(),
     val outdated: Map<String, OutdatedSide> = emptyMap(),
     val reached: Set<String> = emptySet(),
+    val removedPhone: Set<String> = emptySet(),
 )
 
 /**
@@ -131,9 +133,10 @@ internal object ReportMessages {
 /**
  * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
  * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
- * ([MalGrantMessages]), or to give it Discord status settings to keep in [discordSettings] ([DiscordSettingsMessages]).
- * Anything else ends the connection, as do settings sent to a TV given no [discordSettings]. [signedIn] says whether the
- * TV is signed in to AniList, without reading the account, and [aniListUser] reads who is.
+ * ([MalGrantMessages]), to connect or disconnect Discord with [discord] ([DiscordLinkMessages]), or to give it
+ * Discord status settings to keep in [discordSettings] ([DiscordSettingsMessages]). Anything else ends the connection,
+ * as does a Discord message on a TV given no [discord], or settings on one given no [discordSettings]. [signedIn] says
+ * whether the TV is signed in to AniList, without reading the account, and [aniListUser] reads who is.
  */
 internal suspend fun servePhone(
     reached: ReachedPhone,
@@ -141,6 +144,7 @@ internal suspend fun servePhone(
     signedIn: () -> Boolean,
     aniListUser: () -> Int?,
     malAccounts: MalAccountStore,
+    discord: DiscordOnTv? = null,
     discordSettings: TvDiscordSettingsStore? = null,
     now: () -> Long,
 ): Unit =
@@ -153,6 +157,14 @@ internal suspend fun servePhone(
 
             MalGrantMessages.isGrant(request) -> {
                 serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
+            }
+
+            discord != null && DiscordLinkMessages.isGrant(request) -> {
+                serveDiscordGrant(reached.channel, request, discord)
+            }
+
+            discord != null && DiscordLinkMessages.isDisconnect(request) -> {
+                serveDiscordDisconnect(reached.channel, discord)
             }
 
             discordSettings != null && DiscordSettingsMessages.isSettings(request) -> {

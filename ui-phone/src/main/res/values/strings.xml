@@ -55,6 +55,13 @@
     <string name="home_tv_paired">Signed in · Paired %1$s</string>
     <!-- %1$s is the day and month the TV was paired. The TV said it had signed out the last time the phone reached it. -->
     <string name="home_tv_signed_out">Signed out · Paired %1$s</string>
+    <!-- #428 The phone reached the TV the last time it looked, so it can send things to it now. -->
+    <string name="home_tv_in_reach">Signed in · In reach now</string>
+    <string name="home_tv_signed_out_in_reach">Signed out · In reach now</string>
+    <!-- #428 The TV was paired before saved keys, or it removed this phone, so the phone can't reach it until they pair again. -->
+    <string name="home_tv_pair_again">Pair again to reach it</string>
+    <string name="home_pair_again">Pair again</string>
+    <string name="home_pair_again_body">Scan the code in the TV’s Settings > Account</string>
     <!-- 2.3 to 2.5 A TV's options, and removing it (ADR 0040: removing only forgets it on the phone). -->
     <!-- %1$s is the TV's name. -->
     <string name="home_tv_options">Options for %1$s</string>

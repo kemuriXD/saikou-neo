@@ -22,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -517,7 +518,7 @@ class PairTvViewModelTest {
             val model = viewModel(store) { error("not called") }
             advanceUntilIdle()
 
-            model.showSignIns(mapOf("tv-1" to false, "tv-9" to false))
+            model.showReached(setOf("tv-1", "tv-9"), mapOf("tv-1" to false, "tv-9" to false), emptySet())
             advanceUntilIdle()
 
             val expected = listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false), bedroom)
@@ -532,11 +533,90 @@ class PairTvViewModelTest {
             val model = viewModel(store) { error("not called") }
             advanceUntilIdle()
 
-            model.showSignIns(mapOf("tv-1" to true))
+            model.showReached(setOf("tv-1"), mapOf("tv-1" to true), emptySet())
             advanceUntilIdle()
 
             assertEquals(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)), store.tvs)
         }
+
+    @Test
+    fun onlyTheTvsReachedThisTimeShowAsInReach() =
+        runTest(main) {
+            val store =
+                MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey), PairedTv("tv-2", "Bedroom Fire TV", 100, tvKey)))
+            val model = viewModel(store) { error("not called") }
+            advanceUntilIdle()
+            assertEquals(emptySet(), model.reachable.value)
+
+            model.showReached(setOf("tv-1"), emptyMap(), emptySet())
+            advanceUntilIdle()
+            assertEquals(setOf("tv-1"), model.reachable.value)
+
+            model.showReached(setOf("tv-2"), emptyMap(), emptySet())
+            advanceUntilIdle()
+            assertEquals(setOf("tv-2"), model.reachable.value)
+        }
+
+    @Test
+    fun aTvRemovedWhileTheLookIsSavedStaysRemoved() =
+        runTest(main) {
+            val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 100, tvKey)
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey), bedroom))
+            // Saving on a dispatcher of its own lets the two changes overlap, as they can in the app.
+            val io = StandardTestDispatcher(testScheduler)
+            val model = PairTvViewModel({ error("not called") }, { token }, { thisPhone }, store, io = io)
+            advanceUntilIdle()
+
+            model.showReached(setOf("tv-1"), mapOf("tv-1" to false), emptySet())
+            model.removeTv("tv-2")
+            advanceUntilIdle()
+
+            val expected = listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, signedIn = false))
+            assertEquals(expected, model.tvs.value)
+            assertEquals(expected, store.tvs)
+        }
+
+    @Test
+    fun aTvThatRemovedThisPhoneNeedsPairingAgainAndStaysSo() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)))
+            val model = viewModel(store) { error("not called") }
+            advanceUntilIdle()
+
+            model.showReached(emptySet(), emptyMap(), setOf("tv-1"))
+            advanceUntilIdle()
+
+            val expected = listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, removedPhone = true))
+            assertEquals(expected, model.tvs.value)
+            assertEquals(expected, store.tvs)
+            assertTrue(
+                model.tvs.value
+                    .single()
+                    .needsPairing,
+            )
+
+            // A later look that misses the TV doesn't forget it has to pair again.
+            model.showReached(emptySet(), emptyMap(), emptySet())
+            advanceUntilIdle()
+            assertEquals(expected, store.tvs)
+        }
+
+    @Test
+    fun pairingAgainWithATvThatRemovedThisPhoneReachesItAgain() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey, removedPhone = true)))
+
+            pairWith(store, livingRoom.copy(key = tvKey))
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room TV", 1_761_868_800, tvKey)), store.tvs)
+            assertFalse(store.tvs.single().needsPairing)
+        }
+
+    @Test
+    fun aTvPairedBeforeSavedKeysNeedsPairingAgain() {
+        assertTrue(PairedTv("tv-1", "Living room TV", 100, key = null).needsPairing)
+        assertFalse(PairedTv("tv-1", "Living room TV", 100, tvKey).needsPairing)
+    }
 
     @Test
     fun pairingAgainWithASignedOutTvShowsItSignedIn() =
