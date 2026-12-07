@@ -47,11 +47,12 @@ public sealed interface DiscordToken {
  * hour is left, and when Discord refused the access token. Refreshes take turns, because Discord replaces the refresh
  * token each time: a second caller that was refused the same token gets the one the first refresh brought. A refresh
  * only writes if the saved grant is still the one it started from, so a grant or Disconnect a phone sent meanwhile
- * always wins.
+ * always wins, and the grant the refresh brought goes to [drop] to be revoked, as nothing else holds it.
  */
 public class DiscordTvAccess(
     private val store: DiscordAccountStore,
     private val renew: suspend (DiscordGrant) -> DiscordAuthResult<DiscordGrant>,
+    private val drop: suspend (DiscordGrant) -> Unit,
     private val now: () -> Long,
 ) {
     private val refreshes = Mutex()
@@ -83,6 +84,7 @@ public class DiscordTvAccess(
                         true
                     }
                 }
+            if (!written && result is DiscordAuthResult.Success) drop(result.value)
             when {
                 // A phone sent a grant or a Disconnect meanwhile: that wins, and this refresh is dropped.
                 !written -> store.readDiscordAccount()?.let { DiscordToken.Ready(it.grant.accessToken) } ?: DiscordToken.Disconnected

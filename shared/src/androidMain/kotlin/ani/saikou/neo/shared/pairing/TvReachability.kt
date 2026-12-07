@@ -21,8 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "Pairing"
+private const val DISCORD_WAIT_SECONDS = 5L
 
 /**
  * Lets paired phones reach this TV while the app is open (ADR 0044): listens on the TV's local network address and
@@ -70,7 +72,9 @@ public class TvReachability(
             address = localAddress()
         }
         val tvId = deviceId(context)
-        val listener = ReconnectListener(tvId, KeystoreIdentityKey, PrefsPairedPhoneStore(context), ServerSocket(0, BACKLOG, address))
+        val server = ServerSocket(0, BACKLOG, address)
+        val listener =
+            ReconnectListener(tvId, KeystoreIdentityKey, PrefsPairedPhoneStore(context), server, sessionMillis = DISCORD_SESSION_MILLIS)
         val advert = advertise(context, tvId, listener.port, REACHABLE_TV_ATTRIBUTES)
         try {
             listener.serve {
@@ -144,9 +148,18 @@ public suspend fun disconnectDiscordOnTv(
  */
 public fun discordOnTv(
     context: Context,
-    clearStatus: suspend () -> Unit = {},
+    clearStatus: suspend (DiscordGrant) -> Unit = {},
 ): DiscordOnTv {
-    val client = DiscordAuthClient(OkHttpClient())
+    // Short waits, so checking a grant and revoking one both fit in a phone's connection.
+    val client =
+        DiscordAuthClient(
+            OkHttpClient
+                .Builder()
+                .connectTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+                .writeTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
+                .build(),
+        )
     val clientId = DiscordSignIn.APPLICATION_ID
     return DiscordOnTv(
         KeystoreDiscordAccountStore(context.applicationContext),

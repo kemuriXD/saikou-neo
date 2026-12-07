@@ -10,6 +10,7 @@ import ani.saikou.neo.shared.discord.DiscordTvAccount
 import ani.saikou.neo.shared.discord.MemoryDiscordStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -55,7 +56,7 @@ class DiscordLinkTest {
         DiscordAuthResult.Success(Unit)
     }
     private val discord =
-        DiscordOnTv(store, { check(it) }, { revoke(it) }, { events += "clear status" }) { tvNow }
+        DiscordOnTv(store, { check(it) }, { revoke(it) }, { events += "clear status ${it.accessToken}" }) { tvNow }
 
     private object NoMal : MalAccountStore {
         override fun readMalAccount(): MalAccount? = null
@@ -127,6 +128,81 @@ class DiscordLinkTest {
         }
 
     @Test
+    fun aGrantForAnotherDiscordUserRevokesTheOneItReplaces() =
+        linked {
+            val other = DiscordProfile("1", "other", "Other", "https://cdn.discordapp.com/embed/avatars/1.png")
+            store.account = DiscordTvAccount(other, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
+            val listener = tv()
+
+            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), grant) { phoneNow })
+
+            assertEquals(listOf("check access.part", "revoke old-refresh"), events)
+            listener.close()
+        }
+
+    @Test
+    fun aDisconnectThatLandsWhileAGrantIsCheckedWins() =
+        linked {
+            val listener = tv()
+            check = {
+                // The person pressed Disconnect while the TV was still asking Discord about the grant.
+                sendDiscordDisconnect(phone(listener))
+                DiscordAuthResult.Success(profile)
+            }
+
+            // The phone's second connection replaces its first, so the grant's answer never comes. The TV keeps nothing.
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            withTimeout(5_000) { while (events.isEmpty()) delay(10) }
+
+            assertNull(store.account)
+            assertEquals(listOf("revoke refresh.part"), events)
+            listener.close()
+        }
+
+    @Test
+    fun theTvsAnswerKeepsADisplayNameWithJoinedEmoji() =
+        linked {
+            val family = profile.copy(displayName = "Kemuri \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67")
+            check = { DiscordAuthResult.Success(family) }
+            val listener = tv()
+
+            assertEquals(DiscordGrantResult.Saved(family), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            listener.close()
+        }
+
+    @Test
+    fun theTvTakesHiddenCharactersOutOfTheNamesItKeepsAndSends() =
+        linked {
+            check = { DiscordAuthResult.Success(profile.copy(displayName = "a\u202Eb\u0007", username = "kem\u2066uri")) }
+            val listener = tv()
+
+            val cleaned = profile.copy(displayName = "ab", username = "kemuri")
+            assertEquals(DiscordGrantResult.Saved(cleaned), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(cleaned, store.account?.profile)
+            listener.close()
+        }
+
+    @Test
+    fun aDisplayNameThatFlipsTextDirectionFromTheTvFailsTheSend() =
+        linked {
+            val user =
+                JSONObject()
+                    .put("id", "1")
+                    .put("username", "k")
+                    .put("displayName", "a\u202Eb")
+                    .put("avatarUrl", profile.avatarUrl)
+            val answer = PairingMessages.message("discord-grant-result").put("result", "saved").put("user", user)
+            val listener =
+                tv {
+                    it.channel.receive(2_000)
+                    it.channel.send(answer.toString().encodeToByteArray())
+                }
+
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            listener.close()
+        }
+
+    @Test
     fun aGrantDiscordRefusesIsRefusedAndNothingIsKept() =
         linked {
             check = { DiscordAuthResult.Failure(DiscordAuthError.SignedOut) }
@@ -164,7 +240,7 @@ class DiscordLinkTest {
                     JSONObject(good.toString()).put("access", "has space"),
                     JSONObject(good.toString()).put("access", 5),
                     JSONObject(good.toString()).put("refresh", "x".repeat(5_000)),
-                    JSONObject(good.toString()).put("refresh", "é"),
+                    JSONObject(good.toString()).put("refresh", "\u00E9"),
                     JSONObject(good.toString()).apply { remove("refresh") },
                     JSONObject(good.toString()).put("expiresIn", 0),
                     JSONObject(good.toString()).put("expiresIn", 400L * 86_400),
@@ -182,14 +258,14 @@ class DiscordLinkTest {
         }
 
     @Test
-    fun disconnectClearsTheStatusThenRevokesAndDeletesTheGrant() =
+    fun disconnectDeletesTheGrantThenClearsTheStatusAndRevokesIt() =
         linked {
             store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
             val listener = tv()
 
             sendDiscordDisconnect(phone(listener))
 
-            assertEquals(listOf("clear status", "revoke old-refresh"), events)
+            assertEquals(listOf("clear status old", "revoke old-refresh"), events)
             assertNull(store.account)
             listener.close()
         }
@@ -214,7 +290,7 @@ class DiscordLinkTest {
 
             sendDiscordDisconnect(phone(listener))
 
-            assertEquals(listOf("clear status"), events)
+            assertTrue(events.isEmpty())
             listener.close()
         }
 

@@ -16,16 +16,17 @@ class DiscordGrantRequestTest {
     private var exchanged = mutableListOf<Pair<String, String>>()
 
     private class MemoryAttempts : DiscordAttemptStore {
-        var attempt: DiscordSignInAttempt? = null
+        var pending: DiscordPendingSignIn? = null
+        val attempt get() = pending?.attempt
 
-        override fun readAttempt(): DiscordSignInAttempt? = attempt
+        override fun readAttempt(): DiscordPendingSignIn? = pending
 
-        override fun saveAttempt(attempt: DiscordSignInAttempt) {
-            this.attempt = attempt
+        override fun saveAttempt(pending: DiscordPendingSignIn) {
+            this.pending = pending
         }
 
         override fun clearAttempt() {
-            attempt = null
+            pending = null
         }
     }
 
@@ -40,7 +41,7 @@ class DiscordGrantRequestTest {
 
     @Test
     fun aGrantForATvSkipsTheConsentScreen() {
-        val url = request().start(forTv = true)
+        val url = request().start(tvId = "tv-1")
 
         assertTrue("prompt=none" in url)
         assertNotNull(attempts.attempt)
@@ -48,20 +49,45 @@ class DiscordGrantRequestTest {
 
     @Test
     fun signingInOnThePhoneShowsTheConsentScreen() {
-        assertTrue("prompt=consent" in request().start(forTv = false))
+        assertTrue("prompt=consent" in request().start(tvId = null))
     }
 
     @Test
     fun theAnswerIsSwappedForAGrantWithTheAttemptsVerifier() =
         runTest {
             val request = request()
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
             val verifier = attempts.attempt!!.verifier
 
             val outcome = request.finish(callback())
 
             assertIs<DiscordGrantOutcome.Granted>(outcome)
+            assertEquals("tv-1", outcome.tvId)
             assertEquals(listOf("the-code" to verifier), exchanged)
+        }
+
+    @Test
+    fun aGrantForThePhoneSaysSo() =
+        runTest {
+            val request = request()
+            request.start(tvId = null)
+
+            val outcome = request.finish(callback())
+
+            assertNull(assertIs<DiscordGrantOutcome.Granted>(outcome).tvId)
+        }
+
+    @Test
+    fun twoRequestsReadingTheSameAnswerSwapTheCodeOnce() =
+        runTest {
+            val first = request()
+            first.start(tvId = "tv-1")
+            val uri = callback()
+
+            first.finish(uri)
+            request().finish(uri)
+
+            assertEquals(1, exchanged.size)
         }
 
     @Test
@@ -69,7 +95,7 @@ class DiscordGrantRequestTest {
         runTest {
             var attemptWhileSwapping: DiscordSignInAttempt? = null
             val request = request { _, _ -> DiscordAuthResult.Success(grant).also { attemptWhileSwapping = attempts.attempt } }
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
 
             request.finish(callback())
 
@@ -81,7 +107,7 @@ class DiscordGrantRequestTest {
     fun theSameAnswerTwiceSwapsTheCodeOnce() =
         runTest {
             val request = request()
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
             val uri = callback()
 
             request.finish(uri)
@@ -95,7 +121,7 @@ class DiscordGrantRequestTest {
     fun aSwapThatFailsStillClearsTheAttempt() =
         runTest {
             val request = request { _, _ -> DiscordAuthResult.Failure(DiscordAuthError.InvalidGrant) }
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
 
             val outcome = request.finish(callback())
 
@@ -107,7 +133,7 @@ class DiscordGrantRequestTest {
     fun anUnrelatedLinkKeepsTheAttempt() =
         runTest {
             val request = request()
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
 
             val outcome = request.finish("$redirect?code=x&state=someone-else")
 
@@ -120,7 +146,7 @@ class DiscordGrantRequestTest {
     fun consentNeededEndsTheAttemptWithoutASwap() =
         runTest {
             val request = request()
-            request.start(forTv = true)
+            request.start(tvId = "tv-1")
 
             val outcome = request.finish("$redirect?error=consent_required&state=${attempts.attempt!!.state}")
 

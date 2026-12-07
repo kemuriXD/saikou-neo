@@ -18,7 +18,10 @@ class DiscordTvAccessTest {
         expiresIn: Long = 604_800,
     ) = DiscordGrant("$name-access", "$name-refresh", now + expiresIn, scopes)
 
-    private fun access(renew: suspend (DiscordGrant) -> DiscordAuthResult<DiscordGrant>) = DiscordTvAccess(store, renew) { now }
+    private val dropped = mutableListOf<String>()
+
+    private fun access(renew: suspend (DiscordGrant) -> DiscordAuthResult<DiscordGrant>) =
+        DiscordTvAccess(store, renew, { dropped += it.refreshToken }) { now }
 
     @Test
     fun aFreshGrantIsUsedWithoutRefreshing() =
@@ -127,6 +130,8 @@ class DiscordTvAccessTest {
 
             assertEquals(DiscordToken.Disconnected, token)
             assertNull(store.account)
+            // Nobody keeps the grant the refresh brought, so it's revoked rather than left live with Discord.
+            assertEquals(listOf("new-refresh"), dropped)
         }
 
     @Test

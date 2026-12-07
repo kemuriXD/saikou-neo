@@ -33,13 +33,13 @@ public sealed interface DiscordGrantResult {
 
 /**
  * What the TV needs for Discord on the link: where it keeps the grant, [check] to ask Discord who a grant belongs to,
- * [revoke] to end one, and [clearStatus] to take down the status it shows (#431).
+ * [revoke] to end one, and [clearStatus] to take down the status it shows with a grant (#431).
  */
 public class DiscordOnTv(
     internal val store: DiscordAccountStore,
     internal val check: suspend (DiscordGrant) -> DiscordAuthResult<DiscordProfile>,
     internal val revoke: suspend (DiscordGrant) -> DiscordAuthResult<Unit>,
-    internal val clearStatus: suspend () -> Unit,
+    internal val clearStatus: suspend (DiscordGrant) -> Unit,
     internal val now: () -> Long,
 )
 
@@ -174,9 +174,30 @@ internal object DiscordLinkMessages {
         }
     }
 
-    // Control characters, and invisible ones such as right-to-left overrides that could disguise a name on screen.
-    private fun isName(name: String) =
-        name.length in 1..MAX_NAME && name.none { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+    /** [profile] with control and text-direction characters taken out of its names, so it can be kept and shown. */
+    fun cleaned(profile: DiscordProfile): DiscordProfile {
+        val username =
+            profile.username
+                .filterNot(::isHidden)
+                .take(MAX_NAME)
+                .ifEmpty { profile.id }
+        return profile.copy(
+            username = username,
+            displayName =
+                profile.displayName
+                    .filterNot(::isHidden)
+                    .take(MAX_NAME)
+                    .ifEmpty { username },
+        )
+    }
+
+    private fun isName(name: String) = name.length in 1..MAX_NAME && name.none(::isHidden)
+
+    // Control characters, and the ones that flip text direction, which could disguise a name on screen. Joiners stay, as
+    // emoji need them.
+    private fun isHidden(char: Char) =
+        char.isISOControl() || char in '\u202A'..'\u202E' || char in '\u2066'..'\u2069' || char == '\u200E' ||
+            char == '\u200F' || char == '\u061C'
 
     private fun isToken(token: String) = token.length in 1..MAX_TOKEN && token.all { it.code in 0x21..0x7e }
 
@@ -196,14 +217,32 @@ internal suspend fun serveDiscordGrant(
     discord: DiscordOnTv,
 ) {
     val grant = DiscordLinkMessages.readGrant(request, discord.now())
+    val generation = discordAccountWrites.withLock { discordGeneration }
+    var replaced: DiscordGrant? = null
     val result =
         if (grant == null) {
             DiscordGrantResult.Refused
         } else {
             when (val checked = discord.check(grant)) {
                 is DiscordAuthResult.Success -> {
-                    val saved = discordAccountWrites.withLock { discord.store.saveDiscordAccount(DiscordTvAccount(checked.value, grant)) }
-                    if (saved) DiscordGrantResult.Saved(checked.value) else DiscordGrantResult.Failed
+                    val profile = DiscordLinkMessages.cleaned(checked.value)
+                    val saved =
+                        discordAccountWrites.withLock {
+                            // A Disconnect since this grant arrived wins: the person's last word was to disconnect.
+                            if (discordGeneration != generation) return@withLock false
+                            val old = discord.store.readDiscordAccount()
+                            discord.store.saveDiscordAccount(DiscordTvAccount(profile, grant)).also { saved ->
+                                discordGeneration++
+                                // Another Discord user's grant would stay live with Discord, with nothing left to end it.
+                                if (saved && old != null && old.profile.id != profile.id) replaced = old.grant
+                            }
+                        }
+                    if (saved) {
+                        DiscordGrantResult.Saved(profile)
+                    } else {
+                        revokeQuietly(discord, grant)
+                        DiscordGrantResult.Failed
+                    }
                 }
 
                 is DiscordAuthResult.Failure -> {
@@ -213,26 +252,41 @@ internal suspend fun serveDiscordGrant(
                 }
             }
         }
+    replaced?.let { revokeQuietly(discord, it) }
     AppLog.i(TAG, "A paired phone sent a Discord grant: ${result.javaClass.simpleName}")
     channel.send(DiscordLinkMessages.grantResult(result))
 }
 
 /**
- * The TV's side of Disconnect: clears the status, revokes the grant with Discord and deletes it. The grant is deleted
- * even when Discord can't be reached to revoke it.
+ * The TV's side of Disconnect: deletes the grant, then clears the status with it and revokes it with Discord. The grant
+ * is gone from the TV even when Discord can't be reached.
  */
 internal suspend fun serveDiscordDisconnect(
     channel: PairingChannel,
     discord: DiscordOnTv,
 ) {
-    discord.clearStatus()
-    val account = discordAccountWrites.withLock { discord.store.readDiscordAccount().also { discord.store.clearDiscordAccount() } }
-    if (account != null && discord.revoke(account.grant) is DiscordAuthResult.Failure) {
-        AppLog.w(TAG, "Couldn't revoke the Discord grant; it's deleted from this TV all the same")
+    val account =
+        discordAccountWrites.withLock {
+            discordGeneration++
+            discord.store.readDiscordAccount().also { discord.store.clearDiscordAccount() }
+        }
+    if (account != null) {
+        discord.clearStatus(account.grant)
+        revokeQuietly(discord, account.grant)
     }
     AppLog.i(TAG, "A paired phone disconnected Discord")
     channel.send(DiscordLinkMessages.disconnected())
 }
+
+private suspend fun revokeQuietly(
+    discord: DiscordOnTv,
+    grant: DiscordGrant,
+) {
+    if (discord.revoke(grant) is DiscordAuthResult.Failure) AppLog.w(TAG, "Couldn't revoke a Discord grant; this TV keeps nothing of it")
+}
+
+/** Counts the TV's Discord saves and Disconnects, under [discordAccountWrites], so a grant checked meanwhile can tell. */
+private var discordGeneration = 0L
 
 /**
  * The phone's side, on a [channel] from [reconnectToTv]: sends [grant] to the TV and gives its answer. [now] is the
@@ -270,5 +324,8 @@ internal suspend fun sendDiscordDisconnect(
     }
 }
 
-// The TV asks Discord before it answers, and Discord's calls can take up to 30 seconds.
-private const val GRANT_ANSWER_MILLIS = 35_000
+// The TV asks Discord before it answers. It gives each phone's connection [DISCORD_SESSION_MILLIS].
+private const val GRANT_ANSWER_MILLIS = 30_000
+
+/** How long the TV keeps a phone's connection open, so Discord's calls fit in it. */
+internal const val DISCORD_SESSION_MILLIS = 30_000L
