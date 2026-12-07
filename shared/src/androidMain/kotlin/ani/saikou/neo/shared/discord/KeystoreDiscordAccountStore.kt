@@ -70,17 +70,32 @@ public class KeystoreDiscordAccountStore internal constructor(
             } catch (e: ProviderException) {
                 return false.also { AppLog.w(TAG, "Couldn't seal the account: ${e.javaClass.simpleName}") }
             }
-        return preferences.edit().putString(ACCOUNT, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
+        return preferences
+            .edit()
+            .putString(ACCOUNT, Base64.encodeToString(sealed, Base64.NO_WRAP))
+            .remove(ENDED_BY_DISCORD)
+            .commit()
     }
 
     override fun clearDiscordAccount() {
-        preferences.edit().remove(ACCOUNT).commit()
+        preferences
+            .edit()
+            .remove(ACCOUNT)
+            .remove(ENDED_BY_DISCORD)
+            .commit()
+    }
+
+    override fun discordEndedIt(): Boolean = preferences.getBoolean(ENDED_BY_DISCORD, false)
+
+    override fun markDiscordEndedIt() {
+        preferences.edit().putBoolean(ENDED_BY_DISCORD, true).commit()
     }
 
     internal companion object {
         const val FILE = "discord_account"
         private const val KEY_ALIAS = "discord_account"
         private const val ACCOUNT = "account"
+        private const val ENDED_BY_DISCORD = "ended_by_discord"
         private const val TAG = "DiscordAccount"
     }
 }

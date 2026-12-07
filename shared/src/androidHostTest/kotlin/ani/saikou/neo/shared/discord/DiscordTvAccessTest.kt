@@ -5,7 +5,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DiscordTvAccessTest {
     private val profile = DiscordProfile("80351110224678912", "kemuri", "Kemuri", "https://cdn.discordapp.com/embed/avatars/0.png")
@@ -122,6 +124,7 @@ class DiscordTvAccessTest {
 
             assertEquals(DiscordToken.Ready("phone-access"), token)
             assertEquals("phone-refresh", store.account?.grant?.refreshToken)
+            assertFalse(store.discordEndedIt())
         }
 
     @Test
@@ -150,6 +153,8 @@ class DiscordTvAccessTest {
 
             assertEquals(DiscordToken.Disconnected, token)
             assertNull(store.account)
+            // Settings says Discord ended it, rather than just not connected.
+            assertTrue(store.discordEndedIt())
         }
 
     @Test
@@ -168,16 +173,27 @@ class DiscordTvAccessTest {
 internal class MemoryDiscordStore : DiscordAccountStore {
     var account: DiscordTvAccount? = null
     var saves = true
+    var endedByDiscord = false
 
     override fun readDiscordAccount(): DiscordTvAccount? = account
 
     override fun saveDiscordAccount(account: DiscordTvAccount): Boolean {
-        if (saves) this.account = account
+        if (saves) {
+            this.account = account
+            endedByDiscord = false
+        }
         return saves
     }
 
     override fun clearDiscordAccount() {
         account = null
+        endedByDiscord = false
+    }
+
+    override fun discordEndedIt(): Boolean = endedByDiscord
+
+    override fun markDiscordEndedIt() {
+        endedByDiscord = true
     }
 }
 

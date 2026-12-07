@@ -22,7 +22,14 @@ public interface DiscordAccountStore {
     /** Whether it was saved. A Keystore that can't seal it leaves nothing saved. */
     public fun saveDiscordAccount(account: DiscordTvAccount): Boolean
 
+    /** Forgets the account, and that Discord ended the last one. */
     public fun clearDiscordAccount()
+
+    /** Whether Discord ended the last grant, such as from Authorized Apps, so Settings can say so. Saving a grant forgets it. */
+    public fun discordEndedIt(): Boolean = false
+
+    /** Notes that Discord ended the grant, after [clearDiscordAccount]. */
+    public fun markDiscordEndedIt() {}
 }
 
 /**
@@ -81,6 +88,7 @@ public class DiscordTvAccess(
                     result is DiscordAuthResult.Failure && result.error == DiscordAuthError.InvalidGrant -> {
                         writeIfUnchanged(grant) {
                             store.clearDiscordAccount()
+                            store.markDiscordEndedIt()
                         }
                     }
 
