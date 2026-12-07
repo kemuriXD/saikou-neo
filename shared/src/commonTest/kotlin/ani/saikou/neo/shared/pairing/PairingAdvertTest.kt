@@ -184,7 +184,12 @@ class PairingAdvertTest {
     @Test
     fun aPairedTvAdvertThatIsDamagedOrOffTheNetworkIsSkipped() =
         runTest {
-            val adverts = flowOf(reachable(host = "8.8.8.8"), reachable(attributes = mapOf("v" to "2")), reachable(name = "TV-1"))
+            val adverts =
+                flowOf(
+                    reachable(host = "8.8.8.8"),
+                    reachable(attributes = REACHABLE_TV_ATTRIBUTES + ("x" to "y")),
+                    reachable(name = "TV-1"),
+                )
 
             assertNull(findTvById("tv-1", adverts))
         }

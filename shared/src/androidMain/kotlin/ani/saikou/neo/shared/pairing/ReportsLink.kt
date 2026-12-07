@@ -43,6 +43,7 @@ public data class CollectedFromTvs(
     val reports: List<ReportFromTv>,
     val signedIn: Map<String, Boolean>,
     val myAnimeList: Map<String, Boolean> = emptyMap(),
+    val outdated: Map<String, OutdatedSide> = emptyMap(),
 )
 
 /**

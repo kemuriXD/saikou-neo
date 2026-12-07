@@ -132,6 +132,19 @@ internal fun PairTvScreen(
         is PairTvState.Stopped -> {
             Stopped(state.reason, actions)
         }
+
+        is PairTvState.WrongFormat -> {
+            PairFrame(actions.close) {
+                WrongFormatStatus(Modifier.weight(1f), state.outdated)
+                Actions {
+                    Button(
+                        onClick = actions.scanNew,
+                        modifier = BIG_BUTTON,
+                    ) { ButtonLabel(R.string.pair_scan_new, R.drawable.icon_qr_scan) }
+                    SmallButton(R.string.pair_back_home, null, actions.close)
+                }
+            }
+        }
     }
 }
 

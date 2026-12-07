@@ -79,11 +79,17 @@ public sealed interface CodeLookup {
 
     /** No TV answered at all. */
     public data object NoTv : CodeLookup
+
+    /** The TV showing the code speaks another pairing format, so the [outdated] side needs an update (#611). */
+    public data class WrongFormat(
+        val outdated: OutdatedSide,
+    ) : CodeLookup
 }
 
 /**
  * Looks in [sightings] for the TV showing [code], and gives the first one whose advert passes
- * [AdvertisedTv.toInvite]. If another TV turns up and none named [code] does within [wrongCodeMillis], the code is
+ * [AdvertisedTv.toInvite]. If its advert gives another pairing format than [format], it says which side to update.
+ * If another TV turns up and none named [code] does within [wrongCodeMillis], the code is
  * wrong. If nothing answers within [timeoutMillis], or the TV named [code] never resolves, there's no TV to reach.
  * Service names are public on the network, so telling these apart gives nothing away.
  */
@@ -92,6 +98,7 @@ public suspend fun findTvByCode(
     sightings: Flow<TvSighting>,
     timeoutMillis: Long = TV_LOOKUP_MILLIS,
     wrongCodeMillis: Long = WRONG_CODE_MILLIS,
+    format: Int = PAIRING_FORMAT,
 ): CodeLookup =
     withTimeoutOrNull(timeoutMillis) {
         channelFlow {
@@ -113,10 +120,12 @@ public suspend fun findTvByCode(
                     }
 
                     is TvSighting.Resolved -> {
-                        sighting.advert
-                            .takeIf { it.name.equals(code, ignoreCase = true) }
-                            ?.toInvite()
-                            ?.let { send(CodeLookup.Found(it)) }
+                        val advert = sighting.advert.takeIf { it.name.equals(code, ignoreCase = true) }
+                        val outdated = readFormat(advert?.attributes?.get("v"))?.let { outdatedSide(it, format) }
+                        when {
+                            outdated != null -> send(CodeLookup.WrongFormat(outdated))
+                            else -> advert?.toInvite()?.let { send(CodeLookup.Found(it)) }
+                        }
                     }
                 }
             }
@@ -130,7 +139,7 @@ private fun String.isTvCodeShaped(): Boolean = length == TV_CODE_LENGTH && all {
  * The TXT attributes a TV advertises while paired phones can reach it (ADR 0044). The service is named by the TV's ID
  * rather than a code. The handshake is described in `Reconnect.kt`.
  */
-public val REACHABLE_TV_ATTRIBUTES: Map<String, String> = mapOf("v" to "1")
+public val REACHABLE_TV_ATTRIBUTES: Map<String, String> = mapOf("v" to "$PAIRING_FORMAT")
 
 /** Where a paired TV is listening on the local network. */
 public data class TvAddress(
@@ -141,20 +150,23 @@ public data class TvAddress(
 /**
  * The address of the first TV in [adverts] named [id] whose advert has [REACHABLE_TV_ATTRIBUTES] and a private or
  * link-local IPv4 address, or null if none turns up within [timeoutMillis]. Anyone could advertise a TV's ID; the
- * handshake is what checks it's the TV.
+ * handshake is what checks it's the TV. A TV named [id] on another pairing format than [format] throws
+ * [PairingFormatException], saying which side to update (#611).
  */
 public suspend fun findTvById(
     id: String,
     adverts: Flow<AdvertisedTv>,
     timeoutMillis: Long = TV_LOOKUP_MILLIS,
+    format: Int = PAIRING_FORMAT,
 ): TvAddress? =
     withTimeoutOrNull(timeoutMillis) {
         adverts
             .mapNotNull { advert ->
+                if (advert.name != id) return@mapNotNull null
+                readFormat(advert.attributes["v"])?.let { outdatedSide(it, format) }?.let { throw PairingFormatException(it) }
                 advert
                     .takeIf {
-                        it.name == id && it.attributes == REACHABLE_TV_ATTRIBUTES && PairingInvite.isLocalIpv4(it.host) &&
-                            it.port in 1..65_535
+                        it.attributes == mapOf("v" to "$format") && PairingInvite.isLocalIpv4(it.host) && it.port in 1..65_535
                     }?.let { TvAddress(it.host, it.port) }
             }.firstOrNull()
     }

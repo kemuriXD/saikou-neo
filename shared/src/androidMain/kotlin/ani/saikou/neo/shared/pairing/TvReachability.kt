@@ -117,7 +117,7 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 /**
  * Reaches each of Your TVs that has a saved key, one after another, and saves the reports waiting there for this phone
  * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, and whether each TV reached
- * is signed in (#602) and has MyAnimeList (#663). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
+ * is signed in (#602) and has MyAnimeList (#663), and which speak another pairing format (#611). Never throws but for cancellation, as it runs whenever the app comes to the foreground.
  */
 public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
@@ -134,6 +134,7 @@ internal suspend fun collectFrom(
 ): CollectedFromTvs {
     val signedIn = mutableMapOf<String, Boolean>()
     val myAnimeList = mutableMapOf<String, Boolean>()
+    val outdated = mutableMapOf<String, OutdatedSide>()
     val reports =
         tvs.filter { it.key != null }.flatMap { tv ->
             val fromTv = { report: CollectedReport -> ReportFromTv(report.code, report.secret, report.sentAtEpochSeconds, tv.id, tv.name) }
@@ -144,6 +145,10 @@ internal suspend fun collectFrom(
                 collected.reports.map(fromTv)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: PairingFormatException) {
+                AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
+                outdated[tv.id] = e.outdated
+                emptyList()
             } catch (e: PairingException) {
                 AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
                 emptyList()
@@ -153,7 +158,7 @@ internal suspend fun collectFrom(
                 emptyList()
             }
         }
-    return CollectedFromTvs(reports, signedIn, myAnimeList)
+    return CollectedFromTvs(reports, signedIn, myAnimeList, outdated)
 }
 
 /** Add details on my phone on this TV: keeps a sent report's code for its paired phones (#560, ADR 0063). */

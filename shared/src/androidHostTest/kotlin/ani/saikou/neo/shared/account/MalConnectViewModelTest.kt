@@ -2,9 +2,11 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.MalGrantResult
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
 import ani.saikou.neo.shared.pairing.PairingException
+import ani.saikou.neo.shared.pairing.PairingFormatException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -273,6 +275,17 @@ class MalConnectViewModelTest {
             assertEquals(MalProblem.Expired, model.state.value.problem)
             assertNull(calls.exchanged)
             assertNull(saved.attempt)
+        }
+
+    @Test
+    fun aTvOnAnotherPairingFormatSaysWhichSideToUpdate() =
+        runTest(main) {
+            val model = model(saved = Saved(attempt = pending()), send = { throw PairingFormatException(OutdatedSide.Tv) })
+
+            model.finish("$redirect?code=the-code&state=the-state")
+            advanceUntilIdle()
+
+            assertEquals(MalProblem.WrongFormat("Living room TV", OutdatedSide.Tv), model.state.value.problem)
         }
 
     @Test

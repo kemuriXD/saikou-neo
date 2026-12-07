@@ -27,6 +27,7 @@ import ani.saikou.neo.shared.account.KeystoreMalConnectStore
 import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
+import ani.saikou.neo.shared.pairing.CollectedFromTvs
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
 import ani.saikou.neo.shared.pairing.PrefsReportsFromTvsStore
@@ -138,7 +139,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 ReportsFromTvsViewModel(
                     PrefsReportsFromTvsStore(applicationContext),
-                    { pairing.showSignIns(collectReportsFromTvs(applicationContext).signedIn) },
+                    { collectReportsFromTvs(applicationContext).also(::showOnYourTvs) },
                     Dispatchers.IO,
                 )
             }
@@ -162,7 +163,7 @@ class MainActivity : ComponentActivity() {
                         findTvs = {
                             // Reaching each TV also collects its reports and says whether it's signed in, for Your TVs,
                             // and whether it still has MyAnimeList.
-                            collectReportsFromTvs(applicationContext).also { pairing.showSignIns(it.signedIn) }
+                            collectReportsFromTvs(applicationContext).also(::showOnYourTvs)
                         },
                         exchange = { code, verifier ->
                             client.exchange(BuildConfig.MAL_CLIENT_ID, code, verifier, redirect, System.currentTimeMillis() / 1_000)
@@ -223,6 +224,12 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    /** Your TVs show what reaching them found: signed in or out (#602), and which need an update (#611). */
+    private fun showOnYourTvs(collected: CollectedFromTvs) {
+        pairing.showSignIns(collected.signedIn)
+        pairing.showOutdated(collected.outdated)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
