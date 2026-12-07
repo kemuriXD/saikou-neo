@@ -777,7 +777,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("How things look on this TV.").assertIsDisplayed()
         setting(
             Setting.TEXT_SIZE,
-        ).assert(hasText("Text size") and hasText("Makes text bigger or smaller across the app") and hasText("Default"))
+        ).assert(hasText("Text size") and hasText("Makes text bigger or smaller across the app.") and hasText("Default"))
         press(Key.DirectionRight)
         setting(Setting.TEXT_SIZE).assertIsFocused()
         press(Key.DirectionCenter)

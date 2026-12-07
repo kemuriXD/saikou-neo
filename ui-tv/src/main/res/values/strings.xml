@@ -215,9 +215,9 @@
     <string name="settings_display_intro">How things look on this TV.</string>
     <string name="settings_setup">Setup</string>
     <string name="settings_run_setup">Run setup again</string>
-    <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources</string>
+    <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources.</string>
     <string name="settings_text_size">Text size</string>
-    <string name="settings_text_size_help">Makes text bigger or smaller across the app</string>
+    <string name="settings_text_size_help">Makes text bigger or smaller across the app.</string>
     <string name="settings_text_size_small">Small</string>
     <string name="settings_text_size_default">Default</string>
     <string name="settings_text_size_large">Large</string>
