@@ -229,7 +229,7 @@ class MainActivity : ComponentActivity() {
     /** Your TVs show what reaching them found: signed in or out (#602), and which need an update (#611). */
     private fun showOnYourTvs(collected: CollectedFromTvs) {
         pairing.showSignIns(collected.signedIn)
-        pairing.showOutdated(collected.outdated)
+        pairing.showOutdated(collected.outdated, reached = collected.reached)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

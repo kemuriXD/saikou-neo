@@ -206,6 +206,7 @@ class ReportsLinkTest {
             assertEquals(mapOf(TV_ID to true), got.signedIn)
             assertEquals(mapOf(TV_ID to false), got.myAnimeList)
             assertEquals(mapOf("newer" to OutdatedSide.Phone), got.outdated)
+            assertEquals(setOf(TV_ID), got.reached)
             listener.close()
         }
 

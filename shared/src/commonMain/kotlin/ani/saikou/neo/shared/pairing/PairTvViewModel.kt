@@ -324,9 +324,15 @@ public class PairTvViewModel(
         }
     }
 
-    /** Shows which of Your TVs need an update before the phone can reach them, as found when it last tried (#611). */
-    public fun showOutdated(outdated: Map<String, OutdatedSide>) {
-        mutableOutdated.value = outdated
+    /**
+     * Shows which of Your TVs need an update before the phone can reach them (#611): [outdated] from this try, by ID.
+     * A TV in [reached] got through, so it needs none. One that wasn't found at all keeps what the phone last learned.
+     */
+    public fun showOutdated(
+        outdated: Map<String, OutdatedSide>,
+        reached: Set<String>,
+    ) {
+        mutableOutdated.value = mutableOutdated.value - reached - outdated.keys + outdated
     }
 
     /**

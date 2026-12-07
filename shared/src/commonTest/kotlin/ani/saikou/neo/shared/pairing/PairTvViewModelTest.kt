@@ -595,14 +595,18 @@ class PairTvViewModelTest {
         }
 
     @Test
-    fun yourTvsShowWhichOnesNeedAnUpdate() =
+    fun yourTvsShowWhichOnesNeedAnUpdateUntilTheyAreReachedOnTheSameFormat() =
         runTest(main) {
             val model = viewModel(MemoryTvStore(listOf(PairedTv("tv-1", "Living room TV", 100, tvKey)))) { error("not called") }
 
-            model.showOutdated(mapOf("tv-1" to OutdatedSide.Tv))
+            model.showOutdated(mapOf("tv-1" to OutdatedSide.Tv), reached = emptySet())
             assertEquals(mapOf("tv-1" to OutdatedSide.Tv), model.outdated.value)
 
-            model.showOutdated(emptyMap<String, OutdatedSide>())
+            // Not found this time: it keeps what the phone last learned.
+            model.showOutdated(emptyMap(), reached = emptySet())
+            assertEquals(mapOf("tv-1" to OutdatedSide.Tv), model.outdated.value)
+
+            model.showOutdated(emptyMap(), reached = setOf("tv-1"))
             assertEquals(emptyMap<String, OutdatedSide>(), model.outdated.value)
         }
 
