@@ -59,7 +59,7 @@ internal fun MalScreen(
     state: MalConnectState,
     actions: MalActions,
 ) {
-    MalPage(stringResource(R.string.mal_title), actions.back) {
+    ConnectionPage(stringResource(R.string.mal_title), actions.back) {
         state.problem?.let { MalMessage(it, actions) }
         Muted(stringResource(R.string.mal_body))
         Button(
@@ -98,7 +98,7 @@ internal fun MalPickerScreen(
     onBack: () -> Unit,
     onPick: (tvId: String) -> Unit,
 ) {
-    MalPage(stringResource(R.string.mal_connect), onBack) {
+    ConnectionPage(stringResource(R.string.mal_connect), onBack) {
         Muted(stringResource(R.string.mal_pick_body))
         val ready = state.tvs.filter { it.inReach == true }
         val away = state.tvs.filter { it.inReach == false }
@@ -124,10 +124,10 @@ internal fun MalPickerScreen(
     }
 }
 
-/** A page under a large app bar with Back, its content 24 dp apart, as on Account. */
+/** A page under a large app bar with Back, its content 24 dp apart, as on Account. MyAnimeList and Discord use it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MalPage(
+internal fun ConnectionPage(
     title: String,
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -160,7 +160,7 @@ private fun MalPage(
 }
 
 @Composable
-private fun Muted(text: String) {
+internal fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

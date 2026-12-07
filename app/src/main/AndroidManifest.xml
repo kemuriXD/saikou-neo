@@ -71,7 +71,7 @@
             android:screenOrientation="portrait"
             tools:ignore="DiscouragedApi,LockedOrientationActivity" />
         <!--
-            The browser comes back here after AniList or MyAnimeList sign-in. Each app ID is its own address, registered
+            The browser comes back here after AniList, MyAnimeList or Discord sign-in. Each app ID is its own address, registered
             with that channel's clients, so a preview and a stable install never answer for each other.
         -->
         <activity
@@ -96,6 +96,15 @@
                 <data
                     android:host="oauth"
                     android:path="/mal"
+                    android:scheme="${applicationId}" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="oauth"
+                    android:path="/discord"
                     android:scheme="${applicationId}" />
             </intent-filter>
         </activity>

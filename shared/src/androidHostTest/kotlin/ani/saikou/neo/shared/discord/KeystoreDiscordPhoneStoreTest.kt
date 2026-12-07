@@ -28,7 +28,11 @@ class KeystoreDiscordPhoneStoreTest {
 
     @AfterTest
     fun clean() {
-        context.getSharedPreferences(KeystoreDiscordPhoneStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        context
+            .getSharedPreferences(KeystoreDiscordPhoneStore.FILE, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
     }
 
     @Test

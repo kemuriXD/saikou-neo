@@ -27,6 +27,10 @@ import ani.saikou.neo.shared.account.KeystoreMalConnectStore
 import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalConnectViewModel
 import ani.saikou.neo.shared.account.PhoneAccountViewModel
+import ani.saikou.neo.shared.discord.DiscordAuthClient
+import ani.saikou.neo.shared.discord.DiscordPhoneViewModel
+import ani.saikou.neo.shared.discord.DiscordSignIn
+import ani.saikou.neo.shared.discord.KeystoreDiscordPhoneStore
 import ani.saikou.neo.shared.pairing.PairTvViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
 import ani.saikou.neo.shared.pairing.PrefsReportsFromTvsStore
@@ -60,6 +64,7 @@ import ani.saikou.neo.shared.update.AppUpdatesOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import kotlin.coroutines.resume
 
 class MainActivity : ComponentActivity() {
@@ -175,6 +180,33 @@ class MainActivity : ComponentActivity() {
         )[MalConnectViewModel::class.java]
     }
 
+    // Settings > Discord (ADR 0045), in builds with a Discord application ID. This is the phone's own sign-in; it never
+    // goes to a TV.
+    private val discord: DiscordPhoneViewModel? by lazy {
+        if (BuildConfig.DISCORD_CLIENT_ID.isBlank()) return@lazy null
+        ViewModelProvider(
+            this,
+            viewModelFactory {
+                initializer {
+                    val client = DiscordAuthClient(OkHttpClient())
+                    val clientId = BuildConfig.DISCORD_CLIENT_ID
+                    val redirect = discordRedirect(applicationContext)
+                    DiscordPhoneViewModel(
+                        clientId = clientId,
+                        redirectUri = redirect,
+                        store = KeystoreDiscordPhoneStore(applicationContext),
+                        exchange = { code, verifier ->
+                            client.exchange(clientId, code, verifier, redirect, System.currentTimeMillis() / 1_000)
+                        },
+                        profile = client::profile,
+                        // Best effort: the grant is already forgotten on the phone.
+                        revoke = { grant -> client.revoke(clientId, grant) },
+                    )
+                }
+            },
+        )[DiscordPhoneViewModel::class.java]
+    }
+
     // In-app updates (#642), in builds that check. The app makes the model, as it knows where updates come from.
     private val appUpdates: AppUpdateViewModel? by lazy {
         val owner = applicationContext as AppUpdatesOwner
@@ -252,6 +284,7 @@ class MainActivity : ComponentActivity() {
                     appUpdates?.state?.collectAsStateWithLifecycle()?.value,
                     updateActions,
                     mal,
+                    discord,
                 )
             }
         }
@@ -281,6 +314,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (callback.startsWith(malRedirect(this))) {
             mal?.finish(callback)
+        } else if (callback.startsWith(discordRedirect(this))) {
+            discord?.finish(callback)
         } else {
             accounts.finishSignIn(callback)
         }
@@ -291,7 +326,12 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(view)
         } catch (_: ActivityNotFoundException) {
-            val message = if (url.startsWith("https://myanimelist.net/")) R.string.mal_no_browser else R.string.no_browser
+            val message =
+                when {
+                    url.startsWith("https://myanimelist.net/") -> R.string.mal_no_browser
+                    url.startsWith("https://discord.com/") -> R.string.discord_no_browser
+                    else -> R.string.no_browser
+                }
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
@@ -327,3 +367,6 @@ internal fun aniListRedirect(context: Context): String = "${context.packageName}
 
 /** Where MyAnimeList sends the browser back to, registered with each channel's MyAnimeList client. */
 internal fun malRedirect(context: Context): String = "${context.packageName}://oauth/mal"
+
+/** Where Discord sends the browser back to, registered with each channel's Discord application. */
+internal fun discordRedirect(context: Context): String = DiscordSignIn.redirectUri(context.packageName)
