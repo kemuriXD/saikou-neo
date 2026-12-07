@@ -200,7 +200,10 @@ fun LibraryScreen(
                         refocus = refocus,
                         onEdit =
                             if (actions.canEdit) {
-                                { show -> editing = EditDraft(show, content.profile.scoreFormat) }
+                                { show ->
+                                    editing = EditDraft(show, content.profile.scoreFormat)
+                                    failed = false
+                                }
                             } else {
                                 null
                             },
@@ -233,6 +236,8 @@ fun LibraryScreen(
                     scope.launch {
                         val done = if (draft.changed) actions.onSave(draft) else true
                         saving = false
+                        // Closed with Back meanwhile, perhaps with another show's panel open since: that one is left be.
+                        if (editing?.show?.id != draft.show.id) return@launch
                         if (done) {
                             close()
                             refocus++
@@ -247,6 +252,7 @@ fun LibraryScreen(
                     scope.launch {
                         val done = actions.onRemove(draft.show)
                         saving = false
+                        if (editing?.show?.id != draft.show.id) return@launch
                         if (done) {
                             close()
                             val _ = runCatching { listFocus.requestFocus() }
