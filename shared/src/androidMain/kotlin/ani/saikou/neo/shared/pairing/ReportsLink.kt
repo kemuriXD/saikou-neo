@@ -130,7 +130,8 @@ internal object ReportMessages {
 /**
  * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
  * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
- * ([MalGrantMessages]). Anything else ends the connection. [signedIn] says whether the TV is signed in to AniList,
+ * ([MalGrantMessages]), or to connect or disconnect Discord with [discord] ([DiscordLinkMessages]). Anything else ends
+ * the connection, as does a Discord message on a TV given no [discord]. [signedIn] says whether the TV is signed in to AniList,
  * without reading the account, and [aniListUser] reads who is.
  */
 internal suspend fun servePhone(
@@ -139,6 +140,7 @@ internal suspend fun servePhone(
     signedIn: () -> Boolean,
     aniListUser: () -> Int?,
     malAccounts: MalAccountStore,
+    discord: DiscordOnTv? = null,
     now: () -> Long,
 ): Unit =
     withContext(Dispatchers.IO) {
@@ -150,6 +152,14 @@ internal suspend fun servePhone(
 
             MalGrantMessages.isGrant(request) -> {
                 serveMalGrant(reached.channel, request, aniListUser, malAccounts, now)
+            }
+
+            discord != null && DiscordLinkMessages.isGrant(request) -> {
+                serveDiscordGrant(reached.channel, request, discord)
+            }
+
+            discord != null && DiscordLinkMessages.isDisconnect(request) -> {
+                serveDiscordDisconnect(reached.channel, discord)
             }
         }
     }
