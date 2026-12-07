@@ -94,7 +94,7 @@ query ListEntry($mediaId: Int!) {
   }
 }
 
-# Saves the signed-in user's progress in a show, with its status, dates and rewatch count when they change.
+# Saves the signed-in user's progress in a show, with its status, dates, rewatch count and score when they change.
 mutation SaveProgress(
   $mediaId: Int!
   $progress: Int!
@@ -102,6 +102,7 @@ mutation SaveProgress(
   $startedAt: FuzzyDateInput
   $completedAt: FuzzyDateInput
   $repeat: Int
+  $scoreRaw: Int
 ) {
   SaveMediaListEntry(
     mediaId: $mediaId
@@ -110,6 +111,7 @@ mutation SaveProgress(
     startedAt: $startedAt
     completedAt: $completedAt
     repeat: $repeat
+    scoreRaw: $scoreRaw
   ) {
     id
   }

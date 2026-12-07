@@ -115,6 +115,27 @@ class LibraryTest {
     }
 
     @Test
+    fun `a score moves by the step of its format and stays in range`() {
+        assertEquals(8.0, ScoreFormat.POINT_10.moved(7.0, 1))
+        assertEquals(0.0, ScoreFormat.POINT_10.moved(0.0, -1))
+        assertEquals(10.0, ScoreFormat.POINT_10.moved(10.0, 1))
+        assertEquals(7.6, ScoreFormat.POINT_10_DECIMAL.moved(7.5, 1))
+        assertEquals(3.0, ScoreFormat.POINT_3.moved(3.0, 1))
+        assertEquals(100.0, ScoreFormat.POINT_100.moved(99.0, 5))
+    }
+
+    @Test
+    fun `a score is saved out of 100 whatever format it is in`() {
+        assertEquals(85, ScoreFormat.POINT_100.toRaw(85.0))
+        assertEquals(75, ScoreFormat.POINT_10_DECIMAL.toRaw(7.5))
+        assertEquals(80, ScoreFormat.POINT_10.toRaw(8.0))
+        assertEquals(80, ScoreFormat.POINT_5.toRaw(4.0))
+        assertEquals(35, ScoreFormat.POINT_3.toRaw(1.0))
+        assertEquals(84, ScoreFormat.POINT_3.toRaw(3.0))
+        assertEquals(0, ScoreFormat.POINT_10.toRaw(0.0))
+    }
+
+    @Test
     fun `episodes left count down to the last episode`() {
         assertEquals(3, show(1, "a", progress = 9).episodesLeft)
         assertEquals(null, show(1, "a", progress = 12).episodesLeft)
