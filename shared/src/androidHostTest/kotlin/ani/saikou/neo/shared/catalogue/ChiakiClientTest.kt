@@ -1,0 +1,152 @@
+package ani.saikou.neo.shared.catalogue
+
+import ani.saikou.neo.shared.log.AppLog
+import ani.saikou.neo.shared.log.LogLevel
+import ani.saikou.neo.shared.log.RecordingSink
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class ChiakiClientTest {
+    private fun chiaki(
+        status: Int = 200,
+        page: String = "bakemonogatari",
+    ) = SiteEngine("chiaki", status, "html") { page }
+
+    @Test
+    fun theOrderIsChiakisForTheShowsMalId() =
+        runTest {
+            val engine = chiaki()
+
+            val order = ChiakiClient(engine).watchOrder(5081)!!
+
+            assertEquals("https://chiaki.site/?/tools/watch_order/id/5081", engine.urls.single())
+            assertEquals(
+                "SaikouNeo",
+                engine.requests
+                    .single()
+                    .headers
+                    .single { it.name == "User-Agent" }
+                    .value,
+            )
+            assertEquals(listOf(5081, 6948, 11597, 36725, 38971, 30514, 32268, 9260), order.map { it.malId })
+        }
+
+    @Test
+    fun anEntryHasItsAniListIdAndDetails() =
+        runTest {
+            val order = ChiakiClient(chiaki()).watchOrder(5081)!!
+
+            assertEquals(
+                ChiakiEntry(
+                    malId = 5081,
+                    aniListId = 5081,
+                    title = "Bakemonogatari",
+                    format = "TV",
+                    episodes = 15,
+                    episodeMinutes = 25,
+                    started = AirDate(2009, 7, 3),
+                    kind = ChiakiKind.Main,
+                ),
+                order.first(),
+            )
+        }
+
+    @Test
+    fun anEntryWithoutAnAniListIdKeepsItsPlace() =
+        runTest {
+            val recap = ChiakiClient(chiaki()).watchOrder(5081)!![1]
+
+            assertEquals(6948, recap.malId)
+            assertNull(recap.aniListId)
+        }
+
+    @Test
+    fun recapsAndSideEntriesAreOptional() =
+        runTest {
+            val kinds = ChiakiClient(chiaki()).watchOrder(5081)!!.associate { it.malId to it.kind }
+
+            // A recap in the main list, and a short recap special Chiaki greys out.
+            assertEquals(ChiakiKind.Optional, kinds[6948])
+            assertEquals(ChiakiKind.Optional, kinds[38971])
+            assertEquals(ChiakiKind.Main, kinds[32268])
+        }
+
+    @Test
+    fun musicVideosAndTrailersAreExtras() =
+        runTest {
+            val kinds = ChiakiClient(chiaki()).watchOrder(5081)!!.associate { it.malId to it.kind }
+
+            assertEquals(ChiakiKind.Extra, kinds[36725])
+            assertEquals(ChiakiKind.Extra, kinds[30514])
+        }
+
+    @Test
+    fun datesAndTitlesReadAsWritten() =
+        runTest {
+            val order = ChiakiClient(chiaki()).watchOrder(5081)!!.associateBy { it.malId }
+
+            // A range within one year names the year once, at its end.
+            assertEquals(AirDate(2012, 1, 8), order.getValue(11597).started)
+            assertEquals("Kizumonogatari I: Tekketsu-hen", order.getValue(9260).title)
+            assertEquals("Movie", order.getValue(9260).format)
+            assertEquals(63, order.getValue(9260).episodeMinutes)
+        }
+
+    @Test
+    fun aShowChiakiDoesNotListHasNoOrder() =
+        runTest {
+            assertNull(ChiakiClient(chiaki(page = "no-list")).watchOrder(1))
+        }
+
+    @Test
+    fun whileRateLimitedThereIsNoOrder() =
+        runTest {
+            assertNull(ChiakiClient(chiaki(status = 429, page = "rate-limited")).watchOrder(5081))
+        }
+
+    @Test
+    fun withoutAConnectionThereIsNoOrder() =
+        runTest {
+            assertNull(ChiakiClient(OfflineEngine).watchOrder(5081))
+        }
+
+    @Test
+    fun anOrderIsKeptSoTheShowIsNotAskedForAgain() =
+        runTest {
+            val engine = chiaki()
+            val client = ChiakiClient(engine)
+
+            client.watchOrder(5081)
+            client.watchOrder(5081)
+
+            assertEquals(1, engine.urls.size)
+        }
+
+    @Test
+    fun noAnswerIsNotKept() =
+        runTest {
+            val engine = chiaki(status = 429, page = "rate-limited")
+            val client = ChiakiClient(engine)
+
+            client.watchOrder(5081)
+            client.watchOrder(5081)
+
+            assertEquals(2, engine.urls.size)
+        }
+
+    @Test
+    fun aFailedCallIsLogged() =
+        runTest {
+            val sink = RecordingSink()
+            AppLog.addSink(sink)
+            try {
+                ChiakiClient(chiaki(status = 429, page = "rate-limited")).watchOrder(5081)
+
+                assertEquals(1, sink.lines.count { it.level == LogLevel.Warn && it.tag == "Chiaki" })
+            } finally {
+                AppLog.removeSink(sink)
+            }
+        }
+}

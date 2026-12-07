@@ -13,6 +13,8 @@ None of them make or endorse the app.
   which episodes are filler or recaps.
 - Powered by [AnimeSchedule.net](https://animeschedule.net): this week's raw,
   sub and dub air times for Schedule.
+- [Chiaki](https://chiaki.site): the watch order of a whole series, every entry
+  in air date order, on Details.
 
 ## Artwork
 
