@@ -9,6 +9,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -202,8 +203,10 @@ public class DiscordStatus(
     }
 
     private fun disconnected(): Outcome {
-        AppLog.w(TAG, "Discord refused the token")
-        mutableState.value = DiscordStatusState.Disconnected
+        // Once, not on every episode a TV without Discord plays.
+        if (mutableState.getAndUpdate { DiscordStatusState.Disconnected } != DiscordStatusState.Disconnected) {
+            AppLog.i(TAG, "No Discord token to show the status with")
+        }
         return Outcome.Disconnected
     }
 
