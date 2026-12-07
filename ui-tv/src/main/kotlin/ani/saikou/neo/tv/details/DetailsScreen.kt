@@ -40,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -196,6 +197,7 @@ internal val seasonNames =
  * and [onKeepAniList] or [onKeepThisTv] says which was picked before [onPlay]. Signed in, the list button
  * shows the show's [list] status, and picking one in its panel calls [onListChange] with it, or null to remove the show.
  * Signed in, holding OK on an episode opens its menu, and [onMark] gets the episode and whether it was marked watched.
+ * Showing Watch order calls [onWatchOrderShown], so Chiaki's order is asked for only then (ADR 0088).
  */
 @Composable
 fun DetailsScreen(
@@ -215,6 +217,7 @@ fun DetailsScreen(
     onRetry: () -> Unit = {},
     onFailedInView: (Boolean) -> Unit = {},
     hideSpoilers: Boolean = false,
+    onWatchOrderShown: () -> Unit = {},
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -234,6 +237,7 @@ fun DetailsScreen(
         onRetry,
         onFailedInView,
         hideSpoilers,
+        onWatchOrderShown,
     )
 }
 
@@ -256,6 +260,7 @@ private fun DetailsPage(
     onRetry: () -> Unit,
     onFailedInView: (Boolean) -> Unit,
     hideSpoilers: Boolean,
+    onWatchOrderShown: () -> Unit,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -458,8 +463,12 @@ private fun DetailsPage(
                             }
 
                             DetailsSection.WATCH_ORDER -> {
+                                // The latest callback, so a new one doesn't restart the effect and ask again.
+                                val shown by rememberUpdatedState(onWatchOrderShown)
+                                LaunchedEffect(Unit) { shown() }
                                 WatchOrderSection(
                                     details = state.details,
+                                    chiaki = state.chiaki,
                                     progress = state.place,
                                     onOpen = {
                                         opened = true
