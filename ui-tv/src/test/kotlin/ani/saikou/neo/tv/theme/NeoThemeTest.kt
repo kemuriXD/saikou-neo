@@ -1,7 +1,13 @@
 package ani.saikou.neo.tv.theme
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
@@ -50,6 +56,22 @@ class NeoThemeTest {
         compose.setContent { NeoTheme { full = NeoTheme.dimensions } }
 
         assertEquals(NeoDimensions(), full)
+    }
+
+    @Test
+    fun theTextSizeGoesOnTopOfTheTvsFontSize() {
+        var scale by mutableStateOf(1f)
+        var seen = 0f
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 2f, fontScale = 1.2f)) {
+                NeoTheme(textScale = scale) { seen = LocalDensity.current.fontScale }
+            }
+        }
+        compose.runOnIdle { assertEquals(1.2f, seen) }
+
+        scale = 1.3f
+
+        compose.runOnIdle { assertEquals(1.2f * 1.3f, seen) }
     }
 
     private data class Seen(

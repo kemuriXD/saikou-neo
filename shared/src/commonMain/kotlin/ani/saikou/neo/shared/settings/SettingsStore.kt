@@ -46,6 +46,7 @@ private val RewindKey = stringPreferencesKey("rewind_on_resume")
 private val AudioKey = stringPreferencesKey("default_audio")
 private val SubtitlesKey = stringPreferencesKey("default_subtitles")
 private val QualityKey = stringPreferencesKey("default_quality")
+private val TextSizeKey = stringPreferencesKey("text_size")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
 private val LibrarySortKey = stringPreferencesKey("library_sort")
@@ -92,6 +93,7 @@ public class SettingsStore private constructor(
             saved[AudioKey] = changed.audio.name
             saved[SubtitlesKey] = changed.subtitles.name
             saved[QualityKey] = changed.quality.name
+            saved[TextSizeKey] = changed.textSize.name
         }
     }
 
@@ -185,6 +187,7 @@ private fun Preferences.toSettings(): Settings {
         audio = read(AudioKey, defaults.audio),
         subtitles = read(SubtitlesKey, defaults.subtitles),
         quality = read(QualityKey, defaults.quality),
+        textSize = read(TextSizeKey, defaults.textSize),
     )
 }
 

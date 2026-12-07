@@ -90,6 +90,7 @@ import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitlesDefault
+import ani.saikou.neo.shared.settings.TextSize
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.TickSummary
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -143,7 +144,7 @@ enum class SettingsCategory(
     BROWSING(
         R.string.settings_browsing,
         R.string.settings_browsing_intro,
-        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS),
+        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS, Setting.TEXT_SIZE),
     ),
     SCHEDULE(
         R.string.settings_schedule,
@@ -1047,6 +1048,17 @@ private fun Setting.text() =
                 R.string.settings_on,
                 R.string.settings_off,
             )
+        }
+
+        Setting.TEXT_SIZE -> {
+            SettingText(R.string.settings_text_size, R.string.settings_text_size_help) {
+                when (it as TextSize) {
+                    TextSize.SMALL -> R.string.settings_text_size_small
+                    TextSize.DEFAULT -> R.string.settings_text_size_default
+                    TextSize.LARGE -> R.string.settings_text_size_large
+                    TextSize.LARGER -> R.string.settings_text_size_larger
+                }
+            }
         }
 
         Setting.CRASH_REPORTS -> {

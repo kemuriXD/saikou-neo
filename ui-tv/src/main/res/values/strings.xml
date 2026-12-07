@@ -171,7 +171,7 @@
     <string name="rating_rotten_tomatoes" translatable="false">Rotten Tomatoes</string>
     <!-- Settings -->
     <string name="settings_browsing">Browsing</string>
-    <string name="settings_browsing_intro">What shows up in rows, search and episode lists.</string>
+    <string name="settings_browsing_intro">What shows up in rows, search and episode lists, and how big text is.</string>
     <string name="settings_schedule">Schedule</string>
     <string name="settings_schedule_intro">What shows up in the Schedule each week.</string>
     <string name="settings_releases">Releases</string>
@@ -211,6 +211,12 @@
     <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
     <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_size_help">Across the app. Subtitles have their own size.</string>
+    <string name="settings_text_size_small">Small</string>
+    <string name="settings_text_size_default">Default</string>
+    <string name="settings_text_size_large">Large</string>
+    <string name="settings_text_size_larger">Larger</string>
     <string name="settings_crash_reports">Send crash reports</string>
     <string name="settings_crash_reports_help">When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.</string>
     <string name="settings_sub_or_dub">Sub or Dub</string>

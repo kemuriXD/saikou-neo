@@ -37,7 +37,19 @@ public data class Settings(
     val subtitles: SubtitlesDefault = SubtitlesDefault.ON,
     /** The quality an episode starts at. */
     val quality: QualityDefault = QualityDefault.BEST,
+    /** How big the app's text is, on top of the TV's own font size. Subtitles keep their own size. */
+    val textSize: TextSize = TextSize.DEFAULT,
 )
+
+/** The app's text is [scale] times as big as the TV's font size makes it. */
+public enum class TextSize(
+    public val scale: Float,
+) {
+    SMALL(0.85f),
+    DEFAULT(1f),
+    LARGE(1.15f),
+    LARGER(1.3f),
+}
 
 /** Up next asks after this many [episodes] in a row with no button pressed, or never. */
 public enum class StillWatching(
