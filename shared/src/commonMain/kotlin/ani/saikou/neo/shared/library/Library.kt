@@ -63,6 +63,15 @@ public enum class ScoreFormat {
     POINT_10,
     POINT_5,
     POINT_3,
+    ;
+
+    /** [score] as the user sees it on AniList, or null when it's 0, which means unscored. */
+    public fun show(score: Double): String? =
+        when {
+            score <= 0.0 -> null
+            this == POINT_10_DECIMAL -> (kotlin.math.round(score * 10) / 10).toString().let { if ('.' in it) it else "$it.0" }
+            else -> score.toInt().toString()
+        }
 }
 
 /** The signed-in user as Library's banner shows them. */
@@ -75,7 +84,13 @@ public data class LibraryProfile(
     val scoreFormat: ScoreFormat,
     val episodesWatched: Int,
     val minutesWatched: Int,
-)
+) {
+    /** Whole days of watching. */
+    val daysWatched: Int
+        get() = minutesWatched / MINUTES_PER_DAY
+}
+
+private const val MINUTES_PER_DAY = 1440
 
 /** A show on one of the user's lists. */
 public data class LibraryShow(
@@ -107,6 +122,10 @@ public data class LibraryShow(
                 ListStatus.PAUSED -> LibraryList.PAUSED
                 ListStatus.DROPPED -> LibraryList.DROPPED
             }
+
+    /** Episodes still to watch, where the total is known and some are left. */
+    val episodesLeft: Int?
+        get() = episodes?.minus(progress)?.takeIf { it > 0 }
 
     /** An episode before [nextEpisode] has aired and isn't watched yet. */
     val newEpisode: Boolean

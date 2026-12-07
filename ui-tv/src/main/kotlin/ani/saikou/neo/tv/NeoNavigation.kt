@@ -163,7 +163,7 @@ class NavigationActions {
 
 /**
  * Moves between [home], a row's [seeMore] page and [details], which can open another show's Details or all of its
- * [recommendations], Settings on [sources], or the [player] for an episode. Home opens Settings on [updates] through [actions]. Settings opens [signIn], which leaves to where it was opened
+ * [recommendations], your [library] lists, Settings on [sources], or the [player] for an episode. Home opens Settings on [updates] through [actions]. Settings opens [signIn], which leaves to where it was opened
  * from or goes Home. The rail down the left of Home opens each [section]; Back from a section goes to
  * Home. [search]
  * opens Details or a [genre]'s page, and [discover] and [schedule] open Details. Schedule can also go Home. Each screen
@@ -197,6 +197,13 @@ fun NeoNavigation(
     // The AniList account signed in on this TV, for the rail's profile. Null while signed out.
     profile: AniListProfile? = null,
     signedOutProfile: @Composable (openSignIn: () -> Unit, back: () -> Unit) -> Unit = { _, _ -> },
+    // Your lists, as Profile opens them while signed in. Browse opens Discover; goHome goes back to Home.
+    library: @Composable (
+        openDetails: (animeId: Int) -> Unit,
+        browse: () -> Unit,
+        goHome: () -> Unit,
+        openSignIn: () -> Unit,
+    ) -> Unit = { _, _, _, _ -> SectionPlaceholder(Section.PROFILE) },
     player: @Composable (request: PlayRequest, back: () -> Unit, playNext: (PlayRequest) -> Unit) -> Unit = { _, _, _ -> },
     // Takes focus back to what last had it on Home, or Home's first button. Given by the caller to bring focus back after
     // something over the screens closes.
@@ -281,10 +288,30 @@ fun NeoNavigation(
                 entry<Screen.Section> {
                     it.TakesKeysOnTop {
                         when (it.section) {
-                            Section.SEARCH -> search(openDetails) { genre -> backStack.add(Screen.Genre(genre)) }
-                            Section.DISCOVER -> discover(openDetails)
-                            Section.SCHEDULE -> schedule(openDetails) { backStack.retainAll(listOf(Screen.Home)) }
-                            else -> section(it.section, openSignIn)
+                            Section.SEARCH -> {
+                                search(openDetails) { genre -> backStack.add(Screen.Genre(genre)) }
+                            }
+
+                            Section.DISCOVER -> {
+                                discover(openDetails)
+                            }
+
+                            Section.SCHEDULE -> {
+                                schedule(openDetails) { backStack.retainAll(listOf(Screen.Home)) }
+                            }
+
+                            Section.PROFILE -> {
+                                library(
+                                    openDetails,
+                                    { backStack.add(Screen.Section(Section.DISCOVER)) },
+                                    { backStack.retainAll(listOf(Screen.Home)) },
+                                    openSignIn,
+                                )
+                            }
+
+                            else -> {
+                                section(it.section, openSignIn)
+                            }
                         }
                     }
                 }
