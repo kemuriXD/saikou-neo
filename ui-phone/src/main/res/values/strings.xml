@@ -385,6 +385,8 @@
     <string name="discord_status_what">What it shows</string>
     <string name="discord_status_show_title">Show the title</string>
     <string name="discord_status_show_title_body">The show’s name, like %1$s</string>
+    <string name="discord_status_show_as_name">Name your status after the show</string>
+    <string name="discord_status_show_as_name_body">%1$s, in place of %2$s</string>
     <string name="discord_status_show_cover">Show the cover</string>
     <string name="discord_status_show_cover_body">The show’s poster. Off shows the Saikou Neo logo</string>
     <string name="discord_status_show_episode">Show the episode</string>

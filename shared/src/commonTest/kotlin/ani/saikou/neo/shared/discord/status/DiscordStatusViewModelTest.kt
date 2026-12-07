@@ -118,6 +118,19 @@ class DiscordStatusViewModelTest {
     }
 
     @Test
+    fun theNameSwitchNamesThePreviewAfterTheShow() {
+        val model = runTestModel()
+        assertEquals("Saikou Neo", model.state.value.preview.name)
+
+        model.choose(DiscordStatusOption.ShowAsName, true)
+        assertEquals("Sample Show", model.state.value.preview.name)
+        assertTrue(model.state.value.settings.showAsName)
+
+        model.choose(DiscordStatusOption.Title, false)
+        assertEquals("Saikou Neo", model.state.value.preview.name)
+    }
+
+    @Test
     fun hidingTheTitleHidesTheButtonAndShowingItBringsItBack() {
         val model = runTestModel()
 

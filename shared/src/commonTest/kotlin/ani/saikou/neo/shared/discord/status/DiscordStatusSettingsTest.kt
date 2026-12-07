@@ -38,10 +38,44 @@ class DiscordStatusSettingsTest {
     }
 
     @Test
+    fun theStatusIsNamedAfterTheAppUntilYouChangeIt() {
+        assertFalse(everything.showAsName)
+        assertFalse(everything.namesTheShow)
+        assertEquals("Saikou Neo", discordActivity(watching, everything, text, now).name)
+    }
+
+    @Test
     fun settingsSurviveTheirMap() {
-        val changed = DiscordStatusSettings(title = false, cover = true, episode = false, progress = true, aniListButton = false)
+        val changed =
+            DiscordStatusSettings(title = false, showAsName = true, cover = true, episode = false, progress = true, aniListButton = false)
 
         assertEquals(changed, DiscordStatusSettings.fromMap(changed.toMap()))
+    }
+
+    @Test
+    fun settingsSavedBeforeTheNameOptionKeepTheAppName() {
+        val saved = mapOf("title" to true, "cover" to true, "episode" to true, "progress" to true, "aniList" to true)
+
+        assertFalse(DiscordStatusSettings.fromMap(saved).showAsName)
+    }
+
+    @Test
+    fun namedAfterTheShowTheStatusIsTheShowsName() {
+        val activity = discordActivity(watching, DiscordStatusSettings(showAsName = true), text, now)
+
+        assertEquals("A Long Show Name", activity.name)
+        assertEquals("A Long Show Name", activity.details)
+    }
+
+    @Test
+    fun whileTheTitleIsHiddenTheStatusKeepsTheAppName() {
+        val settings = DiscordStatusSettings(title = false, showAsName = true)
+
+        val activity = discordActivity(watching, settings, text, now)
+
+        assertEquals("Saikou Neo", activity.name)
+        assertFalse(settings.namesTheShow)
+        assertFalse(activity.toString().contains("A Long Show Name"))
     }
 
     @Test

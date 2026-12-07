@@ -1,10 +1,12 @@
 package ani.saikou.neo.phone
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -79,7 +81,9 @@ class DiscordStatusScreenTest {
         compose.onNodeWithText("Watching anime").assertIsDisplayed()
         compose.onNodeWithText("View on AniList").assertDoesNotExist()
         compose.onNodeWithText("Show an AniList button").performScrollTo()
-        compose.onNodeWithText("Off while the title is hidden").assertIsDisplayed()
+        // The name switch says the same, for the same reason.
+        compose.onAllNodesWithText("Off while the title is hidden").assertCountEquals(2)
+        compose.onAllNodesWithText("Off while the title is hidden")[1].assertIsDisplayed()
         compose.onNodeWithText("Show an AniList button").assertIsNotEnabled()
     }
 
@@ -88,11 +92,19 @@ class DiscordStatusScreenTest {
         val chosen = mutableListOf<Pair<DiscordStatusOption, Boolean>>()
         show(page()) { option, on -> chosen += option to on }
 
-        listOf("Show the title", "Show the cover", "Show the episode", "Show progress", "Show an AniList button").forEach {
+        listOf(
+            "Show the title",
+            "Name your status after the show",
+            "Show the cover",
+            "Show the episode",
+            "Show progress",
+            "Show an AniList button",
+        ).forEach {
             compose.onNodeWithText(it).performScrollTo().performClick()
         }
 
-        assertEquals(DiscordStatusOption.entries.map { it to false }, chosen)
+        // Everything starts on except the name, which starts on the app's.
+        assertEquals(DiscordStatusOption.entries.map { it to (it == DiscordStatusOption.ShowAsName) }, chosen)
     }
 
     @Test
@@ -100,7 +112,30 @@ class DiscordStatusScreenTest {
         show(page(DiscordStatusSettings(cover = false)))
 
         compose.onNodeWithText("Show the title").assertIsOn()
+        compose.onNodeWithText("Name your status after the show").performScrollTo().assertIsOff()
         compose.onNodeWithText("Show the cover").performScrollTo().assertIsOff()
+    }
+
+    @Test
+    fun namedAfterTheShowThePreviewSaysWatchingTheShow() {
+        show(page(DiscordStatusSettings(showAsName = true)))
+
+        compose.onNodeWithText("Watching Frieren: Beyond Journey’s End").assertIsDisplayed()
+        compose.onNodeWithText("Watching Saikou Neo").assertDoesNotExist()
+        compose.onNodeWithText("Name your status after the show").performScrollTo().assertIsOn()
+        compose.onNodeWithText("Watching Frieren: Beyond Journey’s End, in place of Watching Saikou Neo").assertIsDisplayed()
+    }
+
+    @Test
+    fun withTheTitleHiddenTheNameSwitchIsOffAndTheAppNameStays() {
+        show(page(DiscordStatusSettings(title = false, showAsName = true)))
+
+        compose.onNodeWithText("Watching Saikou Neo").assertIsDisplayed()
+        compose
+            .onNodeWithText("Name your status after the show")
+            .performScrollTo()
+            .assertIsOff()
+            .assertIsNotEnabled()
     }
 
     @Test
