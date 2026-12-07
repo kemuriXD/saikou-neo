@@ -381,4 +381,34 @@ class DiscordStatusTest {
 
             assertEquals(listOf(Call("A", "a1", null, 60_000)), s.server.calls)
         }
+
+    @Test
+    fun clearWithDeletesTheSessionWithAGrantAlreadyGone() =
+        runTest {
+            val s = started()
+            s.status.show(a)
+            runCurrent()
+            // Disconnect deletes the grant first, then clears with its token.
+            s.access.token = null
+
+            s.status.clearWith("a1")
+            advanceTimeBy(20.minutes)
+
+            assertEquals(listOf(Call("A", "a1", null, 0), Call("delete", "a1", "session-1", 0)), s.server.calls)
+            assertNull(s.store.saved)
+            assertEquals(DiscordStatusState.Off, s.status.state.value)
+        }
+
+    @Test
+    fun clearWithDeletesASessionLeftByAnEarlierRun() =
+        runTest {
+            val s = Setup(this, saved = "left")
+            s.access.token = null
+
+            s.status.clearWith("a1")
+            runCurrent()
+
+            assertEquals(listOf(Call("delete", "a1", "left", 0)), s.server.calls)
+            assertNull(s.store.saved)
+        }
 }

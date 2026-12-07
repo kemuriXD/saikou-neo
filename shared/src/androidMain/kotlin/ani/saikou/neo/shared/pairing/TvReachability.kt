@@ -10,7 +10,6 @@ import ani.saikou.neo.shared.discord.DiscordAuthClient
 import ani.saikou.neo.shared.discord.DiscordGrant
 import ani.saikou.neo.shared.discord.DiscordTvAccess
 import ani.saikou.neo.shared.discord.KeystoreDiscordAccountStore
-import ani.saikou.neo.shared.discord.status.PrefsTvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
 import kotlinx.coroutines.CancellationException
@@ -53,7 +52,7 @@ public class TvReachability(
             { aniList.readAccount()?.profile?.id },
             KeystoreMalAccountStore(app),
             discordOnTv(app),
-            discordSettings = PrefsTvDiscordSettingsStore(app),
+            discordSettings = tvDiscordStatus(app).settingsStore,
         ) { System.currentTimeMillis() / 1_000 }
     },
 ) {
@@ -152,13 +151,10 @@ public suspend fun disconnectDiscordOnTv(
     tv: PairedTv,
 ): Unit = sendDiscordDisconnect(reachTv(context, tv))
 
-/**
- * Discord on this TV for the link. [clearStatus] takes down the status the TV shows; until the status lands (#431)
- * there's none to clear.
- */
+/** Discord on this TV for the link. [clearStatus] takes down the status the TV shows, with the grant being deleted. */
 public fun discordOnTv(
     context: Context,
-    clearStatus: suspend (DiscordGrant) -> Unit = {},
+    clearStatus: suspend (DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
 ): DiscordOnTv = discordOnTv(context, discordClient(), clearStatus)
 
 private fun discordOnTv(
@@ -178,7 +174,7 @@ private fun discordOnTv(
  */
 public fun discordOnThisTv(
     context: Context,
-    clearStatus: suspend (DiscordGrant) -> Unit = {},
+    clearStatus: suspend (DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
 ): DiscordOnThisTv {
     val client = discordClient()
     val discord = discordOnTv(context, client, clearStatus)
@@ -193,7 +189,7 @@ public fun discordOnThisTv(
 }
 
 // Short waits, so checking a grant and revoking one both fit in a phone's connection.
-private fun discordClient() =
+internal fun discordClient() =
     DiscordAuthClient(
         OkHttpClient
             .Builder()

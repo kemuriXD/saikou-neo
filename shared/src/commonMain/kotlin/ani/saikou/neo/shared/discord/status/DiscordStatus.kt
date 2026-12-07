@@ -97,6 +97,24 @@ public class DiscordStatus(
         scope.launch { safely { endCurrent(serial) } }
     }
 
+    /**
+     * Clears the status with [accessToken], and returns once Discord has answered. Disconnect calls it after deleting the
+     * grant the token came with, so the token still works until it's revoked next.
+     */
+    public suspend fun clearWith(accessToken: String) {
+        val ending =
+            lock.withLock {
+                wanted.update { Request(it.serial + 1, Wanted.Clear) }
+                // A clear on its way may have taken the session without a token to delete it; the store still has it.
+                session.also { session = null } ?: safely { withContext(io) { store.read() } }
+            }
+        mutableState.value = DiscordStatusState.Off
+        ending ?: return
+        safely {
+            if (api.delete(accessToken, ending) is HeadlessResult.Done) forget(ending) else AppLog.w(TAG, "Couldn't clear the status")
+        }
+    }
+
     private suspend fun run() {
         while (true) {
             val request = wanted.value
@@ -220,9 +238,11 @@ public class DiscordStatus(
             AppLog.w(TAG, "Couldn't clear the status")
             return
         }
-        // A newer session may have been kept meanwhile; that one stays.
-        lock.withLock { withContext(io) { if (store.read() == ending) store.write(null) } }
+        forget(ending)
     }
+
+    // A newer session may have been kept meanwhile; that one stays.
+    private suspend fun forget(ending: String) = lock.withLock { withContext(io) { if (store.read() == ending) store.write(null) } }
 
     private companion object {
         const val TAG = "DiscordStatus"
