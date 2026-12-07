@@ -57,7 +57,10 @@ class DiscordLinkTest {
         DiscordAuthResult.Success(Unit)
     }
     private val discord =
-        DiscordOnTv(store, { check(it) }, { client, it -> revoke(client, it) }, { events += "clear status ${it.accessToken}" }) { tvNow }
+        DiscordOnTv(store, { check(it) }, { client, it -> revoke(client, it) }, { client, it ->
+            events +=
+                "clear status ${it.accessToken} as $client"
+        }) { tvNow }
 
     private object NoMal : MalAccountStore {
         override fun readMalAccount(): MalAccount? = null
@@ -272,7 +275,7 @@ class DiscordLinkTest {
 
             sendDiscordDisconnect(phone(listener))
 
-            assertEquals(listOf("clear status old", "revoke old-refresh"), events)
+            assertEquals(listOf("clear status old as $CLIENT", "revoke old-refresh"), events)
             assertNull(store.account)
             listener.close()
         }

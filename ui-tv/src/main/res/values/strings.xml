@@ -263,6 +263,11 @@
     <string name="settings_account_discord_disconnect_body">This TV stops showing your status and deletes its Discord sign-in. You can connect it again from your phone.</string>
     <string name="settings_account_discord_stay">Stay connected</string>
     <string name="settings_account_discord_disconnect_confirm">Disconnect</string>
+    <!-- The Discord status while a show plays (#436). The phone's preview says the same. -->
+    <string name="discord_status_watching_anime">Watching anime</string>
+    <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
+    <string name="discord_status_episode">Episode %1$d</string>
+    <string name="discord_status_view_on_anilist">View on AniList</string>
     <string name="settings_account_watching">Watching on this TV</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>
@@ -1161,4 +1166,6 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <!-- The app's icon on the web, for the Discord status. Discord's headless sessions don't look art assets up by name. -->
+    <string name="discord_logo" translatable="false">https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png</string>
 </resources>

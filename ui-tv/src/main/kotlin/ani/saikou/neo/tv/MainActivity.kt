@@ -122,6 +122,7 @@ import ani.saikou.neo.tv.home.SeeMoreScreen
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.library.LibraryActions
 import ani.saikou.neo.tv.library.LibraryScreen
+import ani.saikou.neo.tv.player.DiscordWhilePlaying
 import ani.saikou.neo.tv.player.LookActions
 import ani.saikou.neo.tv.player.Looks
 import ani.saikou.neo.tv.player.OnScreen
@@ -688,6 +689,7 @@ class MainActivity :
                                 var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
                                 val leaveThen = { go: () -> Unit -> if (player.leave()) leaving = go else go() }
                                 val playback = rememberExoPlayback()
+                                DiscordWhilePlaying(app.discordNowPlaying, state, request, playback)
                                 val subtitles =
                                     viewModel {
                                         PlayerSubtitlesViewModel(

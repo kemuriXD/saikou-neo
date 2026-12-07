@@ -30,12 +30,15 @@ import ani.saikou.neo.shared.crash.CrashReports
 import ani.saikou.neo.shared.crash.NoCrashReporter
 import ani.saikou.neo.shared.crash.deviceFacts
 import ani.saikou.neo.shared.crash.networkTypes
+import ani.saikou.neo.shared.discord.status.DiscordNowPlaying
+import ani.saikou.neo.shared.discord.status.DiscordStatusText
 import ani.saikou.neo.shared.home.AniListYourList
 import ani.saikou.neo.shared.home.SyncedSides
 import ani.saikou.neo.shared.home.WatchHistoryStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogSession
 import ani.saikou.neo.shared.log.installAppLog
+import ani.saikou.neo.shared.pairing.tvDiscordStatus
 import ani.saikou.neo.shared.playback.AniSkipClient
 import ani.saikou.neo.shared.playback.WatchingRun
 import ani.saikou.neo.shared.report.BugReportSender
@@ -253,6 +256,31 @@ open class NeoApp :
 
     /** Opening and ending times for the player (#76). */
     val skipTimes by lazy { AniSkipClient() }
+
+    /** What's playing, as the Discord status of a TV connected to Discord (#436). Nothing goes out without one. */
+    val discordNowPlaying by lazy {
+        val discord = tvDiscordStatus(this)
+        DiscordNowPlaying(
+            show = discord::show,
+            clear = discord::clear,
+            settings = discord::settings,
+            text =
+                DiscordStatusText(
+                    appName = getString(R.string.app_name),
+                    logoImage = getString(R.string.discord_logo),
+                    watchingAnime = getString(R.string.discord_status_watching_anime),
+                    episode = { number, total ->
+                        if (total == null) {
+                            getString(R.string.discord_status_episode, number)
+                        } else {
+                            getString(R.string.discord_status_episode_of, number, total)
+                        }
+                    },
+                    viewOnAniList = getString(R.string.discord_status_view_on_anilist),
+                ),
+            nowMillis = System::currentTimeMillis,
+        )
+    }
 
     /** How many episodes Up next has played on with no button pressed, which decides when it asks (ADR 0055). */
     val watchingRun by lazy { WatchingRun { settingsStore.settings.first().stillWatching } }
