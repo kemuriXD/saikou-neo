@@ -27,11 +27,12 @@ private const val TAG = "Pairing"
  * [PairingMessages]: the phone saved the TV's ID and key, and the TV saved the phone's ID and key in its paired phones.
  *
  * While the app is open on the TV, it listens on a TCP port and advertises it with DNS service discovery as
- * [PAIRING_SERVICE_TYPE], named by its TV ID, with the TXT attribute `v=1` ([findTvById]). Frames are the same as in
+ * [PAIRING_SERVICE_TYPE], named by its TV ID, with the TXT attribute `v=1`, the pairing format ([findTvById]). Frames are the same as in
  * [PairingChannel]: a 4-byte big-endian length, then 1 to 65,536 bytes. Each attempt is a new TCP connection.
  *
- * 1. Phone sends `0x02` (reconnect, version 1), a new 65-byte P-256 public key `Ep`, a new 32-byte nonce `Np`, then its
- *    phone ID in UTF-8 (1 to 64 bytes).
+ * 1. Phone sends `0x02` (reconnect, format 1), a new 65-byte P-256 public key `Ep`, a new 32-byte nonce `Np`, then its
+ *    phone ID in UTF-8 (1 to 64 bytes). The first byte is `2F` for pairing format `F`. A TV that doesn't know it
+ *    answers as in [PairingChannel]: one frame holding its own format as a single byte (#611).
  *    The ID travels unencrypted; it identifies a device on the local network but grants nothing on its own.
  * 2. TV picks a new key `Et` and nonce `Nt`, and sends: a status byte, `Et`, `Nt`, then its signature of
  *    `"saikou-neo/reconnect/v1/tv" || T || status`. The status is 0 when the phone ID is in its paired phones, and 1
@@ -54,7 +55,6 @@ private const val TAG = "Pairing"
  * at once, a phone that connects again replaces its old connection, and each connection closes after 10 seconds. The link carries only typed messages that each feature defines, and the TV checks every one (ADR 0042).
  */
 internal object ReconnectProtocol {
-    const val VERSION: Byte = 2
     const val ACCEPTED: Byte = 0
     const val NOT_PAIRED: Byte = 1
     const val MAX_ID = 64
@@ -134,6 +134,7 @@ internal class PhoneReconnect(
     private val tvKey: IdentityKey,
     private val phoneId: String,
     private val identity: IdentitySigner,
+    private val format: Int = PAIRING_FORMAT,
 ) {
     private val own = PairingKeyPair.generate()
     private val nonce = newPairingNonce()
@@ -143,10 +144,11 @@ internal class PhoneReconnect(
         require(ReconnectProtocol.validId(tvId) && ReconnectProtocol.validId(phoneId)) { "IDs are 1 to 64 bytes" }
     }
 
-    fun hello(): ByteArray = byteArrayOf(ReconnectProtocol.VERSION) + own.publicKey + nonce + phoneId.encodeToByteArray()
+    fun hello(): ByteArray = byteArrayOf(reconnectHello(format)) + own.publicKey + nonce + phoneId.encodeToByteArray()
 
     /** Checks the TV's answer and gives the phone's signature to send. */
     fun prove(answer: ByteArray): ByteArray {
+        checkFormatAnswer(answer, format)
         if (answer.size <= ReconnectProtocol.HEAD_SIZE) throw PairingException("The TV's answer was the wrong size")
         val status = answer[0]
         val theirKey = answer.copyOfRange(1, 1 + 65)
@@ -175,8 +177,8 @@ internal class PhoneReconnect(
 
 /**
  * The phone's side: connects to the TV with [tvId] at [host]:[port] and runs the handshake in [ReconnectProtocol]
- * within [timeoutMillis]. Throws [TvForgotPhoneException] if the TV removed this phone, and [PairingException] if it
- * can't be reached or doesn't hold [tvKey].
+ * within [timeoutMillis]. Throws [TvForgotPhoneException] if the TV removed this phone, [PairingFormatException] if it
+ * speaks another pairing format than [format], and [PairingException] if it can't be reached or doesn't hold [tvKey].
  */
 internal suspend fun reconnectToTv(
     host: String,
@@ -186,12 +188,13 @@ internal suspend fun reconnectToTv(
     phoneId: String,
     identity: IdentitySigner,
     timeoutMillis: Long = 5_000,
+    format: Int = PAIRING_FORMAT,
 ): PairingChannel {
     val socket = Socket()
     return try {
         socket.within(timeoutMillis) {
             socket.connect(InetSocketAddress(host, port), timeoutMillis.toInt())
-            val phone = PhoneReconnect(tvId, tvKey, phoneId, identity)
+            val phone = PhoneReconnect(tvId, tvKey, phoneId, identity, format)
             socket.writeFrame(phone.hello())
             socket.writeFrame(phone.prove(socket.readFrame()))
             PairingChannel(socket, phone.finish(socket.readFrame()))
@@ -220,6 +223,7 @@ internal class ReconnectListener(
     private val server: ServerSocket,
     private val handshakeTimeoutMillis: Long = 3_000,
     private val sessionMillis: Long = 10_000,
+    private val format: Int = PAIRING_FORMAT,
 ) : Closeable {
     private val perAddress = HashMap<InetAddress, ArrayDeque<Socket>>()
     private val connected = HashMap<String, PairingChannel>()
@@ -362,9 +366,8 @@ internal class ReconnectListener(
         socket.soTimeout = FIRST_FRAME_MILLIS
         val hello = socket.readFrame()
         socket.soTimeout = 0
-        if (hello.size <= ReconnectProtocol.HEAD_SIZE || hello[0] != ReconnectProtocol.VERSION) {
-            throw PairingException("Unknown reconnect hello")
-        }
+        if (hello[0] != reconnectHello(format)) socket.refuseFormat(format)
+        if (hello.size <= ReconnectProtocol.HEAD_SIZE) throw PairingException("Unknown reconnect hello")
         val phoneKey = hello.copyOfRange(1, 1 + 65)
         val phoneNonce = hello.copyOfRange(1 + 65, ReconnectProtocol.HEAD_SIZE)
         val phoneId = hello.copyOfRange(ReconnectProtocol.HEAD_SIZE, hello.size).decodeToString()
