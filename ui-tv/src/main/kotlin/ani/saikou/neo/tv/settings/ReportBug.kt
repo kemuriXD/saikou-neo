@@ -164,21 +164,21 @@ internal fun ReportPane(
     LaunchedEffect(Unit) {
         if (ui.afterResult) {
             ui.afterResult = false
-            runCatching { ui.choices.getValue(ReportCategory.entries.first()).requestFocus() }
+            val _ = runCatching { ui.choices.getValue(ReportCategory.entries.first()).requestFocus() }
         }
     }
     // Back from Past reports, focus goes to its button.
     LaunchedEffect(Unit) {
         if (ui.afterPast) {
             ui.afterPast = false
-            runCatching { ui.past.requestFocus() }
+            val _ = runCatching { ui.past.requestFocus() }
         }
     }
     // Send report can only take focus once the pick has made it focusable.
     LaunchedEffect(state.picked) {
         if (ui.toSend && state.picked != null) {
             ui.toSend = false
-            runCatching { ui.send.requestFocus() }
+            val _ = runCatching { ui.send.requestFocus() }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -194,7 +194,9 @@ internal fun ReportPane(
                     onClick = {
                         ui.toSend = choice != state.picked
                         report.onPick(choice)
-                        if (choice == state.picked) runCatching { ui.send.requestFocus() }
+                        if (choice == state.picked) {
+                            val _ = runCatching { ui.send.requestFocus() }
+                        }
                     },
                     modifier =
                         Modifier
@@ -336,7 +338,7 @@ internal fun ReportFromError(
                 if (!it.hasFocus) {
                     scope.launch {
                         val again = if (step is ReportStep.Sent || step is ReportStep.NotSent) ui.result else ui.send
-                        runCatching { again.requestFocus() }
+                        val _ = runCatching { again.requestFocus() }
                     }
                 }
             }
@@ -374,7 +376,7 @@ private fun Result(
     val phone = sent?.phone
     val onPhone = phone as? PhoneHandOff.OnPhone
     // Again when the phone offer changes, as its first button may be gone.
-    LaunchedEffect(step::class, phone?.shown()) { runCatching { ui.result.requestFocus() } }
+    LaunchedEffect(step::class, phone?.shown()) { val _ = runCatching { ui.result.requestFocus() } }
     Column(
         Modifier.width(ResultWidth).testTag(REPORT_RESULT_TAG).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(16.dp),

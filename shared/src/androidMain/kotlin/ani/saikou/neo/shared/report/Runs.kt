@@ -111,7 +111,7 @@ internal class MarkCrashes(
         error: Throwable,
     ) {
         // The crash goes on even if it can't be marked.
-        runCatching(mark)
+        val _ = runCatching(mark)
         next?.uncaughtException(thread, error)
     }
 }

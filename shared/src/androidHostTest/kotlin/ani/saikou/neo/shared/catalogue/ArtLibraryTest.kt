@@ -54,7 +54,7 @@ class ArtLibraryTest {
             aniZip = AniZipEngine("mappings-no-ids")
             val library = library()
             val details = CompletableDeferred<AnimeCard?>()
-            launch { runCatching { library.art(9260) { details.await() } } }
+            launch { val _ = runCatching { library.art(9260) { details.await() } } }
             advanceUntilIdle()
 
             details.cancel()

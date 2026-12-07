@@ -136,7 +136,7 @@ public object AppLog {
     ) {
         val safeTag = if (tagShape.matches(tag)) tag else DEFAULT_TAG
         val line = LogLine(clock.load().now(), level, safeTag, clean(message, error))
-        store.load()?.let { runCatching { it.append(line.format()) } }
+        store.load()?.let { val _ = runCatching { it.append(line.format()) } }
         for (sink in sinks.load()) {
             try {
                 sink.write(line)

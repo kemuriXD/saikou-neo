@@ -15,6 +15,8 @@ kotlin {
     compilerOptions {
         languageVersion.set(KotlinVersion.KOTLIN_2_2)
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
+        // Newer Kotlin warns that 2.2 is deprecated. The old level is on purpose (ADR 0024), so hide that one warning.
+        freeCompilerArgs.add("-Xsuppress-version-warnings")
     }
 
     android {
