@@ -70,6 +70,9 @@ public object DiscordSignIn {
     /** How long a sign-in started in the browser stays open. */
     private const val ATTEMPT_SECONDS = 600
 
+    /** Discord's codes are around 30 characters. Anything far longer isn't one. */
+    private const val MAX_CODE_LENGTH = 512
+
     /** Where Discord sends the browser back to, for the app with [applicationId]. */
     public fun redirectUri(applicationId: String): String = "$applicationId://oauth/discord"
 
@@ -136,7 +139,7 @@ public object DiscordSignIn {
         }
 
         val code = query["code"]
-        return if (code.isNullOrEmpty() || code.any { it.isWhitespace() || it.code < 32 }) {
+        return if (code.isNullOrEmpty() || code.length > MAX_CODE_LENGTH || code.any { it.isWhitespace() || it.code < 32 }) {
             DiscordCallback.Invalid
         } else {
             DiscordCallback.Code(code, attempt.verifier)

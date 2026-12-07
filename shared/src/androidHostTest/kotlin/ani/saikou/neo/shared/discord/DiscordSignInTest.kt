@@ -141,6 +141,12 @@ class DiscordSignInTest {
     }
 
     @Test
+    fun aVeryLongCodeIsInvalid() {
+        assertEquals(DiscordCallback.Invalid, parse("$redirect?code=${"c".repeat(513)}&state=abc123"))
+        assertIs<DiscordCallback.Code>(parse("$redirect?code=${"c".repeat(512)}&state=abc123"))
+    }
+
+    @Test
     fun formsCarryNoSecret() {
         assertEquals(
             listOf(
