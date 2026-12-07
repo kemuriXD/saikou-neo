@@ -127,7 +127,19 @@
     <string name="details_mark_unwatched">Mark unwatched</string>
     <string name="details_mark_unwatched_help">AniList goes back to episode %1$d</string>
     <string name="details_mark_unwatched_help_none">AniList goes back to none watched</string>
-    <string name="details_watch_order_note">Release order from AniList relations.</string>
+    <string name="details_watch_order_note">Release order from relations. It only lists what AniList links to this show.</string>
+    <string name="details_watch_order_chiaki_note">Everything in the series by air date, recaps and shorts included.</string>
+    <!-- The names of the sites whose watch order a pill shows. -->
+    <string name="details_watch_order_chiaki" translatable="false">Chiaki</string>
+    <string name="details_watch_order_anilist" translatable="false">AniList</string>
+    <!-- Where focus is on the watch order path, such as "11 of 23". -->
+    <string name="details_watch_order_position">%1$d of %2$d</string>
+    <plurals name="details_watch_order_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <!-- Ends the line under a recap or short side entry in the watch order. -->
+    <string name="details_watch_order_optional">optional</string>
     <string name="details_you_are_here">You are here</string>
     <string name="details_on_episode">E%1$d</string>
     <string name="details_relation_parent">Parent</string>

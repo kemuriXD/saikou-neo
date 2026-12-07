@@ -48,6 +48,7 @@ class ChiakiClientTest {
                     episodeMinutes = 25,
                     started = AirDate(2009, 7, 3),
                     kind = ChiakiKind.Main,
+                    related = mapOf(6948 to "Summary", 11597 to "Sequel"),
                 ),
                 order.first(),
             )
@@ -125,6 +126,32 @@ class ChiakiClientTest {
         }
 
     @Test
+    fun anotherShowInAKeptSeriesIsNotAskedFor() =
+        runTest {
+            val engine = chiaki()
+            val client = ChiakiClient(engine)
+
+            val series = client.watchOrder(5081)
+            // Nisemonogatari is in Bakemonogatari's series, and Chiaki's order is the same for every show in it.
+            assertEquals(series, client.watchOrder(11597))
+            assertEquals(1, engine.urls.size)
+        }
+
+    @Test
+    fun aSeriesOnTheShelfIsNotAskedFor() =
+        runTest {
+            val engine = chiaki()
+            val shelf = MemoryShelf()
+            ChiakiClient(engine, shelf = shelf).watchOrder(5081)
+
+            // The app restarted: a new client, the same shelf.
+            val order = ChiakiClient(engine, shelf = shelf).watchOrder(11597)
+
+            assertEquals(8, order!!.size)
+            assertEquals(1, engine.urls.size)
+        }
+
+    @Test
     fun noAnswerIsNotKept() =
         runTest {
             val engine = chiaki(status = 429, page = "rate-limited")
@@ -149,4 +176,15 @@ class ChiakiClientTest {
                 AppLog.removeSink(sink)
             }
         }
+}
+
+/** A shelf in memory, as the store on disk behaves within a week. */
+private class MemoryShelf : ChiakiShelf {
+    private val kept = mutableListOf<List<ChiakiEntry>>()
+
+    override suspend fun series(malId: Int): List<ChiakiEntry>? = kept.lastOrNull { order -> order.any { it.malId == malId } }
+
+    override suspend fun keep(order: List<ChiakiEntry>) {
+        kept += order
+    }
 }

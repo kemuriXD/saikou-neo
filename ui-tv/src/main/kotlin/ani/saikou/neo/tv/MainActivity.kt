@@ -197,7 +197,8 @@ class MainActivity :
     private val library by lazy {
         ArtLibrary(client, aniZip, FanartTvClient(BuildConfig.FANART_TV_API_KEY), TmdbClient(BuildConfig.TMDB_API_KEY))
     }
-    private val raters by lazy { Raters(MalClient(), OmdbClient(BuildConfig.OMDB_API_KEY)) }
+    private val mal by lazy { MalClient() }
+    private val raters by lazy { Raters(mal, OmdbClient(BuildConfig.OMDB_API_KEY)) }
     private val heldKeys =
         HeldKeys(
             systemScale = { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) },
@@ -365,6 +366,8 @@ class MainActivity :
                                             asksWhereToPickUp = !settings.privateMode,
                                             lastServer = app.history.lastServers.map { it[animeId] },
                                             installed = app.sources.installed,
+                                            chiaki = app.chiaki::watchOrder,
+                                            malCover = mal::cover,
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()
@@ -377,6 +380,7 @@ class MainActivity :
                                     hideSpoilers = settings.hideSpoilers,
                                     onOpen = openDetails,
                                     onRecommendations = { openRecommendations(animeId) },
+                                    onWatchOrderShown = details::showWatchOrder,
                                     streams = { episode, back, modifier ->
                                         val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
                                         // Asks the sources installed when the episode is picked, with the setting then.
