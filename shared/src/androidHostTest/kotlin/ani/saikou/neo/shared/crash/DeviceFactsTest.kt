@@ -6,6 +6,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -22,8 +23,8 @@ class DeviceFactsTest {
         )
         assertEquals("beta", facts["channel"])
         assertTrue(facts.getValue("memory_low") in setOf("true", "false"))
-        facts.getValue("memory_total_mb").toLong()
-        facts.getValue("storage_free_mb").toLong()
+        assertNotNull(facts.getValue("memory_total_mb").toLongOrNull())
+        assertNotNull(facts.getValue("storage_free_mb").toLongOrNull())
     }
 
     @Test

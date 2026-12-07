@@ -112,19 +112,19 @@ internal fun PastReportsPane(
                 if (next.gone != null && rows.any { it.report.code == next.gone }) return@LaunchedEffect
                 ui.pastFocus = null
                 val row = rows.getOrNull(next.index.coerceAtMost(rows.lastIndex))
-                runCatching { (if (row != null) ui.pastRow(row.report.code) else category).requestFocus() }
+                val _ = runCatching { (if (row != null) ui.pastRow(row.report.code) else category).requestFocus() }
             }
 
             PastFocus.ClearAll -> {
                 if (past.confirmingClear) return@LaunchedEffect
                 ui.pastFocus = null
-                runCatching { ui.clearAll.requestFocus() }
+                val _ = runCatching { ui.clearAll.requestFocus() }
             }
 
             PastFocus.Cleared -> {
                 if (rows.isNotEmpty()) return@LaunchedEffect
                 ui.pastFocus = null
-                runCatching { category.requestFocus() }
+                val _ = runCatching { category.requestFocus() }
             }
 
             null -> {}

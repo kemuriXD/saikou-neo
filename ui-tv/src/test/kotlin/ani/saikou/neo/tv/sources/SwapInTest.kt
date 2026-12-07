@@ -28,7 +28,7 @@ class SwapInTest {
     @Test
     fun aCopyThatFailsKeepsTheOldVersion() {
         val missing = File(folder.root, "gone")
-        kept.readText()
+        assertEquals("OLD", kept.readText())
 
         val failed =
             try {

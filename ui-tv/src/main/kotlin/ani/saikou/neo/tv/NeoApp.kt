@@ -142,7 +142,7 @@ open class NeoApp :
      */
     private fun findUnexpectedClose() {
         val start = startRunTracking(this)
-        runCatching { crashReporter.setKey(RUN_KEY, start.run) }
+        val _ = runCatching { crashReporter.setKey(RUN_KEY, start.run) }
         AppLog.i(TAG, "Run ${start.run}")
         start.closed?.let {
             if (start.isNew) {

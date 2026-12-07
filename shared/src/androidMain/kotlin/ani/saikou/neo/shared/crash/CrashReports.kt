@@ -124,7 +124,9 @@ private class HoldingSink(
             val waiting = held ?: return
             held = null
             waiting.forEach { out.write(withoutIds(it)) }
-            if (dropped > 0) runCatching { reporter.log("I $SOURCES: $dropped earlier lines dropped") }
+            if (dropped > 0) {
+                val _ = runCatching { reporter.log("I $SOURCES: $dropped earlier lines dropped") }
+            }
         }
     }
 

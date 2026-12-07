@@ -71,7 +71,11 @@ public fun networkTypes(context: Context): Flow<String> =
                 // A missing permission, or too many callbacks in this app.
                 false
             }
-        awaitClose { if (watching) runCatching { connectivity?.unregisterNetworkCallback(callback) } }
+        awaitClose {
+            if (watching) {
+                val _ = runCatching { connectivity?.unregisterNetworkCallback(callback) }
+            }
+        }
     }.distinctUntilChanged()
 
 private fun kind(capabilities: NetworkCapabilities?): String =

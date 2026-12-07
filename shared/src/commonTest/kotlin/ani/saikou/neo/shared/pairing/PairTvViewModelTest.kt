@@ -85,7 +85,7 @@ class PairTvViewModelTest {
             sent += token
             identities += phone
             val reply = reply ?: return
-            runCatching(reply).fold({ says(TvAnswer.SignedIn(it)) }, { said.completeExceptionally(it) })
+            val _ = runCatching(reply).fold({ says(TvAnswer.SignedIn(it)) }, { said.completeExceptionally(it) })
         }
 
         override suspend fun stop(reason: PairingStop) {
