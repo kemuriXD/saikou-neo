@@ -105,6 +105,17 @@ class DiscordNowPlayingTest {
     }
 
     @Test
+    fun theNamePickedOnThePhoneIsSentStraightAway() {
+        nowPlaying.watching(player, episode5)
+        assertEquals("Saikou Neo", s.shown.last().name)
+        s.settings = DiscordStatusSettings(showAsName = true)
+
+        nowPlaying.watching(player, played(5_000))
+
+        assertEquals("Frieren", s.shown.last().name)
+    }
+
+    @Test
     fun nothingOnScreenClearsStraightAway() {
         nowPlaying.watching(player, episode5)
 

@@ -8,6 +8,11 @@ package ani.saikou.neo.shared.discord.status
 public data class DiscordStatusSettings(
     /** The show's name. Hidden, the status says "Watching anime". */
     val title: Boolean = true,
+    /**
+     * The status named after the show, where Discord shows "Watching Saikou Neo" in the card and the member list. Off
+     * until you turn it on, and never while the title is hidden.
+     */
+    val showAsName: Boolean = false,
     /** The show's poster. Hidden, the app's logo shows instead. */
     val cover: Boolean = true,
     /** The episode number, and how many there are. */
@@ -20,12 +25,23 @@ public data class DiscordStatusSettings(
     /** Whether the AniList button shows: never while the title is hidden. */
     val showsAniListButton: Boolean get() = title && aniListButton
 
+    /** Whether the status is named after the show: never while the title is hidden. */
+    val namesTheShow: Boolean get() = title && showAsName
+
     /** The settings by name, for storing and sending. */
     public fun toMap(): Map<String, Boolean> =
-        mapOf(TITLE to title, COVER to cover, EPISODE to episode, PROGRESS to progress, ANILIST_BUTTON to aniListButton)
+        mapOf(
+            TITLE to title,
+            SHOW_AS_NAME to showAsName,
+            COVER to cover,
+            EPISODE to episode,
+            PROGRESS to progress,
+            ANILIST_BUTTON to aniListButton,
+        )
 
     public companion object {
         private const val TITLE = "title"
+        private const val SHOW_AS_NAME = "showName"
         private const val COVER = "cover"
         private const val EPISODE = "episode"
         private const val PROGRESS = "progress"
@@ -36,6 +52,7 @@ public data class DiscordStatusSettings(
             val defaults = DiscordStatusSettings()
             return DiscordStatusSettings(
                 title = map[TITLE] ?: defaults.title,
+                showAsName = map[SHOW_AS_NAME] ?: defaults.showAsName,
                 cover = map[COVER] ?: defaults.cover,
                 episode = map[EPISODE] ?: defaults.episode,
                 progress = map[PROGRESS] ?: defaults.progress,
@@ -86,7 +103,8 @@ public fun discordActivity(
     val start = watching.positionMillis?.takeIf { settings.progress }?.let { nowMillis - it }
     val aniListId = watching.aniListId.takeIf { settings.showsAniListButton }
     return DiscordActivity(
-        name = text.appName,
+        // Discord shows the name in the card's heading and under your name in the member list.
+        name = if (settings.namesTheShow) watching.title else text.appName,
         details = if (settings.title) watching.title else text.watchingAnime,
         state = if (settings.episode) text.episode(watching.episode, watching.episodes) else null,
         largeImage = cover ?: text.logoImage,

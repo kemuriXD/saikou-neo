@@ -15,6 +15,9 @@ import kotlin.time.Clock
 /** One of the switches under What it shows. */
 public enum class DiscordStatusOption {
     Title,
+
+    /** The status named after the show rather than the app. */
+    ShowAsName,
     Cover,
     Episode,
     Progress,
@@ -103,6 +106,7 @@ public class DiscordStatusViewModel(
         val next =
             when (option) {
                 DiscordStatusOption.Title -> now.copy(title = on)
+                DiscordStatusOption.ShowAsName -> now.copy(showAsName = on)
                 DiscordStatusOption.Cover -> now.copy(cover = on)
                 DiscordStatusOption.Episode -> now.copy(episode = on)
                 DiscordStatusOption.Progress -> now.copy(progress = on)

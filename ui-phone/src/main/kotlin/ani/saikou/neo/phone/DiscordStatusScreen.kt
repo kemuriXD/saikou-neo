@@ -143,6 +143,21 @@ private fun StatusOptions(
                 stringResource(R.string.discord_status_show_title_body, sample),
                 settings.title,
             ) { onChoose(DiscordStatusOption.Title, it) }
+            // Naming the status after the show would show its name, so it's off while the title is hidden.
+            SwitchRow(
+                stringResource(R.string.discord_status_show_as_name),
+                if (settings.title) {
+                    stringResource(
+                        R.string.discord_status_show_as_name_body,
+                        stringResource(R.string.discord_status_watching, sample),
+                        stringResource(R.string.discord_status_watching, stringResource(R.string.app_name)),
+                    )
+                } else {
+                    stringResource(R.string.discord_status_show_anilist_off)
+                },
+                settings.namesTheShow,
+                enabled = settings.title,
+            ) { onChoose(DiscordStatusOption.ShowAsName, it) }
             SwitchRow(
                 stringResource(R.string.discord_status_show_cover),
                 stringResource(R.string.discord_status_show_cover_body),
