@@ -45,10 +45,14 @@ public data class Settings(
 public enum class TextSize(
     public val scale: Float,
 ) {
-    SMALL(0.85f),
+    SMALL(0.9f),
     DEFAULT(1f),
     LARGE(1.15f),
     LARGER(1.3f),
+    ;
+
+    /** How big text is on a TV whose font scale is [tvScale], never smaller than [SMALL] or bigger than [LARGER]. */
+    public fun scaleOn(tvScale: Float): Float = (tvScale * scale).coerceIn(SMALL.scale, LARGER.scale)
 }
 
 /** Up next asks after this many [episodes] in a row with no button pressed, or never. */
