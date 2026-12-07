@@ -80,7 +80,7 @@ fun ClosedUnexpectedlyDialog(
                 .semantics { paneTitle = title }
                 // Without focus, as when a screen under it takes focus as it loads, it takes focus back. Later, not
                 // inside the focus change, as the step's next button may not be in place yet.
-                .onFocusChanged { if (!it.hasFocus) scope.launch { runCatching { first.requestFocus() } } }
+                .onFocusChanged { if (!it.hasFocus) scope.launch { val _ = runCatching { first.requestFocus() } } }
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -786,7 +786,9 @@ class MainActivity :
                             prompted = false
                             // Home's own requester skips the rail; any other screen is entered as usual.
                             val home = runCatching { homeFocus.requestFocus() }.getOrDefault(false)
-                            if (!home) runCatching { screens.requestFocus() }
+                            if (!home) {
+                                val _ = runCatching { screens.requestFocus() }
+                            }
                         }
                     }
                 }
@@ -966,7 +968,7 @@ class MainActivity :
     ) {
         var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
         LaunchedEffect(returnTo) {
-            returnTo?.let { runCatching { it.requestFocus() } }
+            returnTo?.let { val _ = runCatching { it.requestFocus() } }
             returnTo = null
         }
         val open = host.open ?: return
