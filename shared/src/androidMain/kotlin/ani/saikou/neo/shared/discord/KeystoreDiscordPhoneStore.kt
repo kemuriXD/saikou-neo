@@ -29,7 +29,8 @@ public interface DiscordPhoneStore {
 
     public fun readAccount(): DiscordPhoneAccount?
 
-    public fun saveAccount(account: DiscordPhoneAccount)
+    /** Whether it was kept. Nothing is kept when it can't be sealed. */
+    public fun saveAccount(account: DiscordPhoneAccount): Boolean
 
     public fun clearAccount()
 }
@@ -80,7 +81,7 @@ public class KeystoreDiscordPhoneStore internal constructor(
             )
         }
 
-    override fun saveAccount(account: DiscordPhoneAccount) {
+    override fun saveAccount(account: DiscordPhoneAccount): Boolean =
         seal(
             ACCOUNT,
             JSONObject()
@@ -93,7 +94,6 @@ public class KeystoreDiscordPhoneStore internal constructor(
                 .put("expires", account.grant.expiresAtEpochSeconds)
                 .put("scopes", JSONArray(account.grant.scopes.toList())),
         )
-    }
 
     override fun clearAccount() {
         preferences.edit().remove(ACCOUNT).commit()
@@ -121,10 +121,11 @@ public class KeystoreDiscordPhoneStore internal constructor(
         return null
     }
 
+    /** Seals [json] under [name], and says whether it was kept. */
     private fun seal(
         name: String,
         json: JSONObject,
-    ) {
+    ): Boolean {
         val sealed =
             try {
                 cipher.encrypt(json.toString().encodeToByteArray())
@@ -138,7 +139,7 @@ public class KeystoreDiscordPhoneStore internal constructor(
         // Nothing half-saved: a value that can't be sealed replaces the old one with nothing.
         val edit = preferences.edit()
         if (sealed == null) edit.remove(name) else edit.putString(name, Base64.encodeToString(sealed, Base64.NO_WRAP))
-        edit.commit()
+        return edit.commit() && sealed != null
     }
 
     internal companion object {

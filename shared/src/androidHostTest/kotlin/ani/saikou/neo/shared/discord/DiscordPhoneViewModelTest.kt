@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.discord
 
+import androidx.lifecycle.ViewModelStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -29,6 +31,7 @@ class DiscordPhoneViewModelTest {
     private class Saved(
         var attempt: DiscordSignInAttempt? = null,
         var account: DiscordPhoneAccount? = null,
+        val canSeal: Boolean = true,
     ) : DiscordPhoneStore {
         override fun readAttempt() = attempt
 
@@ -42,8 +45,9 @@ class DiscordPhoneViewModelTest {
 
         override fun readAccount() = account
 
-        override fun saveAccount(account: DiscordPhoneAccount) {
-            this.account = account
+        override fun saveAccount(account: DiscordPhoneAccount): Boolean {
+            if (canSeal) this.account = account
+            return canSeal
         }
 
         override fun clearAccount() {
@@ -57,6 +61,10 @@ class DiscordPhoneViewModelTest {
         var exchanged: Pair<String, String>? = null
         var attemptWhenExchanging: DiscordSignInAttempt? = null
         val revoked = mutableListOf<DiscordGrant>()
+        val revokesDone = mutableListOf<DiscordGrant>()
+
+        /** Holds each revoke until it completes, when set. */
+        var revokeWaits: CompletableDeferred<Unit>? = null
         var accountWhenRevoking: DiscordPhoneAccount? = null
     }
 
@@ -81,6 +89,8 @@ class DiscordPhoneViewModelTest {
         revoke = {
             calls.revoked += it
             calls.accountWhenRevoking = saved.account
+            calls.revokeWaits?.await()
+            calls.revokesDone += it
         },
         io = Dispatchers.Unconfined,
         now = { now },
@@ -376,5 +386,53 @@ class DiscordPhoneViewModelTest {
             val shown = model.state.value.toString()
 
             assertFalse("the-access" in shown || "the-refresh" in shown)
+        }
+
+    @Test
+    fun anAccountThatCantBeKeptSaysItDidntWorkAndEndsTheGrant() =
+        runTest(main) {
+            val calls = Calls()
+            val model = model(Saved(canSeal = false), calls)
+            model.connect()
+            advanceUntilIdle()
+
+            model.finish(answer("code=the-code&state=the-state"))
+            advanceUntilIdle()
+
+            assertEquals(DiscordProblem.Failed, model.state.value.problem)
+            assertNull(model.state.value.profile)
+            assertEquals(listOf(grant), calls.revoked)
+        }
+
+    @Test
+    fun signingOutEndsTheGrantEvenIfTheScreenCloses() =
+        runTest(main) {
+            val calls = Calls().apply { revokeWaits = CompletableDeferred() }
+            val model = model(Saved(account = DiscordPhoneAccount(profile, grant)), calls)
+            val owner = ViewModelStore().apply { put("discord", model) }
+
+            model.signOut()
+            advanceUntilIdle()
+            owner.clear()
+            calls.revokeWaits?.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf(grant), calls.revokesDone)
+        }
+
+    @Test
+    fun aSignOutWaitsForAnAnswerBeingRead() =
+        runTest(main) {
+            val saved = Saved()
+            val model = model(saved)
+            model.connect()
+            advanceUntilIdle()
+
+            model.finish(answer("code=the-code&state=the-state"))
+            model.signOut()
+            advanceUntilIdle()
+
+            assertNull(saved.account)
+            assertNull(model.state.value.profile)
         }
 }

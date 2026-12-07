@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +69,8 @@ public class DiscordPhoneViewModel(
     init {
         viewModelScope.launch {
             val account = withContext(io) { store.readAccount() }
-            mutableState.update { it.copy(loading = false, profile = account?.profile) }
+            // An answer read meanwhile wins over what was saved before it.
+            mutableState.update { it.copy(loading = false, profile = it.profile ?: account?.profile) }
         }
     }
 
@@ -101,10 +103,19 @@ public class DiscordPhoneViewModel(
     /** Sign out of Discord: forgets the account on the phone first, then ends the grant with Discord if it can. */
     public fun signOut() {
         viewModelScope.launch {
-            val account = withContext(io) { store.readAccount()?.also { store.clearAccount() } }
-            mutableState.update { it.copy(profile = null, problem = null) }
-            account?.let { revoke(it.grant) }
+            val account =
+                finishing.withLock {
+                    withContext(io) { store.readAccount()?.also { store.clearAccount() } }.also {
+                        mutableState.update { it.copy(profile = null, problem = null) }
+                    }
+                }
+            account?.let { end(it.grant) }
         }
+    }
+
+    /** Ends [grant] with Discord, even if the screen closes meanwhile: the phone has already forgotten it. */
+    private suspend fun end(grant: DiscordGrant) {
+        withContext(NonCancellable) { revoke(grant) }
     }
 
     private suspend fun finishOne(uri: String) {
@@ -128,11 +139,12 @@ public class DiscordPhoneViewModel(
         try {
             val grant = (exchange(answer.code, answer.verifier) as? DiscordAuthResult.Success)?.value ?: return DiscordProblem.Failed
             val who = (profile(grant) as? DiscordAuthResult.Success)?.value
-            if (who == null) {
-                revoke(grant)
+            val kept = who != null && withContext(io) { store.saveAccount(DiscordPhoneAccount(who, grant)) }
+            if (!kept) {
+                // Nobody could end a grant the phone doesn't keep, so it's ended now.
+                end(grant)
                 return DiscordProblem.Failed
             }
-            withContext(io) { store.saveAccount(DiscordPhoneAccount(who, grant)) }
             mutableState.update { it.copy(profile = who) }
             return null
         } finally {

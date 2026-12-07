@@ -64,7 +64,6 @@ import ani.saikou.neo.shared.update.AppUpdatesOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import kotlin.coroutines.resume
 
 class MainActivity : ComponentActivity() {
@@ -188,7 +187,7 @@ class MainActivity : ComponentActivity() {
             this,
             viewModelFactory {
                 initializer {
-                    val client = DiscordAuthClient(OkHttpClient())
+                    val client = DiscordAuthClient()
                     val clientId = BuildConfig.DISCORD_CLIENT_ID
                     val redirect = discordRedirect(applicationContext)
                     DiscordPhoneViewModel(

@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class KeystoreDiscordPhoneStoreTest {
@@ -48,7 +49,7 @@ class KeystoreDiscordPhoneStoreTest {
 
     @Test
     fun theAccountReadsBackAfterARestart() {
-        KeystoreDiscordPhoneStore(context, FlipCipher).saveAccount(account)
+        assertTrue(KeystoreDiscordPhoneStore(context, FlipCipher).saveAccount(account))
 
         val read = KeystoreDiscordPhoneStore(context, FlipCipher).readAccount()
 
@@ -89,7 +90,7 @@ class KeystoreDiscordPhoneStoreTest {
         store.saveAccount(account)
 
         KeystoreDiscordPhoneStore(context, BrokenCipher).saveAttempt(attempt)
-        KeystoreDiscordPhoneStore(context, BrokenCipher).saveAccount(account)
+        assertFalse(KeystoreDiscordPhoneStore(context, BrokenCipher).saveAccount(account))
 
         assertNull(store.readAttempt())
         assertNull(store.readAccount())
