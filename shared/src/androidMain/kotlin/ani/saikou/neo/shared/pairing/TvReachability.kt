@@ -123,8 +123,9 @@ public fun reportsForPhones(context: Context): ReportsForPhones {
 /**
  * Reaches each of Your TVs that has a saved key, all at once, and saves the reports waiting there for this phone
  * (ADR 0063). A TV that can't be reached is skipped. Gives the reports collected this time, which TVs were reached and
- * which removed this phone (#428), and whether each TV reached is signed in (#602) and has MyAnimeList (#663). Never
- * throws but for cancellation, as it runs whenever the app comes to the foreground.
+ * which removed this phone (#428), whether each TV reached is signed in (#602) and has MyAnimeList (#663), and which
+ * speak another pairing format (#611). Never throws but for cancellation, as it runs whenever the app comes to the
+ * foreground.
  */
 public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     val app = context.applicationContext
@@ -135,7 +136,10 @@ public suspend fun collectReportsFromTvs(context: Context): CollectedFromTvs {
     }
 }
 
-/** What one TV gave [collectFrom]: its reports, or that it removed this phone, or nothing when it wasn't reached. */
+/**
+ * What one TV gave [collectFrom]: its reports, that it removed this phone, that it speaks another pairing format, or
+ * nothing when it wasn't reached.
+ */
 private sealed interface FromOneTv {
     data class Reached(
         val tv: PairedTv,
@@ -144,6 +148,11 @@ private sealed interface FromOneTv {
 
     data class RemovedPhone(
         val tv: PairedTv,
+    ) : FromOneTv
+
+    data class Outdated(
+        val tv: PairedTv,
+        val side: OutdatedSide,
     ) : FromOneTv
 
     data object Missed : FromOneTv
@@ -174,6 +183,7 @@ internal suspend fun collectFrom(
             reached.flatMap { (tv, collected) -> collected.reports.map { it.from(tv) } },
         signedIn = reached.mapNotNull { (tv, collected) -> collected.signedIn?.let { tv.id to it } }.toMap(),
         myAnimeList = reached.mapNotNull { (tv, collected) -> collected.myAnimeList?.let { tv.id to it } }.toMap(),
+        outdated = results.filterIsInstance<FromOneTv.Outdated>().associate { it.tv.id to it.side },
         reached = reached.map { it.tv.id }.toSet(),
         removedPhone = results.filterIsInstance<FromOneTv.RemovedPhone>().map { it.tv.id }.toSet(),
     )
@@ -193,6 +203,9 @@ private suspend fun collectOne(
     } catch (_: TvForgotPhoneException) {
         AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
         FromOneTv.RemovedPhone(tv)
+    } catch (e: PairingFormatException) {
+        AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
+        FromOneTv.Outdated(tv, e.outdated)
     } catch (e: PairingException) {
         AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
         FromOneTv.Missed

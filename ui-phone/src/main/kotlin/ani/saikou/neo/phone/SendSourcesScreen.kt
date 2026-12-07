@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.sources.AddError
 import ani.saikou.neo.shared.sources.Choice
 import ani.saikou.neo.shared.sources.ChoiceStatus
@@ -127,6 +128,16 @@ private fun Ended(
     tvName: String,
     actions: SendSourcesActions,
 ) {
+    if (why == SendEnd.PhoneOutdated || why == SendEnd.TvOutdated) {
+        PairFrame(actions.close, title = R.string.send_title) {
+            WrongFormatStatus(Modifier.weight(1f), if (why == SendEnd.PhoneOutdated) OutdatedSide.Phone else OutdatedSide.Tv)
+            Actions {
+                Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_scan_new, R.drawable.icon_qr_scan) }
+                SmallButton(R.string.pair_back_home, null, actions.close)
+            }
+        }
+        return
+    }
     if (why == SendEnd.Unreachable) {
         PairFrame(actions.close, title = R.string.send_title) {
             Status(Modifier.weight(1f), R.string.pair_unreachable, R.string.pair_unreachable_body) {
@@ -141,12 +152,30 @@ private fun Ended(
     }
     val (title, body) =
         when (why) {
-            SendEnd.NoMatch -> stringResource(R.string.send_no_match) to R.string.send_no_match_body
-            SendEnd.NoMatchOnTv -> stringResource(R.string.send_no_match_tv, tvName) to R.string.send_no_match_tv_body
-            SendEnd.StoppedOnTv -> stringResource(R.string.send_stopped_tv, tvName) to R.string.send_stopped_tv_body
-            SendEnd.TimedOut -> stringResource(R.string.send_timed_out, tvName) to R.string.send_timed_out_body
-            SendEnd.Refused -> stringResource(R.string.send_refused, tvName) to R.string.send_refused_body
-            SendEnd.Lost, SendEnd.Unreachable -> stringResource(R.string.send_lost, tvName) to R.string.send_lost_body
+            SendEnd.NoMatch -> {
+                stringResource(R.string.send_no_match) to R.string.send_no_match_body
+            }
+
+            SendEnd.NoMatchOnTv -> {
+                stringResource(R.string.send_no_match_tv, tvName) to R.string.send_no_match_tv_body
+            }
+
+            SendEnd.StoppedOnTv -> {
+                stringResource(R.string.send_stopped_tv, tvName) to R.string.send_stopped_tv_body
+            }
+
+            SendEnd.TimedOut -> {
+                stringResource(R.string.send_timed_out, tvName) to R.string.send_timed_out_body
+            }
+
+            SendEnd.Refused -> {
+                stringResource(R.string.send_refused, tvName) to R.string.send_refused_body
+            }
+
+            SendEnd.Lost, SendEnd.Unreachable, SendEnd.PhoneOutdated, SendEnd.TvOutdated -> {
+                stringResource(R.string.send_lost, tvName) to
+                    R.string.send_lost_body
+            }
         }
     val lost = why == SendEnd.Lost
     PairFrame(actions.close, title = R.string.send_title) {

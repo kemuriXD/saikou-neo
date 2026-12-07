@@ -68,6 +68,7 @@ import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
 import ani.saikou.neo.shared.library.LibraryViewModel
 import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
+import ani.saikou.neo.shared.pairing.PairedPhonesViewModel
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
 import ani.saikou.neo.shared.pairing.TvReachability
@@ -135,6 +136,7 @@ import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.AppUpdates
 import ani.saikou.neo.tv.settings.FromPhone
+import ani.saikou.neo.tv.settings.PairedPhones
 import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
 import ani.saikou.neo.tv.settings.ReportFromError
@@ -209,6 +211,7 @@ class MainActivity :
 
     // Paired phones can reach the TV only while the app is in the foreground (ADR 0044).
     private val reachability by lazy { TvReachability(applicationContext) }
+    private val pairedPhoneStore by lazy { PrefsPairedPhoneStore(applicationContext) }
 
     // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
     private var beforeSettings: Map<String, String>? = null
@@ -879,6 +882,9 @@ class MainActivity :
                 null
             }
         val past = pastScreen?.state?.collectAsStateWithLifecycle()?.value
+        // Paired phones (ADR 0044), the phones that can reach this TV.
+        val phonesScreen = viewModel { PairedPhonesViewModel(pairedPhoneStore) }
+        val pairedPhones by phonesScreen.state.collectAsStateWithLifecycle()
         val closeFromPhone = {
             fromPhoneBoard?.cancel()
             fromPhoneHost.close()
@@ -942,6 +948,15 @@ class MainActivity :
                                 onClear = { pastScreen?.clear() },
                                 onKeep = { pastScreen?.keep() },
                             ),
+                    ),
+                phones =
+                    PairedPhones(
+                        pairedPhones,
+                        onShow = phonesScreen::refresh,
+                        onAskRemove = phonesScreen::askToRemove,
+                        onKeep = phonesScreen::keep,
+                        onRemove = phonesScreen::remove,
+                        onPairPhone = openSignIn,
                     ),
                 fromPhone =
                     FromPhone(

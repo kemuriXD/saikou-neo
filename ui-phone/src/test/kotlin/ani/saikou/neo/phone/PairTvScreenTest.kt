@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import ani.saikou.neo.phone.theme.PhoneTheme
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.pairing.IdentityKey
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairingStop
@@ -98,6 +99,25 @@ class PairTvScreenTest {
         compose.onNodeWithText("Scan a new code").performClick()
 
         assertEquals(listOf("retry", "scan"), taps)
+    }
+
+    @Test
+    fun anOlderPhoneSaysToUpdateItself() {
+        show(PairTvState.WrongFormat(OutdatedSide.Phone))
+
+        compose.onNodeWithText("Update Saikou Neo on this phone").assertIsDisplayed()
+        compose.onNodeWithText("Scan a new code").performClick()
+        compose.onNodeWithText("Back to Home").performClick()
+
+        assertEquals(listOf("scan", "close"), taps)
+    }
+
+    @Test
+    fun anOlderTvHasThePhoneSayToUpdateTheTv() {
+        show(PairTvState.WrongFormat(OutdatedSide.Tv))
+
+        compose.onNodeWithText("Update Saikou Neo on your TV").assertIsDisplayed()
+        compose.onNodeWithText("Update the app on the TV", substring = true).assertIsDisplayed()
     }
 
     @Test

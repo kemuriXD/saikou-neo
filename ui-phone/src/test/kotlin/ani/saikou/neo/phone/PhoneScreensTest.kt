@@ -31,6 +31,7 @@ import ani.saikou.neo.shared.account.AccountState
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.account.SignInProblem
 import ani.saikou.neo.shared.pairing.IdentityKey
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
@@ -294,6 +295,19 @@ class PhoneScreensTest {
         compose.onNodeWithText("Pair again").performClick()
 
         assertTrue(scanned)
+    }
+
+    @Test
+    fun aTvOnAnotherPairingFormatSaysToUpdateRatherThanPairAgain() {
+        val removed = PairedTv("tv-1", "Living room TV", 1, IdentityKey(ByteArray(65)), removedPhone = true)
+        compose.setContent {
+            PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(removed), outdated = mapOf("tv-1" to OutdatedSide.Tv)) }
+        }
+
+        compose.onAllNodesWithText("Update Saikou Neo on your TV").onLast().assertIsDisplayed()
+        compose.onNodeWithText("Pair again to reach it").assertDoesNotExist()
+        compose.onNodeWithText("Living room TV").performClick()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
     }
 
     @Test

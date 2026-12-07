@@ -66,6 +66,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.ReportFromTv
 import ani.saikou.neo.shared.update.AppRelease
@@ -86,6 +87,7 @@ internal fun HomeScreen(
     onAccount: () -> Unit,
     tvs: List<PairedTv> = emptyList(),
     reachable: Set<String> = emptySet(),
+    outdated: Map<String, OutdatedSide> = emptyMap(),
     onScan: () -> Unit = {},
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
@@ -113,6 +115,7 @@ internal fun HomeScreen(
         TvOptions(
             tv,
             inReach = tv.id in reachable,
+            outdated = outdated[tv.id],
             onDismiss = { optionsFor = null },
             onPairAgain = {
                 optionsFor = null
@@ -187,7 +190,7 @@ internal fun HomeScreen(
                 update?.let { UpdateReady(it, onOpenUpdate) }
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
-                YourTvs(tvs, reachable) { optionsFor = it.id }
+                YourTvs(tvs, reachable, outdated) { optionsFor = it.id }
             }
         }
     }
@@ -357,6 +360,7 @@ private fun WaitingForYou(
 private fun YourTvs(
     tvs: List<PairedTv>,
     reachable: Set<String>,
+    outdated: Map<String, OutdatedSide>,
     onOptions: (PairedTv) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -367,7 +371,7 @@ private fun YourTvs(
         )
         if (tvs.isNotEmpty()) {
             Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                tvs.forEach { tv -> TvRow(tv, tv.id in reachable) { onOptions(tv) } }
+                tvs.forEach { tv -> TvRow(tv, tv.id in reachable, outdated[tv.id]) { onOptions(tv) } }
             }
             return@Column
         }
@@ -385,15 +389,25 @@ private fun YourTvs(
 }
 
 /**
- * That [tv] has to pair again (#428), or whether it's signed in, as it said when the phone last reached it, and then that
+ * A TV on another pairing format says which side to update (#611), since pairing again can't fix that. Otherwise, that
+ * [tv] has to pair again (#428), or whether it's signed in, as it said when the phone last reached it, and then that
  * it's [inReach] now or the day it was paired.
  */
 @Composable
 private fun tvState(
     tv: PairedTv,
     inReach: Boolean,
+    outdated: OutdatedSide?,
 ): String =
     when {
+        outdated == OutdatedSide.Phone -> {
+            stringResource(R.string.update_phone)
+        }
+
+        outdated == OutdatedSide.Tv -> {
+            stringResource(R.string.update_tv)
+        }
+
         tv.needsPairing -> {
             stringResource(R.string.home_tv_pair_again)
         }
@@ -415,10 +429,13 @@ private fun tvState(
 private fun TvRow(
     tv: PairedTv,
     inReach: Boolean,
+    outdated: OutdatedSide?,
     onOptions: () -> Unit,
 ) {
+    // Pairing again is the fix only when the formats match.
+    val pairAgain = tv.needsPairing && outdated == null
     ListItem(
-        supportingContent = { Text(tvState(tv, inReach), color = if (tv.needsPairing) PhoneColors.pink else Color.Unspecified) },
+        supportingContent = { Text(tvState(tv, inReach, outdated), color = if (pairAgain) PhoneColors.pink else Color.Unspecified) },
         leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
         trailingContent = {
             IconButton(onClick = onOptions) {
@@ -445,6 +462,7 @@ private fun TvRow(
 private fun TvOptions(
     tv: PairedTv,
     inReach: Boolean,
+    outdated: OutdatedSide?,
     onDismiss: () -> Unit,
     onPairAgain: () -> Unit,
     onSend: () -> Unit,
@@ -461,14 +479,15 @@ private fun TvOptions(
                 Column {
                     Text(tv.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     Text(
-                        tvState(tv, inReach),
+                        tvState(tv, inReach, outdated),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             HorizontalDivider(color = PhoneColors.line)
-            if (tv.needsPairing) {
+            // Pairing again can't fix a TV on another pairing format, so it's offered only when the formats match.
+            if (tv.needsPairing && outdated == null) {
                 ListItem(
                     supportingContent = { Text(stringResource(R.string.home_pair_again_body)) },
                     leadingContent = { Icon(painterResource(R.drawable.icon_qr_scan), contentDescription = null, Modifier.size(24.dp)) },

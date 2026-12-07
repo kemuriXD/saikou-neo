@@ -188,6 +188,7 @@ class ReportsLinkTest {
                 listOf(
                     PairedTv("broken", "Bedroom", 1, key),
                     PairedTv("no-network", "Kitchen", 1, key),
+                    PairedTv("newer", "Study", 1, key),
                     PairedTv(TV_ID, "Living room", 1, key),
                     PairedTv("old", "Old TV", 1, null),
                 )
@@ -197,6 +198,7 @@ class ReportsLinkTest {
                     when (tv.id) {
                         "broken" -> throw java.security.ProviderException("Keystore failed")
                         "no-network" -> throw IllegalArgumentException("Discovery failed")
+                        "newer" -> throw PairingFormatException(OutdatedSide.Phone)
                         else -> phone(listener)
                     }
                 }
@@ -205,6 +207,8 @@ class ReportsLinkTest {
             assertEquals(got.reports, inbox.read())
             assertEquals(mapOf(TV_ID to true), got.signedIn)
             assertEquals(mapOf(TV_ID to false), got.myAnimeList)
+            assertEquals(mapOf("newer" to OutdatedSide.Phone), got.outdated)
+            assertEquals(setOf(TV_ID), got.reached)
             listener.close()
         }
 
