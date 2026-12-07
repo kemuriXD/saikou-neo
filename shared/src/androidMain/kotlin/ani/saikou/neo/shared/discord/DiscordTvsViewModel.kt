@@ -125,6 +125,9 @@ public class DiscordTvsViewModel(
     /** By ID, the TVs reached the last time the phone looked. Null until it has looked. */
     private var reached: Set<String>? = null
 
+    /** TVs that took a grant since the last look began, so a look that missed one while it was busy doesn't hide it. */
+    private val reachedSince = mutableSetOf<String>()
+
     /** One change to the connected TVs at a time, and one browser answer. */
     private val changes = Mutex()
 
@@ -141,6 +144,7 @@ public class DiscordTvsViewModel(
         finding =
             viewModelScope.launch {
                 mutableState.update { it.copy(finding = true) }
+                reachedSince.clear()
                 try {
                     reached = findTvs().reached
                     show()
@@ -283,6 +287,7 @@ public class DiscordTvsViewModel(
                 when (send(tv, grant)) {
                     is DiscordGrantResult.Saved -> {
                         withContext(io) { store.saveConnected(store.readConnected() + tvId) }
+                        reachedSince += tvId
                         onConnected(tvId)
                         connectedTvs.send(tv.name)
                         null
@@ -342,12 +347,17 @@ public class DiscordTvsViewModel(
         withContext(NonCancellable) { revoke(grant) }
     }
 
+    private fun inReach(
+        tvId: String,
+        reach: Set<String>?,
+    ): Boolean? = if (tvId in reachedSince) true else reach?.let { tvId in it }
+
     private suspend fun show() {
         val (tvs, ids) = withContext(io) { tvStore.readTvs() to store.readConnected() }
         val reach = reached
         mutableState.update { state ->
             state.copy(
-                tvs = tvs.map { tv -> DiscordTvRow(tv, tv.id in ids, if (tv.needsPairing) null else reach?.let { tv.id in it }) },
+                tvs = tvs.map { tv -> DiscordTvRow(tv, tv.id in ids, if (tv.needsPairing) null else inReach(tv.id, reach)) },
             )
         }
     }

@@ -172,6 +172,27 @@ class DiscordTvsViewModelTest {
         }
 
     @Test
+    fun aTvThatJustKeptTheGrantCountsAsInReachEvenIfTheLastLookMissedIt() =
+        runTest(main) {
+            val saved = Saved()
+            val model = model(saved = saved, reached = emptySet())
+            model.refresh()
+            advanceUntilIdle()
+            model.connect("tv-1")
+            model.browser.first()
+
+            model.finish(answer(saved))
+            advanceUntilIdle()
+
+            assertEquals(
+                true,
+                model.state.value.tvs
+                    .first()
+                    .inReach,
+            )
+        }
+
+    @Test
     fun aGrantTheTvRefusesIsEndedWithDiscord() =
         runTest(main) {
             val saved = Saved()
