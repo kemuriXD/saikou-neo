@@ -182,6 +182,7 @@ jobs:
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           ANILIST_PREVIEW_CLIENT_ID: ${{ secrets.ANILIST_PREVIEW_CLIENT_ID }}
           MAL_PREVIEW_CLIENT_ID: ${{ secrets.MAL_PREVIEW_CLIENT_ID }}
+          DISCORD_PREVIEW_CLIENT_ID: ${{ secrets.DISCORD_PREVIEW_CLIENT_ID }}
         run: |
           lint="spotlessCheck detekt :shared:lint :extension-api:lint :ui-phone:lint${VARIANT}Debug :app:lint${VARIANT}Debug"
           lint_tv=":ui-tv:lint${VARIANT}Debug"

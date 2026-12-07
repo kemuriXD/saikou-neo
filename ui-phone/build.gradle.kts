@@ -38,10 +38,25 @@ fun malClientId(
     return id
 }
 
+/**
+ * The Discord application ID for a channel's app ID: [property] from local.properties, else [variable], else empty. It's
+ * a public client, so no secret goes with it. Alpha and beta share the preview app.
+ */
+fun discordClientId(
+    property: String,
+    variable: String,
+): String {
+    val id = (localProperties?.getProperty(property) ?: providers.environmentVariable(variable).orNull ?: "").trim()
+    require(id.all(Char::isDigit)) { "$property must be Discord's numeric application ID" }
+    return id
+}
+
 val previewClientId = aniListClientId("anilist.previewClientId", "ANILIST_PREVIEW_CLIENT_ID")
 val stableClientId = aniListClientId("anilist.stableClientId", "ANILIST_STABLE_CLIENT_ID")
 val malPreviewClientId = malClientId("mal.previewClientId", "MAL_PREVIEW_CLIENT_ID")
 val malStableClientId = malClientId("mal.stableClientId", "MAL_STABLE_CLIENT_ID")
+val discordPreviewClientId = discordClientId("discord.previewClientId", "DISCORD_PREVIEW_CLIENT_ID")
+val discordStableClientId = discordClientId("discord.stableClientId", "DISCORD_STABLE_CLIENT_ID")
 
 android {
     namespace = "ani.saikou.neo.phone"
@@ -49,14 +64,17 @@ android {
         named("alpha") {
             buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"")
             buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"")
+            buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordPreviewClientId\"")
         }
         named("beta") {
             buildConfigField("String", "ANILIST_CLIENT_ID", "\"$previewClientId\"")
             buildConfigField("String", "MAL_CLIENT_ID", "\"$malPreviewClientId\"")
+            buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordPreviewClientId\"")
         }
         named("stable") {
             buildConfigField("String", "ANILIST_CLIENT_ID", "\"$stableClientId\"")
             buildConfigField("String", "MAL_CLIENT_ID", "\"$malStableClientId\"")
+            buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordStableClientId\"")
         }
     }
     buildFeatures { buildConfig = true }

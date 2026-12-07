@@ -65,6 +65,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.ReportFromTv
 import ani.saikou.neo.shared.update.AppRelease
@@ -83,6 +84,7 @@ internal fun HomeScreen(
     profile: AniListProfile,
     onAccount: () -> Unit,
     tvs: List<PairedTv> = emptyList(),
+    outdated: Map<String, OutdatedSide> = emptyMap(),
     onScan: () -> Unit = {},
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
@@ -109,6 +111,7 @@ internal fun HomeScreen(
     tvs.find { it.id == optionsFor }?.let { tv ->
         TvOptions(
             tv,
+            outdated[tv.id],
             onDismiss = { optionsFor = null },
             onSend = {
                 optionsFor = null
@@ -179,7 +182,7 @@ internal fun HomeScreen(
                 update?.let { UpdateReady(it, onOpenUpdate) }
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
-                YourTvs(tvs) { optionsFor = it.id }
+                YourTvs(tvs, outdated) { optionsFor = it.id }
             }
         }
     }
@@ -348,6 +351,7 @@ private fun WaitingForYou(
 @Composable
 private fun YourTvs(
     tvs: List<PairedTv>,
+    outdated: Map<String, OutdatedSide>,
     onOptions: (PairedTv) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -358,7 +362,7 @@ private fun YourTvs(
         )
         if (tvs.isNotEmpty()) {
             Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                tvs.forEach { tv -> TvRow(tv) { onOptions(tv) } }
+                tvs.forEach { tv -> TvRow(tv, outdated[tv.id]) { onOptions(tv) } }
             }
             return@Column
         }
@@ -375,19 +379,41 @@ private fun YourTvs(
     }
 }
 
-/** Whether [tv] is signed in, as it said when the phone last reached it, and the day it was paired. */
+/**
+ * Whether [tv] is signed in, as it said when the phone last reached it, and the day it was paired. A TV on another
+ * pairing format says which side to update instead (#611).
+ */
 @Composable
-private fun tvState(tv: PairedTv): String =
-    stringResource(if (tv.signedIn) R.string.home_tv_paired else R.string.home_tv_signed_out, pairedDay(tv.pairedAtEpochSeconds))
+private fun tvState(
+    tv: PairedTv,
+    outdated: OutdatedSide?,
+): String =
+    when (outdated) {
+        OutdatedSide.Phone -> {
+            stringResource(R.string.update_phone)
+        }
+
+        OutdatedSide.Tv -> {
+            stringResource(R.string.update_tv)
+        }
+
+        null -> {
+            stringResource(
+                if (tv.signedIn) R.string.home_tv_paired else R.string.home_tv_signed_out,
+                pairedDay(tv.pairedAtEpochSeconds),
+            )
+        }
+    }
 
 /** A paired TV: its name, and whether it's signed in with the day it was paired. The row and its menu open its options. */
 @Composable
 private fun TvRow(
     tv: PairedTv,
+    outdated: OutdatedSide?,
     onOptions: () -> Unit,
 ) {
     ListItem(
-        supportingContent = { Text(tvState(tv)) },
+        supportingContent = { Text(tvState(tv, outdated)) },
         leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
         trailingContent = {
             IconButton(onClick = onOptions) {
@@ -413,6 +439,7 @@ private fun TvRow(
 @Composable
 private fun TvOptions(
     tv: PairedTv,
+    outdated: OutdatedSide?,
     onDismiss: () -> Unit,
     onSend: () -> Unit,
     onRemove: () -> Unit,
@@ -428,7 +455,7 @@ private fun TvOptions(
                 Column {
                     Text(tv.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                     Text(
-                        tvState(tv),
+                        tvState(tv, outdated),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
