@@ -1,5 +1,6 @@
 package ani.saikou.neo.phone
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ internal fun AccountScreen(
     updates: String? = null,
     onUpdates: (() -> Unit)? = null,
     onMyAnimeList: (() -> Unit)? = null,
+    onDiscord: (() -> Unit)? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking) SignOutDialog(onDismiss = { asking = false }, onSignOut = onSignOut)
@@ -89,8 +91,8 @@ internal fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Profile(profile)
-                // Only in builds that can sign in to MyAnimeList (ADR 0082).
-                onMyAnimeList?.let { Connections(it) }
+                // Only in builds that can sign in to MyAnimeList (ADR 0082) or Discord (ADR 0045).
+                if (onMyAnimeList != null || onDiscord != null) Connections(onMyAnimeList, onDiscord)
                 About(profile, version, onOpen, crashReports, onCrashReports, onReportBug, updates, onUpdates)
                 OutlinedButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
@@ -124,25 +126,39 @@ private fun Profile(profile: AniListProfile) {
     }
 }
 
-/** 9.0 Connections: MyAnimeList opens its own page. */
+/** 9.0 and 10.0 Connections: MyAnimeList and Discord each open their own page. */
 @Composable
-private fun Connections(onMyAnimeList: () -> Unit) {
+private fun Connections(
+    onMyAnimeList: (() -> Unit)?,
+    onDiscord: (() -> Unit)?,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.account_connections),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
-        AboutRow(
-            label = stringResource(R.string.account_mal),
-            body = stringResource(R.string.account_mal_body),
-            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onMyAnimeList),
-            trailing = {
-                Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
-            },
-            shape = RoundedCornerShape(16.dp),
-        )
+        Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            onMyAnimeList?.let { ConnectionRow(R.string.account_mal, R.string.account_mal_body, it) }
+            onDiscord?.let { ConnectionRow(R.string.account_discord, R.string.account_discord_body, it) }
+        }
     }
+}
+
+@Composable
+private fun ConnectionRow(
+    @StringRes label: Int,
+    @StringRes body: Int,
+    onOpen: () -> Unit,
+) {
+    AboutRow(
+        label = stringResource(label),
+        body = stringResource(body),
+        modifier = Modifier.clickable(onClick = onOpen),
+        trailing = {
+            Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
+        },
+    )
 }
 
 @Composable

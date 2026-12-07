@@ -78,6 +78,9 @@ public class DiscordAuthClient internal constructor(
 ) {
     public constructor(client: OkHttpClient) : this(client, API_URL)
 
+    /** With its own client, for an app that holds no networking of its own. */
+    public constructor() : this(OkHttpClient())
+
     private val http: OkHttpClient =
         client
             .newBuilder()
