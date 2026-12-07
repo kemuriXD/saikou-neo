@@ -32,7 +32,11 @@ public class KeystoreDiscordAccountStore internal constructor(
                     json.getString("access"),
                     json.getString("refresh"),
                     json.getLong("expires"),
-                    json.getString("scopes").split(' ').filter { it.isNotEmpty() }.toSet(),
+                    json
+                        .getString("scopes")
+                        .split(' ')
+                        .filter { it.isNotEmpty() }
+                        .toSet(),
                 ),
             )
         } catch (_: GeneralSecurityException) {

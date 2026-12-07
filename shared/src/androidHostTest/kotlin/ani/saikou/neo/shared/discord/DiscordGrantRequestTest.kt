@@ -29,11 +29,12 @@ class DiscordGrantRequestTest {
         }
     }
 
-    private fun request(exchange: suspend (String, String) -> DiscordAuthResult<DiscordGrant> = { _, _ -> DiscordAuthResult.Success(grant) }) =
-        DiscordGrantRequest(attempts, "1572921668064510022", redirect, { now }) { code, verifier ->
-            exchanged += code to verifier
-            exchange(code, verifier)
-        }
+    private fun request(
+        exchange: suspend (String, String) -> DiscordAuthResult<DiscordGrant> = { _, _ -> DiscordAuthResult.Success(grant) },
+    ) = DiscordGrantRequest(attempts, "1572921668064510022", redirect, { now }) { code, verifier ->
+        exchanged += code to verifier
+        exchange(code, verifier)
+    }
 
     private fun callback(code: String = "the-code") = "$redirect?code=$code&state=${attempts.attempt!!.state}"
 

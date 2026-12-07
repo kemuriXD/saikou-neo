@@ -67,17 +67,33 @@ public class DiscordTvAccess(
             val result = renew(grant)
             val written =
                 when {
-                    result is DiscordAuthResult.Success -> writeIfUnchanged(grant) { store.saveDiscordAccount(DiscordTvAccount(account.profile, result.value)) }
-                    result is DiscordAuthResult.Failure && result.error == DiscordAuthError.InvalidGrant -> writeIfUnchanged(grant) { store.clearDiscordAccount() }
-                    else -> true
+                    result is DiscordAuthResult.Success -> {
+                        writeIfUnchanged(
+                            grant,
+                        ) { store.saveDiscordAccount(DiscordTvAccount(account.profile, result.value)) }
+                    }
+
+                    result is DiscordAuthResult.Failure && result.error == DiscordAuthError.InvalidGrant -> {
+                        writeIfUnchanged(grant) {
+                            store.clearDiscordAccount()
+                        }
+                    }
+
+                    else -> {
+                        true
+                    }
                 }
             when {
                 // A phone sent a grant or a Disconnect meanwhile: that wins, and this refresh is dropped.
                 !written -> store.readDiscordAccount()?.let { DiscordToken.Ready(it.grant.accessToken) } ?: DiscordToken.Disconnected
+
                 result is DiscordAuthResult.Success -> DiscordToken.Ready(result.value.accessToken)
+
                 (result as DiscordAuthResult.Failure).error == DiscordAuthError.InvalidGrant -> DiscordToken.Disconnected
+
                 // Couldn't refresh early, such as with no network: the old token still works for now.
                 !wasRefused && left > 0 -> DiscordToken.Ready(grant.accessToken)
+
                 else -> DiscordToken.Unavailable
             }
         }

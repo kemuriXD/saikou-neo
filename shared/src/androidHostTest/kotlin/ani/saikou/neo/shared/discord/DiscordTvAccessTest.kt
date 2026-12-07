@@ -26,7 +26,11 @@ class DiscordTvAccessTest {
             store.account = DiscordTvAccount(profile, grant("old"))
             var refreshes = 0
 
-            val token = access { refreshes++; DiscordAuthResult.Success(grant("new")) }.token()
+            val token =
+                access {
+                    refreshes++
+                    DiscordAuthResult.Success(grant("new"))
+                }.token()
 
             assertEquals(DiscordToken.Ready("old-access"), token)
             assertEquals(0, refreshes)
@@ -55,7 +59,11 @@ class DiscordTvAccessTest {
         runTest {
             store.account = DiscordTvAccount(profile, grant("old"))
             var refreshes = 0
-            val access = access { refreshes++; DiscordAuthResult.Success(grant("new$refreshes")) }
+            val access =
+                access {
+                    refreshes++
+                    DiscordAuthResult.Success(grant("new$refreshes"))
+                }
 
             val first = access.token(refused = "old-access")
             val second = access.token(refused = "old-access")
