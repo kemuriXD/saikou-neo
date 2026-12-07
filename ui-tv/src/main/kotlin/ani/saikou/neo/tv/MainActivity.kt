@@ -66,6 +66,7 @@ import ani.saikou.neo.shared.home.ContinueWatchingViewModel
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
+import ani.saikou.neo.shared.library.LibraryViewModel
 import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
 import ani.saikou.neo.shared.pairing.PrefsPairedPhoneStore
 import ani.saikou.neo.shared.pairing.TvAccountViewModel
@@ -116,6 +117,8 @@ import ani.saikou.neo.tv.discover.DiscoverScreen
 import ani.saikou.neo.tv.home.HomeScreen
 import ani.saikou.neo.tv.home.SeeMoreScreen
 import ani.saikou.neo.tv.home.displayTitle
+import ani.saikou.neo.tv.library.LibraryActions
+import ani.saikou.neo.tv.library.LibraryScreen
 import ani.saikou.neo.tv.player.LookActions
 import ani.saikou.neo.tv.player.Looks
 import ani.saikou.neo.tv.player.OnScreen
@@ -563,6 +566,34 @@ class MainActivity :
                             },
                             updates = { openSignIn ->
                                 SettingsSection(SettingsCategory.UPDATES, openSignIn, accountSettings, sourceUpdates, appUpdates)
+                            },
+                            library = { openDetails, browse, goHome, openSignIn ->
+                                val lists =
+                                    viewModel {
+                                        LibraryViewModel(
+                                            account = { KeystoreAccountStore(applicationContext).readAccount() },
+                                            client = AniListAccountClient(),
+                                            choices = app.settingsStore,
+                                            changes = app.sync.changes,
+                                        )
+                                    }
+                                val listsState by lists.state.collectAsStateWithLifecycle()
+                                profile?.let { signedIn ->
+                                    LibraryScreen(
+                                        listsState,
+                                        signedIn,
+                                        LibraryActions(
+                                            onPick = lists::pick,
+                                            onFilter = lists::filter,
+                                            onSort = lists::sort,
+                                            onOpen = openDetails,
+                                            onRetry = lists::retry,
+                                            onBrowse = browse,
+                                            onHome = goHome,
+                                            onSignIn = openSignIn,
+                                        ),
+                                    )
+                                }
                             },
                             signedIn = { profile != null },
                             profile = profile,

@@ -134,4 +134,31 @@ class LibraryTest {
         assertEquals(84, ScoreFormat.POINT_3.toRaw(3.0))
         assertEquals(0, ScoreFormat.POINT_10.toRaw(0.0))
     }
+
+    @Test
+    fun `episodes left count down to the last episode`() {
+        assertEquals(3, show(1, "a", progress = 9).episodesLeft)
+        assertEquals(null, show(1, "a", progress = 12).episodesLeft)
+        assertEquals(
+            null,
+            LibraryShow(1, AnimeTitle(null, "a", null), null, ListStatus.WATCHING, 2, 0.0, null, true, null, null, null).episodesLeft,
+        )
+    }
+
+    @Test
+    fun `a score reads the way the user set it`() {
+        assertEquals("85", ScoreFormat.POINT_100.show(85.0))
+        assertEquals("7.5", ScoreFormat.POINT_10_DECIMAL.show(7.5))
+        assertEquals("8.0", ScoreFormat.POINT_10_DECIMAL.show(8.0))
+        assertEquals("8", ScoreFormat.POINT_10.show(8.0))
+        assertEquals("4", ScoreFormat.POINT_5.show(4.0))
+        assertEquals("2", ScoreFormat.POINT_3.show(2.0))
+        assertEquals(null, ScoreFormat.POINT_10.show(0.0))
+    }
+
+    @Test
+    fun `days watched come from minutes`() {
+        assertEquals(21, profile.copy(minutesWatched = 21 * 1440 + 700).daysWatched)
+        assertEquals(0, profile.daysWatched)
+    }
 }
