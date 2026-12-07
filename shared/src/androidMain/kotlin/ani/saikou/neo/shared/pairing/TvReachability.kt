@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
+import ani.saikou.neo.shared.discord.status.PrefsTvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
 import kotlinx.coroutines.CancellationException
@@ -23,17 +24,22 @@ private const val TAG = "Pairing"
  * Lets paired phones reach this TV while the app is open (ADR 0044): listens on the TV's local network address and
  * advertises the port under the TV's ID. Call [start] when the app comes to the foreground and [stop] when it leaves.
  * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063) and
- * tells it whether this TV is signed in (#602), or keeps the MyAnimeList sign-in it sent (ADR 0082); its connection
- * closes when [onPhone] returns.
+ * tells it whether this TV is signed in (#602), keeps the MyAnimeList sign-in it sent (ADR 0082), or keeps the Discord
+ * status settings it sent (ADR 0045); its connection closes when [onPhone] returns.
  */
 public class TvReachability(
     context: Context,
     private val onPhone: suspend (ReachedPhone) -> Unit = {
         val app = context.applicationContext
         val aniList = KeystoreAccountStore(app)
-        servePhone(it, reportsForPhones(app), aniList::hasAccount, { aniList.readAccount()?.profile?.id }, KeystoreMalAccountStore(app)) {
-            System.currentTimeMillis() / 1_000
-        }
+        servePhone(
+            it,
+            reportsForPhones(app),
+            aniList::hasAccount,
+            { aniList.readAccount()?.profile?.id },
+            KeystoreMalAccountStore(app),
+            discordSettings = PrefsTvDiscordSettingsStore(app),
+        ) { System.currentTimeMillis() / 1_000 }
     },
 ) {
     private val context = context.applicationContext
