@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -114,6 +116,7 @@ private val PhoneRowHeight = 68.dp
 private val PhoneRowRadius = 14.dp
 private val PhoneRowPadding = 18.dp
 private val PaneWidth = 596.dp
+private val FocusRoom = 24.dp
 
 /** The list of paired phones, each with Remove, or a card saying there are none with Pair a phone. */
 @Composable
@@ -148,7 +151,15 @@ internal fun PairedPhonesPane(
     }
     val toCategory = Modifier.focusProperties { left = category }
     Column(
-        Modifier.width(PaneWidth).padding(bottom = NeoTheme.dimensions.safeY).verticalScroll(rememberScrollState()),
+        // The scroll clips, so it reaches past the pane on the left and below by FocusRoom and the content moves back in:
+        // a focused button's glow then isn't cut off, and everything still lines up with the other categories.
+        Modifier
+            .wrapContentWidth(Alignment.Start, unbounded = true)
+            .offset(x = -FocusRoom)
+            .width(PaneWidth + FocusRoom)
+            .padding(bottom = NeoTheme.dimensions.safeY)
+            .verticalScroll(rememberScrollState())
+            .padding(start = FocusRoom, bottom = FocusRoom),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
