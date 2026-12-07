@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -43,6 +44,7 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
+import ani.saikou.neo.shared.settings.TextSize
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.UpdateAniList
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -115,12 +117,11 @@ class SettingsScreenTest {
         panel().assertDoesNotExist()
     }
 
-    // #565: Slow TV mode made no difference on a Fire TV, so it and its Display category are gone.
+    // #565: Slow TV mode made no difference on a Fire TV, so it's gone. Display came back for text size (#708).
     @Test
-    fun hasNoDisplayCategoryOrSlowTvMode() {
+    fun hasNoSlowTvMode() {
         show()
 
-        compose.onNodeWithText("Display").assertDoesNotExist()
         compose.onNodeWithText("Slow TV mode").assertDoesNotExist()
     }
 
@@ -731,7 +732,8 @@ class SettingsScreenTest {
         category(SettingsCategory.SCHEDULE).assertTopPositionInRootIsEqualTo(128.dp)
         category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(176.dp)
         category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(224.dp)
-        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(272.dp)
+        category(SettingsCategory.DISPLAY).assertTopPositionInRootIsEqualTo(272.dp)
+        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(320.dp)
         setting(Setting.UNAIRED_ANIME)
             .assertLeftPositionInRootIsEqualTo(306.dp)
             .assertTopPositionInRootIsEqualTo(114.dp)
@@ -759,6 +761,29 @@ class SettingsScreenTest {
         compose.onNodeWithText("Hidden").assertIsDisplayed()
         compose.onNodeWithText("Upcoming episodes").assertIsDisplayed()
         compose.onNodeWithText("Shown").assertIsDisplayed()
+    }
+
+    @Test
+    fun displayHasTextSizeStartingAtDefaultWithFourSizes() {
+        show()
+        setting(Setting.TEXT_SIZE).assertDoesNotExist()
+
+        // Down past Schedule, Playback and Subtitles to Display, then into it.
+        press(Key.DirectionDown, times = 4)
+        category(SettingsCategory.DISPLAY).assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("How things look on this TV.").assertIsDisplayed()
+        setting(
+            Setting.TEXT_SIZE,
+        ).assert(hasText("Text size") and hasText("Makes text bigger or smaller across the app.") and hasText("Default"))
+        press(Key.DirectionRight)
+        setting(Setting.TEXT_SIZE).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        choice(Setting.TEXT_SIZE, TextSize.DEFAULT).assertIsFocused().assertIsSelected()
+        listOf("Small", "Large", "Larger").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+        assertEquals(listOf(Setting.TEXT_SIZE to TextSize.LARGER), chosen)
     }
 
     @Test
