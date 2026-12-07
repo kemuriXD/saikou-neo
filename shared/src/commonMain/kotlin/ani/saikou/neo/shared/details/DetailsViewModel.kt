@@ -251,12 +251,6 @@ public class DetailsViewModel(
                     mutableState.update { (it as? DetailsState.Loaded)?.withAniList(progress) ?: it }
                 }
             }
-            // Chiaki's order of the whole series joins Watch order once it and AniList's cards for it are in.
-            var series: List<ChiakiStep>? = null
-            launch {
-                series = chiakiOrder(result.value) ?: return@launch
-                mutableState.update { (it as? DetailsState.Loaded)?.copy(chiaki = series) ?: it }
-            }
             val found = withTimeoutOrNull(ART_WAIT) { art.await() }
             val saved = progress.stateIn(this)
             launch { saved.collect { now -> mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = now) ?: it } } }
@@ -270,7 +264,6 @@ public class DetailsViewModel(
                     aniList = watched,
                     asks = asksWhereToPickUp,
                     saved = result.saved,
-                    chiaki = series,
                 )
             if (found != null) {
                 mutableState.value = loaded.withArt(found)
@@ -279,6 +272,23 @@ public class DetailsViewModel(
             mutableState.value = loaded.copy(logo = Logo.None)
             val shown = art.await()
             mutableState.update { (it as DetailsState.Loaded).withArt(shown, logo = Logo.None) }
+        }
+    }
+
+    private var seriesAsked = false
+
+    /**
+     * Asks Chiaki for the series' watch order the first time Watch order is shown, and adds it with AniList's cards for
+     * its entries once they're in. Chiaki blocks an address after about 15 quick requests, so it isn't asked for every
+     * show that's opened (ADR 0088).
+     */
+    public fun showWatchOrder() {
+        val loaded = state.value as? DetailsState.Loaded ?: return
+        if (seriesAsked) return
+        seriesAsked = true
+        viewModelScope.launch {
+            val series = chiakiOrder(loaded.details) ?: return@launch
+            mutableState.update { (it as? DetailsState.Loaded)?.copy(chiaki = series) ?: it }
         }
     }
 

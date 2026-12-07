@@ -14,7 +14,7 @@ public val DetailsState.Loaded.sections: List<DetailsSection>
         listOfNotNull(
             DetailsSection.OVERVIEW,
             DetailsSection.EPISODES.takeIf { (episodes?.episodes?.size ?: episodeCount(details, null)) > 0 },
-            // A watch order belongs to a franchise: the anime AniList relates to the show, or Chiaki's list of its series.
-            DetailsSection.WATCH_ORDER.takeIf { details.related.isNotEmpty() || chiaki != null },
+            // A watch order belongs to a franchise: the show and the anime AniList relates to it.
+            DetailsSection.WATCH_ORDER.takeIf { details.related.isNotEmpty() },
             DetailsSection.RECOMMENDATIONS.takeIf { details.recommendations.isNotEmpty() },
         )

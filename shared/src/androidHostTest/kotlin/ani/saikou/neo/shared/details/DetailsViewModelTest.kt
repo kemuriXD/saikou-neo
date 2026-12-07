@@ -112,6 +112,7 @@ class DetailsViewModelTest {
         saved: SavedResponses? = null,
         isOnline: () -> Boolean = { true },
         chiaki: List<ChiakiEntry>? = null,
+        chiakiAsked: () -> Unit = {},
     ) = DetailsViewModel(
         clientFor(engine, main, isOnline = isOnline, saved = saved),
         library,
@@ -129,7 +130,10 @@ class DetailsViewModelTest {
         asksWhereToPickUp = asksWhereToPickUp,
         lastServer = flowOf(lastServer),
         installed = flowOf(installed),
-        chiaki = { chiaki },
+        chiaki = {
+            chiakiAsked()
+            chiaki
+        },
     )
 
     private fun library(
@@ -161,7 +165,9 @@ class DetailsViewModelTest {
                             chiakiEntry(1002, 1002),
                         ),
                 )
+            advanceUntilIdle()
 
+            viewModel.showWatchOrder()
             advanceUntilIdle()
 
             val steps = assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki!!
@@ -178,10 +184,28 @@ class DetailsViewModelTest {
     fun aShowChiakiDoesNotListHasNoChiakiOrder() =
         runTest(main) {
             val viewModel = detailsViewModel(chiaki = null)
+            advanceUntilIdle()
 
+            viewModel.showWatchOrder()
             advanceUntilIdle()
 
             assertNull(assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki)
+        }
+
+    // Chiaki blocks an address after about 15 quick requests, so opening a show doesn't ask it, and Watch order asks once.
+    @Test
+    fun chiakiIsAskedOnceWatchOrderIsShownAndOnlyOnce() =
+        runTest(main) {
+            var asked = 0
+            val viewModel = detailsViewModel(chiaki = listOf(chiakiEntry(61987, 195516)), chiakiAsked = { asked++ })
+            advanceUntilIdle()
+            assertEquals(0, asked)
+
+            viewModel.showWatchOrder()
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            assertEquals(1, asked)
         }
 
     @Test

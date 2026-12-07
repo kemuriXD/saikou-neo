@@ -196,6 +196,7 @@ internal val seasonNames =
  * and [onKeepAniList] or [onKeepThisTv] says which was picked before [onPlay]. Signed in, the list button
  * shows the show's [list] status, and picking one in its panel calls [onListChange] with it, or null to remove the show.
  * Signed in, holding OK on an episode opens its menu, and [onMark] gets the episode and whether it was marked watched.
+ * Showing Watch order calls [onWatchOrderShown], so Chiaki's order is asked for only then (ADR 0088).
  */
 @Composable
 fun DetailsScreen(
@@ -215,6 +216,7 @@ fun DetailsScreen(
     onRetry: () -> Unit = {},
     onFailedInView: (Boolean) -> Unit = {},
     hideSpoilers: Boolean = false,
+    onWatchOrderShown: () -> Unit = {},
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -234,6 +236,7 @@ fun DetailsScreen(
         onRetry,
         onFailedInView,
         hideSpoilers,
+        onWatchOrderShown,
     )
 }
 
@@ -256,6 +259,7 @@ private fun DetailsPage(
     onRetry: () -> Unit,
     onFailedInView: (Boolean) -> Unit,
     hideSpoilers: Boolean,
+    onWatchOrderShown: () -> Unit,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -458,6 +462,7 @@ private fun DetailsPage(
                             }
 
                             DetailsSection.WATCH_ORDER -> {
+                                LaunchedEffect(Unit) { onWatchOrderShown() }
                                 WatchOrderSection(
                                     details = state.details,
                                     chiaki = state.chiaki,

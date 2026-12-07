@@ -380,6 +380,7 @@ class MainActivity :
                                     hideSpoilers = settings.hideSpoilers,
                                     onOpen = openDetails,
                                     onRecommendations = { openRecommendations(animeId) },
+                                    onWatchOrderShown = details::showWatchOrder,
                                     streams = { episode, back, modifier ->
                                         val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
                                         // Asks the sources installed when the episode is picked, with the setting then.

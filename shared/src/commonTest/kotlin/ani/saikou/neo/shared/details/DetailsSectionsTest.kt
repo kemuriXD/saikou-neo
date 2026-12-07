@@ -25,15 +25,6 @@ class DetailsSectionsTest {
         assertFalse(DetailsSection.WATCH_ORDER in DetailsState.Loaded(details()).sections)
     }
 
-    // AniList may relate nothing to a show that Chiaki lists with its series.
-    @Test
-    fun watchOrderHasATabWhenChiakiListsTheSeries() {
-        val other = ChiakiStep(details().card.copy(id = 2), optional = false, openable = true, here = false)
-        val here = ChiakiStep(details().card, optional = false, openable = true, here = true)
-
-        assertTrue(DetailsSection.WATCH_ORDER in DetailsState.Loaded(details(), chiaki = listOf(here, other)).sections)
-    }
-
     @Test
     fun recommendationsHaveATabOnlyWhenThereAreSome() {
         val recommended = details().card.copy(id = 3)
