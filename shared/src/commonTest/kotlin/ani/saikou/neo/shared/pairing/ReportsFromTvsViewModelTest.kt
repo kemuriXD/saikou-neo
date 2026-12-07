@@ -3,8 +3,10 @@ package ani.saikou.neo.shared.pairing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -59,6 +61,39 @@ class ReportsFromTvsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf("SN-44444"), model.reports.value.map { it.code })
+        }
+
+    @Test
+    fun whileTheAppIsOpenItLooksAgainEveryThirtySeconds() =
+        runTest(main) {
+            var asked = 0
+            val model = ReportsFromTvsViewModel(Inbox(), collect = { asked++ }, io = main)
+
+            model.startLooking()
+            runCurrent()
+            assertEquals(1, asked)
+            advanceTimeBy(29_000)
+            assertEquals(1, asked)
+            advanceTimeBy(2_000)
+            assertEquals(2, asked)
+
+            model.stopLooking()
+            advanceTimeBy(120_000)
+            assertEquals(2, asked)
+        }
+
+    @Test
+    fun startingToLookTwiceLooksOnce() =
+        runTest(main) {
+            var asked = 0
+            val model = ReportsFromTvsViewModel(Inbox(), collect = { asked++ }, io = main)
+
+            model.startLooking()
+            model.startLooking()
+            advanceTimeBy(31_000)
+
+            assertEquals(2, asked)
+            model.stopLooking()
         }
 
     @Test
