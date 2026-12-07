@@ -17,7 +17,11 @@ class KeystoreDiscordAccountStoreTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val profile = DiscordProfile("80351110224678912", "kemuri", "Kemuri", "https://cdn.discordapp.com/embed/avatars/0.png")
     private val account =
-        DiscordTvAccount(profile, DiscordGrant("the-access", "the-refresh", 5_000, setOf("identify", "sdk.social_layer_presence")))
+        DiscordTvAccount(
+            profile,
+            DiscordGrant("the-access", "the-refresh", 5_000, setOf("identify", "sdk.social_layer_presence")),
+            "1572921668064510022",
+        )
 
     @Test
     fun anAccountReadsBackAfterARestart() {
@@ -30,6 +34,7 @@ class KeystoreDiscordAccountStoreTest {
         assertEquals("the-refresh", read?.grant?.refreshToken)
         assertEquals(5_000L, read?.grant?.expiresAtEpochSeconds)
         assertEquals(setOf("identify", "sdk.social_layer_presence"), read?.grant?.scopes)
+        assertEquals("1572921668064510022", read?.clientId)
     }
 
     @Test

@@ -7,7 +7,6 @@ import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
 import ani.saikou.neo.shared.discord.DiscordAuthClient
 import ani.saikou.neo.shared.discord.DiscordGrant
-import ani.saikou.neo.shared.discord.DiscordSignIn
 import ani.saikou.neo.shared.discord.KeystoreDiscordAccountStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
@@ -123,15 +122,16 @@ public suspend fun sendMalGrantToTv(
 ): MalGrantResult = sendMalGrant(reachTv(context, tv), profile, token) { System.currentTimeMillis() / 1_000 }
 
 /**
- * Sends a Discord grant this phone just got for [tv] to it, for the TV to check, keep and refresh (ADR 0045). Forget
+ * Sends a Discord grant this phone just got for [tv] from the Discord app [clientId] to it, for the TV to check, keep and refresh (ADR 0045). Forget
  * [grant] afterwards: each TV refreshes its own. Throws [TvForgotPhoneException] if the TV removed this phone, and
  * [PairingException] if it can't be reached or doesn't answer.
  */
 public suspend fun sendDiscordGrantToTv(
     context: Context,
     tv: PairedTv,
+    clientId: String,
     grant: DiscordGrant,
-): DiscordGrantResult = sendDiscordGrant(reachTv(context, tv), grant) { System.currentTimeMillis() / 1_000 }
+): DiscordGrantResult = sendDiscordGrant(reachTv(context, tv), clientId, grant) { System.currentTimeMillis() / 1_000 }
 
 /**
  * Disconnects Discord on [tv]: it clears its status, revokes its grant and deletes it (ADR 0045). Throws
@@ -160,11 +160,10 @@ public fun discordOnTv(
                 .writeTimeout(DISCORD_WAIT_SECONDS, TimeUnit.SECONDS)
                 .build(),
         )
-    val clientId = DiscordSignIn.APPLICATION_ID
     return DiscordOnTv(
         KeystoreDiscordAccountStore(context.applicationContext),
         client::profile,
-        { client.revoke(clientId, it) },
+        client::revoke,
         clearStatus,
     ) { System.currentTimeMillis() / 1_000 }
 }

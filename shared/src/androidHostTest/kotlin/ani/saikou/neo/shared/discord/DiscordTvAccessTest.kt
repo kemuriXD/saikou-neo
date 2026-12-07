@@ -19,14 +19,18 @@ class DiscordTvAccessTest {
     ) = DiscordGrant("$name-access", "$name-refresh", now + expiresIn, scopes)
 
     private val dropped = mutableListOf<String>()
+    private val renewedWith = mutableListOf<String>()
 
     private fun access(renew: suspend (DiscordGrant) -> DiscordAuthResult<DiscordGrant>) =
-        DiscordTvAccess(store, renew, { dropped += it.refreshToken }) { now }
+        DiscordTvAccess(store, { client, old ->
+            renewedWith += client
+            renew(old)
+        }, { _, it -> dropped += it.refreshToken }) { now }
 
     @Test
     fun aFreshGrantIsUsedWithoutRefreshing() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old"))
+            store.account = DiscordTvAccount(profile, grant("old"), CLIENT)
             var refreshes = 0
 
             val token =
@@ -48,19 +52,22 @@ class DiscordTvAccessTest {
     @Test
     fun aGrantCloseToExpiringIsRefreshedAndTheNewOneKept() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60))
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
 
             val token = access { DiscordAuthResult.Success(grant("new")) }.token()
 
             assertEquals(DiscordToken.Ready("new-access"), token)
             assertEquals("new-refresh", store.account?.grant?.refreshToken)
             assertEquals(profile, store.account?.profile)
+            // The grant refreshes with the Discord app that issued it, and keeps it.
+            assertEquals(listOf(CLIENT), renewedWith)
+            assertEquals(CLIENT, store.account?.clientId)
         }
 
     @Test
     fun aRefusedTokenIsRefreshedOnlyOnceWhenTwoCallersAsk() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old"))
+            store.account = DiscordTvAccount(profile, grant("old"), CLIENT)
             var refreshes = 0
             val access =
                 access {
@@ -79,7 +86,7 @@ class DiscordTvAccessTest {
     @Test
     fun refreshesTakeTurns() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old"))
+            store.account = DiscordTvAccount(profile, grant("old"), CLIENT)
             val gate = CompletableDeferred<Unit>()
             var running = 0
             var most = 0
@@ -104,12 +111,12 @@ class DiscordTvAccessTest {
     @Test
     fun aRefreshThatLosesARaceKeepsTheGrantAPhoneSentMeanwhile() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60))
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
 
             // A phone sends a new grant while the old one refreshes, and Discord then refuses the old refresh token.
             val token =
                 access {
-                    store.account = DiscordTvAccount(profile, grant("phone"))
+                    store.account = DiscordTvAccount(profile, grant("phone"), CLIENT)
                     DiscordAuthResult.Failure(DiscordAuthError.InvalidGrant)
                 }.token()
 
@@ -120,7 +127,7 @@ class DiscordTvAccessTest {
     @Test
     fun aSuccessfulRefreshAfterDisconnectDoesntBringTheGrantBack() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60))
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
 
             val token =
                 access {
@@ -137,7 +144,7 @@ class DiscordTvAccessTest {
     @Test
     fun aRefreshDiscordRefusesForGoodDisconnects() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old"))
+            store.account = DiscordTvAccount(profile, grant("old"), CLIENT)
 
             val token = access { DiscordAuthResult.Failure(DiscordAuthError.InvalidGrant) }.token(refused = "old-access")
 
@@ -148,7 +155,7 @@ class DiscordTvAccessTest {
     @Test
     fun aRefreshThatFailsAnotherWayKeepsTheGrant() =
         runTest {
-            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60))
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
             val access = access { DiscordAuthResult.Failure(DiscordAuthError.Network("SocketTimeoutException")) }
 
             // Early, the old token still works. Once refused, there's nothing to use until a refresh goes through.
@@ -173,3 +180,5 @@ internal class MemoryDiscordStore : DiscordAccountStore {
         account = null
     }
 }
+
+private const val CLIENT = "1572921668064510022"

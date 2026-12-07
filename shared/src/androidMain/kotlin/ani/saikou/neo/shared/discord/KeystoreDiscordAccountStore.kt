@@ -38,6 +38,7 @@ public class KeystoreDiscordAccountStore internal constructor(
                         .filter { it.isNotEmpty() }
                         .toSet(),
                 ),
+                json.getString("client"),
             )
         } catch (_: GeneralSecurityException) {
             null.also { clearDiscordAccount() }
@@ -60,6 +61,7 @@ public class KeystoreDiscordAccountStore internal constructor(
                 .put("refresh", account.grant.refreshToken)
                 .put("expires", account.grant.expiresAtEpochSeconds)
                 .put("scopes", account.grant.scopes.joinToString(" "))
+                .put("client", account.clientId)
         val sealed =
             try {
                 cipher.encrypt(json.toString().encodeToByteArray())

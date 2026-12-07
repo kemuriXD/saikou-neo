@@ -38,18 +38,21 @@ public sealed interface DiscordGrantResult {
 public class DiscordOnTv(
     internal val store: DiscordAccountStore,
     internal val check: suspend (DiscordGrant) -> DiscordAuthResult<DiscordProfile>,
-    internal val revoke: suspend (DiscordGrant) -> DiscordAuthResult<Unit>,
+    internal val revoke: suspend (clientId: String, DiscordGrant) -> DiscordAuthResult<Unit>,
     internal val clearStatus: suspend (DiscordGrant) -> Unit,
     internal val now: () -> Long,
 )
 
 /**
  * Discord on the link from ADR 0044 (ADR 0045). To connect, the phone sends
- * `{"v":1,"type":"discord-grant","access":"<token>","refresh":"<token>","expiresIn":<s>,"scopes":"<scope> ..."}` and
+ * `{"v":1,"type":"discord-grant","client":"<app ID>","access":"<token>","refresh":"<token>","expiresIn":<s>,
+ * "scopes":"<scope> ..."}` and
  * the TV answers `{"v":1,"type":"discord-grant-result","result":"saved"|"refused"|"failed","user":{...}}`, with `user`
  * (`id`, `username`, `displayName`, `avatarUrl`) only when saved. To disconnect, the phone sends
  * `{"v":1,"type":"discord-disconnect"}` and the TV answers `{"v":1,"type":"discord-disconnected"}`. `expiresIn` is the
- * seconds the access token has left by the phone's clock, so the TV counts from its own. Tokens are 1 to 4,096
+ * seconds the access token has left by the phone's clock, so the TV counts from its own. `client` is the Discord app the
+ * phone's build signs in with (stable or preview), a whole number of up to 20 digits, which the TV needs to refresh and
+ * revoke the grant. Tokens are 1 to 4,096
  * printable ASCII characters without spaces, `expiresIn` is 1 second to 90 days, and the scopes must include `identify`
  * and `sdk.social_layer_presence`. Anything else is refused whole, without asking Discord.
  */
@@ -70,11 +73,13 @@ internal object DiscordLinkMessages {
     private val scope = Regex("[a-z0-9._]{1,64}")
 
     fun grant(
+        clientId: String,
         grant: DiscordGrant,
         now: Long,
     ): ByteArray =
         PairingMessages
             .message(GRANT)
+            .put("client", clientId)
             .put("access", grant.accessToken)
             .put("refresh", grant.refreshToken)
             .put("expiresIn", grant.expiresAtEpochSeconds - now)
@@ -85,13 +90,14 @@ internal object DiscordLinkMessages {
     /** Whether [bytes] is a grant, usable or not. */
     fun isGrant(bytes: ByteArray): Boolean = read(bytes, GRANT) != null
 
-    /** The grant in [bytes], with its expiry counted from [now], or null if it's not a usable one. */
+    /** The client ID and grant in [bytes], with its expiry counted from [now], or null if it's not a usable one. */
     fun readGrant(
         bytes: ByteArray,
         now: Long,
-    ): DiscordGrant? =
+    ): Pair<String, DiscordGrant>? =
         try {
             read(bytes, GRANT)?.let { json ->
+                val client = (json.get("client") as? String)?.takeIf(::isSnowflake)
                 val access = (json.get("access") as? String)?.takeIf(::isToken)
                 val refresh = (json.get("refresh") as? String)?.takeIf(::isToken)
                 val expiresIn = (json.get("expiresIn") as? Number)?.takeIf { it is Int || it is Long }?.toLong()
@@ -102,9 +108,9 @@ internal object DiscordLinkMessages {
                         ?.filter { it.isNotEmpty() }
                         ?.toSet()
                         ?.takeIf { all -> all.all(scope::matches) && all.containsAll(neededScopes) }
-                if (access == null || refresh == null || scopes == null) return@let null
+                if (client == null || access == null || refresh == null || scopes == null) return@let null
                 if (expiresIn == null || expiresIn !in 1..MAX_EXPIRES_IN) return@let null
-                DiscordGrant(access, refresh, now + expiresIn, scopes)
+                client to DiscordGrant(access, refresh, now + expiresIn, scopes)
             }
         } catch (_: JSONException) {
             null
@@ -158,7 +164,7 @@ internal object DiscordLinkMessages {
     fun isDisconnected(bytes: ByteArray): Boolean = read(bytes, DISCONNECTED) != null
 
     private fun readProfile(user: JSONObject): DiscordProfile? {
-        val id = (user.get("id") as? String)?.takeIf { it.length in 1..MAX_ID_DIGITS && it.all { c -> c in '0'..'9' } }
+        val id = (user.get("id") as? String)?.takeIf(::isSnowflake)
         val username = (user.get("username") as? String)?.takeIf(::isName)
         val displayName = (user.get("displayName") as? String)?.takeIf(::isName)
         val avatar =
@@ -191,6 +197,8 @@ internal object DiscordLinkMessages {
         )
     }
 
+    private fun isSnowflake(id: String) = id.length in 1..MAX_ID_DIGITS && id.all { it in '0'..'9' }
+
     private fun isName(name: String) = name.length in 1..MAX_NAME && name.none(::isHidden)
 
     // Control characters, and the ones that flip text direction, which could disguise a name on screen. Joiners stay, as
@@ -216,11 +224,11 @@ internal suspend fun serveDiscordGrant(
     request: ByteArray,
     discord: DiscordOnTv,
 ) {
-    val grant = DiscordLinkMessages.readGrant(request, discord.now())
+    val (clientId, grant) = DiscordLinkMessages.readGrant(request, discord.now()) ?: (null to null)
     val generation = discordAccountWrites.withLock { discordGeneration }
-    var replaced: DiscordGrant? = null
+    var replaced: DiscordTvAccount? = null
     val result =
-        if (grant == null) {
+        if (clientId == null || grant == null) {
             DiscordGrantResult.Refused
         } else {
             when (val checked = discord.check(grant)) {
@@ -231,16 +239,16 @@ internal suspend fun serveDiscordGrant(
                             // A Disconnect since this grant arrived wins: the person's last word was to disconnect.
                             if (discordGeneration != generation) return@withLock false
                             val old = discord.store.readDiscordAccount()
-                            discord.store.saveDiscordAccount(DiscordTvAccount(profile, grant)).also { saved ->
+                            discord.store.saveDiscordAccount(DiscordTvAccount(profile, grant, clientId)).also { saved ->
                                 discordGeneration++
                                 // Another Discord user's grant would stay live with Discord, with nothing left to end it.
-                                if (saved && old != null && old.profile.id != profile.id) replaced = old.grant
+                                if (saved && old != null && old.profile.id != profile.id) replaced = old
                             }
                         }
                     if (saved) {
                         DiscordGrantResult.Saved(profile)
                     } else {
-                        revokeQuietly(discord, grant)
+                        revokeQuietly(discord, clientId, grant)
                         DiscordGrantResult.Failed
                     }
                 }
@@ -252,7 +260,7 @@ internal suspend fun serveDiscordGrant(
                 }
             }
         }
-    replaced?.let { revokeQuietly(discord, it) }
+    replaced?.let { revokeQuietly(discord, it.clientId, it.grant) }
     AppLog.i(TAG, "A paired phone sent a Discord grant: ${result.javaClass.simpleName}")
     channel.send(DiscordLinkMessages.grantResult(result))
 }
@@ -272,7 +280,7 @@ internal suspend fun serveDiscordDisconnect(
         }
     if (account != null) {
         discord.clearStatus(account.grant)
-        revokeQuietly(discord, account.grant)
+        revokeQuietly(discord, account.clientId, account.grant)
     }
     AppLog.i(TAG, "A paired phone disconnected Discord")
     channel.send(DiscordLinkMessages.disconnected())
@@ -280,28 +288,36 @@ internal suspend fun serveDiscordDisconnect(
 
 private suspend fun revokeQuietly(
     discord: DiscordOnTv,
+    clientId: String,
     grant: DiscordGrant,
 ) {
-    if (discord.revoke(grant) is DiscordAuthResult.Failure) AppLog.w(TAG, "Couldn't revoke a Discord grant; this TV keeps nothing of it")
+    if (discord.revoke(
+            clientId,
+            grant,
+        ) is DiscordAuthResult.Failure
+    ) {
+        AppLog.w(TAG, "Couldn't revoke a Discord grant; this TV keeps nothing of it")
+    }
 }
 
 /** Counts the TV's Discord saves and Disconnects, under [discordAccountWrites], so a grant checked meanwhile can tell. */
 private var discordGeneration = 0L
 
 /**
- * The phone's side, on a [channel] from [reconnectToTv]: sends [grant] to the TV and gives its answer. [now] is the
+ * The phone's side, on a [channel] from [reconnectToTv]: sends [grant], issued to the Discord app [clientId], to the TV and gives its answer. [now] is the
  * phone's clock. Throws [PairingException] if the TV doesn't answer or answers with something malformed. Closes
  * [channel].
  */
 internal suspend fun sendDiscordGrant(
     channel: PairingChannel,
+    clientId: String,
     grant: DiscordGrant,
     io: CoroutineDispatcher = Dispatchers.IO,
     now: () -> Long,
 ): DiscordGrantResult =
     withContext(io) {
         channel.use {
-            it.send(DiscordLinkMessages.grant(grant, now()))
+            it.send(DiscordLinkMessages.grant(clientId, grant, now()))
             DiscordLinkMessages.readGrantResult(it.receive(GRANT_ANSWER_MILLIS)) ?: throw PairingException("Unexpected answer from the TV")
         }
     }

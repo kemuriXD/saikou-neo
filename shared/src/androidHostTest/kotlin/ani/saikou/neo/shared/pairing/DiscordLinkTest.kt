@@ -51,12 +51,13 @@ class DiscordLinkTest {
         events += "check ${it.accessToken}"
         DiscordAuthResult.Success(profile)
     }
-    private var revoke: suspend (DiscordGrant) -> DiscordAuthResult<Unit> = {
+    private var revoke: suspend (String, DiscordGrant) -> DiscordAuthResult<Unit> = { client, it ->
+        if (client != CLIENT) events += "revoke with $client"
         events += "revoke ${it.refreshToken}"
         DiscordAuthResult.Success(Unit)
     }
     private val discord =
-        DiscordOnTv(store, { check(it) }, { revoke(it) }, { events += "clear status ${it.accessToken}" }) { tvNow }
+        DiscordOnTv(store, { check(it) }, { client, it -> revoke(client, it) }, { events += "clear status ${it.accessToken}" }) { tvNow }
 
     private object NoMal : MalAccountStore {
         override fun readMalAccount(): MalAccount? = null
@@ -104,7 +105,7 @@ class DiscordLinkTest {
         linked {
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
 
             assertEquals(listOf("check access.part"), events)
             assertEquals(profile, store.account?.profile)
@@ -112,16 +113,17 @@ class DiscordLinkTest {
             assertEquals("refresh.part", store.account?.grant?.refreshToken)
             assertEquals(tvNow + week, store.account?.grant?.expiresAtEpochSeconds)
             assertEquals(scopes, store.account?.grant?.scopes)
+            assertEquals(CLIENT, store.account?.clientId)
             listener.close()
         }
 
     @Test
     fun aNewGrantReplacesTheOneTheTvHad() =
         linked {
-            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
+            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes), CLIENT)
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
 
             assertEquals("refresh.part", store.account?.grant?.refreshToken)
             listener.close()
@@ -131,10 +133,10 @@ class DiscordLinkTest {
     fun aGrantForAnotherDiscordUserRevokesTheOneItReplaces() =
         linked {
             val other = DiscordProfile("1", "other", "Other", "https://cdn.discordapp.com/embed/avatars/1.png")
-            store.account = DiscordTvAccount(other, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
+            store.account = DiscordTvAccount(other, DiscordGrant("old", "old-refresh", tvNow + week, scopes), CLIENT)
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Saved(profile), sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
 
             assertEquals(listOf("check access.part", "revoke old-refresh"), events)
             listener.close()
@@ -151,7 +153,7 @@ class DiscordLinkTest {
             }
 
             // The phone's second connection replaces its first, so the grant's answer never comes. The TV keeps nothing.
-            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow } }
             withTimeout(5_000) { while (events.isEmpty()) delay(10) }
 
             assertNull(store.account)
@@ -166,7 +168,7 @@ class DiscordLinkTest {
             check = { DiscordAuthResult.Success(family) }
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Saved(family), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Saved(family), sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
             listener.close()
         }
 
@@ -177,7 +179,7 @@ class DiscordLinkTest {
             val listener = tv()
 
             val cleaned = profile.copy(displayName = "ab", username = "kemuri")
-            assertEquals(DiscordGrantResult.Saved(cleaned), sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Saved(cleaned), sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
             assertEquals(cleaned, store.account?.profile)
             listener.close()
         }
@@ -198,7 +200,7 @@ class DiscordLinkTest {
                     it.channel.send(answer.toString().encodeToByteArray())
                 }
 
-            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow } }
             listener.close()
         }
 
@@ -208,7 +210,7 @@ class DiscordLinkTest {
             check = { DiscordAuthResult.Failure(DiscordAuthError.SignedOut) }
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Refused, sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Refused, sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
 
             assertNull(store.account)
             listener.close()
@@ -220,10 +222,10 @@ class DiscordLinkTest {
             check = { DiscordAuthResult.Failure(DiscordAuthError.Network("UnknownHostException")) }
             val listener = tv()
 
-            assertEquals(DiscordGrantResult.Failed, sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Failed, sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
             check = { DiscordAuthResult.Success(profile) }
             store.saves = false
-            assertEquals(DiscordGrantResult.Failed, sendDiscordGrant(phone(listener), grant) { phoneNow })
+            assertEquals(DiscordGrantResult.Failed, sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow })
 
             assertNull(store.account)
             listener.close()
@@ -233,7 +235,7 @@ class DiscordLinkTest {
     fun aMalformedGrantIsRefusedWithoutAskingDiscord() =
         linked {
             val listener = tv()
-            val good = JSONObject(DiscordLinkMessages.grant(grant, phoneNow).decodeToString())
+            val good = JSONObject(DiscordLinkMessages.grant(CLIENT, grant, phoneNow).decodeToString())
             val malformed =
                 listOf(
                     JSONObject(good.toString()).put("access", ""),
@@ -247,6 +249,11 @@ class DiscordLinkTest {
                     JSONObject(good.toString()).put("expiresIn", 1.5),
                     JSONObject(good.toString()).put("expiresIn", "soon"),
                     JSONObject(good.toString()).put("scopes", "identify openid"),
+                    JSONObject(good.toString()).put("client", ""),
+                    JSONObject(good.toString()).put("client", "12a"),
+                    JSONObject(good.toString()).put("client", "1".repeat(21)),
+                    JSONObject(good.toString()).put("client", 1572921668064510022L),
+                    JSONObject(good.toString()).apply { remove("client") },
                     JSONObject(good.toString()).put("scopes", "identify sdk.social_layer_presence " + "x".repeat(600)),
                 )
 
@@ -260,7 +267,7 @@ class DiscordLinkTest {
     @Test
     fun disconnectDeletesTheGrantThenClearsTheStatusAndRevokesIt() =
         linked {
-            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
+            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes), CLIENT)
             val listener = tv()
 
             sendDiscordDisconnect(phone(listener))
@@ -273,8 +280,8 @@ class DiscordLinkTest {
     @Test
     fun disconnectDeletesTheGrantEvenWhenDiscordCantBeReached() =
         linked {
-            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes))
-            revoke = { DiscordAuthResult.Failure(DiscordAuthError.Network("UnknownHostException")) }
+            store.account = DiscordTvAccount(profile, DiscordGrant("old", "old-refresh", tvNow + week, scopes), CLIENT)
+            revoke = { _, _ -> DiscordAuthResult.Failure(DiscordAuthError.Network("UnknownHostException")) }
             val listener = tv()
 
             sendDiscordDisconnect(phone(listener))
@@ -299,7 +306,7 @@ class DiscordLinkTest {
         linked {
             val listener = tv { it.channel.close() }
 
-            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow } }
             assertFailsWith<PairingException> { sendDiscordDisconnect(phone(listener)) }
             listener.close()
         }
@@ -309,7 +316,7 @@ class DiscordLinkTest {
         linked {
             val listener = tv { servePhone(it, reports, { true }, { 1 }, NoMal) { tvNow } }
 
-            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow } }
             listener.close()
         }
 
@@ -329,10 +336,11 @@ class DiscordLinkTest {
                     it.channel.send(answer.toString().encodeToByteArray())
                 }
 
-            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), grant) { phoneNow } }
+            assertFailsWith<PairingException> { sendDiscordGrant(phone(listener), CLIENT, grant) { phoneNow } }
             listener.close()
         }
 }
 
 private const val TV_ID = "tv-1"
 private const val PHONE_ID = "phone-1"
+private const val CLIENT = "1572921668064510022"
