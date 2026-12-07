@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.Relation
 import ani.saikou.neo.shared.details.ChiakiStep
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.tv.home.card
@@ -29,7 +30,7 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
         card(-40).copy(title = AnimeTitle("Show 7 Recap", null, null), coverColor = null, format = "SPECIAL", episodes = 1)
     private val series =
         listOf(
-            ChiakiStep(card(8), optional = false, openable = true, here = false),
+            ChiakiStep(card(8), optional = false, openable = true, here = false, relation = Relation.PREQUEL),
             ChiakiStep(card(7), optional = false, openable = true, here = true),
             ChiakiStep(recap, optional = true, openable = false, here = false),
             ChiakiStep(card(12).copy(format = "MOVIE"), optional = false, openable = true, here = false),
@@ -54,6 +55,13 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
         compose.onNodeWithText("Everything in the series by air date, recaps and shorts included.").assertExists()
         compose.onNodeWithText("4 entries").assertExists()
         compose.onNodeWithTag(watchOrderTag(12)).assertExists()
+    }
+
+    @Test
+    fun chiakisStepsSayHowTheyAreRelated() {
+        showWatchOrder(DetailsState.Loaded(franchise, chiaki = series))
+
+        compose.onNodeWithText("PREQUEL").assertExists()
     }
 
     @Test

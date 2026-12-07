@@ -101,7 +101,7 @@ internal fun WatchOrderSection(
     val steps =
         remember(details, chiaki, list) {
             if (list == WatchOrderList.CHIAKI && chiaki != null) {
-                chiaki.map { PathStep(it.card, it.here, relation = null, it.optional, it.openable) }
+                chiaki.map { PathStep(it.card, it.here, it.relation, it.optional, it.openable) }
             } else {
                 details.watchOrder().map {
                     PathStep(

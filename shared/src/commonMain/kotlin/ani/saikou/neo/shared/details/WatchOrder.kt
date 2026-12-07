@@ -33,7 +33,7 @@ public fun AnimeDetails.nextEntry(): AnimeCard? =
 
 /** One entry in Chiaki's watch order for the show on Details (ADR 0088). */
 public data class ChiakiStep(
-    /** AniList's card, or one with Chiaki's title and no art when AniList doesn't have the entry. */
+    /** AniList's card, or one with Chiaki's title and cover when AniList doesn't have the entry. */
     val card: AnimeCard,
     /** A recap or a short side entry, which the story doesn't need. */
     val optional: Boolean,
@@ -41,6 +41,8 @@ public data class ChiakiStep(
     val openable: Boolean,
     /** The show on Details. */
     val here: Boolean,
+    /** How it's related to the show on Details, when Chiaki says and the app has a name for it. */
+    val relation: Relation? = null,
 )
 
 /**
@@ -54,6 +56,8 @@ internal fun chiakiSteps(
     animeId: Int,
     malId: Int?,
 ): List<ChiakiStep>? {
+    fun isHere(entry: ChiakiEntry) = entry.aniListId == animeId || entry.malId == malId
+    val here = order.firstOrNull(::isHere)
     val steps =
         order.filter { it.kind != ChiakiKind.Extra }.map { entry ->
             val card = entry.aniListId?.let(cards::get)
@@ -61,18 +65,44 @@ internal fun chiakiSteps(
                 card = card ?: entry.standIn(),
                 optional = entry.kind == ChiakiKind.Optional,
                 openable = card != null,
-                here = entry.aniListId == animeId || entry.malId == malId,
+                here = isHere(entry),
+                relation = if (isHere(entry)) null else here?.relationOf(entry),
             )
         }
     return steps.takeIf { it.size > 1 }
 }
+
+/**
+ * What [entry] is to this show, as this show's row names it, or else worked out from [entry]'s own row. MAL's other
+ * relations, such as summaries and alternative versions, get no name.
+ */
+private fun ChiakiEntry.relationOf(entry: ChiakiEntry): Relation? =
+    related[entry.malId]?.let(MAL_RELATIONS::get)
+        ?: entry.related[malId]?.let(INVERSE_RELATIONS::get)
+
+private val MAL_RELATIONS =
+    mapOf(
+        "Prequel" to Relation.PREQUEL,
+        "Sequel" to Relation.SEQUEL,
+        "Side Story" to Relation.SIDE_STORY,
+        "Parent Story" to Relation.PARENT,
+        "Spin-off" to Relation.SPIN_OFF,
+    )
+
+// Seen from the other entry: when this show is its prequel, it's this show's sequel.
+private val INVERSE_RELATIONS =
+    mapOf(
+        "Prequel" to Relation.SEQUEL,
+        "Sequel" to Relation.PREQUEL,
+        "Side Story" to Relation.PARENT,
+    )
 
 /** A card for an entry AniList doesn't have, from what Chiaki says. Its id is negative, so it never meets an AniList one. */
 private fun ChiakiEntry.standIn(): AnimeCard =
     AnimeCard(
         id = -malId,
         title = AnimeTitle(romaji = title, english = null, native = null),
-        coverImageUrl = null,
+        coverImageUrl = cover,
         coverColor = null,
         bannerImageUrl = null,
         format = format?.let { CHIAKI_FORMATS[it] ?: it },

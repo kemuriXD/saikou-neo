@@ -39,6 +39,10 @@ public data class ChiakiEntry(
     /** When it started, or a film came out. */
     val started: AirDate?,
     val kind: ChiakiKind,
+    /** Chiaki's cover for the entry. */
+    val cover: String? = null,
+    /** Other entries by MAL id, each with what it is to this one in MAL's words, such as `Sequel` or `Summary`. */
+    val related: Map<Int, String> = emptyMap(),
 )
 
 /**
@@ -102,6 +106,8 @@ private val ATTRIBUTE = Regex("""([\w-]+)=(?:"([^"]*)"|'([^']*)')""")
 private val TITLE = Regex("""<span class="wo_title">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
 private val META = Regex("""<span class="wo_meta">(.*?)<span class="wo_rating">""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("""\s+""")
+private val COVER = Regex("""wo_avatar_big"[^>]*url\('([^']+)'\)""")
+private val RELATED = Regex(""""(\d+)"\s*:\s*"([^"]*)"""")
 
 // Chiaki's type numbers, which are MAL's: 6 music, 7 advert, 8 trailer.
 private val EXTRA_TYPES = setOf(6, 7, 8)
@@ -137,7 +143,11 @@ private fun entry(
             .orEmpty()
     val type = attributes["data-type"]?.toIntOrNull()
     // An entry that relates to a "Full Story" sums one up.
-    val recap = attributes["data-related"].orEmpty().contains("\"Full Story\"")
+    val related =
+        RELATED
+            .findAll(unescape(attributes["data-related"].orEmpty()))
+            .associate { it.groupValues[1].toInt() to it.groupValues[2] }
+    val recap = "Full Story" in related.values
     val secondary = "wo_row_secondary" in attributes["class"].orEmpty()
     return ChiakiEntry(
         malId = malId,
@@ -157,10 +167,17 @@ private fun entry(
                 recap || secondary -> ChiakiKind.Optional
                 else -> ChiakiKind.Main
             },
+        // Chiaki's covers sit under its own address, as "media/a/00/5081.jpg".
+        cover =
+            COVER.find(body)?.groupValues?.get(1)?.let { path ->
+                if (path.startsWith("http")) path else "$CHIAKI_SITE/${path.removePrefix("/")}"
+            },
+        related = related,
     )
 }
 
 private const val SECONDS_PER_MINUTE = 60
+private const val CHIAKI_SITE = "https://chiaki.site"
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val FULL_DATE = Regex("""^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})""")

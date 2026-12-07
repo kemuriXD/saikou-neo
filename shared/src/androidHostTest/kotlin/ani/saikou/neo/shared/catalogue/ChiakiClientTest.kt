@@ -48,6 +48,8 @@ class ChiakiClientTest {
                     episodeMinutes = 25,
                     started = AirDate(2009, 7, 3),
                     kind = ChiakiKind.Main,
+                    cover = "https://chiaki.site/media/a/00/5081.jpg",
+                    related = mapOf(6948 to "Summary", 11597 to "Sequel"),
                 ),
                 order.first(),
             )
