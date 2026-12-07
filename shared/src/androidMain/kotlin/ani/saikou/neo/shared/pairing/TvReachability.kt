@@ -154,13 +154,13 @@ public suspend fun disconnectDiscordOnTv(
 /** Discord on this TV for the link. [clearStatus] takes down the status the TV shows, with the grant being deleted. */
 public fun discordOnTv(
     context: Context,
-    clearStatus: suspend (DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
+    clearStatus: suspend (clientId: String, DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
 ): DiscordOnTv = discordOnTv(context, discordClient(), clearStatus)
 
 private fun discordOnTv(
     context: Context,
     client: DiscordAuthClient,
-    clearStatus: suspend (DiscordGrant) -> Unit,
+    clearStatus: suspend (clientId: String, DiscordGrant) -> Unit,
 ) = DiscordOnTv(
     KeystoreDiscordAccountStore(context.applicationContext),
     client::profile,
@@ -174,7 +174,7 @@ private fun discordOnTv(
  */
 public fun discordOnThisTv(
     context: Context,
-    clearStatus: suspend (DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
+    clearStatus: suspend (clientId: String, DiscordGrant) -> Unit = tvDiscordStatus(context)::clearWith,
 ): DiscordOnThisTv {
     val client = discordClient()
     val discord = discordOnTv(context, client, clearStatus)

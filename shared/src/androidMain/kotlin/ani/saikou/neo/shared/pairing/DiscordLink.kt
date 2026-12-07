@@ -40,7 +40,7 @@ public class DiscordOnTv(
     internal val store: DiscordAccountStore,
     internal val check: suspend (DiscordGrant) -> DiscordAuthResult<DiscordProfile>,
     internal val revoke: suspend (clientId: String, DiscordGrant) -> DiscordAuthResult<Unit>,
-    internal val clearStatus: suspend (DiscordGrant) -> Unit,
+    internal val clearStatus: suspend (clientId: String, DiscordGrant) -> Unit,
     internal val now: () -> Long,
 )
 
@@ -289,7 +289,7 @@ internal suspend fun disconnectDiscord(discord: DiscordOnTv) {
     // The grant has left the TV, so Discord must end it too, even if whoever asked stops waiting.
     if (account != null) {
         withContext(NonCancellable) {
-            discord.clearStatus(account.grant)
+            discord.clearStatus(account.clientId, account.grant)
             revokeQuietly(discord, account.clientId, account.grant)
         }
     }

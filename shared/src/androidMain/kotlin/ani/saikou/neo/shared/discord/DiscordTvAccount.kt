@@ -40,6 +40,12 @@ public interface DiscordAccountStore {
  */
 internal val discordAccountWrites = Mutex()
 
+/**
+ * Held for each refresh, for the whole process. The status and Settings each have a [DiscordTvAccess], and two refreshes
+ * of one grant at once would have Discord refuse the second, which would end the grant.
+ */
+private val discordRefreshes = Mutex()
+
 /** A Discord access token to use, or why there isn't one. */
 public sealed interface DiscordToken {
     public data class Ready(
@@ -68,11 +74,9 @@ public class DiscordTvAccess(
     private val drop: suspend (clientId: String, DiscordGrant) -> Unit,
     private val now: () -> Long,
 ) {
-    private val refreshes = Mutex()
-
     /** A token to use. Pass [refused] when Discord refused that access token, so it's refreshed. */
     public suspend fun token(refused: String? = null): DiscordToken =
-        refreshes.withLock {
+        discordRefreshes.withLock {
             val account = store.readDiscordAccount() ?: return@withLock DiscordToken.Disconnected
             val grant = account.grant
             val left = grant.expiresAtEpochSeconds - now()

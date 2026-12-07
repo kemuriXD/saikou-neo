@@ -411,4 +411,23 @@ class DiscordStatusTest {
             assertEquals(listOf(Call("delete", "a1", "left", 0)), s.server.calls)
             assertNull(s.store.saved)
         }
+
+    @Test
+    fun clearWithDeletesASessionThatComesBackAfterIt() =
+        runTest {
+            val s = started()
+            val answer = CompletableDeferred<HeadlessResult>()
+            s.server.shows += { answer.await() }
+            s.status.show(a)
+            runCurrent()
+
+            // Disconnect clears while the show is still on its way, then the grant is gone.
+            s.access.token = null
+            s.status.clearWith("a1")
+            answer.complete(HeadlessResult.Done("late"))
+            advanceTimeBy(20.minutes)
+
+            assertEquals(listOf(Call("A", "a1", null, 0), Call("delete", "a1", "late", 0)), s.server.calls)
+            assertNull(s.store.saved)
+        }
 }

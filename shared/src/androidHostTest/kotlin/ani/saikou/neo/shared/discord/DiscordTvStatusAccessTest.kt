@@ -36,7 +36,7 @@ class DiscordTvStatusAccessTest {
             store.account = DiscordTvAccount(profile, grant("old"), PREVIEW)
 
             assertEquals("old-access", access.accessToken())
-            assertEquals(PREVIEW, access.clientId)
+            assertEquals(PREVIEW, access.clientFor("old-access"))
         }
 
     @Test
@@ -117,6 +117,14 @@ class DiscordTvStatusAccessTest {
 
         assertEquals(DiscordStatusSettings(title = false), cached.read())
         assertEquals(1, reads)
+    }
+
+    @Test
+    fun aClearForADeletedGrantGoesOutAsTheAppThatIssuedIt() {
+        access.remember("gone-access", PREVIEW)
+
+        assertEquals(PREVIEW, access.clientFor("gone-access"))
+        assertNull(access.clientFor("other-access"))
     }
 }
 

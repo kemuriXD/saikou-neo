@@ -14,6 +14,7 @@ import ani.saikou.neo.shared.discord.status.HeadlessSessionsClient
 import ani.saikou.neo.shared.discord.status.KeystoreDiscordSessionStore
 import ani.saikou.neo.shared.discord.status.PrefsTvDiscordSettingsStore
 import ani.saikou.neo.shared.discord.status.TvDiscordSettingsStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,14 +28,21 @@ import java.util.concurrent.ConcurrentHashMap
  */
 public class TvDiscordStatus internal constructor(
     private val status: DiscordStatus,
+    private val access: DiscordTvStatusAccess,
     internal val settingsStore: TvDiscordSettingsStore,
 ) {
     public fun show(activity: DiscordActivity): Unit = status.show(activity)
 
     public fun clear(): Unit = status.clear()
 
-    /** Clears the status with [grant], which Disconnect has just deleted, before it's revoked. */
-    public suspend fun clearWith(grant: DiscordGrant): Unit = status.clearWith(grant.accessToken)
+    /** Clears the status with [grant] from Discord app [clientId], which Disconnect has just deleted, before it's revoked. */
+    public suspend fun clearWith(
+        clientId: String,
+        grant: DiscordGrant,
+    ) {
+        access.remember(grant.accessToken, clientId)
+        status.clearWith(grant.accessToken)
+    }
 
     /** The last settings a phone sent. Quick, after the first read, which [tvDiscordStatus] starts in the background. */
     public fun settings(): DiscordStatusSettings = settingsStore.read()
@@ -48,8 +56,11 @@ public fun tvDiscordStatus(context: Context): TvDiscordStatus =
         tvStatus ?: newTvDiscordStatus(context.applicationContext).also { tvStatus = it }
     }
 
-private fun newTvDiscordStatus(app: Context): TvDiscordStatus {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private fun newTvDiscordStatus(
+    app: Context,
+    io: CoroutineDispatcher = Dispatchers.IO,
+): TvDiscordStatus {
+    val scope = CoroutineScope(SupervisorJob() + io)
     val accounts = KeystoreDiscordAccountStore(app)
     val auth = discordClient()
     val access =
@@ -68,5 +79,5 @@ private fun newTvDiscordStatus(app: Context): TvDiscordStatus {
     val status = DiscordStatus(api, access, KeystoreDiscordSessionStore(app), scope)
     status.start()
     scope.launch { settings.read() }
-    return TvDiscordStatus(status, settings)
+    return TvDiscordStatus(status, access, settings)
 }

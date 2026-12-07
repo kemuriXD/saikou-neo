@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.discord.status.DiscordStatusSettings
 import ani.saikou.neo.shared.discord.status.HeadlessResult
 import ani.saikou.neo.shared.discord.status.TvDiscordSettingsStore
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The TV's grant as the status uses it (#436). No grant gives no token, so nothing goes to Discord. A token that can't
@@ -19,9 +20,20 @@ internal class DiscordTvStatusAccess(
     // The token last handed out, which is the one Discord refused when a refresh is asked for.
     @Volatile private var last: String? = null
 
-    /** The Discord app that issued the grant last read, which the status must go out as. */
-    @Volatile var clientId: String? = null
-        private set
+    // Which Discord app issued each token, which the status must go out as. Only the latest few are kept.
+    private val clients = ConcurrentHashMap<String, String>()
+
+    /** Notes that [clientId] issued [accessToken], such as for a grant Disconnect is deleting. */
+    fun remember(
+        accessToken: String,
+        clientId: String,
+    ) {
+        if (clients.size >= MAX_CLIENTS) clients.clear()
+        clients[accessToken] = clientId
+    }
+
+    /** The Discord app that issued [accessToken], if it's known. */
+    fun clientFor(accessToken: String): String? = clients[accessToken]
 
     override suspend fun accessToken(): String? = use(access.token())
 
@@ -30,7 +42,7 @@ internal class DiscordTvStatusAccess(
     private fun use(token: DiscordToken): String? =
         when (token) {
             is DiscordToken.Ready -> {
-                clientId = store.readDiscordAccount()?.clientId
+                store.readDiscordAccount()?.let { remember(token.accessToken, it.clientId) }
                 token.accessToken.also { last = it }
             }
 
@@ -42,6 +54,10 @@ internal class DiscordTvStatusAccess(
                 throw IOException("No Discord token for now")
             }
         }
+
+    private companion object {
+        const val MAX_CLIENTS = 8
+    }
 }
 
 /** The headless sessions endpoint as the Discord app that issued the TV's grant, which [client] gives by its ID. */
@@ -53,12 +69,12 @@ internal class DiscordTvStatusApi(
         accessToken: String,
         activity: DiscordActivity,
         session: String?,
-    ): HeadlessResult = access.clientId?.let { client(it).show(accessToken, activity, session) } ?: HeadlessResult.Failed
+    ): HeadlessResult = access.clientFor(accessToken)?.let { client(it).show(accessToken, activity, session) } ?: HeadlessResult.Failed
 
     override suspend fun delete(
         accessToken: String,
         session: String,
-    ): HeadlessResult = access.clientId?.let { client(it).delete(accessToken, session) } ?: HeadlessResult.Failed
+    ): HeadlessResult = access.clientFor(accessToken)?.let { client(it).delete(accessToken, session) } ?: HeadlessResult.Failed
 }
 
 /** The TV's status settings, read from [store] once and then kept, so the player can ask on every check. */

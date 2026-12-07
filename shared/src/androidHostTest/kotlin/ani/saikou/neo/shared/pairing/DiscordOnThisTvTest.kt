@@ -40,7 +40,7 @@ class DiscordOnThisTvTest {
                 events += "revoke ${it.refreshToken}"
                 DiscordAuthResult.Success(Unit)
             },
-            { events += "clear status ${it.accessToken}" },
+            { _, it -> events += "clear status ${it.accessToken}" },
         ) { now }
     private val thisTv = DiscordOnThisTv(discord, DiscordTvAccess(store, { _, it -> renew(it) }, { _, _ -> }) { now })
 
@@ -159,7 +159,7 @@ class DiscordOnThisTvTest {
                             events += "revoke ${it.refreshToken}"
                             DiscordAuthResult.Success(Unit)
                         },
-                        { gate.await() },
+                        { _, _ -> gate.await() },
                     ) { now },
                     DiscordTvAccess(store, { _, it -> renew(it) }, { _, _ -> }) { now },
                 )

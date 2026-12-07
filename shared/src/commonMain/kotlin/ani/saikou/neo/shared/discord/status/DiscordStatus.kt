@@ -76,6 +76,9 @@ public class DiscordStatus(
     private val lock = Mutex()
     private var session: String? = null
 
+    // The token Disconnect cleared with, for a session a show on its way starts after it. The grant is gone by then.
+    private var disconnected: String? = null
+
     public val state: StateFlow<DiscordStatusState> = mutableState
 
     /** Clears a session an earlier run left behind, then starts following [show] and [clear]. Call it once. */
@@ -105,6 +108,7 @@ public class DiscordStatus(
         val ending =
             lock.withLock {
                 wanted.update { Request(it.serial + 1, Wanted.Clear) }
+                disconnected = accessToken
                 // A clear on its way may have taken the session without a token to delete it; the store still has it.
                 session.also { session = null } ?: safely { withContext(io) { store.read() } }
             }
@@ -157,6 +161,7 @@ public class DiscordStatus(
         activity: DiscordActivity,
     ): Outcome {
         var token = access.accessToken() ?: return disconnected()
+        lock.withLock { disconnected = null }
         var refreshed = false
         var waited = false
         while (true) {
@@ -228,7 +233,7 @@ public class DiscordStatus(
 
     /** Deletes [ending]. Only once Discord confirms is it forgotten, so a failed delete is tried again on the next start. */
     private suspend fun end(ending: String) {
-        var token = access.accessToken() ?: return
+        var token = access.accessToken() ?: lock.withLock { disconnected } ?: return
         var result = api.delete(token, ending)
         if (result == HeadlessResult.Unauthorized) {
             token = access.refresh() ?: return Unit.also { disconnected() }

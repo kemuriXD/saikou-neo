@@ -32,4 +32,19 @@ class PrefsDiscordSettingsStoresTest {
 
         assertEquals(hidden, PrefsTvDiscordSettingsStore(context).read())
     }
+
+    @Test
+    fun tvSettingsThatCantBeReadHideTheShow() {
+        context
+            .getSharedPreferences("discord_status", Context.MODE_PRIVATE)
+            .edit()
+            .putString("tv", "{broken")
+            .commit()
+
+        // What was hidden stays hidden: nothing that names the show goes out.
+        assertEquals(
+            DiscordStatusSettings(title = false, cover = false, aniListButton = false),
+            PrefsTvDiscordSettingsStore(context).read(),
+        )
+    }
 }
