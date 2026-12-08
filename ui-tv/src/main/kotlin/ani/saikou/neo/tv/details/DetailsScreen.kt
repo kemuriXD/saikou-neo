@@ -94,6 +94,7 @@ import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
 import ani.saikou.neo.shared.details.Ratings
+import ani.saikou.neo.shared.details.endsInEllipsis
 import ani.saikou.neo.shared.details.nextEntry
 import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.details.sections
@@ -642,7 +643,7 @@ private fun Hero(
                 modifier = Modifier.testTag(DETAILS_META_TAG),
             )
         }
-        if (ratings.mean != null) TopRatings(ratings)
+        if (ratings.headline != null) TopRatings(ratings)
         // Resume or Play, and Episodes beside it. A show with none yet can still go on the list.
         if (onMain != null || list != null) {
             // The buttons can run past the hero, as in the design, rather than squeeze the last one.
@@ -836,7 +837,7 @@ private fun overviewLift(state: DetailsState.Loaded): Dp {
 @Composable
 private fun DetailsState.Loaded.headerMeta(): AnnotatedString {
     val card = details.card
-    val rating = ratings.mean?.let { stringResource(R.string.details_header_rating, scoreOutOfTen(it).orEmpty()) }
+    val rating = scoreOutOfTen(ratings.headline)?.let { stringResource(R.string.details_header_rating, it) }
     val episodes = card.episodes?.let { pluralStringResource(R.plurals.details_header_episodes, it, it) }
     val rest = listOfNotNull(card.formatName(), card.seasonYear?.toString(), episodes)
     val paper = NeoTheme.colors.paper
@@ -847,7 +848,7 @@ private fun DetailsState.Loaded.headerMeta(): AnnotatedString {
     }
 }
 
-/** The mean of the show's ratings out of 10 with a star, such as "★ 8.6/10", then a film's Rotten Tomatoes beside it. */
+/** The show's headline rating out of 10 with a star, such as "★ 8.6/10", then a film's Rotten Tomatoes beside it. */
 @Composable
 private fun TopRatings(ratings: Ratings) {
     Row(
@@ -855,14 +856,14 @@ private fun TopRatings(ratings: Ratings) {
         horizontalArrangement = Arrangement.spacedBy(NeoTheme.dimensions.space6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ratings.mean?.let { MeanRating(it) }
+        ratings.headline?.let { HeadlineRating(it) }
         ratings.rottenTomatoes?.let { SiteRating(R.string.rating_rotten_tomatoes, R.drawable.rating_rotten_tomatoes, it) }
     }
 }
 
 @Composable
-private fun MeanRating(mean: Int) {
-    val score = scoreOutOfTen(mean).orEmpty()
+private fun HeadlineRating(rating: Int) {
+    val score = scoreOutOfTen(rating).orEmpty()
     val description = stringResource(R.string.details_rating, score)
     Row(
         modifier = Modifier.testTag(DETAILS_RATING_TAG).clearAndSetSemantics { contentDescription = description },
@@ -972,12 +973,20 @@ private fun SynopsisPreview(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         interactionSource = interactions,
     ) {
+        // Laid out clipped first to see where the text stops: one that stops on AniList's own "..." gets no second one.
+        var overflow by remember(story) { mutableStateOf(TextOverflow.Clip) }
         Text(
             text = story,
             // Whole lines, so three of them make the box the design's height.
             style = NeoTheme.typography.body.copy(lineHeightStyle = FullLine),
             maxLines = SYNOPSIS_PREVIEW_LINES,
-            overflow = TextOverflow.Ellipsis,
+            overflow = overflow,
+            onTextLayout = { layout ->
+                if (overflow == TextOverflow.Clip && layout.hasVisualOverflow) {
+                    val shown = story.substring(0, layout.getLineEnd(layout.lineCount - 1))
+                    if (!endsInEllipsis(shown)) overflow = TextOverflow.Ellipsis
+                }
+            },
             modifier = Modifier.padding(horizontal = dimensions.space4, vertical = dimensions.space3),
         )
     }

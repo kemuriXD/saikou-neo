@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -70,6 +72,7 @@ import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.SAVED_SIGN_TAG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,6 +138,32 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         assertTrue(caption.bottom + 6.dp <= synopsis.top)
         // Still on screen under the facts.
         assertTrue(synopsis.bottom <= 540.dp)
+    }
+
+    // #765: a preview cut where AniList's own "..." ends a line gets no second ellipsis. One cut mid-text still does.
+    @Test
+    fun aPreviewThatStopsOnAnEllipsisGetsNoOther() {
+        show(DetailsState.Loaded(details.copy(description = "One...<br>Into traffic...<br>Three.")))
+        assertFalse(previewLayout("Into traffic...").isLineEllipsized(1))
+    }
+
+    @Test
+    fun aPreviewCutMidTextEndsInAnEllipsis() {
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Into traffic.<br>Three.")))
+        assertTrue(previewLayout("Into traffic.").isLineEllipsized(1))
+    }
+
+    private fun previewLayout(text: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val laidOut =
+            compose
+                .onNode(hasText(text, substring = true) and hasAnyAncestor(hasTestTag(DETAILS_SYNOPSIS_TAG)), useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action!!
+                .invoke(layouts)
+        assertTrue(laidOut)
+        return layouts.single()
     }
 
     @Test
@@ -292,10 +321,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theMeanRatingSitsAboveTheMainButtonWithAStar() {
+    fun aniListsRatingSitsAboveTheMainButtonWithAStar() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 84, mal = 86, imdb = 89)))
 
-        val rating = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.6 out of 10")
+        val rating = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.4 out of 10")
         compose.onNodeWithText("/10", useUnmergedTree = true).assertExists()
         val button = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).getUnclippedBoundsInRoot()
         assertTrue(rating.getUnclippedBoundsInRoot().bottom <= button.top)
@@ -315,7 +344,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun aFilmShowsRottenTomatoesBesideTheStar() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 86, mal = 88, imdb = 86, rottenTomatoes = 96)))
 
-        val star = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.9 out of 10")
+        val star = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.6 out of 10")
         val tomatoes =
             compose
                 .onNodeWithTag(ratingTag("Rotten Tomatoes"), useUnmergedTree = true)

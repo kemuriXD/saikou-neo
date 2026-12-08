@@ -77,3 +77,9 @@ private fun decode(name: String): String? {
 
 /** AniList's average score out of 100 as a score out of ten, such as `8.5`. */
 public fun scoreOutOfTen(averageScore: Int?): String? = averageScore?.let { "${it / 10}.${it % 10}" }
+
+/**
+ * True when [text], the part of a synopsis left on screen, already stops on "..." or "…". A synopsis cut there needs no
+ * second ellipsis after AniList's own.
+ */
+public fun endsInEllipsis(text: String): Boolean = text.trimEnd().let { it.endsWith("...") || it.endsWith('…') }
