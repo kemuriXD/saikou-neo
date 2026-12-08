@@ -170,7 +170,7 @@ internal fun PastReportsPane(
                         ui.pastFocus = PastFocus.Row(index, row.report.code)
                         actions.onDelete(row.report.code)
                     },
-                    modifier = toCategory.focusRequester(ui.pastRow(row.report.code)).testTag(pastRowTag(row.report.code)),
+                    report = toCategory.focusRequester(ui.pastRow(row.report.code)).testTag(pastRowTag(row.report.code)),
                 )
             }
         }
@@ -193,12 +193,13 @@ private fun Empty() {
 /**
  * A past report as a source row without its badge: the code, then whether it's sent or expired, when, what went wrong
  * and where, with Delete at the end. Focus lands on the report itself, which TalkBack reads out, and Right reaches Delete.
+ * [report] goes on that focusable report, not the whole row.
  */
 @Composable
 private fun PastRow(
     row: PastReportRow,
     onDelete: () -> Unit,
-    modifier: Modifier,
+    report: Modifier,
 ) {
     val colors = NeoTheme.colors
     val detail = detail(row)
@@ -217,7 +218,7 @@ private fun PastRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier
+            report
                 .weight(1f)
                 .heightIn(min = PastRowHeight)
                 .border(2.dp, if (focused) colors.paper else Color.Transparent, shape)
