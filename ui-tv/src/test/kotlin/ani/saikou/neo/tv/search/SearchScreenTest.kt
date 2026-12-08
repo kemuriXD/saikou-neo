@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.search
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +30,9 @@ import ani.saikou.neo.shared.search.SearchState
 import ani.saikou.neo.tv.home.card
 import ani.saikou.neo.tv.home.posterTag
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.LocalReportThis
+import ani.saikou.neo.tv.ui.REPORT_THIS_TAG
+import ani.saikou.neo.tv.ui.ReportThis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,22 +56,31 @@ class SearchScreenTest {
     private val recentChosen = mutableListOf<String>()
     private val fiveRecent = listOf("frieren", "sakamoto days", "the apothecary diaries", "one piece", "dandadan")
 
-    private fun show(state: SearchState = SearchState()) = show { state }
+    private fun show(
+        state: SearchState = SearchState(),
+        canReport: Boolean = false,
+    ) = show(canReport) { state }
 
-    private fun show(state: () -> SearchState) {
+    private fun show(
+        canReport: Boolean = false,
+        state: () -> SearchState,
+    ) {
         compose.setContent {
             NeoTheme {
-                SearchScreen(
-                    state = state(),
-                    onType = { typed += it.toString() },
-                    onDelete = { typed += "delete" },
-                    onClear = { typed += "clear" },
-                    onRetry = { typed += "retry" },
-                    onOpen = { opened += it },
-                    onGenre = { genres += it },
-                    onFilter = { filters += it },
-                    onRecent = { recentChosen += it },
-                )
+                val report: ReportThis? = if (canReport) ReportThis { _, _ -> } else null
+                CompositionLocalProvider(LocalReportThis provides report) {
+                    SearchScreen(
+                        state = state(),
+                        onType = { typed += it.toString() },
+                        onDelete = { typed += "delete" },
+                        onClear = { typed += "clear" },
+                        onRetry = { typed += "retry" },
+                        onOpen = { opened += it },
+                        onGenre = { genres += it },
+                        onFilter = { filters += it },
+                        onRecent = { recentChosen += it },
+                    )
+                }
             }
         }
     }
@@ -277,6 +290,33 @@ class SearchScreenTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf("retry"), typed)
+    }
+
+    // A report can't be sent offline, and there's nothing to report.
+    @Test
+    fun noInternetOnlyOffersTryAgain() {
+        show(SearchState("fri", SearchResults.Failed(LoadProblem.NO_NETWORK)), canReport = true)
+
+        compose.onNodeWithText("Try again").assertExists()
+        compose.onNodeWithTag(REPORT_THIS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun otherProblemsCanBeReported() {
+        var problem by mutableStateOf(LoadProblem.OTHER)
+        show(canReport = true) { SearchState("fri", SearchResults.Failed(problem)) }
+        compose.onNodeWithTag(REPORT_THIS_TAG).assertExists()
+
+        problem = LoadProblem.RATE_LIMITED
+        compose.onNodeWithTag(REPORT_THIS_TAG).assertExists()
+    }
+
+    // Results for the last query stay while the next one loads, under what's typed now.
+    @Test
+    fun theHeadingNamesWhatsTyped() {
+        show(SearchState("frie", SearchResults.Found("fri", List(8) { card(it) })))
+
+        compose.onNodeWithText("Results for “frie”").assertExists()
     }
 
     @Test
