@@ -37,7 +37,6 @@
     <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: CancellationException</ID>
     <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: SourceException.Blocked</ID>
     <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: SourceException.NotFound</ID>
-    <ID>SwallowedException:SourceChecker.kt:SourceChecker$e: TimeoutCancellationException</ID>
     <ID>TooGenericExceptionCaught:AniListSync.kt:AniListSync$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BugReports.kt:BugReports$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CloudflareInterceptor.kt:CloudflareInterceptor$e: Exception</ID>

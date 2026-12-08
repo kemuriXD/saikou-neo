@@ -10,18 +10,18 @@ import ani.saikou.neo.extension.api.Season
 import ani.saikou.neo.extension.api.Server
 import ani.saikou.neo.extension.api.SourceException
 import ani.saikou.neo.extension.api.SourceExtension
+import ani.saikou.neo.shared.playback.ANSWER_WITHIN
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.SourceFailure
 import ani.saikou.neo.shared.playback.failReason
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -64,9 +64,10 @@ public data class StepResult(
     val took: Duration,
 )
 
-// How long one step can take before it counts as no answer. Reaching the site can include its browser check, which a
-// slow TV can take over a minute to pass (#356). A refused visit waits for a check still running and then visits again,
-// which can run a check of its own (#600).
+// How long loading a source can take before it counts as no answer. Reaching the site can include its browser check,
+// which a slow TV can take over a minute to pass (#356). A refused visit waits for a check still running and then
+// visits again, which can run a check of its own (#600). Servers and the stream get what the streams page and the
+// player give them, so a source too slow for those can't pass the check (#729).
 internal val STEP_LIMIT = 30.seconds
 private val SITE_STEP_LIMIT = SITE_CHECK_LIMIT + (SITE_CHECK_LIMIT + STEP_LIMIT) * 2
 
@@ -90,7 +91,8 @@ public class SourceChecker(
     ): List<StepResult> {
         val steps = mutableListOf<StepResult>()
 
-        // Runs one step and records it. A step whose block gives null was skipped.
+        // Runs one step and records it. A step whose block gives null was skipped. A source's own timeout means it's
+        // down, as on the streams page, while running out of the step's time is no answer.
         suspend fun <T> run(
             step: CheckStep,
             block: suspend () -> T,
@@ -99,10 +101,8 @@ public class SourceChecker(
             var value: T? = null
             val outcome =
                 try {
-                    value = withTimeout(if (step == CheckStep.SITE) SITE_STEP_LIMIT else STEP_LIMIT) { withContext(work) { block() } }
+                    value = block()
                     if (value == null) StepOutcome.Skipped else StepOutcome.Passed
-                } catch (e: TimeoutCancellationException) {
-                    StepOutcome.Failed(FailReason.NoAnswer)
                 } catch (e: CancellationException) {
                     // A source can throw one while nothing is cancelled. Only a real stop ends the check quietly.
                     currentCoroutineContext().ensureActive()
@@ -118,13 +118,39 @@ public class SourceChecker(
             return value
         }
 
-        val extension = run(CheckStep.START) { start(source) } ?: return steps
-        run(CheckStep.SITE) { extension.siteUrl?.let { visit(it) } }
+        val extension = run(CheckStep.START) { answer(STEP_LIMIT) { start(source) } } ?: return steps
+        run(CheckStep.SITE) { answer(SITE_STEP_LIMIT) { extension.siteUrl?.let { visit(it) } } }
         if (steps.last().outcome is StepOutcome.Failed) return steps
         val servers = run(CheckStep.SERVERS) { findServers(extension) } ?: return steps
-        run(CheckStep.STREAM) { extension.stream(servers.first()) }
+        // The player sends back only what the server list keeps of a server, so the source gets the same here.
+        val server = servers.first().copy(runtime = null, qualities = emptyList())
+        run(CheckStep.STREAM) { answer(ANSWER_WITHIN) { extension.stream(server) } }
         return steps
     }
+
+    /**
+     * [call]'s answer, run in [work], or no answer after [limit]. With [allowSiteChecks], a site's browser check running
+     * at the limit gets waited out, as the streams page does.
+     */
+    private suspend fun <T> answer(
+        limit: Duration,
+        allowSiteChecks: Boolean = false,
+        call: suspend () -> T,
+    ): T =
+        coroutineScope {
+            val asked = async(work) { call() }
+            val answer =
+                if (allowSiteChecks) {
+                    asked.awaitAllowingSiteChecks(limit, siteChecking)
+                } else {
+                    withTimeoutOrNull(limit) { Answer(asked.await()) }
+                }
+            if (answer == null) {
+                asked.cancel()
+                throw SourceFailure(FailReason.NoAnswer)
+            }
+            answer.value
+        }
 
     private suspend fun start(source: InstalledSource): SourceExtension =
         try {
@@ -161,14 +187,17 @@ public class SourceChecker(
             FailReason.Blocked
         }
 
-    // A source can miss one show, so it counts as not found only when every show comes back empty.
+    // A source can miss one show, so it counts as not found only when every show comes back empty. Each show gets the
+    // time the streams page gives, and any other error reads as it does there: an expired link means the site is down.
     private suspend fun findServers(extension: SourceExtension): List<Server> {
         for (show in KNOWN_SHOWS) {
             val servers =
                 try {
-                    extension.servers(Episode(show, 1))
+                    answer(ANSWER_WITHIN, allowSiteChecks = true) { extension.servers(Episode(show, 1)) }
                 } catch (e: SourceException.NotFound) {
                     emptyList()
+                } catch (e: SourceException.LinkExpired) {
+                    throw SourceFailure(FailReason.SourceDown, e)
                 }
             if (servers.isNotEmpty()) return servers
         }
