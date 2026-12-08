@@ -1386,6 +1386,27 @@ class AniListSyncTest {
             assertEquals(since, history.shows.value[101])
         }
 
+    // The notice shows while AniList is being told, so Undo can come before Details moves this TV's place.
+    @Test
+    fun undoingAMarkBeforeItMovesThisTvKeepsItsPlace() =
+        runTest {
+            val before = WatchProgress(2, 10.minutes, 24.minutes, null, savedAt = 500)
+            val history = FakeHistory(mapOf(101 to before))
+            val client = AniListLikeClient(watching3)
+            val sync = sync(client, MemoryQueue())
+            val sides = SyncedSides(history, sync, null, now = { 900 })
+            val told = async { sync.notices.first() }
+            runCurrent()
+
+            sides.marking(101, userId = 1, progress = 6)
+            assertTrue(sync.markWatched(101, upTo = 6, forUser = 1))
+            assertTrue(sides.undo(told.await()))
+            sides.markedHere(101, userId = 1, progress = 6, before = before, place = WatchProgress(6, 24.minutes, 24.minutes, null))
+
+            assertEquals(3, client.entry?.progress)
+            assertEquals(before, history.shows.value[101])
+        }
+
     // Undo that AniList refuses leaves this TV where the mark put it, so the two still agree.
     @Test
     fun aMarkUndoAniListRefusesLeavesThisTv() =

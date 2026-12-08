@@ -362,7 +362,9 @@ class DetailsViewModelTest {
             assertEquals(null, assertIs<DetailsState.Loaded>(viewModel.settled()).upNext)
         }
 
-    private class RecordedSides : PickUpSides {
+    private class RecordedSides(
+        private val calls: MutableList<String> = mutableListOf(),
+    ) : PickUpSides {
         val saved = mutableListOf<Pair<Int, WatchProgress>>()
         val moved = mutableListOf<Triple<Int, Int, Int>>()
 
@@ -382,6 +384,14 @@ class DetailsViewModelTest {
         }
 
         val marked = mutableListOf<List<Any?>>()
+
+        override fun marking(
+            animeId: Int,
+            userId: Int,
+            progress: Int,
+        ) {
+            calls += "marking $progress for $userId"
+        }
 
         override fun markedHere(
             animeId: Int,
@@ -681,6 +691,20 @@ class DetailsViewModelTest {
             assertEquals(listOf("watched 8 for 1"), marks.calls)
             assertEquals(8, assertIs<DetailsState.Loaded>(viewModel.state.value).aniList?.progress)
             assertEquals(listOf(195516 to WatchProgress(8, 24.minutes, 24.minutes, null)), sides.saved)
+        }
+
+    // #722: the notice can show, and Undo be pressed, before AniList's answer comes back, so the mark is told first.
+    @Test
+    fun aMarkIsToldBeforeAniListIs() =
+        runTest(main) {
+            val marks = FakeMarks()
+            val viewModel = detailsViewModel(sides = RecordedSides(marks.calls), marks = marks)
+            loaded(viewModel)
+
+            viewModel.markWatched(8)
+            advanceUntilIdle()
+
+            assertEquals(listOf("marking 8 for 1", "watched 8 for 1"), marks.calls)
         }
 
     // #722: the place before the mark is kept, so Undo can put it back.

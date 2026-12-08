@@ -423,6 +423,8 @@ public class DetailsViewModel(
         }
         val to = if (watched) episode else episode - 1
         mutableState.update { (it as? DetailsState.Loaded)?.withAniList(to) ?: it }
+        // Its notice, with Undo, can show before AniList's answer comes back (#722).
+        sides?.marking(animeId, before.userId, to)
         viewModelScope.launch {
             val sent =
                 if (watched) {
