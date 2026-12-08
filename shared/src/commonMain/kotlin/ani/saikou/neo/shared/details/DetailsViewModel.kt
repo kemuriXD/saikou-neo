@@ -435,6 +435,7 @@ public class DetailsViewModel(
                     marks.markUnwatched(animeId, episode, before.userId, title)
                 }
             if (!sent) {
+                sides?.markFailed(animeId, before.userId, to)
                 // Unless another mark has shown since.
                 mutableState.update {
                     (it as? DetailsState.Loaded)?.takeIf { it.aniList?.progress == to }?.withAniList(before.progress)

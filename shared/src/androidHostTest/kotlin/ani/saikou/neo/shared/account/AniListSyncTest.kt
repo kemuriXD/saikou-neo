@@ -20,6 +20,7 @@ import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -1405,6 +1406,60 @@ class AniListSyncTest {
 
             assertEquals(3, client.entry?.progress)
             assertEquals(before, history.shows.value[101])
+        }
+
+    // Undo on episode 5's notice, then straight away a mark to 6 that AniList doesn't take: Undo still finds the mark to 5.
+    @Test
+    fun undoingAMarkWithANewerOneOnItsWayPutsThisTvBack() =
+        runTest {
+            val before = WatchProgress(2, 10.minutes, 24.minutes, null, savedAt = 500)
+            val history = FakeHistory(mapOf(101 to before))
+            val client = AniListLikeClient(watching3)
+            val sync = sync(client, MemoryQueue())
+            val sides = SyncedSides(history, sync, null, now = { 900 })
+            val told = async { sync.notices.first() }
+            runCurrent()
+            sides.marking(101, userId = 1, progress = 5)
+            assertTrue(sync.markWatched(101, upTo = 5, forUser = 1))
+            sides.markedHere(101, userId = 1, progress = 5, before = before, place = WatchProgress(5, 24.minutes, 24.minutes, null))
+
+            sides.marking(101, userId = 1, progress = 6)
+            assertTrue(sides.undo(told.await()))
+            sides.markFailed(101, userId = 1, progress = 6)
+
+            assertEquals(3, client.entry?.progress)
+            assertEquals(before, history.shows.value[101])
+        }
+
+    // Marks to 5 then 7 in quick succession, and Undo on 7's notice before Details moved this TV for it.
+    @Test
+    fun undoingTheNewerOfTwoQuickMarksBeforeItMovesThisTvKeepsThePlaceBeforeIt() =
+        runTest {
+            val history = FakeHistory()
+            val client = AniListLikeClient(watching3)
+            val sync = sync(client, MemoryQueue())
+            val sides = SyncedSides(history, sync, null, now = { 900 })
+            val told = async { sync.notices.drop(1).first() }
+            runCurrent()
+            val five = WatchProgress(5, 24.minutes, 24.minutes, null)
+            sides.marking(101, userId = 1, progress = 5)
+            assertTrue(sync.markWatched(101, upTo = 5, forUser = 1))
+            sides.marking(101, userId = 1, progress = 7)
+            assertTrue(sync.markWatched(101, upTo = 7, forUser = 1))
+            sides.markedHere(101, userId = 1, progress = 5, before = null, place = five)
+            runCurrent()
+
+            assertTrue(sides.undo(told.await()))
+            sides.markedHere(
+                101,
+                userId = 1,
+                progress = 7,
+                before = five.copy(savedAt = 900),
+                place = WatchProgress(7, 24.minutes, 24.minutes, null),
+            )
+
+            assertEquals(5, client.entry?.progress)
+            assertEquals(five.copy(savedAt = 900), history.shows.value[101])
         }
 
     // Undo that AniList refuses leaves this TV where the mark put it, so the two still agree.

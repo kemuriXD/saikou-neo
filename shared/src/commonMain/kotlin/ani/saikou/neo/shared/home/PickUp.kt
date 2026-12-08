@@ -78,6 +78,14 @@ public interface PickUpSides {
     ) {
     }
 
+    /** The mark [marking] told of didn't reach AniList, so there's nothing of it to undo. */
+    public fun markFailed(
+        animeId: Int,
+        userId: Int,
+        progress: Int,
+    ) {
+    }
+
     /**
      * A mark on Details set [userId]'s AniList progress to [progress] and moved this TV's place from [before] to [place],
      * or left it where it was with null. Undo on the mark's notice puts this TV's place back too (#722).
@@ -104,8 +112,9 @@ public class SyncedSides(
     private val yourList: YourList?,
     private val now: () -> Long = { Clock.System.now().epochSeconds },
 ) : PickUpSides {
-    // Each show's latest mark, for Undo on its notice. Only the latest can be undone, as a newer notice replaces the old.
-    private val marks = MutableStateFlow(emptyMap<Int, MarkHere>())
+    // Marks from Details for Undo on their notices, each by show, user and the progress it set (#722). Marks still on their
+    // way to AniList are kept apart from those that said where they moved this TV, so neither replaces the other.
+    private val marks = MutableStateFlow(Marks())
 
     override fun saveHere(
         animeId: Int,
@@ -117,7 +126,17 @@ public class SyncedSides(
         userId: Int,
         progress: Int,
     ) {
-        marks.update { it + (animeId to MarkHere(userId, progress, before = null, place = null, pending = true)) }
+        val key = MarkKey(animeId, userId, progress)
+        // A newer mark to the same count has the notice now, so the older one's place is no longer the one to put back.
+        marks.update { it.copy(pending = it.pending + (key to false), done = it.done - key) }
+    }
+
+    override fun markFailed(
+        animeId: Int,
+        userId: Int,
+        progress: Int,
+    ) {
+        marks.update { it.copy(pending = it.pending - MarkKey(animeId, userId, progress)) }
     }
 
     override fun markedHere(
@@ -130,11 +149,12 @@ public class SyncedSides(
         val saved = place?.copy(savedAt = now())
         // Saved before the mark is kept, so an Undo from now on finds the place where the mark put it.
         saved?.let { history.save(animeId, it) }
+        val key = MarkKey(animeId, userId, progress)
         var undone = false
         marks.update {
-            val mark = it[animeId]
-            undone = mark != null && mark.undone && mark.userId == userId && mark.progress == progress
-            if (undone) it - animeId else it + (animeId to MarkHere(userId, progress, before, saved))
+            undone = it.pending[key] == true
+            val done = if (undone) it.done - key else it.done + (key to MarkHere(before, saved))
+            it.copy(pending = it.pending - key, done = done)
         }
         // Undone while AniList was being told: this TV's place goes back too.
         if (undone && saved != null) before?.let { history.save(animeId, it) } ?: history.forget(animeId)
@@ -163,20 +183,27 @@ public class SyncedSides(
         if (sync?.undo(notice) != true) return false
         val change = notice.change as? NoticeChange.Updated ?: return true
         if (notice.fromWatching || !change.byEpisode) return true
+        val key = MarkKey(notice.animeId, notice.userId, change.progress)
         var found: MarkHere? = null
         marks.update {
-            val mark = it[notice.animeId]?.takeIf { mark -> mark.userId == notice.userId && mark.progress == change.progress }
-            found = mark
+            found = null
             when {
-                mark == null -> it
-
                 // Not moved here yet: the place stays where it is once the mark says where it went.
-                mark.pending -> it + (notice.animeId to mark.copy(undone = true))
+                key in it.pending -> {
+                    it.copy(pending = it.pending + (key to true))
+                }
 
-                else -> it - notice.animeId
+                key in it.done -> {
+                    found = it.done[key]
+                    it.copy(done = it.done - key)
+                }
+
+                else -> {
+                    it
+                }
             }
         }
-        val mark = found?.takeUnless { it.pending } ?: return true
+        val mark = found ?: return true
         // Watched here since, or a mark that didn't move it: this TV's place stays.
         val moved = mark.place ?: return true
         if (history.shows.first()[notice.animeId] != moved) return true
@@ -185,13 +212,21 @@ public class SyncedSides(
     }
 }
 
-// A mark on Details that set AniList to [progress] for [userId], and moved this TV's place from [before] to [place]. One
-// [pending] hasn't said where it moved this TV yet, and is [undone] if Undo came first.
-private data class MarkHere(
+// A mark from Details: on [animeId] for [userId], setting AniList to [progress].
+private data class MarkKey(
+    val animeId: Int,
     val userId: Int,
     val progress: Int,
+)
+
+// A mark that moved this TV's place from [before] to [place], or left it where it was with a null [place].
+private data class MarkHere(
     val before: WatchProgress?,
     val place: WatchProgress?,
-    val pending: Boolean = false,
-    val undone: Boolean = false,
+)
+
+// Marks still [pending] on AniList, true once Undo came first, and those [done] that said where they moved this TV.
+private data class Marks(
+    val pending: Map<MarkKey, Boolean> = emptyMap(),
+    val done: Map<MarkKey, MarkHere> = emptyMap(),
 )

@@ -393,6 +393,14 @@ class DetailsViewModelTest {
             calls += "marking $progress for $userId"
         }
 
+        override fun markFailed(
+            animeId: Int,
+            userId: Int,
+            progress: Int,
+        ) {
+            calls += "failed $progress for $userId"
+        }
+
         override fun markedHere(
             animeId: Int,
             userId: Int,
@@ -705,6 +713,20 @@ class DetailsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf("marking 8 for 1", "watched 8 for 1"), marks.calls)
+        }
+
+    // A mark AniList doesn't take has nothing to undo, so it's let go.
+    @Test
+    fun aMarkAniListDoesntTakeIsLetGo() =
+        runTest(main) {
+            val marks = FakeMarks(works = false)
+            val viewModel = detailsViewModel(sides = RecordedSides(marks.calls), marks = marks)
+            loaded(viewModel)
+
+            viewModel.markWatched(8)
+            advanceUntilIdle()
+
+            assertEquals(listOf("marking 8 for 1", "watched 8 for 1", "failed 8 for 1"), marks.calls)
         }
 
     // #722: the place before the mark is kept, so Undo can put it back.
