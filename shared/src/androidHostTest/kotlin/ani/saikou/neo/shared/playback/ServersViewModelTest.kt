@@ -1,8 +1,11 @@
 package ani.saikou.neo.shared.playback
 
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.NextEpisode
+import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogLevel
 import ani.saikou.neo.shared.log.RecordingSink
@@ -440,6 +443,34 @@ class ServersViewModelTest {
 
             assertEquals(SourceAnswer.Failed(FailReason.NotFound), servers.answer(example))
             assertEquals(listOf(dub), servers.servers(demo))
+        }
+
+    @Test
+    fun anEpisodeNotOutYetAsksNoSourceAndSaysWhenItAirs() =
+        test {
+            // Episode 8 airs on 13 December, so Details says "Airs 13 Dec" (#721).
+            val airing = show.copy(nextEpisode = NextEpisode(8, 1_797_163_200))
+            val episodes = episodeList(airing, null, today = AirDate(2026, 12, 8))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = ServersViewModel(finder, MutableStateFlow(listOf(example, demo)), airing, 8, SubOrDub.BOTH, episodes = episodes)
+            servers.retry()
+
+            assertEquals(emptyList(), finder.asked)
+            assertEquals(StreamsOutcome.NotOutYet(AirDate(2026, 12, 13)), servers.state.value.outcome)
+        }
+
+    @Test
+    fun anEpisodeOutAlreadyAsksTheSources() =
+        test {
+            val airing = show.copy(nextEpisode = NextEpisode(8, 1_797_163_200))
+            val episodes = episodeList(airing, null, today = AirDate(2026, 12, 8))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = ServersViewModel(finder, MutableStateFlow(listOf(example)), airing, 7, SubOrDub.BOTH, episodes = episodes)
+
+            assertEquals(listOf(example.id), finder.asked)
+            assertNull(servers.state.value.outcome)
         }
 
     @Test

@@ -619,6 +619,9 @@
     <string name="streams_add_source">Add a source</string>
     <string name="streams_nothing_plays">No source could play this episode</string>
     <string name="streams_try_again">Try again</string>
+    <string name="streams_not_out_title" tools:ignore="PluralsCandidate">Episode %1$d isn’t out yet</string>
+    <string name="streams_not_out_body">It airs %1$s. Come back then to watch it.</string>
+    <string name="streams_not_out_body_undated">Come back once it airs to watch it.</string>
     <string name="streams_back">Back to episodes</string>
     <string name="streams_missing_title">No %1$s yet for episode %2$d</string>
     <string name="streams_missing_body">Your sources only have %1$s for this one. You can change Sub or Dub in Settings\u00A0>\u00A0Playback.</string>

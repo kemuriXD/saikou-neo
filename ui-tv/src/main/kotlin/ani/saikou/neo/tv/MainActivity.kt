@@ -441,6 +441,8 @@ class MainActivity :
                                                     episode,
                                                     settings.subOrDub,
                                                     siteChecking = app.sourceHost.siteChecking,
+                                                    // Details' list, so an episode it says airs later asks no source (#721).
+                                                    episodes = (state as? DetailsState.Loaded)?.episodes,
                                                 )
                                             }
                                         val serversState by servers.state.collectAsStateWithLifecycle()

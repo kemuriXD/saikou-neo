@@ -130,6 +130,7 @@ internal fun StreamsPage(
         StreamsOutcome.NoSources -> NoSources(episode, actions.onAddSource, page)
         StreamsOutcome.NothingPlays -> NothingPlays(state, title, actions, page)
         is StreamsOutcome.MissingEdition -> MissingEdition(episode, outcome.missing, outcome.have, actions.onBack, page)
+        is StreamsOutcome.NotOutYet -> NotOutYet(episode, outcome.airsOn, actions.onBack, page)
         null -> SourcesAndServers(state, episode, title, onPick, onEdition, onRetry, page, played)
     }
 }

@@ -2,7 +2,9 @@ package ani.saikou.neo.shared.playback
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AnimeDetails
+import ani.saikou.neo.shared.details.EpisodeList
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.sources.InstalledSource
@@ -62,6 +64,11 @@ public sealed interface StreamsOutcome {
 
     /** Every source answered, and each failed or had no servers. */
     public data object NothingPlays : StreamsOutcome
+
+    /** The episode isn't out yet, so no source is asked. It airs on [airsOn], when that's known. */
+    public data class NotOutYet(
+        val airsOn: AirDate?,
+    ) : StreamsOutcome
 }
 
 public data class ServersState(
@@ -73,6 +80,8 @@ public data class ServersState(
     val setting: SubOrDub = subOrDub,
     /** Whether the installed sources have been read, so [sources] being empty means there are none. */
     val ready: Boolean = false,
+    /** Set when the episode isn't out yet, so no source is asked. */
+    val notOutYet: StreamsOutcome.NotOutYet? = null,
 ) {
     /** How many sources have answered, with servers or not. */
     val answered: Int get() = sources.count { it.answer != SourceAnswer.Looking }
@@ -82,6 +91,7 @@ public data class ServersState(
 
     /** Why there's nothing to pick, or null while there may still be something, or is. */
     val outcome: StreamsOutcome? get() {
+        notOutYet?.let { return it }
         if (!ready) return null
         if (sources.isEmpty()) return StreamsOutcome.NoSources
         // The setting decides, so changing Sub or Dub on the page never turns it into this.
@@ -106,7 +116,8 @@ public data class ServersState(
  * shown as it answers, in the order they're installed, so those still looking don't hold up the rest. The page shows
  * the editions [subOrDub] allows until it's changed. The sources asked are those [installed] holds once they've been
  * read, or the first it holds after there were none. A source that hasn't answered within [answerWithin] has no answer,
- * unless a site's browser check is running ([siteChecking]), which a slow TV can take over a minute to pass.
+ * unless a site's browser check is running ([siteChecking]), which a slow TV can take over a minute to pass. An
+ * episode that [episodes], Details' list, has as not out yet asks no source and says when it airs (#721).
  */
 public class ServersViewModel(
     private val finder: ServerFinder,
@@ -116,14 +127,20 @@ public class ServersViewModel(
     subOrDub: SubOrDub,
     private val answerWithin: Duration = ANSWER_WITHIN,
     private val siteChecking: StateFlow<Boolean> = MutableStateFlow(false),
+    episodes: EpisodeList? = null,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(ServersState(emptyList(), subOrDub = subOrDub))
+    private val mutableState =
+        MutableStateFlow(ServersState(emptyList(), subOrDub = subOrDub, notOutYet = episodes?.notOutYet(episode)))
     public val state: StateFlow<ServersState> = mutableState.asStateFlow()
 
     // The countdown of each rate-limited source's wait, by source id.
     private val waits = mutableMapOf<String, Job>()
 
     init {
+        if (mutableState.value.notOutYet == null) findServers(installed)
+    }
+
+    private fun findServers(installed: Flow<List<InstalledSource>?>) {
         viewModelScope.launch {
             // With none, it waits, so one added in Settings is asked on coming back.
             installed
@@ -206,6 +223,10 @@ public class ServersViewModel(
         mutableState.update { it.copy(subOrDub = subOrDub) }
     }
 }
+
+// The same cutoff as Details' "Airs <date>", so the two always agree.
+private fun EpisodeList.notOutYet(episode: Int): StreamsOutcome.NotOutYet? =
+    if (isUpcoming(episode)) StreamsOutcome.NotOutYet(episodes.firstOrNull { it.number == episode }?.airDate) else null
 
 private fun SourceAnswer.hasNothing() = this is SourceAnswer.Failed || (this as? SourceAnswer.Found)?.servers?.isEmpty() == true
 
