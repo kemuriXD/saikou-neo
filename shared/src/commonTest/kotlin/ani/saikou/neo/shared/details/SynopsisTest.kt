@@ -99,4 +99,25 @@ class SynopsisTest {
         assertFalse(endsInEllipsis("He stepped into oncoming traffic.\n\n"))
         assertFalse(endsInEllipsis(""))
     }
+
+    @Test
+    fun aPreviewCutBeforeAWordJoinedToAnEllipsisEndsInOneEllipsis() {
+        // AniList's "traffic...he" is one word, so the clipped line stops before it.
+        assertEquals(
+            "When he dies after saving a kid from oncoming…",
+            previewText("When he dies after saving a kid from oncoming "),
+        )
+    }
+
+    @Test
+    fun aPreviewThatStopsOnAnEllipsisIsLeftAsItIs() {
+        assertEquals("Into oncoming traffic...", previewText("Into oncoming traffic...\n\n"))
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic…"))
+    }
+
+    @Test
+    fun aPreviewCutAfterAFullStopEndsInOneEllipsis() {
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic.\n\n"))
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic, "))
+    }
 }

@@ -150,7 +150,27 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     @Test
     fun aPreviewCutMidTextEndsInAnEllipsis() {
         show(DetailsState.Loaded(details.copy(description = "One.<br>Into traffic.<br>Three.")))
-        assertTrue(previewLayout("Into traffic.").isLineEllipsized(1))
+        assertEquals("One.\nInto traffic…", previewLayout("Into traffic").layoutInput.text.text)
+    }
+
+    @Test
+    fun aLongSynopsisIsCutWhereItsSecondLineEnds() {
+        val words = (1..120).joinToString(" ") { "word$it" }
+        show(DetailsState.Loaded(details.copy(description = "One.<br>$words")))
+        val shown = previewLayout("word1 ").layoutInput.text.text
+        // Only what fits on the two lines, not the whole synopsis with an ellipsis on the end.
+        assertFalse(shown, "word120" in shown)
+        assertTrue(shown, shown.endsWith("…"))
+    }
+
+    @Test
+    fun aPreviewCutBeforeAWordJoinedToAnEllipsisGetsOneEllipsis() {
+        // AniList's "traffic...he" is one word, and too long to fit on the second line.
+        val joined = "traffic...he" + "x".repeat(200)
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Into oncoming $joined")))
+        val shown = previewLayout("Into oncoming").layoutInput.text.text
+        assertFalse(shown, "...…" in shown)
+        assertTrue(shown, shown.endsWith("…"))
     }
 
     private fun previewLayout(text: String): TextLayoutResult {

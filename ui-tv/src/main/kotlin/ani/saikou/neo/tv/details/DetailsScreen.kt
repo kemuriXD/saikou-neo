@@ -94,8 +94,8 @@ import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
 import ani.saikou.neo.shared.details.Ratings
-import ani.saikou.neo.shared.details.endsInEllipsis
 import ani.saikou.neo.shared.details.nextEntry
+import ani.saikou.neo.shared.details.previewText
 import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.Logo
@@ -973,18 +973,33 @@ private fun SynopsisPreview(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         interactionSource = interactions,
     ) {
-        // Laid out clipped first to see where the text stops: one that stops on AniList's own "..." gets no second one.
-        var overflow by remember(story) { mutableStateOf(TextOverflow.Clip) }
+        // The whole synopsis is measured with no line limit at the width the preview gets, and shown up to where its last
+        // line ends, with one ellipsis of its own, so one that stops on AniList's "..." gets no second one (#765). A
+        // clipped layout can't say where that is: on a device its last line holds all the text left over. Measured again
+        // whenever the width changes, as it can while the screen comes in.
+        var preview by remember(story) { mutableStateOf<SynopsisPreview?>(null) }
+        val measurer = rememberTextMeasurer()
         Text(
-            text = story,
+            text = preview?.text ?: story,
             // Whole lines, so three of them make the box the design's height.
             style = NeoTheme.typography.body.copy(lineHeightStyle = FullLine),
             maxLines = SYNOPSIS_PREVIEW_LINES,
-            overflow = overflow,
+            // The box keeps its height when the preview stops at the end of a paragraph.
+            minLines = SYNOPSIS_PREVIEW_LINES,
+            // Should the preview itself not fit, the layout still ends it with an ellipsis.
+            overflow = if (preview == null) TextOverflow.Clip else TextOverflow.Ellipsis,
             onTextLayout = { layout ->
-                if (overflow == TextOverflow.Clip && layout.hasVisualOverflow) {
-                    val shown = story.substring(0, layout.getLineEnd(layout.lineCount - 1))
-                    if (!endsInEllipsis(shown)) overflow = TextOverflow.Ellipsis
+                val input = layout.layoutInput
+                val width = input.constraints.maxWidth
+                if (preview?.width != width) {
+                    val whole = measurer.measure(story, input.style, constraints = Constraints(maxWidth = width))
+                    val text =
+                        if (whole.lineCount <= SYNOPSIS_PREVIEW_LINES) {
+                            story
+                        } else {
+                            previewText(story.substring(0, whole.getLineEnd(SYNOPSIS_PREVIEW_LINES - 1)))
+                        }
+                    preview = SynopsisPreview(width, text)
                 }
             },
             modifier = Modifier.padding(horizontal = dimensions.space4, vertical = dimensions.space3),
@@ -1167,3 +1182,9 @@ private fun AnimeCard.seasonName(): String? {
     val year = seasonYear ?: return null
     return seasonNames[season]?.let { stringResource(it, year) } ?: year.toString()
 }
+
+// The synopsis preview's text for the width it was measured at.
+private data class SynopsisPreview(
+    val width: Int,
+    val text: String,
+)
