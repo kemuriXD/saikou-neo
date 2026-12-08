@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSource
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
@@ -35,12 +36,7 @@ public class MyAnimeListClient(
             val source = response.body.source()
             if (source.request(MAX_BODY_BYTES + 1)) return@call AniListResult.Failure(AniListError.Unexpected("Too large"))
             val json =
-                try {
-                    source.buffer.jsonReader().fields(nested = setOf("my_list_status"))
-                } catch (_: Exception) {
-                    // Not JSON, such as an error page from a proxy, or nested too deep.
-                    null
-                } ?: return@call AniListResult.Failure(AniListError.Unexpected("Not an anime"))
+                source.json(nested = setOf("my_list_status")) ?: return@call AniListResult.Failure(AniListError.Unexpected("Not an anime"))
             AniListResult.Success(showEntry(json, malId))
         }
 
@@ -50,7 +46,7 @@ public class MyAnimeListClient(
         update: ProgressUpdate,
     ): AniListResult<Unit> {
         val body = form(update).toRequestBody(FORM)
-        return call(token, Request.Builder().url(statusUrl(malId)).patch(body)) { AniListResult.Success(Unit) }
+        return call(token, Request.Builder().url(statusUrl(malId)).patch(body), read = ::saved)
     }
 
     override suspend fun restore(
@@ -59,16 +55,34 @@ public class MyAnimeListClient(
         entry: ListEntry,
     ): AniListResult<Unit> {
         val body = form(entry).toRequestBody(FORM)
-        return call(token, Request.Builder().url(statusUrl(malId)).patch(body)) { AniListResult.Success(Unit) }
+        return call(token, Request.Builder().url(statusUrl(malId)).patch(body), read = ::saved)
     }
 
     override suspend fun remove(
         token: String,
         malId: Int,
     ): AniListResult<Unit> =
-        call(token, Request.Builder().url(statusUrl(malId)).delete(), missingIsDone = true) { AniListResult.Success(Unit) }
+        call(token, Request.Builder().url(statusUrl(malId)).delete(), missingIsDone = true) { response ->
+            // MyAnimeList answers with nothing, or with JSON. A page, such as for maintenance, means it wasn't removed.
+            val text = response.body.source().text() ?: return@call AniListResult.Failure(AniListError.Unexpected("Too large"))
+            if (text.isEmpty() || text.first() == '{' || text.first() == '[') {
+                AniListResult.Success(Unit)
+            } else {
+                AniListResult.Failure(AniListError.Unexpected("Not removed"))
+            }
+        }
 
     private fun statusUrl(malId: Int) = "${baseUrl}anime/$malId/my_list_status"
+
+    // A save counts only once MyAnimeList answers with the entry it saved. A maintenance or proxy page on 200 doesn't.
+    private fun saved(response: Response): AniListResult<Unit> {
+        val json = response.body.source().json()
+        return if (json != null && ("status" in json || "num_episodes_watched" in json)) {
+            AniListResult.Success(Unit)
+        } else {
+            AniListResult.Failure(AniListError.Unexpected("Not saved"))
+        }
+    }
 
     private suspend fun <T> call(
         token: String,
@@ -88,7 +102,7 @@ public class MyAnimeListClient(
             try {
                 http.newCall(signed).execute().use { response ->
                     when (response.code) {
-                        200 -> read(response)
+                        in 200..299 -> read(response)
 
                         // Removing a show that isn't on the list has nothing left to do.
                         404 if missingIsDone -> read(response)
@@ -96,6 +110,10 @@ public class MyAnimeListClient(
                         401 -> AniListResult.Failure(AniListError.SignedOut)
 
                         429 -> AniListResult.Failure(AniListError.RateLimited(1.minutes))
+
+                        // MyAnimeList refuses a bad field with JSON. A page from something in front of it, such as a
+                        // proxy, isn't MyAnimeList refusing the change, so the change waits rather than being dropped.
+                        400 if response.body.source().json() == null -> AniListResult.Failure(AniListError.Unexpected("Bad request page"))
 
                         else -> AniListResult.Failure(AniListError.Http(response.code))
                     }
@@ -107,7 +125,6 @@ public class MyAnimeListClient(
 
     internal companion object {
         private const val API_URL = "https://api.myanimelist.net/v2/"
-        private const val MAX_BODY_BYTES = 64L * 1024
         private val FORM = "application/x-www-form-urlencoded".toMediaType()
 
         /**
@@ -124,6 +141,24 @@ public class MyAnimeListClient(
         }
     }
 }
+
+/**
+ * The JSON object here, read as [fields], or null when it isn't one, such as an error page from a proxy, or it's too
+ * large or nested too deep. A dropped connection while it's read throws IOException.
+ */
+private fun BufferedSource.json(nested: Set<String> = emptySet()): Map<String, Any?>? {
+    if (request(MAX_BODY_BYTES + 1)) return null
+    return try {
+        buffer.jsonReader().fields(nested)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** The whole answer here, trimmed, or null when it's too large. A dropped connection while it's read throws IOException. */
+private fun BufferedSource.text(): String? = if (request(MAX_BODY_BYTES + 1)) null else readUtf8().trim()
+
+private const val MAX_BODY_BYTES = 64L * 1024
 
 /** The anime in [json] as AniList's [ShowEntry]. MyAnimeList keeps a rewatch as completed while rewatching. */
 private fun showEntry(

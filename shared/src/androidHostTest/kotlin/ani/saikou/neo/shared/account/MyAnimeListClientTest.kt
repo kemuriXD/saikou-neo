@@ -16,6 +16,9 @@ import kotlin.test.assertNull
 
 class MyAnimeListClientTest {
     private val token = "mal-token"
+
+    // What MyAnimeList answers a save with: the entry as it's now.
+    private val savedAnswer = """{"status":"watching","score":0,"num_episodes_watched":1,"is_rewatching":false}"""
     private val server = MockWebServer()
 
     @BeforeTest
@@ -115,7 +118,7 @@ class MyAnimeListClientTest {
     @Test
     fun saveSendsTheUpdateAsAForm() =
         runTest {
-            answer(200, "{}")
+            answer(200, savedAnswer)
 
             val result =
                 client().save(
@@ -154,7 +157,7 @@ class MyAnimeListClientTest {
     @Test
     fun restorePutsTheWholeEntryBack() =
         runTest {
-            answer(200, "{}")
+            answer(200, savedAnswer)
 
             val result =
                 client().restore(
@@ -185,7 +188,7 @@ class MyAnimeListClientTest {
     @Test
     fun aRewatchIsCompletedWhileRewatching() =
         runTest {
-            answer(200, "{}")
+            answer(200, savedAnswer)
 
             client().save(token, 21, ProgressUpdate(1, ListStatus.REWATCHING, null))
 
@@ -195,7 +198,7 @@ class MyAnimeListClientTest {
     @Test
     fun progressAloneSendsOnlyTheEpisodes() =
         runTest {
-            answer(200, "{}")
+            answer(200, savedAnswer)
 
             client().save(token, 21, ProgressUpdate(3, null, null))
 
@@ -213,7 +216,7 @@ class MyAnimeListClientTest {
                     ListStatus.PLANNING to "plan_to_watch",
                 )
             for ((status, name) in cases) {
-                answer(200, "{}")
+                answer(200, savedAnswer)
 
                 client().save(token, 21, ProgressUpdate(0, status, null))
 
@@ -249,7 +252,7 @@ class MyAnimeListClientTest {
             assertEquals(AniListResult.Failure(AniListError.SignedOut), client().show(token, 1))
             answer(429, "{}")
             assertIs<AniListError.RateLimited>(assertIs<AniListResult.Failure>(client().show(token, 1)).error)
-            answer(400, "{}")
+            answer(400, """{"error":"invalid_parameters","message":""}""")
             assertEquals(AniListResult.Failure(AniListError.Http(400)), client().save(token, 1, ProgressUpdate(1, null, null)))
             answer(503, "")
             assertEquals(AniListResult.Failure(AniListError.Http(503)), client().remove(token, 1))
@@ -283,6 +286,40 @@ class MyAnimeListClientTest {
 
             assertEquals(AniListResult.Failure(AniListError.Http(302)), client().save(token, 1, ProgressUpdate(1, null, null)))
             assertEquals(1, server.requestCount)
+        }
+
+    // A maintenance or proxy page on 200 never counts as saved (#714).
+    @Test
+    fun aSaveAnsweredWithAPageRatherThanTheEntryIsNotSaved() =
+        runTest {
+            val entry = ListEntry(ListStatus.WATCHING, 3, hasStartDate = true)
+            for (body in listOf("<html>Down for maintenance</html>", "", "{}", "[]")) {
+                answer(200, body)
+                val saved = client().save(token, 1, ProgressUpdate(1, null, null))
+                assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(saved).error, body)
+                answer(200, body)
+                assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().restore(token, 1, entry)).error, body)
+            }
+        }
+
+    @Test
+    fun aRemovalAnsweredWithAPageIsNotDone() =
+        runTest {
+            answer(200, "<html>Down for maintenance</html>")
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().remove(token, 1)).error)
+            answer(404, "<html>Not here</html>")
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(client().remove(token, 1)).error)
+            answer(200, "")
+            assertEquals(AniListResult.Success(Unit), client().remove(token, 1))
+        }
+
+    // A 400 page from something in front of MyAnimeList isn't MyAnimeList refusing the change.
+    @Test
+    fun aBadRequestPageIsUnexpectedRatherThanABadRequest() =
+        runTest {
+            answer(400, "<html>Request Header Too Large</html>")
+            val saved = client().save(token, 1, ProgressUpdate(1, null, null))
+            assertIs<AniListError.Unexpected>(assertIs<AniListResult.Failure>(saved).error)
         }
 
     @Test
