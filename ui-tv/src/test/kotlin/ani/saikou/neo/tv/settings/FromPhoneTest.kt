@@ -24,6 +24,7 @@ import ani.saikou.neo.shared.sources.ListedSource
 import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.SourceProblem
 import ani.saikou.neo.shared.sources.SourcesState
+import ani.saikou.neo.tv.setup.SetupChrome
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -312,5 +313,21 @@ class FromPhoneTest {
         press(Key.DirectionCenter)
 
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun withinSetupTheCheckCodeKeepsSetupsEyebrow() {
+        compose.setContent {
+            NeoTheme {
+                FromPhoneBoard(
+                    FromPhone(FromPhoneState.CheckCode("482913")),
+                    SetupChrome("Setup · 3 of 3", "Add a source to start watching") {},
+                )
+            }
+        }
+
+        text("SETUP · 3 OF 3").assertIsDisplayed()
+        text("482 913").assertIsDisplayed()
+        compose.onAllNodesWithText("Add a source to start watching").assertCountEquals(0)
     }
 }

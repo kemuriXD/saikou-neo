@@ -211,6 +211,9 @@
     <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
     <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
+    <string name="settings_setup">Setup</string>
+    <string name="settings_run_setup">Run setup again</string>
+    <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources.</string>
     <string name="settings_crash_reports">Send crash reports</string>
     <string name="settings_crash_reports_help">When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.</string>
     <string name="settings_sub_or_dub">Sub or Dub</string>
@@ -1168,4 +1171,35 @@
     </plurals>
     <!-- The app's icon on the web, for the Discord status. Discord's headless sessions don't look art assets up by name. -->
     <string name="discord_logo" translatable="false">https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png</string>
+    <!-- First-run setup (#707) -->
+    <string name="setup_eyebrow">Setup · %1$d of %2$d</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_later">Later</string>
+    <string name="setup_skip">Skip setup</string>
+    <string name="setup_watch_title">How do you like to watch?</string>
+    <string name="setup_watch_body">You can change these later in Settings.</string>
+    <string name="setup_sub_or_dub">Sub or dub</string>
+    <string name="setup_openings_and_endings">Openings and endings</string>
+    <string name="setup_openings_and_endings_help">Show a Skip button, skip on their own, or play them</string>
+    <string name="setup_openings_and_endings_custom_help">Set differently in Settings. Custom keeps both</string>
+    <string name="setup_ask">Ask</string>
+    <string name="setup_skip_on_their_own">Skip on their own</string>
+    <string name="setup_play_them">Play them</string>
+    <string name="setup_custom">Custom</string>
+    <string name="setup_next_episode">Next episode</string>
+    <string name="setup_next_episode_help">Counts down at the ending, then plays the next one</string>
+    <string name="setup_after_seconds">After %1$d s</string>
+    <string name="setup_list_title">Sign in to sync your AniList</string>
+    <string name="setup_signed_in_title">You’re signed in to AniList</string>
+    <string name="setup_signed_in_body">Your list and watch progress sync on this TV. To use a different account, go to Settings &gt; Account.</string>
+    <string name="setup_signed_in_detail">Signed in on this TV</string>
+    <string name="setup_source_title">Add a source to start watching</string>
+    <string name="setup_type_a_code">Type a code</string>
+    <string name="setup_sources_title">Your sources are ready</string>
+    <string name="setup_sources_body">These find streams for the anime you pick. Add or remove them in Settings &gt; Sources.</string>
+    <string name="setup_add_another">Add another</string>
+    <plurals name="setup_more_sources">
+        <item quantity="one">And %1$d more</item>
+        <item quantity="other">And %1$d more</item>
+    </plurals>
 </resources>

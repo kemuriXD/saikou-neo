@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -64,6 +65,8 @@ class SettingsScreenTest {
     private val chosen = mutableListOf<Pair<Setting, Any>>()
     private val ticks = mutableListOf<Triple<TickList, Any, Boolean>>()
 
+    private var setupRuns = 0
+
     private fun show(settings: Settings = Settings()) =
         compose.setContent {
             NeoTheme {
@@ -71,6 +74,7 @@ class SettingsScreenTest {
                     settings,
                     onChoose = { setting, value -> chosen += setting to value },
                     onTick = { list, item, on -> ticks += Triple(list, item, on) },
+                    onRunSetup = { setupRuns++ },
                 )
             }
         }
@@ -759,6 +763,18 @@ class SettingsScreenTest {
         compose.onNodeWithText("Hidden").assertIsDisplayed()
         compose.onNodeWithText("Upcoming episodes").assertIsDisplayed()
         compose.onNodeWithText("Shown").assertIsDisplayed()
+    }
+
+    @Test
+    fun browsingEndsWithRunSetupAgainUnderSetup() {
+        show()
+        compose.onNodeWithText("SETUP").assertIsDisplayed()
+        compose.onNodeWithTag(RUN_SETUP_TAG).assert(hasText("Run setup again"))
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 3)
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, setupRuns)
     }
 
     @Test
