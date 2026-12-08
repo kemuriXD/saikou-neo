@@ -4,35 +4,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
-import ani.saikou.neo.shared.settings.TextSize
 
 private val LocalNeoColors = staticCompositionLocalOf { NeoColors() }
 private val LocalNeoTypography = staticCompositionLocalOf { NeoTypography() }
 private val LocalNeoDimensions = staticCompositionLocalOf { NeoDimensions() }
 
 /**
- * Applies the Saikou Neo design system, and maps it onto TV Material so its components match. Text follows
- * [textSize] on top of the TV's font size.
+ * Applies the Saikou Neo design system, and maps it onto TV Material so its components match.
  */
 @Composable
-fun NeoTheme(
-    textSize: TextSize = TextSize.DEFAULT,
-    content: @Composable () -> Unit,
-) {
+fun NeoTheme(content: @Composable () -> Unit) {
     val colors = NeoColors()
     val typography = NeoTypography()
     val dimensions = NeoDimensions()
-    // The TV's own density, with its curve for large text, stays unless the scale changes.
-    val system = LocalDensity.current
-    val scale = textSize.scaleOn(system.fontScale)
-    val density = if (scale == system.fontScale) system else Density(system.density, scale)
     CompositionLocalProvider(
-        LocalDensity provides density,
         LocalNeoColors provides colors,
         LocalNeoTypography provides typography,
         LocalNeoDimensions provides dimensions,

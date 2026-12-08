@@ -108,19 +108,6 @@ class SettingsStoreTest {
         }
 
     @Test
-    fun textSizeStartsAtDefaultAndKeepsItsChoiceAfterARestart() =
-        runBlocking {
-            val (first, scope) = store()
-            assertEquals(TextSize.DEFAULT, first.settings.first().textSize)
-            first.update { it.with(Setting.TEXT_SIZE, TextSize.LARGER) }
-            scope.coroutineContext.job.cancelAndJoin()
-
-            val (second, _) = store()
-
-            assertEquals(TextSize.LARGER, second.settings.first()[Setting.TEXT_SIZE])
-        }
-
-    @Test
     fun playbackSettingsStartAsThePlayerDidAndKeepTheirChoice() =
         runBlocking {
             val defaults = Settings()
