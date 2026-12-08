@@ -150,6 +150,7 @@ import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
 import ani.saikou.neo.tv.settings.SubtitleActions
 import ani.saikou.neo.tv.setup.FirstRunSetup
+import ani.saikou.neo.tv.setup.SetupBoards
 import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
 import ani.saikou.neo.tv.signin.SignInScreen
 import ani.saikou.neo.tv.sources.sourceThreads
@@ -824,9 +825,12 @@ class MainActivity :
                         FirstRunSetup(
                             checkNotNull(setupState),
                             setup,
-                            newSignIn = ::newSignIn,
-                            newFromPhone = ::newFromPhone,
-                            newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
+                            boards =
+                                SetupBoards(
+                                    newSignIn = ::newSignIn,
+                                    newFromPhone = ::newFromPhone,
+                                    newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
+                                ),
                             onSignedIn = account::refresh,
                             modifier = Modifier.focusRequester(setupFocus),
                         )
