@@ -26,6 +26,7 @@ import ani.saikou.neo.shared.home.airedEpisodes
 import ani.saikou.neo.shared.home.pickUp
 import ani.saikou.neo.shared.home.picksUpAt
 import ani.saikou.neo.shared.home.upNext
+import ani.saikou.neo.shared.playback.EpisodeAiring
 import ani.saikou.neo.shared.playback.FoundServer
 import ani.saikou.neo.shared.playback.LastServer
 import ani.saikou.neo.shared.playback.NextPlay
@@ -101,6 +102,16 @@ public sealed interface DetailsState {
          * such as the one after AniList's place or after one watched to the end, plays from its start instead (#608).
          */
         val resume: WatchProgress? get() = upNext?.takeIf { it.resumeAtMs(it.episode) != null }
+
+        /**
+         * When [episode] is to air by AniList's schedule, for the streams page to wait for (#721). Null when that isn't
+         * known, or when [details] is a saved copy, whose schedule may be long past.
+         */
+        public fun airing(episode: Int): EpisodeAiring? {
+            if (saved) return null
+            val at = details.airingAt[episode] ?: details.nextEpisode?.takeIf { it.number == episode }?.airingAtEpochSeconds
+            return at?.let { EpisodeAiring(it, episodes?.episodes?.firstOrNull { e -> e.number == episode }?.airDate) }
+        }
     }
 
     /** AniList's details didn't load, [offline] when that was for the network. */

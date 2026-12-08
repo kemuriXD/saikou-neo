@@ -441,10 +441,12 @@ class MainActivity :
                                                     episode,
                                                     settings.subOrDub,
                                                     siteChecking = app.sourceHost.siteChecking,
-                                                    // Details' list, so an episode it says airs later asks no source (#721).
-                                                    episodes = (state as? DetailsState.Loaded)?.episodes,
+                                                    // An episode still to air by AniList's schedule asks no source (#721).
+                                                    airing = (state as? DetailsState.Loaded)?.airing(episode),
                                                 )
                                             }
+                                        // The model outlives the page, so coming back checks whether the episode has aired.
+                                        LaunchedEffect(servers) { servers.opened() }
                                         val serversState by servers.state.collectAsStateWithLifecycle()
                                         val episodeTitle =
                                             (state as? DetailsState.Loaded)
