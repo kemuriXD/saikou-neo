@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.catalogue.AnimeCard
+import ani.saikou.neo.shared.details.Ratings
+import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.home.FeaturedReason
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.Spotlight
@@ -287,9 +289,9 @@ internal fun daysUntil(
     return days
 }
 
-/** AniList's average score out of 10, such as "★ 8.4", or null without one. */
+/** The headline rating out of 10, worked out as Details does, such as "★ 8.4", or null without one. */
 @Composable
-private fun AnimeCard.rating(): String? = averageScore?.let { stringResource(R.string.home_rating, it / 10, it % 10) }
+private fun AnimeCard.rating(): String? = scoreOutOfTen(Ratings(averageScore).headline)?.let { stringResource(R.string.home_rating, it) }
 
 /** The show's logo, or its title in words when there's no logo or it won't load. */
 @Composable

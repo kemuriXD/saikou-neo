@@ -415,6 +415,7 @@ class MainActivity :
                                             installed = app.sources.installed,
                                             chiaki = app.chiaki::watchOrder,
                                             malCover = mal::cover,
+                                            sendsWatching = { userId -> app.settingsStore.sendsWatching(userId, animeId) },
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()
@@ -440,8 +441,12 @@ class MainActivity :
                                                     episode,
                                                     settings.subOrDub,
                                                     siteChecking = app.sourceHost.siteChecking,
+                                                    // An episode still to air by AniList's schedule asks no source (#721).
+                                                    airing = (state as? DetailsState.Loaded)?.airing(episode),
                                                 )
                                             }
+                                        // The model outlives the page, so coming back checks whether the episode has aired.
+                                        LaunchedEffect(servers) { servers.opened() }
                                         val serversState by servers.state.collectAsStateWithLifecycle()
                                         val episodeTitle =
                                             (state as? DetailsState.Loaded)

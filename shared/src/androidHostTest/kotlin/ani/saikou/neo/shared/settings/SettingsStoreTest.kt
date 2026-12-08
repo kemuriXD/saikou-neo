@@ -382,6 +382,24 @@ class SettingsStoreTest {
             assertNull(second.answer(userId = 2, animeId = 202))
         }
 
+    // #722: Details shows this TV's finished episodes for a show AniList doesn't hear about.
+    @Test
+    fun watchingGoesToAniListAlwaysOrForAShowAnsweredYes() =
+        runBlocking {
+            val (store, _) = store()
+            assertTrue(store.sendsWatching(userId = 1, animeId = 101).first())
+
+            store.update { it.copy(updateAniList = UpdateAniList.ASK) }
+            assertFalse(store.sendsWatching(userId = 1, animeId = 101).first())
+            store.save(userId = 1, animeId = 101, update = true)
+            store.save(userId = 2, animeId = 101, update = false)
+            assertTrue(store.sendsWatching(userId = 1, animeId = 101).first())
+            assertFalse(store.sendsWatching(userId = 2, animeId = 101).first())
+
+            store.update { it.copy(updateAniList = UpdateAniList.OFF) }
+            assertFalse(store.sendsWatching(userId = 1, animeId = 101).first())
+        }
+
     @Test
     fun eachSettingIsSavedOnItsOwn() =
         runBlocking {

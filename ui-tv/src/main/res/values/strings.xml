@@ -33,8 +33,8 @@
     <string name="home_reason_highest_rated" tools:ignore="PluralsCandidate">#%1$d highest rated</string>
     <string name="home_reason_trending" tools:ignore="PluralsCandidate">#%1$d trending</string>
     <string name="home_details">Details</string>
-    <!-- AniList's average score out of 10, such as "★ 8.4". -->
-    <string name="home_rating">★ %1$d.%2$d</string>
+    <!-- The headline rating out of 10, such as "★ 8.4". -->
+    <string name="home_rating">★ %1$s</string>
     <!-- The dots under the spotlight, read out such as "Featured shows, 2 of 6: Frieren". -->
     <string name="home_featured_shows">Featured shows</string>
     <string name="home_featured_position">%1$d of %2$d: %3$s</string>
@@ -159,9 +159,9 @@
     <!-- Instead of details_failed when the TV isn't online. -->
     <string name="details_offline">No internet connection, so this anime couldn’t load.</string>
     <string name="details_offline_retrying">Tries again by itself every 30 s.</string>
-    <!-- The mean of a show's ratings, such as "Rated 8.6 out of 10", for screen readers. -->
+    <!-- A show's headline rating, such as "Rated 8.6 out of 10", for screen readers. -->
     <string name="details_rating">Rated %1$s out of 10</string>
-    <!-- After the mean rating, such as the "/10" in "8.6/10". -->
+    <!-- After the headline rating, such as the "/10" in "8.6/10". -->
     <string name="details_out_of_ten">/10</string>
     <!-- One site's rating, such as "IMDb 8.9", for screen readers. -->
     <string name="details_site_rating">%1$s %2$s</string>
@@ -619,6 +619,9 @@
     <string name="streams_add_source">Add a source</string>
     <string name="streams_nothing_plays">No source could play this episode</string>
     <string name="streams_try_again">Try again</string>
+    <string name="streams_not_out_title" tools:ignore="PluralsCandidate">Episode %1$d isn’t out yet</string>
+    <string name="streams_not_out_body">It airs %1$s. Come back then to watch it.</string>
+    <string name="streams_not_out_body_undated">Come back once it airs to watch it.</string>
     <string name="streams_back">Back to episodes</string>
     <string name="streams_missing_title">No %1$s yet for episode %2$d</string>
     <string name="streams_missing_body">Your sources only have %1$s for this one. You can change Sub or Dub in Settings\u00A0>\u00A0Playback.</string>
@@ -652,6 +655,8 @@
         <item quantity="other">You stopped at %1$s, %2$d days ago</item>
     </plurals>
     <string name="player_starts_at">Starts at %1$s, where you stopped.</string>
+    <!-- Resuming rewinds a little, as set in Settings, so it starts just before where you stopped. -->
+    <string name="player_starts_before">Starts a few seconds before %1$s, where you stopped.</string>
     <!-- The controls over the video: source · server · quality · edition. -->
     <string name="player_stream_line">%1$s · %2$s · %3$dp · %4$s</string>
     <string name="player_stream_line_source">%1$s · %2$dp · %3$s</string>

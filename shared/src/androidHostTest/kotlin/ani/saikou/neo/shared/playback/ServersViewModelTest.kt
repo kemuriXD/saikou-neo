@@ -1,8 +1,12 @@
 package ani.saikou.neo.shared.playback
 
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.NextEpisode
+import ani.saikou.neo.shared.details.DetailsState
+import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogLevel
 import ani.saikou.neo.shared.log.RecordingSink
@@ -440,6 +444,148 @@ class ServersViewModelTest {
 
             assertEquals(SourceAnswer.Failed(FailReason.NotFound), servers.answer(example))
             assertEquals(listOf(dub), servers.servers(demo))
+        }
+
+    // Episode 8 airs at 1_797_163_200, on 13 December, so Details says "Airs 13 Dec" (#721).
+    private val airing = show.copy(nextEpisode = NextEpisode(8, 1_797_163_200))
+    private val beforeItAirs = 1_796_731_200L
+
+    private fun loaded(
+        details: AnimeDetails = airing,
+        saved: Boolean = false,
+    ) = DetailsState.Loaded(details, episodes = episodeList(details, null, today = AirDate(2026, 12, 8)), saved = saved)
+
+    // The clock moves with the test's time, from [start] seconds.
+    private fun TestScope.clock(start: Long): () -> Long = { start + testScheduler.currentTime / 1000 }
+
+    private fun airingViewModel(
+        finder: ServerFinder,
+        state: DetailsState.Loaded,
+        clock: () -> Long,
+        episode: Int = 8,
+    ) = ServersViewModel(
+        finder,
+        MutableStateFlow(listOf(example, demo)),
+        state.details,
+        episode,
+        SubOrDub.BOTH,
+        airing = state.airing(episode),
+        now = clock,
+    )
+
+    @Test
+    fun anEpisodeNotOutYetAsksNoSourceAndSaysWhenItAirs() =
+        test {
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = airingViewModel(finder, loaded(), clock(beforeItAirs))
+            servers.retry()
+
+            assertEquals(emptyList(), finder.asked)
+            assertEquals(StreamsOutcome.NotOutYet(AirDate(2026, 12, 13)), servers.state.value.outcome)
+        }
+
+    @Test
+    fun anEpisodeOutAlreadyAsksTheSources() =
+        test {
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            airingViewModel(finder, loaded(), clock(beforeItAirs), episode = 7)
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+        }
+
+    @Test
+    fun anEpisodePastItsAirTimeAsksTheSourcesThoughAniListStillHasItNext() =
+        test {
+            // AniList's answer from before it aired still has episode 8 next.
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = airingViewModel(finder, loaded(), clock(1_797_163_200L + 60))
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+            assertNull(servers.state.value.notOutYet)
+        }
+
+    @Test
+    fun anEpisodeBeforeAniListsNextAsksTheSourcesWithTheClockBehind() =
+        test {
+            // AniList's schedule has every episode's time, and episode 7 aired a week before 8. A TV clock set two weeks
+            // back, or not yet synced, still has it to come, but AniList saying 8 is next means 7 is out.
+            val schedule = airing.copy(airingAt = mapOf(7 to 1_796_558_400L, 8 to 1_797_163_200L))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = airingViewModel(finder, loaded(schedule), clock(1_796_558_400L - 7 * 86_400), episode = 7)
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+            assertNull(servers.state.value.notOutYet)
+        }
+
+    @Test
+    fun anAiredShowHoldsNoEpisodeBackWithTheClockBehind() =
+        test {
+            // Finished airing, so AniList has no next episode, though its schedule still has every time.
+            val finished = show.copy(nextEpisode = null, airingAt = mapOf(8 to 1_797_163_200L))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            airingViewModel(finder, loaded(finished), clock(beforeItAirs))
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+        }
+
+    @Test
+    fun aSavedCopyOfTheShowNeverHoldsAnEpisodeBack() =
+        test {
+            // AniList is down, so Details shows what it last sent, and its next episode may well be out by now.
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            airingViewModel(finder, loaded(saved = true), clock(beforeItAirs))
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+        }
+
+    @Test
+    fun anEpisodeWithNoKnownAirTimeAsksTheSources() =
+        test {
+            // Episode 9 is after AniList's next, and its schedule has no time for it.
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            airingViewModel(finder, loaded(), clock(beforeItAirs), episode = 9)
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+        }
+
+    @Test
+    fun theSourcesAreAskedOnceTheEpisodeAirsWhileThePageIsOpen() =
+        test {
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+            val servers = airingViewModel(finder, loaded(), clock(beforeItAirs))
+
+            advanceTimeBy((1_797_163_200L - beforeItAirs - 60).seconds)
+            assertEquals(emptyList(), finder.asked)
+            advanceTimeBy(61.seconds)
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+            assertNull(servers.state.value.notOutYet)
+        }
+
+    @Test
+    fun reopeningThePageAfterTheEpisodeAirsAsksTheSources() =
+        test {
+            // The page's model lives as long as Details, so coming back to it checks the clock again.
+            // Asleep, the TV's own wait can end long after the episode aired.
+            var slept = 0L
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+            val awake = clock(beforeItAirs)
+            val servers = airingViewModel(finder, loaded(), { awake() + slept })
+
+            servers.opened()
+            assertEquals(emptyList(), finder.asked)
+            slept = 1_797_163_200L - beforeItAirs
+            servers.opened()
+            servers.opened()
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
         }
 
     @Test

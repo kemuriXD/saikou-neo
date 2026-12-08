@@ -95,6 +95,7 @@ import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
 import ani.saikou.neo.shared.details.Ratings
 import ani.saikou.neo.shared.details.nextEntry
+import ani.saikou.neo.shared.details.previewText
 import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.Logo
@@ -434,6 +435,7 @@ private fun DetailsPage(
                                         picked = picked,
                                         pickedFocus = pickedFocus,
                                         aniList = state.aniList?.progress,
+                                        thisTvCounts = state.aniList?.sendsWatching == false,
                                         hideSpoilers = hideSpoilers,
                                         nextEntry = state.details.nextEntry() != null,
                                         onNextEntry = {
@@ -641,7 +643,7 @@ private fun Hero(
                 modifier = Modifier.testTag(DETAILS_META_TAG),
             )
         }
-        if (ratings.mean != null) TopRatings(ratings)
+        if (ratings.headline != null) TopRatings(ratings)
         // Resume or Play, and Episodes beside it. A show with none yet can still go on the list.
         if (onMain != null || list != null) {
             // The buttons can run past the hero, as in the design, rather than squeeze the last one.
@@ -835,7 +837,7 @@ private fun overviewLift(state: DetailsState.Loaded): Dp {
 @Composable
 private fun DetailsState.Loaded.headerMeta(): AnnotatedString {
     val card = details.card
-    val rating = ratings.mean?.let { stringResource(R.string.details_header_rating, scoreOutOfTen(it).orEmpty()) }
+    val rating = scoreOutOfTen(ratings.headline)?.let { stringResource(R.string.details_header_rating, it) }
     val episodes = card.episodes?.let { pluralStringResource(R.plurals.details_header_episodes, it, it) }
     val rest = listOfNotNull(card.formatName(), card.seasonYear?.toString(), episodes)
     val paper = NeoTheme.colors.paper
@@ -846,7 +848,7 @@ private fun DetailsState.Loaded.headerMeta(): AnnotatedString {
     }
 }
 
-/** The mean of the show's ratings out of 10 with a star, such as "★ 8.6/10", then a film's Rotten Tomatoes beside it. */
+/** The show's headline rating out of 10 with a star, such as "★ 8.6/10", then a film's Rotten Tomatoes beside it. */
 @Composable
 private fun TopRatings(ratings: Ratings) {
     Row(
@@ -854,14 +856,14 @@ private fun TopRatings(ratings: Ratings) {
         horizontalArrangement = Arrangement.spacedBy(NeoTheme.dimensions.space6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ratings.mean?.let { MeanRating(it) }
+        ratings.headline?.let { HeadlineRating(it) }
         ratings.rottenTomatoes?.let { SiteRating(R.string.rating_rotten_tomatoes, R.drawable.rating_rotten_tomatoes, it) }
     }
 }
 
 @Composable
-private fun MeanRating(mean: Int) {
-    val score = scoreOutOfTen(mean).orEmpty()
+private fun HeadlineRating(rating: Int) {
+    val score = scoreOutOfTen(rating).orEmpty()
     val description = stringResource(R.string.details_rating, score)
     Row(
         modifier = Modifier.testTag(DETAILS_RATING_TAG).clearAndSetSemantics { contentDescription = description },
@@ -971,12 +973,35 @@ private fun SynopsisPreview(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         interactionSource = interactions,
     ) {
+        // The whole synopsis is measured with no line limit at the width the preview gets, and shown up to where its last
+        // line ends, with one ellipsis of its own, so one that stops on AniList's "..." gets no second one (#765). A
+        // clipped layout can't say where that is: on a device its last line holds all the text left over. Measured again
+        // whenever the width changes, as it can while the screen comes in.
+        var preview by remember(story) { mutableStateOf<SynopsisPreview?>(null) }
+        val measurer = rememberTextMeasurer()
         Text(
-            text = story,
+            text = preview?.text ?: story,
             // Whole lines, so three of them make the box the design's height.
             style = NeoTheme.typography.body.copy(lineHeightStyle = FullLine),
             maxLines = SYNOPSIS_PREVIEW_LINES,
-            overflow = TextOverflow.Ellipsis,
+            // The box keeps its height when the preview stops at the end of a paragraph.
+            minLines = SYNOPSIS_PREVIEW_LINES,
+            // Should the preview itself not fit, the layout still ends it with an ellipsis.
+            overflow = if (preview == null) TextOverflow.Clip else TextOverflow.Ellipsis,
+            onTextLayout = { layout ->
+                val input = layout.layoutInput
+                val width = input.constraints.maxWidth
+                if (preview?.width != width) {
+                    val whole = measurer.measure(story, input.style, constraints = Constraints(maxWidth = width))
+                    val text =
+                        if (whole.lineCount <= SYNOPSIS_PREVIEW_LINES) {
+                            story
+                        } else {
+                            previewText(story.substring(0, whole.getLineEnd(SYNOPSIS_PREVIEW_LINES - 1)))
+                        }
+                    preview = SynopsisPreview(width, text)
+                }
+            },
             modifier = Modifier.padding(horizontal = dimensions.space4, vertical = dimensions.space3),
         )
     }
@@ -1157,3 +1182,9 @@ private fun AnimeCard.seasonName(): String? {
     val year = seasonYear ?: return null
     return seasonNames[season]?.let { stringResource(it, year) } ?: year.toString()
 }
+
+// The synopsis preview's text for the width it was measured at.
+private data class SynopsisPreview(
+    val width: Int,
+    val text: String,
+)

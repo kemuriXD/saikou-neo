@@ -2,6 +2,7 @@ package ani.saikou.neo.tv.details
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
@@ -34,9 +35,13 @@ import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.ServersState
 import ani.saikou.neo.shared.playback.SourceAnswer
 import ani.saikou.neo.shared.playback.SourceServers
+import ani.saikou.neo.shared.playback.StreamsOutcome
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.LocalReportThis
+import ani.saikou.neo.tv.ui.REPORT_THIS_TAG
+import ani.saikou.neo.tv.ui.ReportThis
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -451,6 +456,21 @@ class StreamsPageTest {
 
         compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertDoesNotExist()
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
+    }
+
+    @Test
+    fun anEpisodeNotOutYetSaysWhenItAirsWithNoReport() {
+        state.value = ServersState(emptyList(), ready = true, notOutYet = StreamsOutcome.NotOutYet(AirDate(2026, 12, 13)))
+        openEpisodeTwo { content ->
+            compose.setContent { CompositionLocalProvider(LocalReportThis provides ReportThis { _, _ -> }) { content() } }
+        }
+
+        compose.onNodeWithText("Episode 2 isn’t out yet").assertExists()
+        compose.onNodeWithText("It airs 13 Dec 2026.", substring = true).assertExists()
+        compose.onNodeWithText("No source could play this episode").assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_TRY_AGAIN_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(REPORT_THIS_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_BACK_TAG).assertIsFocused()
     }
 
     @Test

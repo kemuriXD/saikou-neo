@@ -9,9 +9,13 @@ import ani.saikou.neo.shared.catalogue.SearchFilter
 import ani.saikou.neo.shared.catalogue.SilentEngine
 import ani.saikou.neo.shared.catalogue.SiteEngine
 import ani.saikou.neo.shared.catalogue.clientFor
+import com.apollographql.apollo.api.http.HttpRequest
+import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.network.http.HttpEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -21,6 +25,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import okio.Buffer
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -104,9 +110,9 @@ class SearchViewModelTest {
             assertTrue(found.items.isEmpty())
         }
 
-    // AniList only matches whole words, so a word half typed finds nothing. What it found before stays.
+    // What an earlier query found says nothing about the one typed now.
     @Test
-    fun findingNothingKeepsWhatWasFoundBefore() =
+    fun findingNothingReplacesWhatWasFoundBefore() =
         runTest(main) {
             val viewModel = search(QueryEngine("search", mapOf("\"search\":\"frieren x\"" to "search-none")))
             viewModel.typeEach("frieren")
@@ -115,8 +121,63 @@ class SearchViewModelTest {
             viewModel.typeEach(" x")
             advanceUntilIdle()
 
-            assertEquals("frieren x", viewModel.state.value.query)
-            assertEquals("frieren", assertIs<SearchResults.Found>(viewModel.state.value.results).query)
+            val found = assertIs<SearchResults.Found>(viewModel.state.value.results)
+            assertEquals("frieren x", found.query)
+            assertTrue(found.items.isEmpty())
+        }
+
+    // Typed slowly, each prefix is searched. A short one finds something; the misspelt title finds nothing.
+    @Test
+    fun aMisspeltTitleTypedKeyByKeyGetsTheSuggestion() =
+        runTest(main) {
+            val engine =
+                QueryEngine(
+                    "search-none",
+                    mapOf("\"search\":\"fr\"" to "search", "\"operationName\":\"AnimeCard\"" to "search"),
+                )
+            val viewModel = search(engine, kitsu = "sakamota-dyas")
+
+            "frieran".forEach {
+                viewModel.type(it)
+                advanceUntilIdle()
+            }
+
+            val found = assertIs<SearchResults.Found>(viewModel.state.value.results)
+            assertEquals("frieran", viewModel.state.value.query)
+            assertEquals("frieran", found.query)
+            assertTrue(found.items.isEmpty())
+            assertEquals(154587, found.suggestion?.id)
+        }
+
+    // Finding nothing isn't worth keeping on screen under a query it wasn't for.
+    @Test
+    fun afterFindingNothingTheNextSearchLoads() =
+        runTest(main) {
+            val viewModel = search(RecordedEngine("search-none"))
+            viewModel.typeEach("friera")
+            advanceUntilIdle()
+
+            viewModel.type('n')
+
+            assertEquals(SearchResults.Loading, viewModel.state.value.results)
+        }
+
+    @Test
+    fun anOlderSearchAnsweringLateDoesNotWin() =
+        runTest(main) {
+            val engine = LateEngine(late = "\"search\":\"fri\"")
+            val viewModel = search(engine)
+            viewModel.typeEach("fri")
+            advanceTimeBy(400)
+            assertEquals(1, engine.asked)
+
+            viewModel.type('e')
+            advanceUntilIdle()
+
+            assertEquals(2, engine.asked)
+            val found = assertIs<SearchResults.Found>(viewModel.state.value.results)
+            assertEquals("frie", found.query)
+            assertEquals(154587, found.items.first().id)
         }
 
     @Test
@@ -407,4 +468,26 @@ internal class FakeRecentSearches(
     override suspend fun add(query: String) {
         saved.value = saved.value.withNewest(query)
     }
+}
+
+/**
+ * Answers the request containing [late] a second later, even if it was given up on, as a slow connection might; every
+ * other request at once.
+ */
+private class LateEngine(
+    private val late: String,
+) : HttpEngine {
+    private val now = RecordedEngine("search")
+    private val slow = RecordedEngine("search-country")
+    var asked = 0
+
+    override suspend fun execute(request: HttpRequest): HttpResponse {
+        asked++
+        val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+        if (late !in body) return now.execute(request)
+        withContext(NonCancellable) { delay(1000) }
+        return slow.execute(request)
+    }
+
+    override fun close() {}
 }

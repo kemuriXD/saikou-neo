@@ -61,7 +61,8 @@ internal fun chiakiSteps(
     val here = order.firstOrNull(::isHere)
     val steps =
         order.filter { it.kind != ChiakiKind.Extra }.map { entry ->
-            val card = entry.aniListId?.let(cards::get)
+            // This show is AniList's [animeId] even when Chiaki's row for it has no AniList id.
+            val card = (if (isHere(entry)) cards[animeId] else null) ?: entry.aniListId?.let(cards::get)
             ChiakiStep(
                 card = card ?: entry.standIn(covers[entry.malId]),
                 optional = entry.kind == ChiakiKind.Optional,

@@ -36,10 +36,7 @@ public sealed interface SearchResults {
     /** The first search for what's typed is on its way. */
     public data object Loading : SearchResults
 
-    /**
-     * What AniList found for [query]. Nothing only when nothing was found before it, and then perhaps a [suggestion] of
-     * the show the query meant.
-     */
+    /** What AniList found for [query]. When that's nothing, perhaps a [suggestion] of the show the query meant. */
     public data class Found(
         val query: String,
         val items: List<AnimeCard>,
@@ -54,7 +51,7 @@ public sealed interface SearchResults {
 
 public data class SearchState(
     val query: String = "",
-    /** Results for an earlier query stay until the ones for [query] come in. */
+    /** Results an earlier query found stay until the ones for [query] come in. Finding nothing doesn't stay. */
     val results: SearchResults = SearchResults.Idle,
     val filter: SearchFilter = SearchFilter.ALL,
     /** The last searches a result was opened from, newest first. */
@@ -118,7 +115,9 @@ public class SearchViewModel(
 
     /** Searches again after a search failed. */
     public fun retry() {
-        if (state.value.results is SearchResults.Failed) find(state.value.query, pause = false)
+        if (state.value.results !is SearchResults.Failed) return
+        search?.cancel()
+        find(state.value.query, pause = false)
     }
 
     private fun change(query: String) {
@@ -137,7 +136,15 @@ public class SearchViewModel(
         query: String,
         pause: Boolean,
     ) {
-        mutableState.update { if (it.results is SearchResults.Found) it else it.copy(results = SearchResults.Loading) }
+        mutableState.update {
+            if ((it.results as? SearchResults.Found)?.items?.isNotEmpty() ==
+                true
+            ) {
+                it
+            } else {
+                it.copy(results = SearchResults.Loading)
+            }
+        }
         search =
             viewModelScope.launch {
                 if (pause) delay(PAUSE_MILLIS)
@@ -153,8 +160,6 @@ public class SearchViewModel(
                             return@launch
                         }
                     }
-                // AniList only matches whole words, so a word half typed finds nothing. What it found before stays.
-                if (items.isEmpty() && (state.value.results as? SearchResults.Found)?.items?.isNotEmpty() == true) return@launch
                 // A filter that found nothing isn't a spelling mistake, and Kitsu's show might not pass the filter.
                 val suggestion =
                     if (items.isEmpty() && state.value.filter == SearchFilter.ALL) kitsu.aniListId(text)?.let { client.card(it) } else null

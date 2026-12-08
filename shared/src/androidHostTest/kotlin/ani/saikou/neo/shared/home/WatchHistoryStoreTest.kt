@@ -69,6 +69,21 @@ class WatchHistoryStoreTest {
 
             assertEquals(mapOf(1535 to seven.copy(episode = 8, watched = 30.seconds)), store.shows.first { it[1535]?.episode == 8 })
         }
+
+    @Test
+    fun aForgottenShowIsGoneAfterARestart() =
+        runBlocking {
+            val (first, scope) = store()
+            first.save(1535, seven)
+            first.save(21, seven)
+            first.forget(1535)
+            first.shows.first { it.keys == setOf(21) }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(mapOf(21 to seven), second.shows.first())
+        }
 }
 
 class LastServerStoreTest {

@@ -87,6 +87,15 @@ class ChiakiStepsTest {
     }
 
     @Test
+    fun thisShowKeepsItsAniListTitleWhenChiakiHasNoAniListIdForIt() {
+        val here = AnimeCard(99, AnimeTitle("Romaji 99", "English 99", null), "cover-99", null, null, "TV", 12, null, null, 2010)
+        val steps = chiakiSteps(listOf(entry(1, aniListId = null), entry(2)), mapOf(2 to card(2), 99 to here), animeId = 99, malId = 1)!!
+
+        assertTrue(steps[0].here)
+        assertEquals(here, steps[0].card)
+    }
+
+    @Test
     fun eachEntrySaysHowItIsRelatedToThisShow() {
         // This show names its prequel, its sequel and a recap. A later film names this show as its prequel.
         val here = entry(2, related = mapOf(1 to "Prequel", 3 to "Sequel", 5 to "Summary"))

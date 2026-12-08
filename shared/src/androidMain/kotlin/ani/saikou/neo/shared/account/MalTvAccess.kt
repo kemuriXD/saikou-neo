@@ -88,6 +88,14 @@ public class MalTvAccess(
             }
         }
 
+    /** The MyAnimeList user kept for the AniList user signed in now, whether or not their token can be refreshed. */
+    override suspend fun userId(): Long? =
+        store
+            .readMalAccount()
+            ?.takeIf { it.aniListUserId == aniListUser() }
+            ?.profile
+            ?.id
+
     /** Runs [write] if the saved account is still [account], and says whether it did. */
     private suspend fun writeIfUnchanged(
         account: MalAccount,

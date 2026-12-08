@@ -20,6 +20,13 @@ public data class Ratings(
             val all = listOfNotNull(aniList, mal, imdb, rottenTomatoes)
             return if (all.isEmpty()) null else (all.sum() * 2 + all.size) / (all.size * 2)
         }
+
+    /**
+     * The one rating a show leads with, wherever it's shown. AniList's, since Home and every row have only that one, so
+     * the same show never leads with two numbers. Without it, the mean of the others.
+     */
+    val headline: Int?
+        get() = aniList ?: mean
 }
 
 /**
