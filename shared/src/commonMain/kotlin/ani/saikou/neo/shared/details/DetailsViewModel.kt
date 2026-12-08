@@ -26,6 +26,7 @@ import ani.saikou.neo.shared.home.airedEpisodes
 import ani.saikou.neo.shared.home.pickUp
 import ani.saikou.neo.shared.home.picksUpAt
 import ani.saikou.neo.shared.home.upNext
+import ani.saikou.neo.shared.playback.EpisodeAiring
 import ani.saikou.neo.shared.playback.FoundServer
 import ani.saikou.neo.shared.playback.LastServer
 import ani.saikou.neo.shared.playback.NextPlay
@@ -84,7 +85,7 @@ public sealed interface DetailsState {
         val chiaki: List<ChiakiStep>? = null,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
-        public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress)
+        public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress, aniList?.sendsWatching == false)
 
         /** Where to pick up from this TV's place and AniList's, and whether to ask (ADR 0050). */
         val pickUp: PickUp?
@@ -101,6 +102,18 @@ public sealed interface DetailsState {
          * such as the one after AniList's place or after one watched to the end, plays from its start instead (#608).
          */
         val resume: WatchProgress? get() = upNext?.takeIf { it.resumeAtMs(it.episode) != null }
+
+        /**
+         * When [episode] is to air by AniList's schedule, for the streams page to wait for (#721). Null when that isn't
+         * known, or when [details] is a saved copy, whose schedule may be long past. An episode before AniList's next one,
+         * or of a show with no next one, is out whatever the TV's clock says, so a clock that's behind can't hold it back.
+         */
+        public fun airing(episode: Int): EpisodeAiring? {
+            val next = details.nextEpisode
+            if (saved || next == null || episode < next.number) return null
+            val at = details.airingAt[episode] ?: next.takeIf { it.number == episode }?.airingAtEpochSeconds
+            return at?.let { EpisodeAiring(it, episodes?.episodes?.firstOrNull { e -> e.number == episode }?.airDate) }
+        }
     }
 
     /** AniList's details didn't load, [offline] when that was for the network. */
@@ -113,6 +126,8 @@ public sealed interface DetailsState {
 public data class AniListWatched(
     val userId: Int,
     val progress: Int,
+    /** False when watching on this TV doesn't update AniList for the show, so this TV's finished episodes show too (#722). */
+    val sendsWatching: Boolean = true,
 )
 
 /**
@@ -149,6 +164,8 @@ public class DetailsViewModel(
     private val chiaki: suspend (malId: Int) -> List<ChiakiEntry>? = { null },
     /** MAL's cover for an entry, for the few in Chiaki's order that AniList doesn't have. */
     private val malCover: suspend (malId: Int) -> String? = { null },
+    /** Whether watching on this TV updates [animeId] on the AniList list of the user given, and again when that changes. */
+    private val sendsWatching: (userId: Int) -> Flow<Boolean> = { flowOf(true) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<DetailsState>(DetailsState.Loading)
     public val state: StateFlow<DetailsState> = mutableState.asStateFlow()
@@ -247,6 +264,15 @@ public class DetailsViewModel(
                 val read = marks?.entry(animeId) ?: return@launch
                 watched = AniListWatched(read.userId, read.show.entry?.progress ?: 0)
                 mutableState.update { (it as? DetailsState.Loaded)?.copy(aniList = watched) ?: it }
+                // Answering the question in the player, or the setting, can change it while Details is open.
+                launch {
+                    sendsWatching(read.userId).collect { sends ->
+                        watched = watched?.copy(sendsWatching = sends)
+                        mutableState.update { state ->
+                            (state as? DetailsState.Loaded)?.let { it.copy(aniList = it.aniList?.copy(sendsWatching = sends)) } ?: state
+                        }
+                    }
+                }
                 marks.changes.filter { it.animeId == animeId && it.userId == read.userId }.collect { change ->
                     val progress = if (change.status == null) 0 else change.progress ?: return@collect
                     watched = watched?.copy(progress = progress)
@@ -279,10 +305,13 @@ public class DetailsViewModel(
 
     private var seriesAsked = false
 
+    // Chiaki's answer, kept so that asking AniList again for its cards doesn't ask Chiaki again.
+    private var chiakiAnswer: List<ChiakiEntry>? = null
+
     /**
      * Asks Chiaki for the series' watch order the first time Watch order is shown, and adds it with AniList's cards for
      * its entries once they're in. Chiaki blocks an address after about 15 quick requests, so it isn't asked for every
-     * show that's opened (ADR 0088).
+     * show that's opened (ADR 0088). When AniList can't give the cards, showing Watch order again asks it again.
      */
     public fun showWatchOrder() {
         val loaded = state.value as? DetailsState.Loaded ?: return
@@ -294,17 +323,26 @@ public class DetailsViewModel(
         }
     }
 
-    /** Chiaki's order for the show's series, with AniList's cards for its entries, or null without one. */
+    /**
+     * Chiaki's order for the show's series, with AniList's cards for its entries, or null without one. Also null while
+     * AniList can't give a card it has, as that entry would show Chiaki's title instead of the one the app shows (#733).
+     */
     private suspend fun chiakiOrder(details: AnimeDetails): List<ChiakiStep>? {
         val malId = details.malId ?: return null
-        val order = chiaki(malId) ?: return null
+        val order = chiakiAnswer ?: chiaki(malId)?.also { chiakiAnswer = it } ?: return null
         val ids = order.filter { it.kind != ChiakiKind.Extra }.mapNotNull { it.aniListId }.distinct()
         // AniList gives up to 50 cards an ask.
+        val answers = ids.chunked(CARDS_PER_ASK).map { client.cards(it) }
         val cards =
-            ids
-                .chunked(CARDS_PER_ASK)
-                .flatMap { (client.cards(it) as? AniListResult.Success)?.value.orEmpty() }
+            answers
+                .flatMap { (it as? AniListResult.Success)?.value.orEmpty() }
                 .associate { it.card.id to it.card } + (details.card.id to details.card)
+        // AniList's own answer leaves out only what it doesn't have. A failed or saved one can leave out what it does.
+        val missing = ids.any { it !in cards }
+        if (missing && answers.any { it !is AniListResult.Success || it.saved }) {
+            seriesAsked = false
+            return null
+        }
         // Chiaki's own covers turn app requests away, so the few entries AniList lacks take MAL's.
         val covers =
             order
@@ -379,9 +417,16 @@ public class DetailsViewModel(
         val loaded = state.value as? DetailsState.Loaded ?: return
         val before = loaded.aniList ?: return
         val title = loaded.details.card.title
-        if (watched == (episode <= before.progress)) return
+        if (watched == (loaded.markFor(episode) == EpisodeMark.Watched)) return
+        // Only finished here, with AniList already behind it: only this TV's place goes back.
+        if (!watched && episode > before.progress) {
+            moveHere(episode, watched = false, userId = null, progress = before.progress)
+            return
+        }
         val to = if (watched) episode else episode - 1
         mutableState.update { (it as? DetailsState.Loaded)?.withAniList(to) ?: it }
+        // Its notice, with Undo, can show before AniList's answer comes back (#722).
+        sides?.marking(animeId, before.userId, to)
         viewModelScope.launch {
             val sent =
                 if (watched) {
@@ -390,6 +435,7 @@ public class DetailsViewModel(
                     marks.markUnwatched(animeId, episode, before.userId, title)
                 }
             if (!sent) {
+                sides?.markFailed(animeId, before.userId, to)
                 // Unless another mark has shown since.
                 mutableState.update {
                     (it as? DetailsState.Loaded)?.takeIf { it.aniList?.progress == to }?.withAniList(before.progress)
@@ -397,14 +443,17 @@ public class DetailsViewModel(
                 }
                 return@launch
             }
-            moveHere(episode, watched)
+            moveHere(episode, watched, before.userId, to)
         }
     }
 
-    // This TV's place moves with a mark, so the two agree and Details doesn't ask where to pick up.
+    // This TV's place moves with a mark, so the two agree and Details doesn't ask where to pick up. A mark AniList took, for
+    // [userId] at [progress], keeps the place before it, so Undo on its notice can put it back (#722).
     private fun moveHere(
         episode: Int,
         watched: Boolean,
+        userId: Int?,
+        progress: Int,
     ) {
         val loaded = state.value as? DetailsState.Loaded ?: return
         val here = loaded.progress
@@ -413,10 +462,13 @@ public class DetailsViewModel(
             when {
                 watched && (here == null || here.picksUpAt <= episode) -> WatchProgress(episode, length, length, null)
                 !watched && here != null && here.picksUpAt > episode -> WatchProgress(episode, Duration.ZERO, length, null)
-                else -> return
+                else -> null
             }
-        mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = moved) ?: it }
-        sides?.saveHere(animeId, moved)
+        moved?.let { place -> mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = place) ?: it } }
+        when {
+            userId != null -> sides?.markedHere(animeId, userId, progress, here, moved)
+            moved != null -> sides?.saveHere(animeId, moved)
+        }
     }
 }
 

@@ -77,3 +77,20 @@ private fun decode(name: String): String? {
 
 /** AniList's average score out of 100 as a score out of ten, such as `8.5`. */
 public fun scoreOutOfTen(averageScore: Int?): String? = averageScore?.let { "${it / 10}.${it % 10}" }
+
+/**
+ * True when [text], the part of a synopsis left on screen, already stops on "..." or "…". A synopsis cut there needs no
+ * second ellipsis after AniList's own.
+ */
+public fun endsInEllipsis(text: String): Boolean = text.trimEnd().let { it.endsWith("...") || it.endsWith('…') }
+
+/**
+ * The synopsis preview for [shown], the part of the synopsis that fits when laid out clipped. One that stops on an
+ * ellipsis keeps it. Any other gets one "…" in place of its trailing space or punctuation. The ellipsis is added here
+ * rather than by the text layout, which cuts by character and can land straight after AniList's own "..." when a word
+ * such as "traffic...he" didn't fit (#765).
+ */
+public fun previewText(shown: String): String {
+    val trimmed = shown.trimEnd()
+    return if (endsInEllipsis(trimmed)) trimmed else trimmed.trimEnd { it in ".,;:" || it.isWhitespace() } + "…"
+}

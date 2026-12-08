@@ -26,4 +26,17 @@ class RatingsTest {
     fun withoutAnyRatingThereIsNoMean() {
         assertNull(Ratings(aniList = null).mean)
     }
+
+    @Test
+    fun theHeadlineIsAniListsRatingWhereverItShows() {
+        // Home only knows AniList's score, so Details leads with the same one rather than the mean.
+        assertEquals(79, Ratings(aniList = 79, mal = 77).headline)
+        assertEquals(Ratings(aniList = 79).headline, Ratings(aniList = 79, mal = 77, imdb = 80, rottenTomatoes = 90).headline)
+    }
+
+    @Test
+    fun withoutAniListTheHeadlineIsTheMeanOfTheRest() {
+        assertEquals(79, Ratings(aniList = null, mal = 77, imdb = 80).headline)
+        assertNull(Ratings(aniList = null).headline)
+    }
 }

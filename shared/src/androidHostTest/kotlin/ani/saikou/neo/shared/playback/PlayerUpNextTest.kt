@@ -110,6 +110,8 @@ private object NoHistory : WatchHistory {
         animeId: Int,
         progress: WatchProgress,
     ) = Unit
+
+    override fun forget(animeId: Int) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -403,6 +405,8 @@ class PlayerUpNextTest {
                     ) {
                         saved += progress
                     }
+
+                    override fun forget(animeId: Int) = Unit
                 }
             val updates = Updates(asks = null)
             val player =

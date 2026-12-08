@@ -401,9 +401,13 @@ private fun BoxScope.Starting(
             onChooseAnother,
             Modifier.padding(top = 14.dp).focusRequester(choose).testTag(PLAYER_CHOOSE_TAG),
         )
-        if (state.startAtMs > 0) {
+        // Where it stopped, as the resume question and the stop notice say, and a resume that rewinds says so (#768).
+        if (state.stoppedAtMs > 0) {
             Text(
-                stringResource(R.string.player_starts_at, formatPlaybackTime(state.startAtMs)),
+                stringResource(
+                    if (state.rewound) R.string.player_starts_before else R.string.player_starts_at,
+                    formatPlaybackTime(state.stoppedAtMs),
+                ),
                 style = typography.caption,
                 color = colors.textFaint,
                 modifier = Modifier.padding(top = 6.dp).testTag(PLAYER_STARTS_AT_TAG),
@@ -414,7 +418,7 @@ private fun BoxScope.Starting(
                 stringResource(R.string.player_auto_next, server.server.name),
                 style = typography.caption,
                 color = colors.textFaint,
-                modifier = Modifier.padding(top = if (state.startAtMs > 0) 0.dp else 6.dp),
+                modifier = Modifier.padding(top = if (state.stoppedAtMs > 0) 0.dp else 6.dp),
             )
         }
     }

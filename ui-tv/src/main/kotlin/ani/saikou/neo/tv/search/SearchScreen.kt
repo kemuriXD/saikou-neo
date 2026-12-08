@@ -281,8 +281,9 @@ fun SearchScreen(
                             stringResource(R.string.search_nothing, results.query)
                         }
 
+                        // What's typed, even while the last query's results stay until its own come in.
                         else -> {
-                            stringResource(R.string.search_results, (results as? SearchResults.Found)?.query ?: state.query.trim())
+                            stringResource(R.string.search_results, state.query.trim())
                         }
                     },
                 )
@@ -303,7 +304,8 @@ fun SearchScreen(
                         Text(stringResource(hint), style = Hint, color = colors.textMuted)
                         NeoButtonRow(Modifier.padding(top = AfterHint)) {
                             NeoButton(stringResource(R.string.try_again), onClick = onRetry)
-                            ReportThisButton(ReportCategory.OTHER)
+                            // A report can't be sent offline, and there's nothing to report.
+                            if (results.problem != LoadProblem.NO_NETWORK) ReportThisButton(ReportCategory.OTHER)
                         }
                     }
 

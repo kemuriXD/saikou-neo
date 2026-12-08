@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.playback
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.SubOrDub
@@ -22,7 +23,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** How long a source gets to list its servers. Finding them can take a while (ADR 0003), so it's generous. */
@@ -62,7 +65,18 @@ public sealed interface StreamsOutcome {
 
     /** Every source answered, and each failed or had no servers. */
     public data object NothingPlays : StreamsOutcome
+
+    /** The episode isn't out yet, so no source is asked. It airs on [airsOn], when that's known. */
+    public data class NotOutYet(
+        val airsOn: AirDate?,
+    ) : StreamsOutcome
 }
+
+/** When an episode is to air: at [epochSeconds], on [airsOn] as Details shows it. */
+public data class EpisodeAiring(
+    val epochSeconds: Long,
+    val airsOn: AirDate?,
+)
 
 public data class ServersState(
     /** Each source, in the order they're installed. */
@@ -73,6 +87,8 @@ public data class ServersState(
     val setting: SubOrDub = subOrDub,
     /** Whether the installed sources have been read, so [sources] being empty means there are none. */
     val ready: Boolean = false,
+    /** Set when the episode isn't out yet, so no source is asked. */
+    val notOutYet: StreamsOutcome.NotOutYet? = null,
 ) {
     /** How many sources have answered, with servers or not. */
     val answered: Int get() = sources.count { it.answer != SourceAnswer.Looking }
@@ -82,6 +98,7 @@ public data class ServersState(
 
     /** Why there's nothing to pick, or null while there may still be something, or is. */
     val outcome: StreamsOutcome? get() {
+        notOutYet?.let { return it }
         if (!ready) return null
         if (sources.isEmpty()) return StreamsOutcome.NoSources
         // The setting decides, so changing Sub or Dub on the page never turns it into this.
@@ -106,24 +123,50 @@ public data class ServersState(
  * shown as it answers, in the order they're installed, so those still looking don't hold up the rest. The page shows
  * the editions [subOrDub] allows until it's changed. The sources asked are those [installed] holds once they've been
  * read, or the first it holds after there were none. A source that hasn't answered within [answerWithin] has no answer,
- * unless a site's browser check is running ([siteChecking]), which a slow TV can take over a minute to pass.
+ * unless a site's browser check is running ([siteChecking]), which a slow TV can take over a minute to pass. An
+ * episode whose [airing] time is still to come by the clock [now] asks no source and says when it airs, until that time
+ * comes while the page is open or it's [opened] again after (#721). Without a known time, the sources are asked.
  */
 public class ServersViewModel(
     private val finder: ServerFinder,
-    installed: Flow<List<InstalledSource>?>,
+    private val installed: Flow<List<InstalledSource>?>,
     private val show: AnimeDetails,
     private val episode: Int,
     subOrDub: SubOrDub,
     private val answerWithin: Duration = ANSWER_WITHIN,
     private val siteChecking: StateFlow<Boolean> = MutableStateFlow(false),
+    private val airing: EpisodeAiring? = null,
+    private val now: () -> Long = { Clock.System.now().epochSeconds },
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(ServersState(emptyList(), subOrDub = subOrDub))
+    private val mutableState = MutableStateFlow(ServersState(emptyList(), subOrDub = subOrDub, notOutYet = notOutYet()))
     public val state: StateFlow<ServersState> = mutableState.asStateFlow()
 
     // The countdown of each rate-limited source's wait, by source id.
     private val waits = mutableMapOf<String, Job>()
 
     init {
+        if (mutableState.value.notOutYet == null) findServers() else waitForAiring()
+    }
+
+    private fun notOutYet(): StreamsOutcome.NotOutYet? =
+        airing?.takeIf { now() < it.epochSeconds }?.let { StreamsOutcome.NotOutYet(it.airsOn) }
+
+    // Checks the clock at least once a minute, since a TV asleep for a while can wake long after a wait meant to end.
+    private fun waitForAiring() {
+        viewModelScope.launch {
+            while (notOutYet() != null) delay(minOf((airing?.epochSeconds ?: 0) - now(), CLOCK_CHECK).seconds)
+            opened()
+        }
+    }
+
+    /** Checks the clock again as the page opens, as this lives as long as Details, and asks the sources once it's aired. */
+    public fun opened() {
+        if (mutableState.value.notOutYet == null || notOutYet() != null) return
+        mutableState.update { it.copy(notOutYet = null) }
+        findServers()
+    }
+
+    private fun findServers() {
         viewModelScope.launch {
             // With none, it waits, so one added in Settings is asked on coming back.
             installed
@@ -206,6 +249,8 @@ public class ServersViewModel(
         mutableState.update { it.copy(subOrDub = subOrDub) }
     }
 }
+
+private val CLOCK_CHECK = 1.minutes.inWholeSeconds
 
 private fun SourceAnswer.hasNothing() = this is SourceAnswer.Failed || (this as? SourceAnswer.Found)?.servers?.isEmpty() == true
 

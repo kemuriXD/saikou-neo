@@ -9,6 +9,7 @@ import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
+import ani.saikou.neo.shared.settings.sends
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
@@ -66,7 +67,10 @@ public sealed interface NoticeChange {
         val replaced: PendingProgress?,
     ) : NoticeChange
 
-    /** Marking [episode] [watched] or unwatched from Details wasn't saved, so the marks went back. There's no Undo. */
+    /**
+     * Marking [episode] [watched] or unwatched from Details wasn't saved, so the marks went back, or AniList refused
+     * [episode] watched in the player. There's no Undo.
+     */
     public data class NotSaved(
         val episode: Int,
         val watched: Boolean,
@@ -474,12 +478,10 @@ public class AniListSync(
         // Queued behind any update ahead of it, and a settings file that can't be read sends nothing.
         locked {
             val signedIn = account() ?: return@locked
-            val send =
-                when (settings().updateAniList) {
-                    UpdateAniList.ALWAYS -> true
-                    UpdateAniList.ASK -> answers?.answer(signedIn.profile.id, animeId) == true
-                    UpdateAniList.OFF -> false
-                }
+            val updateAniList = settings().updateAniList
+            // Only Ask needs the show's answer.
+            val answer = if (updateAniList == UpdateAniList.ASK) answers?.answer(signedIn.profile.id, animeId) else null
+            val send = updateAniList.sends(answer)
             if (send) watched(animeId, episode, signedIn.profile.id, title, inPlayer = true) else send(signedIn)
         }
     }
@@ -636,14 +638,20 @@ public class AniListSync(
                 if (pending != told?.pending) AppLog.i(TAG, "Sent a waiting list change")
                 continue
             }
-            AppLog.w(TAG, "List change not sent: $failure, ${if (failure.worthRetrying) "kept for later" else "dropped"}")
-            if (!failure.worthRetrying) {
+            val retry = failure.retry
+            AppLog.w(TAG, "List change not sent: $failure, ${if (retry == Retry.Never) "dropped" else "kept for later"}")
+            val justWatched = told?.takeIf { it.pending == pending }
+            if (retry == Retry.Never) {
                 // One kept for later is AniList being out of reach, which isn't for the app to fix.
                 CrashContext.recovered(TAG, "List change not sent: ${failure.kind}, dropped")
-                queue.remove(pending.animeId)
+                // An earlier episode it replaced while waiting goes back in its place, for the next try.
+                justWatched?.replaced?.takeIf { it != pending }?.let { queue.put(it) } ?: queue.remove(pending.animeId)
+                justWatched?.let { notSaved(it) }
                 continue
             }
-            if (told?.pending == pending) savedForLater(told)
+            justWatched?.let { savedForLater(it) }
+            // Something about this show only, so the rest still go.
+            if (retry == Retry.Next) continue
             // AniList can't be reached, or won't take more now, so the rest would only wait to fail too.
             return
         }
@@ -661,6 +669,14 @@ public class AniListSync(
                 fromWatching = true,
             ),
         )
+    }
+
+    // AniList refused the episode just watched for what it said, so it's gone, and the player says it wasn't saved. It
+    // has nothing to undo, so it isn't counted as a notice for the mirror.
+    private fun notSaved(told: Told) {
+        val pending = told.pending
+        val notSaved = NoticeChange.NotSaved(pending.episode, watched = true)
+        noticed.tryEmit(ListNotice(pending.animeId, pending.userId, told.title, notSaved, before = null, fromWatching = true))
     }
 
     // Null once the update needs nothing more: it was saved, or AniList is already there. Otherwise why it failed.
@@ -718,11 +734,38 @@ private const val CHANGES_KEPT = 8
 private val AniListError.kind: String
     get() = if (this is AniListError.Http) "HTTP $statusCode" else this::class.simpleName ?: "Error"
 
-// A refused token is kept too: signing in again as the same user sends it.
-private val AniListError.worthRetrying: Boolean
+// What to do with an update AniList didn't take (#714). Keeping it is safer than dropping it.
+private enum class Retry {
+    // AniList can't be reached, is down, is throttling or refused the token: this and the rest wait for the next try.
+    Later,
+
+    // Something about this show, such as one AniList can't find now, or an answer the app can't read: it waits, and
+    // the rest go on.
+    Next,
+
+    // AniList refused the change itself, saying what's wrong with it, so it never will take it.
+    Never,
+}
+
+// A refused token is kept too: signing in again as the same user sends it. A page that isn't AniList's answer, such as
+// a maintenance page, comes as a network error.
+private val AniListError.retry: Retry
     get() =
         when (this) {
-            is AniListError.Network, is AniListError.RateLimited, AniListError.SignedOut -> true
-            is AniListError.Http -> statusCode >= 500 || statusCode == 408
-            is AniListError.Unexpected -> false
+            is AniListError.Network, is AniListError.RateLimited, AniListError.SignedOut -> {
+                Retry.Later
+            }
+
+            is AniListError.Unexpected -> {
+                Retry.Next
+            }
+
+            is AniListError.Http -> {
+                when (statusCode) {
+                    400, 422 -> Retry.Never
+                    408, 429 -> Retry.Later
+                    in 400..499 -> Retry.Next
+                    else -> Retry.Later
+                }
+            }
         }

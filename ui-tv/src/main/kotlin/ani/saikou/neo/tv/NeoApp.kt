@@ -328,7 +328,7 @@ open class NeoApp :
         }
 
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
-    val notices by lazy { ListNotices(scope, sync.notices) { sync.undo(it) } }
+    val notices by lazy { ListNotices(scope, sync.notices) { pickUpSides.undo(it) } }
 
     /**
      * The signed-in user's AniList token, for the catalogue's requests, or null signed out or once it has run out. AniList

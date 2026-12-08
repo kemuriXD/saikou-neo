@@ -52,6 +52,14 @@ public enum class StillWatching(
 /** Whether finishing an episode here moves AniList: always, once the show's been answered yes, or never. */
 public enum class UpdateAniList { ALWAYS, ASK, OFF }
 
+/** Whether finishing an episode here goes to AniList, given the show's [answer] to Ask for each show (ADR 0053). */
+public fun UpdateAniList.sends(answer: Boolean?): Boolean =
+    when (this) {
+        UpdateAniList.ALWAYS -> true
+        UpdateAniList.ASK -> answer == true
+        UpdateAniList.OFF -> false
+    }
+
 /** Which shows Schedule lists. Filtering uses the week already loaded, so a change asks for nothing new. */
 public data class ScheduleSettings(
     /** Episodes with only a raw release this week. Sub episodes always show. */

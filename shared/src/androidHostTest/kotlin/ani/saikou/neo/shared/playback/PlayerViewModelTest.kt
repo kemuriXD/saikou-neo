@@ -116,6 +116,8 @@ private class FakeHistory : WatchHistory {
     ) {
         saved += animeId to progress
     }
+
+    override fun forget(animeId: Int) = Unit
 }
 
 /** A source's own error. Its one constructor keeps coroutines' tests from copying it, as release builds never do. */

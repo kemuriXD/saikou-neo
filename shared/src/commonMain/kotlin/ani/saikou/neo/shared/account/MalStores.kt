@@ -16,6 +16,9 @@ private const val SEPARATOR = ";"
 /**
  * Keeps the [MalQueue] in a file, so changes still wait after the app restarts. It holds AniList and MyAnimeList show
  * and user IDs, never the token. Only one store may have a file open at a time, so the app makes one and shares it.
+ *
+ * Each show is `user;malId;kind;value`, with `;kind;value` again for each later change, and an empty `malId` until it's
+ * known. Earlier versions kept one change with an ID, which reads the same way.
  */
 public class MalQueueStore private constructor(
     private val dataStore: DataStore<Preferences>,
@@ -25,14 +28,18 @@ public class MalQueueStore private constructor(
             val animeId = key.name.removePrefix(PREFIX).toIntOrNull() ?: return@mapNotNull null
             val fields = (value as? String)?.split(SEPARATOR) ?: return@mapNotNull null
             val userId = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            val malId = fields.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
-            val change = change(fields.getOrNull(2), fields.getOrNull(3)) ?: return@mapNotNull null
-            MalPending(animeId, malId, userId, change)
+            val malText = fields.getOrNull(1) ?: return@mapNotNull null
+            val malId = if (malText.isEmpty()) null else malText.toIntOrNull() ?: return@mapNotNull null
+            val pairs = fields.drop(2).takeIf { it.isNotEmpty() && it.size % 2 == 0 } ?: return@mapNotNull null
+            // A change this version doesn't know leaves the show's changes unread, rather than sent in part.
+            val changes = pairs.chunked(2).map { (kind, value) -> change(kind, value) ?: return@mapNotNull null }
+            MalPending(animeId, malId, userId, changes)
         }
 
     override suspend fun put(pending: MalPending) {
-        val (kind, value) = pending.change.fields()
-        dataStore.edit { it[key(pending.animeId)] = listOf(pending.userId, pending.malId, kind, value).joinToString(SEPARATOR) }
+        val changes = pending.changes.flatMap { it.fields().toList() }
+        val value = (listOf(pending.userId.toString(), pending.malId?.toString().orEmpty()) + changes).joinToString(SEPARATOR)
+        dataStore.edit { it[key(pending.animeId)] = value }
     }
 
     override suspend fun remove(animeId: Int) {

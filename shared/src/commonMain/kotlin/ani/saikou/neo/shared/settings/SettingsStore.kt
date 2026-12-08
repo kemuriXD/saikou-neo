@@ -17,6 +17,7 @@ import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.shared.update.UpdateChannelChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okio.Path.Companion.toPath
@@ -107,11 +108,13 @@ public class SettingsStore private constructor(
     override suspend fun answer(
         userId: Int,
         animeId: Int,
-    ): Boolean? {
-        val key = "$userId:$animeId="
-        val kept = dataStore.data.first()[ShowAnswersKey]?.firstOrNull { it.startsWith(key) } ?: return null
-        return kept.removePrefix(key) == YES
-    }
+    ): Boolean? = dataStore.data.first().answer(userId, animeId)
+
+    /** Whether finishing an episode of [animeId] here goes to [userId]'s AniList list, and again each time that changes. */
+    public fun sendsWatching(
+        userId: Int,
+        animeId: Int,
+    ): Flow<Boolean> = dataStore.data.map { it.toSettings().updateAniList.sends(it.answer(userId, animeId)) }.distinctUntilChanged()
 
     override suspend fun save(
         userId: Int,
@@ -173,6 +176,15 @@ public class SettingsStore private constructor(
             scope: CoroutineScope,
         ): SettingsStore = SettingsStore(PreferenceDataStoreFactory.createWithPath(scope = scope) { path.toPath() })
     }
+}
+
+private fun Preferences.answer(
+    userId: Int,
+    animeId: Int,
+): Boolean? {
+    val key = "$userId:$animeId="
+    val kept = this[ShowAnswersKey]?.firstOrNull { it.startsWith(key) } ?: return null
+    return kept.removePrefix(key) == YES
 }
 
 private fun Preferences.toSettings(): Settings {

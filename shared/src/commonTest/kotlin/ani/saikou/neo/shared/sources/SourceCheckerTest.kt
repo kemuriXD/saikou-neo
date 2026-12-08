@@ -13,6 +13,7 @@ import ani.saikou.neo.extension.api.SourceException
 import ani.saikou.neo.extension.api.SourceExtension
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
+import ani.saikou.neo.shared.playback.ANSWER_WITHIN
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.sources.CheckStep.SERVERS
 import ani.saikou.neo.shared.sources.CheckStep.SITE
@@ -28,9 +29,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -145,6 +148,105 @@ class SourceCheckerTest {
         }
 
     @Test
+    fun aSiteThatAnswersWhileServersFailIsNotWorking() =
+        runTest {
+            // The site answering isn't enough: the check passes only when the source can list servers (#729).
+            val source = FakeSource(servers = { error("search broke") })
+
+            val steps = checker(source).check(installed)
+
+            assertEquals(
+                listOf(START to StepOutcome.Passed, SITE to StepOutcome.Passed, SERVERS to failed(FailReason.SourceDown)),
+                steps.outcomes(),
+            )
+        }
+
+    @Test
+    fun serversGetAsLongAsTheStreamsPageGives() =
+        runTest {
+            // The streams page stops waiting after ANSWER_WITHIN, so a slower source can't pass the check.
+            val source =
+                FakeSource(servers = {
+                    delay(ANSWER_WITHIN + 1.seconds)
+                    listOf(server)
+                })
+
+            val steps = checker(source).check(installed)
+
+            assertEquals(SERVERS to failed(FailReason.NoAnswer), steps.outcomes().last())
+            assertEquals(ANSWER_WITHIN, steps.last().took)
+        }
+
+    @Test
+    fun serversWaitForABrowserCheckAsTheStreamsPageDoes() =
+        runTest {
+            val siteChecking = MutableStateFlow(true)
+            launch {
+                delay(40.seconds)
+                siteChecking.value = false
+            }
+            val source =
+                FakeSource(servers = {
+                    delay(50.seconds)
+                    listOf(server)
+                })
+
+            val steps = checker(source, siteChecking = siteChecking).check(installed)
+
+            assertEquals(SERVERS to StepOutcome.Passed, steps.outcomes()[2])
+        }
+
+    @Test
+    fun aSourcesOwnTimeoutMeansItsDownAsOnTheStreamsPage() =
+        runTest {
+            val source = FakeSource(servers = { withTimeout(1.seconds) { awaitCancellation() } })
+
+            val steps = checker(source).check(installed)
+
+            assertEquals(SERVERS to failed(FailReason.SourceDown), steps.outcomes().last())
+        }
+
+    @Test
+    fun anExpiredLinkWhileListingServersMeansTheSiteIsDown() =
+        runTest {
+            val source = FakeSource(servers = { throw SourceException.LinkExpired() })
+
+            val steps = checker(source).check(installed)
+
+            assertEquals(SERVERS to failed(FailReason.SourceDown), steps.outcomes().last())
+        }
+
+    @Test
+    fun theStreamGetsAsLongAsThePlayerGives() =
+        runTest {
+            val source =
+                FakeSource(stream = {
+                    delay(ANSWER_WITHIN + 1.seconds)
+                    Stream(listOf(Quality(1080, "https://cdn.example/1080.m3u8", StreamFormat.Hls)))
+                })
+
+            val steps = checker(source).check(installed)
+
+            assertEquals(STREAM to failed(FailReason.NoAnswer), steps.outcomes().last())
+        }
+
+    @Test
+    fun theStreamIsAskedForTheServerAsThePlayerSendsIt() =
+        runTest {
+            var asked: Server? = null
+            val listed = server.copy(runtime = 24.minutes, qualities = listOf(1080, 720))
+            val source =
+                FakeSource(servers = { listOf(listed) }, stream = {
+                    asked = it
+                    Stream(listOf(Quality(1080, "https://cdn.example/1080.m3u8", StreamFormat.Hls)))
+                })
+
+            checker(source).check(installed)
+
+            assertEquals(listed.copy(runtime = null, qualities = emptyList()), asked)
+        }
+
+    @Test
     fun aStreamThatFailsStopsAtStream() =
         runTest {
             val source = FakeSource(stream = { throw SourceException.RateLimited(30.seconds) })
@@ -160,7 +262,7 @@ class SourceCheckerTest {
             val steps = checker(FakeSource(servers = { awaitCancellation() })).check(installed)
 
             assertEquals(SERVERS to failed(FailReason.NoAnswer), steps.outcomes().last())
-            assertEquals(STEP_LIMIT, steps.last().took)
+            assertEquals(ANSWER_WITHIN, steps.last().took)
         }
 
     @Test
