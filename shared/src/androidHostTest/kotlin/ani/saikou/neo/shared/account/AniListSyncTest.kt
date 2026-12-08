@@ -1544,13 +1544,15 @@ class AniListSyncTest {
         }
 
     @Test
-    fun anUnexpectedAnswerIsRecordedWithoutAniListsText() =
+    fun anAnswerTheAppCantReadKeepsTheUpdateWithoutRecordingIt() =
         runTest {
-            // AniList's own words can quote the show, as in "Media with id 12345 not found".
-            sync(FakeClient(failWith = AniListError.Unexpected("Media with id 12345 not found")), MemoryQueue()).watched(101, 4)
+            // Such as an entry in a list status the app doesn't know: it waits, and isn't a fault to report (#714).
+            val queue = MemoryQueue()
+            sync(FakeClient(failWith = AniListError.Unexpected("Unknown list status")), queue).watched(101, 4)
             runCurrent()
 
-            assertEquals(listOf("AniList: List change not sent: Unexpected, dropped"), reports.recovered.map { it.first })
+            assertEquals(listOf(PendingProgress(101, 4, userId = 1)), queue.all())
+            assertTrue(reports.recovered.isEmpty())
         }
 
     @Test
