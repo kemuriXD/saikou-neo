@@ -1619,6 +1619,19 @@ class AniListSyncTest {
             assertEquals(listOf("AniList: List change not sent: HTTP 400, dropped"), reports.recovered.map { it.first })
         }
 
+    // Episode 6 is refused, such as for being past the show's episode count, but episode 5 waiting before it still goes.
+    @Test
+    fun anUpdateAniListRejectsKeepsTheOneWaitingBeforeIt() =
+        runTest {
+            val queue = MemoryQueue().apply { items[101] = PendingProgress(101, 5, userId = 1) }
+            val sync = sync(FakeClient(failWith = AniListError.Http(400)), queue)
+
+            sync.watching(101, 6, title)
+            runCurrent()
+
+            assertEquals(listOf(PendingProgress(101, 5, userId = 1)), queue.all())
+        }
+
     @Test
     fun anAnswerTheAppCantReadKeepsTheUpdateWithoutRecordingIt() =
         runTest {

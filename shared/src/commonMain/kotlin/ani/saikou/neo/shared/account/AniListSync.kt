@@ -644,7 +644,8 @@ public class AniListSync(
             if (retry == Retry.Never) {
                 // One kept for later is AniList being out of reach, which isn't for the app to fix.
                 CrashContext.recovered(TAG, "List change not sent: ${failure.kind}, dropped")
-                queue.remove(pending.animeId)
+                // An earlier episode it replaced while waiting goes back in its place, for the next try.
+                justWatched?.replaced?.takeIf { it != pending }?.let { queue.put(it) } ?: queue.remove(pending.animeId)
                 justWatched?.let { notSaved(it) }
                 continue
             }
