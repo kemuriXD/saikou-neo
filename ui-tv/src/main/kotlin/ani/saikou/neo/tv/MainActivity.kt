@@ -314,7 +314,7 @@ class MainActivity :
                     null -> {}
                 }
             }
-            NeoTheme(textSize = settings.textSize) {
+            NeoTheme {
                 // Every key passes through HeldKeys before it can move focus, and tells the run of episodes someone's
                 // there (ADR 0055). While the AniList notice's Undo shows focused, its keys come first (ADR 0056). Test
                 // tags double as resource IDs, so :benchmark-tv can find the cards.

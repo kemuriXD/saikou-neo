@@ -90,7 +90,6 @@ import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitlesDefault
-import ani.saikou.neo.shared.settings.TextSize
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.TickSummary
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -169,7 +168,6 @@ enum class SettingsCategory(
 
     // Opens its own page rather than listing settings.
     SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, emptyList()),
-    DISPLAY(R.string.settings_display, R.string.settings_display_intro, listOf(Setting.TEXT_SIZE)),
 
     // Lists the installed sources rather than settings.
     SOURCES(R.string.settings_sources, R.string.settings_sources_intro, emptyList()),
@@ -526,7 +524,7 @@ private fun SettingsPage(
                     )
                 }
                 settingRows(category.settings)
-                if (category == SettingsCategory.DISPLAY) {
+                if (category == SettingsCategory.BROWSING) {
                     SettingsOverline(R.string.settings_setup)
                     NavRow(
                         stringResource(R.string.settings_run_setup),
@@ -1073,17 +1071,6 @@ private fun Setting.text() =
                 R.string.settings_on,
                 R.string.settings_off,
             )
-        }
-
-        Setting.TEXT_SIZE -> {
-            SettingText(R.string.settings_text_size, R.string.settings_text_size_help) {
-                when (it as TextSize) {
-                    TextSize.SMALL -> R.string.settings_text_size_small
-                    TextSize.DEFAULT -> R.string.settings_text_size_default
-                    TextSize.LARGE -> R.string.settings_text_size_large
-                    TextSize.LARGER -> R.string.settings_text_size_larger
-                }
-            }
         }
 
         Setting.CRASH_REPORTS -> {

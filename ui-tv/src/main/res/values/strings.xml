@@ -211,17 +211,9 @@
     <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
     <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
-    <string name="settings_display">Display</string>
-    <string name="settings_display_intro">How things look on this TV.</string>
     <string name="settings_setup">Setup</string>
     <string name="settings_run_setup">Run setup again</string>
     <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources.</string>
-    <string name="settings_text_size">Text size</string>
-    <string name="settings_text_size_help">Makes text bigger or smaller across the app.</string>
-    <string name="settings_text_size_small">Small</string>
-    <string name="settings_text_size_default">Default</string>
-    <string name="settings_text_size_large">Large</string>
-    <string name="settings_text_size_larger">Larger</string>
     <string name="settings_crash_reports">Send crash reports</string>
     <string name="settings_crash_reports_help">When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.</string>
     <string name="settings_sub_or_dub">Sub or Dub</string>
