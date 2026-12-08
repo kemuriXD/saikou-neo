@@ -871,6 +871,25 @@ class HomeScreenTest {
     }
 
     @Test
+    fun focusFollowsTheShowWhenContinueWatchingReordersAfterHomeIsBack() {
+        // Home comes back with the old order, then Continue watching catches up with what was just watched.
+        var state by mutableStateOf(continuing(6))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NeoTheme { HomeScreen(state) } }
+        enterRows()
+        press(Key.DirectionRight, times = 3)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 3)).assertIsFocused()
+
+        state = continuingIn(903, 900, 901, 902, 904, 905)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertIsFocused()
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertTextContains("Show 903", substring = true)
+    }
+
+    @Test
     fun backFromWatchingAShowThatLeftContinueWatchingFocusesTheFirstCard() {
         backFromWatching(continuingIn(900, 901, 902, 904, 905))
 

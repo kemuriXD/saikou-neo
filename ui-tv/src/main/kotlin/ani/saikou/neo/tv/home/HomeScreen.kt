@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -95,6 +96,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.Serializable
 
@@ -290,7 +292,18 @@ fun HomeScreen(
         if (index < 0) return@LaunchedEffect
         val list = rowStates.getValue(card.row)
         withFrameNanos {}
-        if (list.layoutInfo.visibleItemsInfo.none { it.key == card.animeId }) list.scrollToItem(index)
+        if (list.layoutInfo.visibleItemsInfo.none { it.key == card.animeId }) {
+            list.scrollToItem(index)
+            // Focus can reach the card in the old place first, and the row then scrolls on to it after this. Once the row
+            // settles, bring the saved card back if it still has focus. Not in this effect, which ends as focus lands.
+            scope.launch {
+                withFrameNanos {}
+                snapshotFlow { list.isScrollInProgress }.first { !it }
+                if (focused?.animeId == card.animeId && list.layoutInfo.visibleItemsInfo.none { it.key == card.animeId }) {
+                    list.animateScrollToItem(index)
+                }
+            }
+        }
     }
 
     Box(modifier.fillMaxSize().background(NeoTheme.colors.ink)) {
