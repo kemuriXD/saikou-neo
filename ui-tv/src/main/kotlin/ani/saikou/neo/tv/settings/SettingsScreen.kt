@@ -261,7 +261,7 @@ fun SettingsScreen(
     report: ReportBug = ReportBug(),
     appUpdates: AppUpdates = AppUpdates(),
     phones: PairedPhones = PairedPhones(),
-    // Display's Run setup again, and the row, for focus to come back to once setup is done.
+    // Browsing's Run setup again, and the row, for focus to come back to once setup is done.
     onRunSetup: () -> Unit = {},
     runSetup: FocusRequester = remember { FocusRequester() },
 ) = RememberFocus { focus ->
