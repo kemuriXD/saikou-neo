@@ -1019,6 +1019,7 @@ class MainActivity :
                                 onOpen = { pastScreen?.open() },
                                 onClose = { pastScreen?.close() },
                                 onDelete = { pastScreen?.delete(it) },
+                                onUndo = { pastScreen?.undo() },
                                 onAskClear = { pastScreen?.askToClear() },
                                 onClear = { pastScreen?.clear() },
                                 onKeep = { pastScreen?.keep() },

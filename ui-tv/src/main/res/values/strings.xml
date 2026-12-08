@@ -1081,6 +1081,11 @@
     <string name="report_past_sent">Sent %1$s</string>
     <string name="report_past_expired">Expired</string>
     <string name="report_past_delete">Delete</string>
+    <!-- Read out on Delete. %1$s is the code, one character at a time. -->
+    <string name="report_past_delete_label">Delete report %1$s</string>
+    <!-- The notice after deleting a past report, with Undo. -->
+    <string name="report_past_deleted">Report %1$s deleted</string>
+    <string name="report_past_deleted_detail">Only taken off the list on this TV</string>
     <string name="report_past_crash">Closed unexpectedly</string>
     <string name="report_past_clear_title">Clear past reports?</string>
     <string name="report_past_clear_body">This clears the list on this TV. The reports stay with us until they expire.</string>
