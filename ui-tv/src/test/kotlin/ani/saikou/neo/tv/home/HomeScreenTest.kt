@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -842,6 +843,38 @@ class HomeScreenTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 1)).assertIsFocused()
+    }
+
+    /** Continue watching with [ids] in that order, as after watching moved one to the front. */
+    private fun continuingIn(vararg ids: Int) =
+        continuing(6).let { it.copy(rows = it.rows + (HomeRow.CONTINUE_WATCHING to RowState.Loaded(ids.map(::card)))) }
+
+    /** Home with six shows to continue, then back on it, as after watching, with Continue watching as [after]. */
+    private fun backFromWatching(after: HomeState) {
+        var state by mutableStateOf(continuing(6))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NeoTheme { HomeScreen(state) } }
+        enterRows()
+        press(Key.DirectionRight, times = 3)
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 3)).assertIsFocused()
+        state = after
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun backFromWatchingFocusFollowsTheShowToTheFrontOfContinueWatching() {
+        backFromWatching(continuingIn(903, 900, 901, 902, 904, 905))
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertIsFocused()
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertTextContains("Show 903", substring = true)
+    }
+
+    @Test
+    fun backFromWatchingAShowThatLeftContinueWatchingFocusesTheFirstCard() {
+        backFromWatching(continuingIn(900, 901, 902, 904, 905))
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 0)).assertIsFocused()
     }
 
     @Test
