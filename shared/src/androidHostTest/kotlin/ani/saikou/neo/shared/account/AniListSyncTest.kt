@@ -6,10 +6,13 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.crash.CrashLogScrubber
 import ani.saikou.neo.shared.crash.RecordingReporter
+import ani.saikou.neo.shared.home.FakeHistory
+import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.home.SyncedSides
 import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.home.YourList
+import ani.saikou.neo.shared.home.pickUp
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogLevel
 import ani.saikou.neo.shared.log.RecordingSink
@@ -590,6 +593,8 @@ class AniListSyncTest {
                 ) {
                     saved += animeId to progress
                 }
+
+                override fun forget(animeId: Int) = Unit
             }
         val place = WatchProgress(8, Duration.ZERO, 24.minutes, null, 500)
 
@@ -605,6 +610,8 @@ class AniListSyncTest {
             animeId: Int,
             progress: WatchProgress,
         ) = Unit
+
+        override fun forget(animeId: Int) = Unit
     }
 
     @Test
@@ -1316,6 +1323,87 @@ class AniListSyncTest {
     }
 
     // ADR 0048: episode 1 of a Completed show starts a rewatch. Undo puts it back to Completed, with its count as it was.
+    // #722: Undo on a mark put AniList back but left this TV's place, so Details asked where to pick up.
+    private suspend fun TestScope.markAndUndo(
+        history: FakeHistory,
+        before: WatchProgress?,
+    ): AniListLikeClient {
+        val client = AniListLikeClient(watching3)
+        val sync = sync(client, MemoryQueue())
+        val sides = SyncedSides(history, sync, null, now = { 900 })
+        val told = async { sync.notices.first() }
+        runCurrent()
+
+        assertTrue(sync.markWatched(101, upTo = 6, forUser = 1))
+        sides.markedHere(101, userId = 1, progress = 6, before = before, place = WatchProgress(6, 24.minutes, 24.minutes, null))
+        runCurrent()
+        assertTrue(sides.undo(told.await()))
+        runCurrent()
+        return client
+    }
+
+    @Test
+    fun undoingAMarkTakesBackThisTvsPlaceToo() =
+        runTest {
+            val history = FakeHistory()
+
+            val client = markAndUndo(history, before = null)
+
+            assertEquals(3, client.entry?.progress)
+            assertNull(history.shows.value[101])
+            // Play starts where AniList left off, without asking.
+            assertEquals(PickUp.At(WatchProgress(3, 24.minutes, 24.minutes, null)), pickUp(history.shows.value[101], listed(3)))
+        }
+
+    @Test
+    fun undoingAMarkPutsBackThePlaceThisTvHadBefore() =
+        runTest {
+            val before = WatchProgress(2, 10.minutes, 24.minutes, null, savedAt = 500)
+            val history = FakeHistory(mapOf(101 to before))
+
+            val client = markAndUndo(history, before)
+
+            assertEquals(3, client.entry?.progress)
+            assertEquals(before, history.shows.value[101])
+        }
+
+    // Watched here since the mark, the newer place stays.
+    @Test
+    fun undoingAMarkLeavesAPlaceWatchedSince() =
+        runTest {
+            val history = FakeHistory()
+            val client = AniListLikeClient(watching3)
+            val sync = sync(client, MemoryQueue())
+            val sides = SyncedSides(history, sync, null, now = { 900 })
+            val told = async { sync.notices.first() }
+            runCurrent()
+            sync.markWatched(101, upTo = 6, forUser = 1)
+            sides.markedHere(101, userId = 1, progress = 6, before = null, place = WatchProgress(6, 24.minutes, 24.minutes, null))
+            val since = WatchProgress(7, 5.minutes, 24.minutes, null, savedAt = 950)
+            history.save(101, since)
+
+            assertTrue(sides.undo(told.await()))
+            assertEquals(since, history.shows.value[101])
+        }
+
+    // Undo that AniList refuses leaves this TV where the mark put it, so the two still agree.
+    @Test
+    fun aMarkUndoAniListRefusesLeavesThisTv() =
+        runTest {
+            val history = FakeHistory()
+            val client = AniListLikeClient(watching3)
+            val sync = sync(client, MemoryQueue())
+            val sides = SyncedSides(history, sync, null, now = { 900 })
+            val told = async { sync.notices.first() }
+            runCurrent()
+            sync.markWatched(101, upTo = 6, forUser = 1)
+            sides.markedHere(101, userId = 1, progress = 6, before = null, place = WatchProgress(6, 24.minutes, 24.minutes, null))
+            client.entry = client.entry?.copy(progress = 7)
+
+            assertFalse(sides.undo(told.await()))
+            assertEquals(6, history.shows.value[101]?.episode)
+        }
+
     @Test
     fun undoingARewatchStartKeepsTheRewatchCount() =
         runTest {

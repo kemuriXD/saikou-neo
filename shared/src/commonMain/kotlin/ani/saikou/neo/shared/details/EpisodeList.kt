@@ -165,16 +165,19 @@ public fun WatchProgress.markFor(episode: Int): EpisodeMark? =
 
 /**
  * [episode]'s mark on Details (ADR 0052). With [aniList], the signed-in user's progress, it's watched up to there, and
- * this TV's place [onTv] adds only its part-watched episode past it. Without, it's how far this TV got.
+ * this TV's place [onTv] adds only its part-watched episode past it, or every episode it got to when [thisTvCounts]
+ * because watching here doesn't update AniList for the show (#722). Without, it's how far this TV got.
  */
 public fun episodeMark(
     episode: Int,
     onTv: WatchProgress?,
     aniList: Int?,
+    thisTvCounts: Boolean = false,
 ): EpisodeMark? =
     when {
         aniList == null -> onTv?.markFor(episode)
         episode <= aniList -> EpisodeMark.Watched
+        thisTvCounts -> onTv?.markFor(episode)
         onTv?.resumeAtMs(episode) != null -> EpisodeMark.InProgress(onTv)
         else -> null
     }

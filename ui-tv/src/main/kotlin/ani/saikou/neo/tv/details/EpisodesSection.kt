@@ -139,7 +139,8 @@ private const val BLUR_PASSES = 3
  * The section opens on the range with the next episode to watch, which [nextFocus] focuses. Up or down into the list
  * lands on it too, while it's shown.
  *
- * Signed in, [aniList] is how many episodes AniList has watched, and the marks come from it (ADR 0052). With [onMenu],
+ * Signed in, [aniList] is how many episodes AniList has watched, and the marks come from it (ADR 0052), with this TV's
+ * own when [thisTvCounts] because watching here doesn't update AniList for the show (#722). With [onMenu],
  * holding OK or pressing Menu on an episode opens its menu, given where its row is on the screen.
  *
  * The section is at most [height] tall, the room left under the lifted tabs, so the last row ends on the screen.
@@ -156,6 +157,7 @@ internal fun EpisodesSection(
     picked: Int? = null,
     pickedFocus: FocusRequester? = null,
     aniList: Int? = null,
+    thisTvCounts: Boolean = false,
     onMenu: ((AniZipEpisode, Rect) -> Unit)? = null,
     toNext: Boolean = false,
     onToNext: (focused: Boolean) -> Unit = {},
@@ -303,7 +305,7 @@ internal fun EpisodesSection(
                 contentPadding = PaddingValues(vertical = ListRoom),
             ) {
                 items(shown, key = { it.number }) { episode ->
-                    val mark = episodeMark(episode.number, progress, aniList)
+                    val mark = episodeMark(episode.number, progress, aniList, thisTvCounts)
                     val kind = list.kinds[episode.number]
                     // Kept without recomposing, for the menu to open beside the row.
                     val row = remember { RowBounds() }

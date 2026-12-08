@@ -1,7 +1,12 @@
 package ani.saikou.neo.shared.home
 
 import ani.saikou.neo.shared.account.AniListSync
+import ani.saikou.neo.shared.account.ListNotice
 import ani.saikou.neo.shared.account.ListedProgress
+import ani.saikou.neo.shared.account.NoticeChange
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -61,6 +66,20 @@ public interface PickUpSides {
         watched: Int,
         listed: ListedProgress,
     )
+
+    /**
+     * A mark on Details set [userId]'s AniList progress to [progress] and moved this TV's place from [before] to [place],
+     * or left it where it was with null. Undo on the mark's notice puts this TV's place back too (#722).
+     */
+    public fun markedHere(
+        animeId: Int,
+        userId: Int,
+        progress: Int,
+        before: WatchProgress?,
+        place: WatchProgress?,
+    ) {
+        place?.let { saveHere(animeId, it) }
+    }
 }
 
 /**
@@ -74,10 +93,25 @@ public class SyncedSides(
     private val yourList: YourList?,
     private val now: () -> Long = { Clock.System.now().epochSeconds },
 ) : PickUpSides {
+    // Each show's latest mark, for Undo on its notice. Only the latest can be undone, as a newer notice replaces the old.
+    private val marks = MutableStateFlow(emptyMap<Int, MarkHere>())
+
     override fun saveHere(
         animeId: Int,
         place: WatchProgress,
     ): Unit = history.save(animeId, place.copy(savedAt = now()))
+
+    override fun markedHere(
+        animeId: Int,
+        userId: Int,
+        progress: Int,
+        before: WatchProgress?,
+        place: WatchProgress?,
+    ) {
+        val saved = place?.copy(savedAt = now())
+        saved?.let { history.save(animeId, it) }
+        marks.update { it + (animeId to MarkHere(userId, progress, before, saved)) }
+    }
 
     override suspend fun moveAniList(
         animeId: Int,
@@ -93,4 +127,29 @@ public class SyncedSides(
             }
         if (moved) yourList?.moved(animeId, watched)
     }
+
+    /**
+     * Puts back what [notice] changed on AniList. For a mark from Details, this TV's place goes back too, while it's still
+     * where the mark put it, so the two agree as they did before (#722). False if AniList wasn't put back.
+     */
+    public suspend fun undo(notice: ListNotice): Boolean {
+        if (sync?.undo(notice) != true) return false
+        val change = notice.change as? NoticeChange.Updated ?: return true
+        if (notice.fromWatching || !change.byEpisode) return true
+        val mark = marks.value[notice.animeId]?.takeIf { it.userId == notice.userId && it.progress == change.progress } ?: return true
+        marks.update { it - notice.animeId }
+        // Watched here since, or a mark that didn't move it: this TV's place stays.
+        val moved = mark.place ?: return true
+        if (history.shows.first()[notice.animeId] != moved) return true
+        mark.before?.let { history.save(notice.animeId, it) } ?: history.forget(notice.animeId)
+        return true
+    }
 }
+
+// A mark on Details that set AniList to [progress] for [userId], and moved this TV's place from [before] to [place].
+private data class MarkHere(
+    val userId: Int,
+    val progress: Int,
+    val before: WatchProgress?,
+    val place: WatchProgress?,
+)

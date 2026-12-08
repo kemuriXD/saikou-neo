@@ -806,6 +806,10 @@ internal class FakeHistory(
     ) {
         shows.update { it + (animeId to progress) }
     }
+
+    override fun forget(animeId: Int) {
+        shows.update { it - animeId }
+    }
 }
 
 /** Waits for the rows to load and the spotlight to be chosen from them. */

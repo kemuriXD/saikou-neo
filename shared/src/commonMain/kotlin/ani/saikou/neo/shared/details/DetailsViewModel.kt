@@ -84,7 +84,7 @@ public sealed interface DetailsState {
         val chiaki: List<ChiakiStep>? = null,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
-        public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress)
+        public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress, aniList?.sendsWatching == false)
 
         /** Where to pick up from this TV's place and AniList's, and whether to ask (ADR 0050). */
         val pickUp: PickUp?
@@ -113,6 +113,8 @@ public sealed interface DetailsState {
 public data class AniListWatched(
     val userId: Int,
     val progress: Int,
+    /** False when watching on this TV doesn't update AniList for the show, so this TV's finished episodes show too (#722). */
+    val sendsWatching: Boolean = true,
 )
 
 /**
@@ -149,6 +151,8 @@ public class DetailsViewModel(
     private val chiaki: suspend (malId: Int) -> List<ChiakiEntry>? = { null },
     /** MAL's cover for an entry, for the few in Chiaki's order that AniList doesn't have. */
     private val malCover: suspend (malId: Int) -> String? = { null },
+    /** Whether watching on this TV updates [animeId] on the AniList list of the user given, and again when that changes. */
+    private val sendsWatching: (userId: Int) -> Flow<Boolean> = { flowOf(true) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<DetailsState>(DetailsState.Loading)
     public val state: StateFlow<DetailsState> = mutableState.asStateFlow()
@@ -247,6 +251,15 @@ public class DetailsViewModel(
                 val read = marks?.entry(animeId) ?: return@launch
                 watched = AniListWatched(read.userId, read.show.entry?.progress ?: 0)
                 mutableState.update { (it as? DetailsState.Loaded)?.copy(aniList = watched) ?: it }
+                // Answering the question in the player, or the setting, can change it while Details is open.
+                launch {
+                    sendsWatching(read.userId).collect { sends ->
+                        watched = watched?.copy(sendsWatching = sends)
+                        mutableState.update { state ->
+                            (state as? DetailsState.Loaded)?.let { it.copy(aniList = it.aniList?.copy(sendsWatching = sends)) } ?: state
+                        }
+                    }
+                }
                 marks.changes.filter { it.animeId == animeId && it.userId == read.userId }.collect { change ->
                     val progress = if (change.status == null) 0 else change.progress ?: return@collect
                     watched = watched?.copy(progress = progress)
@@ -379,7 +392,12 @@ public class DetailsViewModel(
         val loaded = state.value as? DetailsState.Loaded ?: return
         val before = loaded.aniList ?: return
         val title = loaded.details.card.title
-        if (watched == (episode <= before.progress)) return
+        if (watched == (loaded.markFor(episode) == EpisodeMark.Watched)) return
+        // Only finished here, with AniList already behind it: only this TV's place goes back.
+        if (!watched && episode > before.progress) {
+            moveHere(episode, watched = false, userId = null, progress = before.progress)
+            return
+        }
         val to = if (watched) episode else episode - 1
         mutableState.update { (it as? DetailsState.Loaded)?.withAniList(to) ?: it }
         viewModelScope.launch {
@@ -397,14 +415,17 @@ public class DetailsViewModel(
                 }
                 return@launch
             }
-            moveHere(episode, watched)
+            moveHere(episode, watched, before.userId, to)
         }
     }
 
-    // This TV's place moves with a mark, so the two agree and Details doesn't ask where to pick up.
+    // This TV's place moves with a mark, so the two agree and Details doesn't ask where to pick up. A mark AniList took, for
+    // [userId] at [progress], keeps the place before it, so Undo on its notice can put it back (#722).
     private fun moveHere(
         episode: Int,
         watched: Boolean,
+        userId: Int?,
+        progress: Int,
     ) {
         val loaded = state.value as? DetailsState.Loaded ?: return
         val here = loaded.progress
@@ -413,10 +434,13 @@ public class DetailsViewModel(
             when {
                 watched && (here == null || here.picksUpAt <= episode) -> WatchProgress(episode, length, length, null)
                 !watched && here != null && here.picksUpAt > episode -> WatchProgress(episode, Duration.ZERO, length, null)
-                else -> return
+                else -> null
             }
-        mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = moved) ?: it }
-        sides?.saveHere(animeId, moved)
+        moved?.let { place -> mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = place) ?: it } }
+        when {
+            userId != null -> sides?.markedHere(animeId, userId, progress, here, moved)
+            moved != null -> sides?.saveHere(animeId, moved)
+        }
     }
 }
 

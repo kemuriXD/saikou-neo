@@ -415,6 +415,7 @@ class MainActivity :
                                             installed = app.sources.installed,
                                             chiaki = app.chiaki::watchOrder,
                                             malCover = mal::cover,
+                                            sendsWatching = { userId -> app.settingsStore.sendsWatching(userId, animeId) },
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()

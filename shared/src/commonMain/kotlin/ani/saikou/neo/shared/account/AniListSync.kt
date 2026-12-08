@@ -9,6 +9,7 @@ import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
+import ani.saikou.neo.shared.settings.sends
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
@@ -474,12 +475,10 @@ public class AniListSync(
         // Queued behind any update ahead of it, and a settings file that can't be read sends nothing.
         locked {
             val signedIn = account() ?: return@locked
-            val send =
-                when (settings().updateAniList) {
-                    UpdateAniList.ALWAYS -> true
-                    UpdateAniList.ASK -> answers?.answer(signedIn.profile.id, animeId) == true
-                    UpdateAniList.OFF -> false
-                }
+            val updateAniList = settings().updateAniList
+            // Only Ask needs the show's answer.
+            val answer = if (updateAniList == UpdateAniList.ASK) answers?.answer(signedIn.profile.id, animeId) else null
+            val send = updateAniList.sends(answer)
             if (send) watched(animeId, episode, signedIn.profile.id, title, inPlayer = true) else send(signedIn)
         }
     }

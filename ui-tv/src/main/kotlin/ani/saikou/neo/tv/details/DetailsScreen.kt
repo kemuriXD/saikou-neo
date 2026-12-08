@@ -434,6 +434,7 @@ private fun DetailsPage(
                                         picked = picked,
                                         pickedFocus = pickedFocus,
                                         aniList = state.aniList?.progress,
+                                        thisTvCounts = state.aniList?.sendsWatching == false,
                                         hideSpoilers = hideSpoilers,
                                         nextEntry = state.details.nextEntry() != null,
                                         onNextEntry = {
