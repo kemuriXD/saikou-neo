@@ -220,6 +220,48 @@ class DetailsViewModelTest {
             assertEquals(1, asked)
         }
 
+    // Without AniList's cards, entries AniList has would show Chiaki's title next to AniList's (#733).
+    @Test
+    fun chiakisOrderWaitsForAniListsCardsSoEveryEntryAniListHasUsesItsTitle() =
+        runTest(main) {
+            var cardsDown = true
+            val recorded = QueryEngine("details", mapOf("query AnimeCards" to "cards"))
+            val engine =
+                object : HttpEngine {
+                    override suspend fun execute(request: HttpRequest): HttpResponse {
+                        val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                        if (cardsDown && "query AnimeCards" in body) throw ApolloNetworkException("Too many requests")
+                        return recorded.execute(request)
+                    }
+
+                    override fun close() {}
+                }
+            var asked = 0
+            val viewModel =
+                detailsViewModel(
+                    engine,
+                    chiaki = listOf(chiakiEntry(1000, 1000), chiakiEntry(61987, 195516), chiakiEntry(1002, 1002)),
+                    chiakiAsked = { asked++ },
+                )
+            advanceUntilIdle()
+
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            // AniList's order stands in until AniList gives the cards.
+            assertNull(assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki)
+
+            cardsDown = false
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            val steps = assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki!!
+            assertEquals("The Apothecary Diaries Season 3", steps[0].card.title.english)
+            assertTrue(steps.all { it.openable || it.here })
+            // Chiaki's answer is kept, so trying again asks only AniList.
+            assertEquals(1, asked)
+        }
+
     @Test
     fun startsLoading() {
         val viewModel = detailsViewModel()

@@ -292,10 +292,13 @@ public class DetailsViewModel(
 
     private var seriesAsked = false
 
+    // Chiaki's answer, kept so that asking AniList again for its cards doesn't ask Chiaki again.
+    private var chiakiAnswer: List<ChiakiEntry>? = null
+
     /**
      * Asks Chiaki for the series' watch order the first time Watch order is shown, and adds it with AniList's cards for
      * its entries once they're in. Chiaki blocks an address after about 15 quick requests, so it isn't asked for every
-     * show that's opened (ADR 0088).
+     * show that's opened (ADR 0088). When AniList can't give the cards, showing Watch order again asks it again.
      */
     public fun showWatchOrder() {
         val loaded = state.value as? DetailsState.Loaded ?: return
@@ -307,17 +310,26 @@ public class DetailsViewModel(
         }
     }
 
-    /** Chiaki's order for the show's series, with AniList's cards for its entries, or null without one. */
+    /**
+     * Chiaki's order for the show's series, with AniList's cards for its entries, or null without one. Also null while
+     * AniList can't give a card it has, as that entry would show Chiaki's title instead of the one the app shows (#733).
+     */
     private suspend fun chiakiOrder(details: AnimeDetails): List<ChiakiStep>? {
         val malId = details.malId ?: return null
-        val order = chiaki(malId) ?: return null
+        val order = chiakiAnswer ?: chiaki(malId)?.also { chiakiAnswer = it } ?: return null
         val ids = order.filter { it.kind != ChiakiKind.Extra }.mapNotNull { it.aniListId }.distinct()
         // AniList gives up to 50 cards an ask.
+        val answers = ids.chunked(CARDS_PER_ASK).map { client.cards(it) }
         val cards =
-            ids
-                .chunked(CARDS_PER_ASK)
-                .flatMap { (client.cards(it) as? AniListResult.Success)?.value.orEmpty() }
+            answers
+                .flatMap { (it as? AniListResult.Success)?.value.orEmpty() }
                 .associate { it.card.id to it.card } + (details.card.id to details.card)
+        // AniList's own answer leaves out only what it doesn't have. A failed or saved one can leave out what it does.
+        val missing = ids.any { it !in cards }
+        if (missing && answers.any { it !is AniListResult.Success || it.saved }) {
+            seriesAsked = false
+            return null
+        }
         // Chiaki's own covers turn app requests away, so the few entries AniList lacks take MAL's.
         val covers =
             order
