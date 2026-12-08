@@ -38,7 +38,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -94,6 +96,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.Serializable
 
@@ -279,6 +282,28 @@ fun HomeScreen(
     LaunchedEffect(target?.row) {
         val row = target?.row ?: return@LaunchedEffect
         columnState.scrollToItem((shownRows.indexOf(row) - (ROWS_ON_SCREEN - 1)).coerceAtLeast(0))
+    }
+    // The row keeps its scroll by position, but the saved card can have moved, as a show you just watched goes to the
+    // front of Continue watching. Off screen it isn't there to take focus, so bring it on (#723).
+    LaunchedEffect(target) {
+        val card = target ?: return@LaunchedEffect
+        val items = (state.rows[card.row] as? RowState.Loaded)?.items ?: return@LaunchedEffect
+        val index = if (card.animeId == SEE_MORE) items.size else items.indexOfFirst { it.id == card.animeId }
+        if (index < 0) return@LaunchedEffect
+        val list = rowStates.getValue(card.row)
+        withFrameNanos {}
+        if (list.layoutInfo.visibleItemsInfo.none { it.key == card.animeId }) {
+            list.scrollToItem(index)
+            // Focus can reach the card in the old place first, and the row then scrolls on to it after this. Once the row
+            // settles, bring the saved card back if it still has focus. Not in this effect, which ends as focus lands.
+            scope.launch {
+                withFrameNanos {}
+                snapshotFlow { list.isScrollInProgress }.first { !it }
+                if (focused?.animeId == card.animeId && list.layoutInfo.visibleItemsInfo.none { it.key == card.animeId }) {
+                    list.animateScrollToItem(index)
+                }
+            }
+        }
     }
 
     Box(modifier.fillMaxSize().background(NeoTheme.colors.ink)) {
@@ -668,6 +693,8 @@ private fun HomeState.focusTarget(saved: CardKey?): CardKey? {
         if (items.isEmpty()) continue
         if (row != saved?.row) return CardKey(row, items.first().id, 0)
         if (saved.animeId == SEE_MORE || items.any { it.id == saved.animeId }) return saved
+        // Continue watching is in the order you watched, so a show that left it has nothing in its place.
+        if (row == HomeRow.CONTINUE_WATCHING) return CardKey(row, items.first().id, 0)
         val index = saved.index.coerceAtMost(items.lastIndex)
         return CardKey(row, items[index].id, index)
     }

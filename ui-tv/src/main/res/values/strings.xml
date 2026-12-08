@@ -75,6 +75,7 @@
     <string name="details_season_fall">Fall %1$d</string>
     <string name="details_overview">Overview</string>
     <string name="details_episodes">Episodes</string>
+    <string name="details_play">Play E%1$d</string>
     <string name="details_resume">Resume E%1$d · %2$d min left</string>
     <string name="details_header_rating">★ %1$s/10</string>
     <plurals name="details_header_episodes">
@@ -887,17 +888,22 @@
     <string name="schedule_sub">Sub</string>
     <string name="schedule_raw">Raw</string>
     <string name="schedule_dub">Dub</string>
-    <!-- %1$s is Sub or Raw, %2$s a weekday, such as "Sub out now, dub Friday". -->
-    <string name="schedule_out_dub_later">%1$s out now, dub %2$s</string>
+    <!-- %1$s is Sub or Raw. %2$s and %3$s are when each comes: out now, today, tomorrow or a weekday, such as
+         "Sub out now, dub Friday" or "Sub today, dub tomorrow". -->
+    <string name="schedule_split">%1$s %2$s, dub %3$s</string>
+    <!-- Both on the same day, such as "Sub and dub today". -->
+    <string name="schedule_both_on">%1$s and dub %2$s</string>
     <string name="schedule_out_dub_out">%1$s and dub out now</string>
+    <!-- A delayed episode whose dub has a day, such as "Sub, dub Friday". -->
     <string name="schedule_dub_later">%1$s, dub %2$s</string>
+    <string name="schedule_airs_out_now">out now</string>
+    <string name="schedule_airs_today">today</string>
+    <string name="schedule_airs_tomorrow">tomorrow</string>
     <string name="schedule_in_hours">in %1$dh %2$dm</string>
     <string name="schedule_in_minutes">in %1$dm</string>
     <string name="schedule_out_now">Out now</string>
     <string name="schedule_delayed">Delayed</string>
     <string name="schedule_status">%1$s · %2$s</string>
-    <!-- A weekday and date, then a time, such as "Wed 28 Oct · 17:30". -->
-    <string name="schedule_when">%1$s · %2$s</string>
     <string name="schedule_nothing_yours_today">Nothing from your list today</string>
     <string name="schedule_nothing_yours_on">Nothing from your list on %1$s</string>
     <string name="schedule_nothing_yours_body">Your Watching and Planning shows air on other days this week.</string>
@@ -1086,6 +1092,11 @@
     <string name="report_past_sent">Sent %1$s</string>
     <string name="report_past_expired">Expired</string>
     <string name="report_past_delete">Delete</string>
+    <!-- Read out on Delete. %1$s is the code, one character at a time. -->
+    <string name="report_past_delete_label">Delete report %1$s</string>
+    <!-- The notice after deleting a past report, with Undo. -->
+    <string name="report_past_deleted">Report %1$s deleted</string>
+    <string name="report_past_deleted_detail">Only taken off the list on this TV</string>
     <string name="report_past_crash">Closed unexpectedly</string>
     <string name="report_past_clear_title">Clear past reports?</string>
     <string name="report_past_clear_body">This clears the list on this TV. The reports stay with us until they expire.</string>
@@ -1158,6 +1169,8 @@
     <string name="library_edit_progress">Progress</string>
     <string name="library_edit_no_score">Not scored</string>
     <string name="library_edit_score_of">%1$s / %2$s</string>
+    <!-- "Hold [OK] to edit an entry", under the lists on Profile. -->
+    <string name="library_edit_hold_hint">to edit an entry</string>
     <string name="library_edit_hint">Left and right change a value. OK moves to the next status.</string>
     <string name="library_edit_saves_to">Saves to</string>
     <string name="library_edit_anilist">AniList</string>

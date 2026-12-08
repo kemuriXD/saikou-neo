@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +22,7 @@ import ani.saikou.neo.shared.report.PastReportsState
 import ani.saikou.neo.shared.report.ReportBugState
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.NOTICE_UNDO_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,6 +49,7 @@ class PastReportsTest {
     private val deleted = mutableListOf<String>()
     private var keeps = 0
     private var clears = 0
+    private var undos = 0
 
     private fun show(state: PastReportsState = past.value) {
         past.value = state
@@ -67,6 +71,10 @@ class PastReportsTest {
                                         deleted += code
                                         past.value =
                                             past.value.copy(
+                                                deleted =
+                                                    past.value.rows
+                                                        ?.first { it.report.code == code }
+                                                        ?.report,
                                                 rows =
                                                     past.value.rows
                                                         .orEmpty()
@@ -77,6 +85,10 @@ class PastReportsTest {
                                     onClear = {
                                         clears++
                                         past.value = past.value.copy(rows = emptyList(), confirmingClear = false)
+                                    },
+                                    onUndo = {
+                                        undos++
+                                        past.value = past.value.copy(deleted = null)
                                     },
                                     onKeep = {
                                         keeps++
@@ -103,7 +115,7 @@ class PastReportsTest {
     }
 
     @Test
-    fun pastReportsSitsUnderSendReportAndOpensTheListOnTheFirstDelete() {
+    fun pastReportsSitsUnderSendReportAndOpensTheListOnTheFirstReport() {
         show()
         press(Key.DirectionRight)
         press(Key.DirectionRight)
@@ -111,22 +123,24 @@ class PastReportsTest {
 
         press(Key.DirectionCenter)
 
-        compose.onNodeWithTag(pastDeleteTag("SN-4K7Q")).assertIsFocused()
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsFocused()
+        assertEquals(emptyList<String>(), deleted)
     }
 
     @Test
     fun eachReportShowsItsCodeStatusWhatWentWrongAndScreen() {
         show(past.value.copy(open = true))
 
-        // The row is read out with its Delete, as a source row is.
-        val first = description(pastDeleteTag("SN-4K7Q"))
+        // The row is read out on its own, and Delete says which report it deletes.
+        val first = description(pastRowTag("SN-4K7Q"))
         assertTrue(first, first.startsWith("Report code S N - 4 K 7 Q, Sent "))
-        assertTrue(first, first.endsWith(" · Won’t play or keeps stopping · Player. Delete"))
-        assertTrue(description(pastDeleteTag("SN-T3MW")).endsWith(" · Closed unexpectedly · Home. Delete"))
+        assertTrue(first, first.endsWith(" · Won’t play or keeps stopping · Player"))
+        assertTrue(description(pastRowTag("SN-T3MW")).endsWith(" · Closed unexpectedly · Home"))
         // A category this build doesn't know reads as Something else, and a missing screen is left out.
-        val expired = description(pastDeleteTag("SN-H8PD"))
+        val expired = description(pastRowTag("SN-H8PD"))
         assertTrue(expired, expired.contains(", Expired · Sent "))
-        assertTrue(expired, expired.endsWith(" · Something else. Delete"))
+        assertTrue(expired, expired.endsWith(" · Something else"))
+        assertEquals("Delete report S N - 4 K 7 Q", description(pastDeleteTag("SN-4K7Q")))
         compose.onNodeWithText("Deleting one here only takes it off this list", substring = true).assertIsDisplayed()
     }
 
@@ -142,21 +156,55 @@ class PastReportsTest {
     fun theDateIsTheDayItWasSent() {
         show(past.value.copy(open = true))
 
-        compose.onNodeWithTag(pastDeleteTag("SN-4K7Q")).assertIsDisplayed()
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsDisplayed()
         val day = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(sentAt))
-        assertTrue(description(pastDeleteTag("SN-4K7Q")).contains("Sent $day"))
+        assertTrue(description(pastRowTag("SN-4K7Q")).contains("Sent $day"))
     }
 
     @Test
-    fun deleteTakesOneOffAndFocusMovesToTheNext() {
+    fun deleteTakesOneOffAndFocusMovesToTheNextReport() {
         show(past.value.copy(open = true))
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsFocused()
         press(Key.DirectionRight)
         compose.onNodeWithTag(pastDeleteTag("SN-4K7Q")).assertIsFocused()
 
         press(Key.DirectionCenter)
 
         assertEquals(listOf("SN-4K7Q"), deleted)
-        compose.onNodeWithTag(pastDeleteTag("SN-T3MW")).assertIsFocused()
+        compose.onNodeWithTag(pastRowTag("SN-T3MW")).assertIsFocused()
+    }
+
+    @Test
+    fun deletingShowsUndoAndOkPutsItBack() {
+        show(past.value.copy(open = true))
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(PAST_NOTICE_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Report SN-4K7Q deleted").assertIsDisplayed()
+        compose.onNodeWithTag(NOTICE_UNDO_TAG).assertIsSelected()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, undos)
+        compose.onNodeWithTag(PAST_NOTICE_TAG).assertDoesNotExist()
+        assertEquals(listOf("SN-4K7Q"), deleted)
+    }
+
+    @Test
+    fun aDPadKeyTakesFocusOffUndoAndLeavesTheReport() {
+        show(past.value.copy(open = true))
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        press(Key.DirectionDown)
+
+        compose.onNodeWithTag(NOTICE_UNDO_TAG).assertIsNotSelected()
+        compose.onNodeWithTag(pastRowTag("SN-T3MW")).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(0, undos)
     }
 
     @Test

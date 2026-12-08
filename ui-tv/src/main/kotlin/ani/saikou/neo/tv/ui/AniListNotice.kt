@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
@@ -115,10 +116,38 @@ internal fun BoxScope.AniListNotice(
     modifier: Modifier = Modifier,
     undoFocused: Boolean = false,
 ) {
+    val (title, detail) = words(shown)
+    val change = shown.notice.change
+    val icon =
+        when {
+            shown.failed || change is NoticeChange.NotSaved -> NeoIcons.Warning
+            change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
+            else -> NeoIcons.Passed
+        }
+    val tint = if (icon == NeoIcons.WifiOff) NeoTheme.colors.textMuted else NeoTheme.colors.pink
+    NoticeCard(icon, tint, title, detail, shown.canUndo, actions, undo, NOTICE_TAG, modifier, undoFocused)
+}
+
+/**
+ * The notice's card, bottom left, 48 dp in: an [icon], what changed and Undo when [canUndo]. Past reports uses it for a
+ * deleted report too. [undo] gives Undo real focus; without it, [undoFocused] only draws it focused, for [NoticeKeys].
+ */
+@Composable
+internal fun BoxScope.NoticeCard(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    detail: String,
+    canUndo: Boolean,
+    actions: NoticeActions,
+    undo: FocusRequester?,
+    tag: String,
+    modifier: Modifier = Modifier,
+    undoFocused: Boolean = false,
+) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val shape = RoundedCornerShape(16.dp)
-    val (title, detail) = words(shown)
     Row(
         modifier
             .align(Alignment.BottomStart)
@@ -126,19 +155,11 @@ internal fun BoxScope.AniListNotice(
             .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .background(colors.surfaceRaised, shape)
             .border(1.dp, colors.line, shape)
-            .testTag(NOTICE_TAG)
+            .testTag(tag)
             .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val change = shown.notice.change
-        val icon =
-            when {
-                shown.failed || change is NoticeChange.NotSaved -> NeoIcons.Warning
-                change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
-                else -> NeoIcons.Passed
-            }
-        val tint = if (icon == NeoIcons.WifiOff) colors.textMuted else colors.pink
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -149,7 +170,7 @@ internal fun BoxScope.AniListNotice(
             )
             Text(detail, style = typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = colors.textMuted, maxLines = 1)
         }
-        if (!shown.canUndo) return@Row
+        if (!canUndo) return@Row
         Box(Modifier.width(4.dp))
         val label = stringResource(R.string.notice_undo)
         if (undo != null) {

@@ -71,14 +71,17 @@ import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AirType
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.report.ReportCategory
-import ani.saikou.neo.shared.schedule.Countdown
+import ani.saikou.neo.shared.schedule.AirsWhen
+import ani.saikou.neo.shared.schedule.DeviceScheduleZone
+import ani.saikou.neo.shared.schedule.RowStatus
 import ani.saikou.neo.shared.schedule.ScheduleDay
 import ani.saikou.neo.shared.schedule.ScheduleEvent
 import ani.saikou.neo.shared.schedule.ScheduleFilter
 import ani.saikou.neo.shared.schedule.ScheduleRow
 import ani.saikou.neo.shared.schedule.ScheduleState
-import ani.saikou.neo.shared.schedule.countdown
+import ani.saikou.neo.shared.schedule.ScheduleZone
 import ani.saikou.neo.shared.schedule.nowIndex
+import ani.saikou.neo.shared.schedule.status
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.settings.ScreenTitle
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -98,7 +101,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 internal const val SCHEDULE_LOADING_TAG = "schedule-loading"
@@ -171,6 +173,8 @@ fun ScheduleScreen(
     actions: ScheduleActions = ScheduleActions(),
     cantOpen: ScheduleEvent.CantOpen? = null,
     clock: () -> Instant = { Clock.System.now() },
+    /** The TV's time zone, for which day is today. */
+    zone: ScheduleZone = remember { DeviceScheduleZone() },
 ) = RememberFocus { focus ->
     val colors = NeoTheme.colors
     var now by remember { mutableStateOf(clock()) }
@@ -215,7 +219,7 @@ fun ScheduleScreen(
                 }
 
                 is ScheduleState.Ready -> {
-                    Day(state, now, nowRow, actions)
+                    Day(state, now, zone, nowRow, actions)
                 }
             }
         }
@@ -390,6 +394,7 @@ private fun DayTab(
 private fun Day(
     state: ScheduleState.Ready,
     now: Instant,
+    zone: ScheduleZone,
     nowRow: FocusRequester,
     actions: ScheduleActions,
 ) {
@@ -432,6 +437,7 @@ private fun Day(
                 Slot(
                     row,
                     now,
+                    zone,
                     onOpen = { actions.onOpen(row) },
                     modifier = if (index == start) modifier.focusRequester(nowRow) else modifier,
                 )
@@ -460,13 +466,15 @@ private fun Modifier.fadeAtTheTop(
 private fun Slot(
     row: ScheduleRow,
     now: Instant,
+    zone: ScheduleZone,
     onOpen: () -> Unit,
     modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val context = LocalContext.current
-    val out = countdown(row.airsAt, now) == Countdown.Out
+    val status = row.status(now, zone)
+    val out = status.outNow
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val twentyFourHour = DateFormat.is24HourFormat(context)
@@ -504,26 +512,25 @@ private fun Slot(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(row.title, style = typography.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
                     Text(
-                        status(row, now, out),
+                        statusLine(row, status),
                         style = typography.caption,
                         color = LocalContentColor.current.copy(alpha = 0.72f),
                         maxLines = 1,
                     )
                 }
-                Chip(
-                    when {
-                        out -> stringResource(R.string.schedule_out_now)
-                        row.delayed -> stringResource(R.string.schedule_delayed)
-                        else -> stringResource(R.string.schedule_when, row.airsAt.format("EEE d MMM"), row.airsAt.time(context))
-                    },
-                    container =
-                        when {
-                            focused -> colors.onFocusTonal
-                            out -> colors.pink
-                            else -> colors.fillTonal
-                        },
-                    content = if (focused || out) colors.ink else colors.paper,
-                )
+                // The time column and the day picked already say when, so only Out now and Delayed get a pill.
+                if (out || row.delayed) {
+                    Chip(
+                        stringResource(if (out) R.string.schedule_out_now else R.string.schedule_delayed),
+                        container =
+                            when {
+                                focused -> colors.onFocusTonal
+                                out -> colors.pink
+                                else -> colors.fillTonal
+                            },
+                        content = if (focused || out) colors.ink else colors.paper,
+                    )
+                }
             }
         }
     }
@@ -566,12 +573,11 @@ private fun Chip(
     )
 }
 
-/** "Episode 10 · Sub out now, dub Friday", or "Episode 4 · Sub · in 2h 14m". */
+/** "Episode 10 · Sub out now, dub Friday", "Episode 5 · Sub and dub today · in 2h 44m" or "Episode 4 · Sub · in 2h 14m". */
 @Composable
-private fun status(
+private fun statusLine(
     row: ScheduleRow,
-    now: Instant,
-    out: Boolean,
+    status: RowStatus,
 ): String {
     val release =
         stringResource(
@@ -581,20 +587,26 @@ private fun status(
                 AirType.DUB -> R.string.schedule_dub
             },
         )
-    val dubAt = row.dubAt?.takeIf { row.release != AirType.DUB }
+    val dub = status.dub
+    val main = status.release
     val kind =
         when {
-            dubAt == null -> release
-            out && countdown(dubAt, now) == Countdown.Out -> stringResource(R.string.schedule_out_dub_out, release)
-            out -> stringResource(R.string.schedule_out_dub_later, release, dubAt.format("EEEE"))
-            else -> stringResource(R.string.schedule_dub_later, release, dubAt.format("EEEE"))
+            dub == null -> release
+
+            // Delayed, so there's no day for the episode itself.
+            main == null -> stringResource(R.string.schedule_dub_later, release, airsWhen(dub))
+
+            main == AirsWhen.OutNow && dub == AirsWhen.OutNow -> stringResource(R.string.schedule_out_dub_out, release)
+
+            main != AirsWhen.OutNow && status.sameDay -> stringResource(R.string.schedule_both_on, release, airsWhen(dub))
+
+            else -> stringResource(R.string.schedule_split, release, airsWhen(main), airsWhen(dub))
         }
-    val left = (countdown(row.airsAt, now) as? Countdown.In)?.left?.takeIf { it < 24.hours && !row.delayed }
     val parts =
         listOfNotNull(
             row.episodeNumber?.let { stringResource(R.string.schedule_episode, it) },
             kind,
-            left?.let {
+            status.left?.let {
                 if (it.inWholeHours > 0) {
                     stringResource(R.string.schedule_in_hours, it.inWholeHours.toInt(), (it.inWholeMinutes % 60).toInt())
                 } else {
@@ -606,6 +618,16 @@ private fun status(
     val resources = LocalResources.current
     return parts.reduce { joined, part -> resources.getString(R.string.schedule_status, joined, part) }
 }
+
+/** "out now", "today", "tomorrow" or a weekday, such as "Friday". */
+@Composable
+private fun airsWhen(at: AirsWhen): String =
+    when (at) {
+        AirsWhen.OutNow -> stringResource(R.string.schedule_airs_out_now)
+        AirsWhen.Today -> stringResource(R.string.schedule_airs_today)
+        AirsWhen.Tomorrow -> stringResource(R.string.schedule_airs_tomorrow)
+        is AirsWhen.On -> at.at.format("EEEE")
+    }
 
 /** A title, a line under it and any buttons, where the rows would be. */
 @Composable

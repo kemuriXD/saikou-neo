@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -106,6 +107,7 @@ import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.remembersFocus
 
@@ -346,7 +348,9 @@ private fun SettingsPage(
         closedTicks?.let { tickRows.getValue(it).requestFocus() }
         closedTicks = null
     }
-    Box(Modifier.fillMaxSize().background(colors.ink)) {
+    // While a deleted past report's Undo shows focused, its keys come first, as with the AniList notice.
+    val pastNoticeKeys = remember { NoticeKeys() }
+    Box(Modifier.fillMaxSize().background(colors.ink).onPreviewKeyEvent(pastNoticeKeys::onKey)) {
         Text(
             stringResource(R.string.section_settings),
             style = ScreenTitle,
@@ -673,6 +677,7 @@ private fun SettingsPage(
                 },
             )
         }
+        if (report.past?.open == true) PastReportNotice(report.past.deleted, report.pastActions.onUndo, pastNoticeKeys)
     }
 }
 

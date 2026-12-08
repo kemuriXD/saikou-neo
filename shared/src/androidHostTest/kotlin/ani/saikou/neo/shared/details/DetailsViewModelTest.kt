@@ -781,6 +781,32 @@ class DetailsViewModelTest {
             assertEquals(1, assertIs<DetailsState.Loaded>(viewModel.state.value).aniList?.progress)
         }
 
+    // #761: once a mark finishes the episode this TV was on, the main button names the next one it plays.
+    @Test
+    fun afterAMarkTheMainButtonNamesTheEpisodeItPlays() =
+        runTest(main) {
+            val sides = RecordedSides()
+            val history = MutableStateFlow<WatchProgress?>(WatchProgress(2, 24.minutes, 24.minutes, null))
+            val viewModel = detailsViewModel(progress = history, sides = sides, marks = FakeMarks(progress = 2))
+            assertEquals(3, loaded(viewModel).playsEpisode)
+
+            viewModel.markWatched(3)
+            advanceUntilIdle()
+            history.value = sides.saved.last().second
+            advanceUntilIdle()
+
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.state.value)
+            assertNull(loaded.resume)
+            assertEquals(4, loaded.playsEpisode)
+        }
+
+    // With nothing watched anywhere, it plays the first episode.
+    @Test
+    fun withNothingWatchedTheMainButtonPlaysTheFirstEpisode() =
+        runTest(main) {
+            assertEquals(1, loaded(detailsViewModel(marks = FakeMarks(signedIn = false))).playsEpisode)
+        }
+
     // This TV further on keeps its place.
     @Test
     fun markingWatchedLeavesThisTvFurtherOn() =

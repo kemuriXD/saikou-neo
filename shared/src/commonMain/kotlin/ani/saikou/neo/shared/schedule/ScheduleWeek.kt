@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.catalogue.AiringStatus
 import ani.saikou.neo.shared.catalogue.TimetableEpisode
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /** The device's time zone. Each time uses the offset in force then, so a clock change mid-week lands on the right day. */
@@ -58,6 +59,61 @@ public fun countdown(
     at: Instant,
     now: Instant,
 ): Countdown = if (at <= now) Countdown.Out else Countdown.In(at - now)
+
+/** When a release comes, as a Schedule row says it. */
+public sealed interface AirsWhen {
+    public data object OutNow : AirsWhen
+
+    public data object Today : AirsWhen
+
+    public data object Tomorrow : AirsWhen
+
+    /** A later day, named by its weekday. */
+    public data class On(
+        val at: Instant,
+    ) : AirsWhen
+}
+
+/**
+ * What a Schedule row says at a moment: when its [release] comes, null while it's [delayed], and when its [dub] comes, if
+ * it has one. [sameDay] is whether both come the same day. [left] is the time to go, under a day ahead.
+ */
+public data class RowStatus(
+    val release: AirsWhen?,
+    val dub: AirsWhen?,
+    val sameDay: Boolean,
+    val left: Duration?,
+    val delayed: Boolean,
+) {
+    /** Out now. A delayed episode isn't, even past its old time. */
+    val outNow: Boolean get() = release == AirsWhen.OutNow
+}
+
+/** What this row says at [now], with days in [zone]. */
+public fun ScheduleRow.status(
+    now: Instant,
+    zone: ScheduleZone,
+): RowStatus {
+    val today = localDay(now, zone)
+
+    fun whenOf(at: Instant): AirsWhen =
+        when {
+            at <= now -> AirsWhen.OutNow
+            localDay(at, zone) == today -> AirsWhen.Today
+            localDay(at, zone) == today + 1 -> AirsWhen.Tomorrow
+            else -> AirsWhen.On(at)
+        }
+    val dub = dubAt?.takeIf { release != AirType.DUB }
+    val left = (countdown(airsAt, now) as? Countdown.In)?.left?.takeIf { it < 1.days && !delayed }
+    return RowStatus(
+        release = if (delayed) null else whenOf(airsAt),
+        dub = dub?.let(::whenOf),
+        // Both still to come. A dub already out is said as out now, not as the sub's day.
+        sameDay = dub != null && dub > now && !delayed && localDay(dub, zone) == localDay(airsAt, zone),
+        left = left,
+        delayed = delayed,
+    )
+}
 
 /**
  * One row per episode, in air-time order. A row has the sub time, or the raw time when there's no sub. A dub of the same
