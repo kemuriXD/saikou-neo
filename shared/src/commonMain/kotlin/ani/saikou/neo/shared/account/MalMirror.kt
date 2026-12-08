@@ -5,9 +5,8 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.log.AppLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The MyAnimeList user connected to this TV and their access token. The token never shows in text. */
@@ -90,9 +89,10 @@ public interface MalIds {
 
 /**
  * Sends each change the TV made for AniList to MyAnimeList too (ADR 0082), judged by AniList's own rules against the
- * MyAnimeList entry. It runs in [scope] on its own lock, so it never holds AniList up, and a change it can't send waits
- * in [queue] for the next try, only for the same MyAnimeList user. The latest change to each show that had a notice can
- * be undone, while MyAnimeList still shows what it set.
+ * MyAnimeList entry. It runs in [scope], one call at a time in the order they're made, so it never holds AniList up
+ * and changes merge in the order they happened. A change it can't send waits in [queue] for the next try, only for the
+ * same MyAnimeList user. The latest change to each show that had a notice can be undone, while MyAnimeList still shows
+ * what it set.
  */
 public class MalMirror(
     private val scope: CoroutineScope,
@@ -102,14 +102,20 @@ public class MalMirror(
     private val ids: MalIds,
     private val today: () -> ListDate,
 ) : ListMirror {
-    private val lock = Mutex()
+    // Each call's work, run one at a time in the order the calls were made, as changes waiting for a show merge.
+    private val calls = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     // What Undo puts back for each show's latest change with a notice. Kept in memory only, as the notice is. Only read
-    // and written under the lock.
+    // and written in a call's work.
     private val undos = mutableMapOf<Int, Undo>()
 
-    // Shows AniList says have no MyAnimeList ID, so a change to them isn't kept waiting for one. Only used under the lock.
+    // Shows AniList says have no MyAnimeList ID, so a change to them isn't kept waiting for one. Only used by a call's work.
     private val notOnMal = mutableSetOf<Int>()
+
+    init {
+        // Each runs as its own job, so one that's cancelled doesn't stop the rest.
+        scope.launch { for (work in calls) scope.launch { run(work) }.join() }
+    }
 
     /**
      * AniList says [animeId] is [malId] on MyAnimeList, or has no ID there. Kept only while MyAnimeList is connected. A
@@ -197,18 +203,21 @@ public class MalMirror(
         locked { access.signedIn(refresh = false)?.let { send(it, first = null) } }
     }
 
-    @Suppress("TooGenericExceptionCaught") // Any other exception would crash the app, as nothing above it catches.
+    // Runs after the work of every call made before it, rather than racing it for a lock.
     private fun locked(work: suspend () -> Unit) {
-        scope.launch {
-            try {
-                lock.withLock { work() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Such as a queue file that can't be read or written, a second store open on the same file, or a
-                // Keystore that won't open the account. What's waiting is tried next time, rather than crashing the app.
-                failed(e)
-            }
+        calls.trySend(work)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Any other exception would crash the app, as nothing above it catches.
+    private suspend fun run(work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Such as a queue file that can't be read or written, a second store open on the same file, or a
+            // Keystore that won't open the account. What's waiting is tried next time, rather than crashing the app.
+            failed(e)
         }
     }
 

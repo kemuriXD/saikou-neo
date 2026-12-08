@@ -2,11 +2,15 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -114,6 +118,39 @@ class MalMirrorTest {
         ids: MalIds = MemoryIds(101 to 21),
         access: MalAccess = MalAccess { me },
     ) = MalMirror(backgroundScope, access, client, queue, ids) { today }
+
+    // Runs the coroutines it's given last first, as a busy thread pool may.
+    private class LastFirst : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            waiting.addLast(block)
+        }
+
+        fun runAll() {
+            while (waiting.isNotEmpty()) waiting.removeLast().run()
+        }
+    }
+
+    // Queued changes merge, so they must apply in the order they were made.
+    @Test
+    fun changesApplyInTheOrderTheyWereMade() {
+        val threads = LastFirst()
+        val scope = CoroutineScope(threads)
+        val queue = MemoryQueue()
+        val mirror =
+            MalMirror(scope, MalAccess { me }, FakeMal(failWith = AniListError.Network("offline")), queue, MemoryIds(101 to 21)) { today }
+
+        mirror.changed(101, MalChange.Removed)
+        mirror.changed(101, MalChange.Watched(5))
+        threads.runAll()
+        scope.cancel()
+
+        assertEquals(listOf(MalChange.Removed, MalChange.Watched(5)), queue.items[101]?.changes)
+    }
 
     @Test
     fun aWatchedEpisodeMovesMyAnimeListOn() =
