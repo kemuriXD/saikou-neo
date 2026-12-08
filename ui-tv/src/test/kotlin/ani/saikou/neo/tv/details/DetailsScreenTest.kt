@@ -410,11 +410,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onNodeWithText("Overview", useUnmergedTree = true).assertLeftPositionInRootIsEqualTo(58.dp)
     }
 
+    // #761: the main button always names the episode it plays.
     @Test
     fun detailsOpensOnPlayWithoutProgress() {
         show(DetailsState.Loaded(details))
 
-        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E1")
         compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertTextEquals("Episodes")
     }
 
@@ -423,7 +424,15 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun detailsOpensOnPlayForAnEpisodeNeverStarted() {
         show(DetailsState.Loaded(details, listed = ListedProgress(details.card.id, 3, 500, 24)))
 
-        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E4")
+    }
+
+    // #761: an episode watched to the end here, as after a mark, plays the next one from its start.
+    @Test
+    fun detailsNamesTheNextEpisodeAfterOneWatchedToTheEnd() {
+        show(DetailsState.Loaded(details, progress = WatchProgress(6, 24.minutes, 24.minutes, null)))
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E7")
     }
 
     @Test

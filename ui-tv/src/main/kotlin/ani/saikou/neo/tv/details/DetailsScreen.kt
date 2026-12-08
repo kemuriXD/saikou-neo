@@ -359,6 +359,7 @@ private fun DetailsPage(
                         details = state.details,
                         logo = state.logo,
                         progress = state.resume,
+                        plays = state.playsEpisode,
                         // The main button plays, asking first where to pick up if AniList and this TV disagree, and
                         // Episodes goes to them. Without any episodes, there's nothing for either to do.
                         onMain =
@@ -597,6 +598,7 @@ private fun Hero(
     details: AnimeDetails,
     logo: Logo,
     progress: WatchProgress?,
+    plays: Int,
     onMain: (() -> Unit)?,
     onEpisodes: () -> Unit,
     mainFocus: FocusRequester,
@@ -657,7 +659,7 @@ private fun Hero(
                         NeoButton(
                             text =
                                 progress?.let { stringResource(R.string.details_resume, it.episode, it.minutesLeft) }
-                                    ?: stringResource(R.string.home_play),
+                                    ?: stringResource(R.string.details_play, plays),
                             onClick = it,
                             icon = NeoIcons.Play,
                             modifier =

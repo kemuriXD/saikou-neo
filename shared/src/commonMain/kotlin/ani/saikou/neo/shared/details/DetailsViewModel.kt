@@ -103,6 +103,9 @@ public sealed interface DetailsState {
          */
         val resume: WatchProgress? get() = upNext?.takeIf { it.resumeAtMs(it.episode) != null }
 
+        /** The episode the main button plays, which it names (#761): [upNext], or else the first not yet watched. */
+        val playsEpisode: Int get() = upNext?.episode ?: episodes?.nextToWatch(null) ?: 1
+
         /**
          * When [episode] is to air by AniList's schedule, for the streams page to wait for (#721). Null when that isn't
          * known, or when [details] is a saved copy, whose schedule may be long past. An episode before AniList's next one,
@@ -361,7 +364,7 @@ public class DetailsViewModel(
      */
     public fun play(): NextPlay? {
         val loaded = state.value as? DetailsState.Loaded ?: return null
-        val episode = loaded.upNext?.episode ?: loaded.episodes?.nextToWatch(null) ?: 1
+        val episode = loaded.playsEpisode
         val (server, audio) = playsOn.value ?: return NextPlay.Choose(episode)
         val title =
             loaded.episodes

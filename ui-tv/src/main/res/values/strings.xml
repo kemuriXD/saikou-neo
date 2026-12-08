@@ -75,6 +75,7 @@
     <string name="details_season_fall">Fall %1$d</string>
     <string name="details_overview">Overview</string>
     <string name="details_episodes">Episodes</string>
+    <string name="details_play">Play E%1$d</string>
     <string name="details_resume">Resume E%1$d · %2$d min left</string>
     <string name="details_header_rating">★ %1$s/10</string>
     <plurals name="details_header_episodes">
