@@ -1,16 +1,22 @@
 package ani.saikou.neo.tv.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import ani.saikou.neo.shared.account.AniListProfile
@@ -169,5 +175,17 @@ class LibraryScreenTest {
     fun signedOutLeadsToSignIn() {
         screen(LibraryContent.SignedOut)
         compose.onNodeWithText("Sign in with AniList").assertExists()
+    }
+
+    @Test
+    fun changingSortScrollsBackToTheTop() {
+        val many = (1..24).map { show(it, "Show $it") }
+        var state by mutableStateOf(LibraryState(LibraryChoice(), ready(*many.toTypedArray())))
+        compose.setContent { NeoTheme { LibraryScreen(state, account, actions, now = { 1_000 }) } }
+        compose.onNodeWithTag(LIBRARY_GRID_TAG).performScrollToIndex(23)
+        compose.onNodeWithTag(libraryPosterTag(0)).assertIsNotDisplayed()
+        state = LibraryState(LibraryChoice(sort = LibrarySort.TITLE), ready(*many.reversed().toTypedArray()))
+        compose.waitForIdle()
+        compose.onNodeWithTag(libraryPosterTag(0)).assertIsDisplayed()
     }
 }

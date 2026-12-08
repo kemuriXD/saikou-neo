@@ -145,9 +145,12 @@ private fun Modifier.besideRow(row: Rect) =
         layout(placeable.width, constraints.maxHeight) { placeable.place(0, top) }
     }
 
-/** "Hold OK to mark watched", over the episodes when they can be marked. */
+/** "Hold OK to mark watched", over the episodes when they can be marked. Profile says [after] in its place. */
 @Composable
-internal fun MarkHint(modifier: Modifier = Modifier) {
+internal fun MarkHint(
+    modifier: Modifier = Modifier,
+    after: String = stringResource(R.string.details_mark_hint_after),
+) {
     val colors = NeoTheme.colors
     val caption = NeoTheme.typography.caption
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,6 +161,6 @@ internal fun MarkHint(modifier: Modifier = Modifier) {
             color = colors.textMuted,
             modifier = Modifier.border(1.dp, colors.outline, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         )
-        Text(stringResource(R.string.details_mark_hint_after), style = caption, color = colors.textMuted)
+        Text(after, style = caption, color = colors.textMuted)
     }
 }

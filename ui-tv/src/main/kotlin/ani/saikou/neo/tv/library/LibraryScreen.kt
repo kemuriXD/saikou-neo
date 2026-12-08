@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.LibrarySort
 import ani.saikou.neo.shared.library.LibraryState
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.details.MarkHint
 import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -89,6 +91,8 @@ class LibraryActions(
     /** Takes a show off your list. True when it went. */
     val onRemove: suspend (LibraryShow) -> Boolean = { true },
 )
+
+internal const val LIBRARY_GRID_TAG = "library-grid"
 
 internal fun libraryPosterTag(index: Int) = "library-poster-$index"
 
@@ -185,6 +189,9 @@ fun LibraryScreen(
                 color = colors.textFaint,
                 modifier = Modifier.padding(top = 14.dp),
             )
+            if (actions.canEdit && !ready?.shows.isNullOrEmpty()) {
+                MarkHint(Modifier.padding(top = 4.dp), after = stringResource(R.string.library_edit_hold_hint))
+            }
         }
         Column(
             Modifier.padding(start = ContentStart, top = ListsTop).width(ContentWidth).fillMaxHeight(),
@@ -255,7 +262,11 @@ fun LibraryScreen(
                         }
                     }
                 },
-                onClose = ::close,
+                onClose = {
+                    close()
+                    // Back to the poster that was edited, not wherever focus falls when the panel goes.
+                    refocus++
+                },
             )
         }
     }
@@ -392,9 +403,20 @@ private fun ReadyContent(
         Empty(state, actions)
         return
     }
+    val grid = rememberLazyGridState()
+    // A new sort or filter starts at the top, not at the old scroll, which now shows the last rows.
+    val order = state.choice.sort to state.choice.filter
+    var shownOrder by remember { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (order != shownOrder) {
+            shownOrder = order
+            grid.scrollToItem(0)
+        }
+    }
     LazyVerticalGrid(
+        state = grid,
         columns = GridCells.Fixed(COLUMNS),
-        modifier = Modifier.width(520.dp).fillMaxHeight(),
+        modifier = Modifier.width(520.dp).fillMaxHeight().testTag(LIBRARY_GRID_TAG),
         horizontalArrangement = Arrangement.spacedBy(ColumnGap),
         verticalArrangement = Arrangement.spacedBy(RowGap),
         contentPadding =

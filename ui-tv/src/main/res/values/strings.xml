@@ -1153,6 +1153,8 @@
     <string name="library_edit_progress">Progress</string>
     <string name="library_edit_no_score">Not scored</string>
     <string name="library_edit_score_of">%1$s / %2$s</string>
+    <!-- "Hold [OK] to edit an entry", under the lists on Profile. -->
+    <string name="library_edit_hold_hint">to edit an entry</string>
     <string name="library_edit_hint">Left and right change a value. OK moves to the next status.</string>
     <string name="library_edit_saves_to">Saves to</string>
     <string name="library_edit_anilist">AniList</string>

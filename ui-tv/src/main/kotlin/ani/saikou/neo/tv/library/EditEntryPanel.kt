@@ -80,10 +80,11 @@ internal fun EditEntryPanel(
     BackHandler(onBack = onClose)
     val colors = NeoTheme.colors
     val save = remember { FocusRequester() }
-    // The panel is on screen a frame later, and a focus request before that finds nothing.
+    val status = remember { FocusRequester() }
+    // Status is the first thing to change. The panel is on screen a frame later, and a focus request before that finds nothing.
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        val _ = runCatching { save.requestFocus() }
+        val _ = runCatching { status.requestFocus() }
     }
     Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = SCRIM_ALPHA)).testTag(EDIT_PANEL_TAG)) {
         Column(
@@ -118,7 +119,7 @@ internal fun EditEntryPanel(
                 value = statusName(draft.status),
                 onStep = { onDraft(draft.statusMoved(it)) },
                 onPress = { onDraft(draft.statusMoved(1)) },
-                modifier = Modifier.testTag(EDIT_STATUS_TAG),
+                modifier = Modifier.focusRequester(status).testTag(EDIT_STATUS_TAG),
             )
             Field(
                 label = stringResource(R.string.library_edit_score),
