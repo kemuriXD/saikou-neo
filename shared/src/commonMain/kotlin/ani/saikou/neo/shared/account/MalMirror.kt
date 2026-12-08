@@ -248,15 +248,15 @@ public class MalMirror(
                     when (outcome.error.retry) {
                         // MyAnimeList can't be reached, is down or won't take more now, so the rest would only wait to
                         // fail too.
-                        Retry.Later -> {
+                        MalRetry.Later -> {
                             return
                         }
 
-                        Retry.Next -> {
+                        MalRetry.Next -> {
                             continue
                         }
 
-                        Retry.Never -> {
+                        MalRetry.Never -> {
                             queue.remove(pending.animeId)
                             settled(pending, sent = null)
                         }
@@ -493,7 +493,7 @@ private val AniListError.kind: String
     get() = if (this is AniListError.Http) "HTTP $statusCode" else this::class.simpleName ?: "Error"
 
 // What to do with a change MyAnimeList didn't take for [AniListError]. Keeping it is safer than dropping it.
-private enum class Retry {
+private enum class MalRetry {
     // MyAnimeList can't be reached, is down, throttled or refused the token: this and the rest wait for the next try.
     Later,
 
@@ -506,19 +506,19 @@ private enum class Retry {
 
 // MyAnimeList may answer throttling with 403, and maintenance with a redirect or a page that isn't JSON. Only its own
 // 400, the client's answer for a bad field, is a change it will never take.
-private val AniListError.retry: Retry
+private val AniListError.retry: MalRetry
     get() =
         when (this) {
             is AniListError.Network, is AniListError.RateLimited, AniListError.SignedOut, is AniListError.Unexpected -> {
-                Retry.Later
+                MalRetry.Later
             }
 
             is AniListError.Http -> {
                 when (statusCode) {
-                    400 -> Retry.Never
-                    403, 408, 429 -> Retry.Later
-                    in 400..499 -> Retry.Next
-                    else -> Retry.Later
+                    400 -> MalRetry.Never
+                    403, 408, 429 -> MalRetry.Later
+                    in 400..499 -> MalRetry.Next
+                    else -> MalRetry.Later
                 }
             }
         }
