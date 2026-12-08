@@ -117,6 +117,27 @@ class PlayerSettingsTest {
         }
 
     @Test
+    fun aRewoundResumeShowsWhereItStoppedEverywhereButStartsBeforeIt() =
+        test {
+            val stopped = 11.minutes.inWholeMilliseconds + 34_000
+            val player = player(Settings(rewind = Rewind.S5), stoppedAt = stopped)
+            assertEquals(PlayerPhase.Resume(stopped), player.state.value.phase)
+
+            player.resume()
+            // The loading screen shows where it stopped and says it starts a little before it.
+            assertEquals(stopped, player.state.value.stoppedAtMs)
+            assertEquals(stopped - 5_000, player.state.value.startAtMs)
+            assertEquals(true, player.state.value.rewound)
+
+            // Failing before the video starts says it stopped at the same time, and trying again starts at the same spot.
+            player.failed(PlayerError.Failed(FailReason.SourceDown), 0)
+            assertEquals(stopped, (player.state.value.phase as PlayerPhase.Stopped).atMs)
+            player.tryAgain()
+            assertEquals(stopped, player.state.value.stoppedAtMs)
+            assertEquals(stopped - 5_000, player.state.value.startAtMs)
+        }
+
+    @Test
     fun startingOverIsntRewound() =
         test {
             val player = player(stoppedAt = 12.minutes.inWholeMilliseconds)

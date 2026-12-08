@@ -655,6 +655,8 @@
         <item quantity="other">You stopped at %1$s, %2$d days ago</item>
     </plurals>
     <string name="player_starts_at">Starts at %1$s, where you stopped.</string>
+    <!-- Resuming rewinds a little, as set in Settings, so it starts just before where you stopped. -->
+    <string name="player_starts_before">Starts a few seconds before %1$s, where you stopped.</string>
     <!-- The controls over the video: source · server · quality · edition. -->
     <string name="player_stream_line">%1$s · %2$s · %3$dp · %4$s</string>
     <string name="player_stream_line_source">%1$s · %2$dp · %3$s</string>

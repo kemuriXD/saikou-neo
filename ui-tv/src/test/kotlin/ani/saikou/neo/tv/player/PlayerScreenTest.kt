@@ -515,11 +515,20 @@ class PlayerScreenTest {
 
     @Test
     fun aResumedStartSaysWhereItStartsAndCanStillChooseAnotherServer() {
-        state.value = state.value.copy(startAtMs = 724_000)
+        state.value = state.value.copy(startAtMs = 724_000, stoppedAtMs = 724_000)
         show()
 
         compose.onNodeWithText("Starts at 12:04, where you stopped.").assertExists()
         compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun aRewoundStartShowsWhereItStoppedAsTheResumeQuestionDid() {
+        state.value = state.value.copy(startAtMs = 719_000, stoppedAtMs = 724_000)
+        show()
+
+        compose.onNodeWithText("Starts a few seconds before 12:04, where you stopped.").assertExists()
+        compose.onNodeWithText("11:59", substring = true).assertDoesNotExist()
     }
 
     @Test
