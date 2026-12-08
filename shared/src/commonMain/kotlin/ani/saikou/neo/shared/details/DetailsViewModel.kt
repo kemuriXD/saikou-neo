@@ -105,11 +105,13 @@ public sealed interface DetailsState {
 
         /**
          * When [episode] is to air by AniList's schedule, for the streams page to wait for (#721). Null when that isn't
-         * known, or when [details] is a saved copy, whose schedule may be long past.
+         * known, or when [details] is a saved copy, whose schedule may be long past. An episode before AniList's next one,
+         * or of a show with no next one, is out whatever the TV's clock says, so a clock that's behind can't hold it back.
          */
         public fun airing(episode: Int): EpisodeAiring? {
-            if (saved) return null
-            val at = details.airingAt[episode] ?: details.nextEpisode?.takeIf { it.number == episode }?.airingAtEpochSeconds
+            val next = details.nextEpisode
+            if (saved || next == null || episode < next.number) return null
+            val at = details.airingAt[episode] ?: next.takeIf { it.number == episode }?.airingAtEpochSeconds
             return at?.let { EpisodeAiring(it, episodes?.episodes?.firstOrNull { e -> e.number == episode }?.airDate) }
         }
     }

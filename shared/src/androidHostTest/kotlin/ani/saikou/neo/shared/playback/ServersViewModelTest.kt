@@ -508,6 +508,32 @@ class ServersViewModelTest {
         }
 
     @Test
+    fun anEpisodeBeforeAniListsNextAsksTheSourcesWithTheClockBehind() =
+        test {
+            // AniList's schedule has every episode's time, and episode 7 aired a week before 8. A TV clock set two weeks
+            // back, or not yet synced, still has it to come, but AniList saying 8 is next means 7 is out.
+            val schedule = airing.copy(airingAt = mapOf(7 to 1_796_558_400L, 8 to 1_797_163_200L))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            val servers = airingViewModel(finder, loaded(schedule), clock(1_796_558_400L - 7 * 86_400), episode = 7)
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+            assertNull(servers.state.value.notOutYet)
+        }
+
+    @Test
+    fun anAiredShowHoldsNoEpisodeBackWithTheClockBehind() =
+        test {
+            // Finished airing, so AniList has no next episode, though its schedule still has every time.
+            val finished = show.copy(nextEpisode = null, airingAt = mapOf(8 to 1_797_163_200L))
+            val finder = FakeFinder(mapOf(example.id to listOf(sub1)))
+
+            airingViewModel(finder, loaded(finished), clock(beforeItAirs))
+
+            assertEquals(listOf(example.id, demo.id), finder.asked)
+        }
+
+    @Test
     fun aSavedCopyOfTheShowNeverHoldsAnEpisodeBack() =
         test {
             // AniList is down, so Details shows what it last sent, and its next episode may well be out by now.
