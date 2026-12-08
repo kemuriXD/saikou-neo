@@ -108,7 +108,8 @@ public fun ScheduleRow.status(
     return RowStatus(
         release = if (delayed) null else whenOf(airsAt),
         dub = dub?.let(::whenOf),
-        sameDay = dub != null && !delayed && localDay(dub, zone) == localDay(airsAt, zone),
+        // Both still to come. A dub already out is said as out now, not as the sub's day.
+        sameDay = dub != null && dub > now && !delayed && localDay(dub, zone) == localDay(airsAt, zone),
         left = left,
         delayed = delayed,
     )

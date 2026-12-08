@@ -78,6 +78,14 @@ class RowStatusTest {
     }
 
     @Test
+    fun aDubAlreadyOutIsNotTheSameDayAsASubStillToCome() {
+        val status = row("2026-12-08T14:30:00Z", dubAt = "2026-12-08T12:00:00Z").status(now, zone)
+
+        assertEquals(AirsWhen.OutNow, status.dub)
+        assertFalse(status.sameDay)
+    }
+
+    @Test
     fun aDubRowHasNoSeparateDub() {
         val status = row("2026-12-08T14:30:00Z", dubAt = "2026-12-08T20:00:00Z", release = AirType.DUB).status(now, zone)
 
