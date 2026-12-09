@@ -684,7 +684,8 @@ public class AniListSync(
             if (settings().privateMode) return Attempt.Stalled
             // Signed out or someone else signed in meanwhile: nothing more goes with this token, and the next try
             // starts over for whoever is signed in now.
-            if (account() != first) return Attempt.More
+            // Compared by user: each read of the account is a new copy.
+            if (account()?.profile?.id != first.profile.id) return Attempt.More
             if (queued.userId != first.profile.id) {
                 dropOf(queued)
                 continue

@@ -547,6 +547,22 @@ class ListOutageTest {
         }
 
     @Test
+    fun theSameUserReadAgainAsANewCopyKeepsSending() =
+        runTest {
+            val client = Client(show())
+            var reads = 0
+            // As the Keystore gives it: a new copy at every read. Signed out after many, so a loop would end.
+            val sync = sync(client, Queue(), signedIn = { if (++reads > 500) null else SignedInAccount(me.profile, me.token) })
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            sync.changeStatus(102, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+
+            assertEquals(listOf(101, 102), client.saved.map { it.first })
+            assertTrue(reads < 50, "read the account $reads times")
+        }
+
+    @Test
     fun anOutageThatEndsWithNothingWaitingLeavesNoticesAsUsual() =
         runTest {
             val client = Client(show())
