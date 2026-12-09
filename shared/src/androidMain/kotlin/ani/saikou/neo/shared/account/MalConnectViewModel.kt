@@ -137,6 +137,9 @@ public class MalConnectViewModel(
     /** TVs connected since the last look began, so a look that reached one before its sign-in landed doesn't forget it. */
     private val connectedSince = mutableSetOf<String>()
 
+    /** One change to the saved names at a time, as each reads them and writes them back. */
+    private val connectionWrites = Mutex()
+
     init {
         viewModelScope.launch { show() }
     }
@@ -217,11 +220,14 @@ public class MalConnectViewModel(
             val user = (profile(token) as? MalResult.Success)?.value ?: return MalProblem.Failed
             return when (send(tv, user, token)) {
                 MalGrantResult.SAVED -> {
-                    withContext(io) {
-                        val kept = store.readConnections() + (tv.id to user.name)
-                        store.saveConnections(kept)
-                    }
+                    // Before the save, so a look that ends meanwhile doesn't forget it.
                     connectedSince += tv.id
+                    connectionWrites.withLock {
+                        withContext(io) {
+                            val kept = store.readConnections() + (tv.id to user.name)
+                            store.saveConnections(kept)
+                        }
+                    }
                     show()
                     null
                 }
@@ -258,9 +264,11 @@ public class MalConnectViewModel(
     private suspend fun forgetLost(myAnimeList: Map<String, Boolean>) {
         val lost = myAnimeList.filterValues { !it }.keys - connectedSince
         if (lost.isEmpty()) return
-        withContext(io) {
-            val kept = store.readConnections()
-            if (kept.keys.any { it in lost }) store.saveConnections(kept - lost)
+        connectionWrites.withLock {
+            withContext(io) {
+                val kept = store.readConnections()
+                if (kept.keys.any { it in lost }) store.saveConnections(kept - lost)
+            }
         }
     }
 

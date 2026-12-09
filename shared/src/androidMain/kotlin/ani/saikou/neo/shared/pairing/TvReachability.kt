@@ -270,7 +270,10 @@ internal suspend fun collectFrom(
         coroutineScope {
             tvs
                 .filter { it.key != null }
-                .map { tv -> async { reaching.withPermit { collectOne(tv, inbox, inboxLock, reach) } } }
+                .map { tv ->
+                    // Its turn first, so a TV busy with something else doesn't hold a place another TV could use (#703).
+                    async { TvTurns.take(tv.id) { reaching.withPermit { collectOne(tv, inbox, inboxLock, reach) } } }
+                }
                 .awaitAll()
         }
     val reached = results.filterIsInstance<FromOneTv.Reached>()
@@ -292,26 +295,23 @@ private suspend fun collectOne(
     inboxLock: Any,
     reach: suspend (PairedTv) -> PairingChannel,
 ): FromOneTv =
-    // In its turn, so the look doesn't cut off another connection to this TV, such as a sign-in on its way (#703).
-    TvTurns.take(tv.id) {
-        try {
-            FromOneTv.Reached(tv, collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } })
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: TvForgotPhoneException) {
-            AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
-            FromOneTv.RemovedPhone(tv)
-        } catch (e: PairingFormatException) {
-            AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
-            FromOneTv.Outdated(tv, e.outdated)
-        } catch (e: PairingException) {
-            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
-            FromOneTv.Missed
-        } catch (e: Exception) {
-            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
-            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
-            FromOneTv.Missed
-        }
+    try {
+        FromOneTv.Reached(tv, collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: TvForgotPhoneException) {
+        AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
+        FromOneTv.RemovedPhone(tv)
+    } catch (e: PairingFormatException) {
+        AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
+        FromOneTv.Outdated(tv, e.outdated)
+    } catch (e: PairingException) {
+        AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+        FromOneTv.Missed
+    } catch (e: Exception) {
+        // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+        AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+        FromOneTv.Missed
     }
 
 private fun CollectedReport.from(tv: PairedTv) = ReportFromTv(code, secret, sentAtEpochSeconds, tv.id, tv.name)
