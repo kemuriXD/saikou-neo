@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.account
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -46,10 +47,14 @@ internal class SendSchedule(
     private val probe: suspend () -> Boolean,
     /** The service answered the [probe] with changes waiting, after being down. */
     private val cameBack: suspend () -> Unit = {},
+    private val failed: (Exception) -> Unit = {},
     private val random: () -> Double = { Random.nextDouble() },
 ) {
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val running = Mutex()
+
+    @Volatile
+    private var asked = false
 
     // Down or told to wait: a new change has no reason to ask again before the wait is over.
     @Volatile
@@ -61,15 +66,27 @@ internal class SendSchedule(
      * front, asks again even while backing off.
      */
     fun poke(urgent: Boolean = false) {
+        asked = true
         if (urgent || !holding) wake.trySend(Unit)
-        scope.launch {
-            if (!running.tryLock()) return@launch
+        scope.launch { drive() }
+    }
+
+    // One run at a time. A poke that lands as a run ends, on another thread, finds the lock still held and leaves [asked],
+    // so the run that's ending starts again rather than leave the change waiting for the next poke.
+    private suspend fun drive() {
+        while (asked && running.tryLock()) {
             try {
-                // A poke that came as a run was ending starts it again.
-                do {
+                while (asked) {
+                    asked = false
                     run()
-                } while (wake.tryReceive().isSuccess)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Nothing that fails here may take the app down. What waits is tried at the next poke.
+                failed(e)
             } finally {
+                holding = false
                 running.unlock()
             }
         }

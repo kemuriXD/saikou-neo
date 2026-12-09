@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -22,6 +23,8 @@ class MalOutageTest {
 
     private class Client : MalListClient {
         var failWith: AniListError? = null
+        var failFor = mapOf<Int, AniListError>()
+        var gate: CompletableDeferred<Unit>? = null
         val saved = mutableListOf<Pair<Int, ProgressUpdate>>()
         var requests = 0
         var budget: RequestBudget? = null
@@ -35,8 +38,12 @@ class MalOutageTest {
         override suspend fun show(
             token: String,
             malId: Int,
-        ): AniListResult<ShowEntry> =
-            count() ?: AniListResult.Success(ShowEntry(12, ListEntry(ListStatus.WATCHING, 3, hasStartDate = true)))
+        ): AniListResult<ShowEntry> {
+            gate?.await()
+            count()?.let { return it }
+            failFor[malId]?.let { return AniListResult.Failure(it) }
+            return AniListResult.Success(ShowEntry(12, ListEntry(ListStatus.WATCHING, 3, hasStartDate = true)))
+        }
 
         override suspend fun save(
             token: String,
@@ -183,5 +190,49 @@ class MalOutageTest {
             advanceTimeBy(60.seconds)
             runCurrent()
             assertEquals(asked, client.requests)
+        }
+
+    @Test
+    fun aChangeMadeWhileAnotherIsBeingSentIsKeptAtOnce() =
+        runTest {
+            val client = Client()
+            val queue = Queue()
+            val mirror = mirror(client, queue)
+            val gate = CompletableDeferred<Unit>()
+            client.gate = gate
+            mirror.changed(101, MalChange.Watched(4))
+            runCurrent()
+
+            // The first send hangs, as one would through a slow outage. The next change is on disk anyway.
+            mirror.changed(102, MalChange.Watched(2))
+            runCurrent()
+            assertTrue(queue.items.containsKey(102))
+
+            gate.complete(Unit)
+            advanceTimeBy(3.minutes)
+            runCurrent()
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aShowMyAnimeListWontReadDoesNotKeepTheRestWaiting() =
+        runTest {
+            val client = Client()
+            val queue = Queue()
+            val mirror = mirror(client, queue)
+            client.failWith = AniListError.Network("offline")
+            mirror.changed(101, MalChange.Watched(4))
+            advanceTimeBy(5.seconds)
+            mirror.changed(102, MalChange.Watched(5))
+            advanceTimeBy(1.minutes)
+            runCurrent()
+
+            // Back, but it no longer knows the oldest show, the one its cheap question asks about.
+            client.failWith = null
+            client.failFor = mapOf(1101 to AniListError.Http(404))
+            advanceTimeBy(3.minutes)
+            runCurrent()
+
+            assertEquals(listOf(1102), client.saved.map { it.first })
         }
 }

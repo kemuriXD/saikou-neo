@@ -145,6 +145,9 @@ public class MalMirror(
     // Shows AniList says have no MyAnimeList ID, so a change to them isn't kept waiting for one. Only used by a call's work.
     private val notOnMal = mutableSetOf<Int>()
 
+    // How many times each show's changes failed for a reason about the show alone. Only the sender uses it.
+    private val showFailures = mutableMapOf<Int, Int>()
+
     private val catchUp = MutableSharedFlow<NoticeChange.CatchingUp>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** MyAnimeList is back with changes waiting, which now go out quietly (#786). */
@@ -156,9 +159,10 @@ public class MalMirror(
             scope,
             nowMillis,
             waiting = { inCalls(false) { waiting() } },
-            attempt = { inCalls(Attempt.Stalled) { attemptOne() } },
-            probe = { inCalls(false) { probe() } },
+            attempt = { attemptOne() },
+            probe = { probe() },
             cameBack = { inCalls(Unit) { cameBack() } },
+            failed = ::failed,
             random = random,
         )
 
@@ -240,23 +244,34 @@ public class MalMirror(
 
                 is Undo.Sent -> {
                     if (access.userId() != undo.userId) return@locked
-                    val signedIn = access.signedIn(refresh = false)?.takeIf { it.userId == undo.userId }
-                    val result = if (signedIn == null) null else putBack(signedIn, undo)
-                    when {
-                        // What it replaced in the queue goes back too, as AniList's Undo puts that back.
-                        result == PutBack.Done && undo.replaced != null -> {
-                            queue.put(undo.replaced)
-                            schedule.poke()
-                        }
+                    // Asking MyAnimeList takes a while, so it isn't done here, where changes queue behind it.
+                    scope.launch { run { putBackSent(animeId, undo) } }
+                }
+            }
+        }
+    }
 
-                        // MyAnimeList can't be reached now, so putting it back waits for it (ADR 0090).
-                        result == null || (result is PutBack.Failed && result.error.retry == MalRetry.Later) -> {
-                            val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == undo.userId }
-                            val changes = waiting?.changes.orEmpty().then(MalChange.Restored(undo.before, undo.after))
-                            queue.put(MalPending(animeId, undo.malId, undo.userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now()))
-                            schedule.poke()
-                        }
-                    }
+    private suspend fun putBackSent(
+        animeId: Int,
+        undo: Undo.Sent,
+    ) {
+        val signedIn = access.signedIn(refresh = false)?.takeIf { it.userId == undo.userId }
+        val result = if (signedIn == null) null else putBack(signedIn, undo)
+        locked {
+            when {
+                // What it replaced in the queue goes back too, as AniList's Undo puts that back.
+                result == PutBack.Done && undo.replaced != null -> {
+                    queue.put(undo.replaced)
+                    schedule.poke()
+                }
+
+                // MyAnimeList can't be reached now, so putting it back waits for it (ADR 0090).
+                result == null || (result is PutBack.Failed && result.error.retry == MalRetry.Later) -> {
+                    if (access.userId() != undo.userId) return@locked
+                    val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == undo.userId }
+                    val changes = waiting?.changes.orEmpty().then(MalChange.Restored(undo.before, undo.after))
+                    queue.put(MalPending(animeId, undo.malId, undo.userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now()))
+                    schedule.poke()
                 }
             }
         }
@@ -313,12 +328,19 @@ public class MalMirror(
     private suspend fun waiting(): Boolean = access.userId() != null && queue.all().isNotEmpty()
 
     // One cheap question for while MyAnimeList is down: reading the oldest show that can be sent.
+    // Any answer that isn't an outage counts, so one show MyAnimeList won't read doesn't keep it down.
     private suspend fun probe(): Boolean {
-        val signedIn = access.signedIn(refresh = false) ?: return false
-        val malId = queue.all().sortedBy { it.madeAt }.firstNotNullOfOrNull { it.malId ?: ids.malId(it.animeId) } ?: return true
+        val asked =
+            inCalls<Pair<MalSignedIn, Int?>?>(null) {
+                access.signedIn(refresh = false)?.let { signedIn ->
+                    signedIn to queue.all().sortedBy { it.madeAt }.firstNotNullOfOrNull { it.malId ?: ids.malId(it.animeId) }
+                }
+            } ?: return false
+        val (signedIn, malId) = asked
+        if (malId == null) return true
         budget?.await()
         val answer = reported(client.show(signedIn.accessToken, malId))
-        return answer is AniListResult.Success
+        return answer !is AniListResult.Failure || answer.error.retry != MalRetry.Later
     }
 
     // MyAnimeList answered after being down, with changes waiting: one notice says so, then they go quietly (#786).
@@ -328,55 +350,95 @@ public class MalMirror(
         if (count > 0) catchUp.tryEmit(NoticeChange.CatchingUp(Service.MYANIMELIST, count))
     }
 
-    // Sends the oldest show's changes that can go, so a change made meanwhile isn't kept waiting behind a slow send.
+    // Sends the oldest show's changes that can go. Only reading and changing the queue waits its turn with the calls, so a
+    // change made meanwhile is kept at once, not after a slow send.
     private suspend fun attemptOne(): Attempt {
-        var current = access.signedIn(refresh = false) ?: return Attempt.Stalled
+        val skipped = mutableSetOf<Int>()
         var refreshed = false
+        while (true) {
+            val show =
+                when (val pick = inCalls<Pick>(Pick.Stop(Attempt.Stalled)) { pick(skipped) }) {
+                    is Pick.Stop -> return pick.attempt
+                    is Pick.Show -> pick
+                }
+            val pending = show.pending
+            var outcome = sendOne(show.signedIn.accessToken, show.malId, pending)
+            if ((outcome as? Outcome.Failed)?.error == AniListError.SignedOut && !refreshed) {
+                refreshed = true
+                val current = access.signedIn(refresh = true)?.takeIf { it.userId == pending.userId } ?: return Attempt.Stalled
+                outcome = sendOne(current.accessToken, show.malId, pending)
+            }
+            if (outcome is Outcome.Done) {
+                showFailures.remove(pending.animeId)
+                inCalls(Unit) { sent(pending, outcome.sent) }
+                return if (show.more) Attempt.More else Attempt.Sent
+            }
+            val error = (outcome as Outcome.Failed).error
+            AppLog.w(TAG, "MyAnimeList change not sent: ${error.kind}")
+            // Something about this show only, tried a few times, is as good as refused, so it doesn't wait forever.
+            val tries = if (error.retry == MalRetry.Next) (showFailures[pending.animeId] ?: 0) + 1 else 0
+            if (tries > 0) showFailures[pending.animeId] = tries
+            when (if (tries >= SHOW_TRIES) MalRetry.Never else error.retry) {
+                // MyAnimeList can't be reached, is down or won't take more now, so the rest would only wait to fail too.
+                MalRetry.Later -> {
+                    return error.pause()
+                }
+
+                MalRetry.Next -> {
+                    skipped += pending.animeId
+                }
+
+                MalRetry.Never -> {
+                    showFailures.remove(pending.animeId)
+                    inCalls(Unit) { dropped(pending) }
+                    return Attempt.More
+                }
+            }
+        }
+    }
+
+    // The oldest show's changes that can go now, leaving out [skipped]. Another user's are dropped on the way.
+    private suspend fun pick(skipped: Set<Int>): Pick {
+        val signedIn = access.signedIn(refresh = false) ?: return Pick.Stop(Attempt.Stalled)
         val order = queue.all().sortedBy { it.madeAt }
         for (pending in order) {
-            if (pending.userId != current.userId) {
+            if (pending.userId != signedIn.userId) {
                 queue.remove(pending.animeId)
                 settled(pending, sent = null)
                 continue
             }
+            if (pending.animeId in skipped) continue
             // A show whose ID AniList hasn't given yet waits for it.
             val malId = pending.malId ?: ids.malId(pending.animeId) ?: continue
-            var outcome = sendOne(current.accessToken, malId, pending)
-            if ((outcome as? Outcome.Failed)?.error == AniListError.SignedOut && !refreshed) {
-                refreshed = true
-                current = access.signedIn(refresh = true)?.takeIf { it.userId == pending.userId } ?: return Attempt.Stalled
-                outcome = sendOne(current.accessToken, malId, pending)
+            return Pick.Show(signedIn, pending, malId, more = order.size > 1)
+        }
+        return Pick.Stop(Attempt.Sent)
+    }
+
+    // [pending] went. A change that joined it meanwhile stays, with only what's new in it left to send.
+    private suspend fun sent(
+        pending: MalPending,
+        undo: Undo.Sent?,
+    ) {
+        val current = queue.all().firstOrNull { it.animeId == pending.animeId && it.userId == pending.userId }
+        val count = pending.changes.size
+        when {
+            current == pending -> {
+                queue.remove(pending.animeId)
             }
-            when (outcome) {
-                is Outcome.Done -> {
-                    queue.remove(pending.animeId)
-                    settled(pending, outcome.sent)
-                    return if (order.size > 1) Attempt.More else Attempt.Sent
-                }
 
-                is Outcome.Failed -> {
-                    AppLog.w(TAG, "MyAnimeList change not sent: ${outcome.error.kind}")
-                    when (outcome.error.retry) {
-                        // MyAnimeList can't be reached, is down or won't take more now, so the rest would only wait to
-                        // fail too.
-                        MalRetry.Later -> {
-                            return outcome.error.pause()
-                        }
-
-                        MalRetry.Next -> {
-                            continue
-                        }
-
-                        MalRetry.Never -> {
-                            queue.remove(pending.animeId)
-                            settled(pending, sent = null)
-                            return Attempt.More
-                        }
-                    }
-                }
+            current != null && current.changes.size > count && current.changes.take(count) == pending.changes -> {
+                queue.put(current.copy(changes = current.changes.drop(count)))
             }
         }
-        return Attempt.Sent
+        settled(pending, undo)
+    }
+
+    // MyAnimeList will never take [pending], so it goes, unless a newer change joined it meanwhile.
+    private suspend fun dropped(pending: MalPending) {
+        val current = queue.all().firstOrNull { it.animeId == pending.animeId && it.userId == pending.userId }
+        if (current == pending) queue.remove(pending.animeId)
+        settled(pending, sent = null)
     }
 
     // What the scheduler does after an answer that stops the sending.
@@ -518,6 +580,19 @@ private sealed interface Undo {
     ) : Undo
 }
 
+private sealed interface Pick {
+    data class Stop(
+        val attempt: Attempt,
+    ) : Pick
+
+    data class Show(
+        val signedIn: MalSignedIn,
+        val pending: MalPending,
+        val malId: Int,
+        val more: Boolean,
+    ) : Pick
+}
+
 private sealed interface PutBack {
     data object Done : PutBack
 
@@ -545,6 +620,9 @@ private fun AniListResult<Unit>.outcome(sent: () -> Undo.Sent): Outcome =
     }
 
 private const val TAG = "MyAnimeList"
+
+// Tries at a show's changes that fail for that show alone before they're dropped.
+private const val SHOW_TRIES = 5
 
 private val AniListError.kind: String
     get() = if (this is AniListError.Http) "HTTP $statusCode" else this::class.simpleName ?: "Error"

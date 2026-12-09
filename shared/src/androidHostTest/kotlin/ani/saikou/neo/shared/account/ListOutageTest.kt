@@ -156,9 +156,10 @@ class ListOutageTest {
         mirror: ListMirror? = null,
         settings: Settings = Settings(),
         scope: CoroutineScope = backgroundScope,
+        signedIn: () -> SignedInAccount? = { account },
     ) = AniListSync(
         scope,
-        { account },
+        signedIn,
         client,
         queue,
         { today },
@@ -444,6 +445,124 @@ class ListOutageTest {
 
             val kept = notices.single { it.change is NoticeChange.SavedForLater }
             assertEquals("Death Note", kept.title?.romaji)
+        }
+
+    @Test
+    fun aChangeUndoneWhileTheCatchUpIsSendingAnotherShowIsNotSent() =
+        runTest {
+            val client = Client(show())
+            val sync = sync(client, Queue())
+            val notices = collectNotices(sync)
+            client.down = true
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            advanceTimeBy(5.seconds)
+            sync.changeStatus(102, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+            val kept = notices.filter { it.change is NoticeChange.SavedForLater }.associateBy { it.animeId }
+
+            // AniList is back, and the first show's send is under way when both are undone.
+            val gate = CompletableDeferred<Unit>()
+            client.gate = gate
+            client.down = false
+            sync.flush()
+            runCurrent()
+            assertFalse(sync.undo(kept.getValue(101)), "being sent, too late to take back")
+            assertTrue(sync.undo(kept.getValue(102)))
+            gate.complete(Unit)
+            advanceTimeBy(5.minutes)
+            runCurrent()
+
+            assertEquals(listOf(101), client.saved.map { it.first })
+        }
+
+    @Test
+    fun aRemovalThatWentIsNotSentAgainWithTheChangeMadeDuringIt() =
+        runTest {
+            val client = Client(show())
+            val queue = Queue()
+            val sync = sync(client, queue)
+            val gate = CompletableDeferred<Unit>()
+            client.gate = gate
+            sync.remove(101, 1)
+            runCurrent()
+            sync.changeStatus(101, ListStatus.PLANNING, 1)
+            runCurrent()
+            gate.complete(Unit)
+            advanceTimeBy(5.minutes)
+            runCurrent()
+
+            assertEquals(1, client.removed.size)
+            assertEquals(1, client.saved.size)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aChangeThatKeepsFailingForItsShowIsDroppedAndSaysSo() =
+        runTest {
+            val client = Client(show())
+            val queue = Queue()
+            val sync = sync(client, queue)
+            val notices = collectNotices(sync)
+            client.failSaveWith = AniListError.Http(404)
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            advanceTimeBy(30.minutes)
+            runCurrent()
+
+            assertTrue(queue.items.isEmpty())
+            assertTrue(notices.any { it.change is NoticeChange.Refused })
+            val tries = client.requests
+            advanceTimeBy(1.hours)
+            assertEquals(tries, client.requests, "nothing left to try")
+        }
+
+    @Test
+    fun signingOutPartWayThroughTheCatchUpStopsIt() =
+        runTest {
+            val client = Client(show())
+            var account: SignedInAccount? = me
+            val sync = sync(client, Queue(), signedIn = { account })
+            client.down = true
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            advanceTimeBy(5.seconds)
+            sync.changeStatus(102, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+
+            val gate = CompletableDeferred<Unit>()
+            client.gate = gate
+            client.down = false
+            sync.flush()
+            runCurrent()
+            account = null
+            gate.complete(Unit)
+            advanceTimeBy(5.minutes)
+            runCurrent()
+
+            assertEquals(listOf(101), client.saved.map { it.first })
+        }
+
+    @Test
+    fun anOutageThatEndsWithNothingWaitingLeavesNoticesAsUsual() =
+        runTest {
+            val client = Client(show())
+            val sync = sync(client, Queue())
+            val notices = collectNotices(sync)
+            client.down = true
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+            assertTrue(sync.undo(notices.single { it.change is NoticeChange.SavedForLater }))
+            advanceTimeBy(5.minutes)
+            notices.clear()
+
+            client.down = false
+            sync.changeStatus(102, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+
+            assertTrue(notices.none { it.change is NoticeChange.SavedForLater }, "AniList answers, so nothing waits")
+            assertEquals(listOf(102), client.saved.map { it.first })
         }
 
     @Test

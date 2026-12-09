@@ -107,14 +107,21 @@ internal fun ListEntry?.after(update: ProgressUpdate): ListEntry {
 
 /**
  * [change] added to the [MalChange]s waiting for a show. A removal leaves nothing before it to send, and an episode
- * watched replaces the one waiting just before it, unless that's a later one.
+ * watched replaces the one waiting just before it, unless that's a later one. A score or a progress set replaces one
+ * just before it.
  */
 internal fun List<MalChange>.then(change: MalChange): List<MalChange> {
     val last = lastOrNull()
     return when {
         change == MalChange.Removed || change is MalChange.Restored -> listOf(change)
+
         change is MalChange.Scored && last is MalChange.Scored -> dropLast(1) + change
+
+        // A progress set straight after another replaces it, so a long outage doesn't pile them up.
+        change is MalChange.MovedBack && last is MalChange.MovedBack -> dropLast(1) + change
+
         change is MalChange.Watched && last is MalChange.Watched -> if (last.episode >= change.episode) this else dropLast(1) + change
+
         else -> this + change
     }
 }
