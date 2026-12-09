@@ -263,7 +263,7 @@ fun SettingsScreen(
     report: ReportBug = ReportBug(),
     appUpdates: AppUpdates = AppUpdates(),
     phones: PairedPhones = PairedPhones(),
-    // Browsing's Run setup again, and the row, for focus to come back to once setup is done.
+    // Account's Run setup again, and the row, for focus to come back to once setup is done.
     onRunSetup: () -> Unit = {},
     runSetup: FocusRequester = remember { FocusRequester() },
 ) = RememberFocus { focus ->
@@ -459,13 +459,13 @@ private fun SettingsPage(
                 SourcesPane(sources, sourcesUi, categories.getValue(category), checks, sourceActions, updates)
                 return@AnimatedContent
             }
-            // Private mode has no panel: selecting it turns it on or off.
+            // A setting with two values has no panel: selecting it switches to the other one.
             val settingRows: @Composable (List<Setting>) -> Unit = { shown ->
                 shown.forEach { setting ->
                     SettingRow(
                         setting,
                         value = settings[setting],
-                        onClick = { if (setting.text().panel) open = setting else onChoose(setting, settings[setting] != true) },
+                        onClick = { if (setting.hasPanel) open = setting else onChoose(setting, setting.other(settings[setting])) },
                         modifier =
                             Modifier
                                 .focusRequester(rows.getValue(setting))
@@ -489,6 +489,19 @@ private fun SettingsPage(
                     // signed out too.
                     SettingsOverline(R.string.settings_account_this_app)
                     settingRows(listOf(Setting.CRASH_REPORTS))
+                    // Setup is about the whole app, so it sits with the other app-wide settings, signed in or not.
+                    NavRow(
+                        stringResource(R.string.settings_run_setup),
+                        stringResource(R.string.settings_run_setup_help),
+                        "",
+                        RUN_SETUP_TAG,
+                        onClick = onRunSetup,
+                        modifier =
+                            Modifier
+                                .focusRequester(runSetup)
+                                .remembersFocus(RUN_SETUP_TAG)
+                                .focusProperties { left = categories.getValue(category) },
+                    )
                 }
                 return@AnimatedContent
             }
@@ -528,21 +541,6 @@ private fun SettingsPage(
                     )
                 }
                 settingRows(category.settings)
-                if (category == SettingsCategory.BROWSING) {
-                    SettingsOverline(R.string.settings_setup)
-                    NavRow(
-                        stringResource(R.string.settings_run_setup),
-                        stringResource(R.string.settings_run_setup_help),
-                        "",
-                        RUN_SETUP_TAG,
-                        onClick = onRunSetup,
-                        modifier =
-                            Modifier
-                                .focusRequester(runSetup)
-                                .remembersFocus(RUN_SETUP_TAG)
-                                .focusProperties { left = categories.getValue(category) },
-                    )
-                }
                 if (category == SettingsCategory.PLAYBACK) {
                     SettingsOverline(R.string.settings_playback_start)
                     settingRows(PlayerDefaults)
@@ -845,7 +843,7 @@ private fun SettingRow(
 ) {
     val text = setting.text()
     val help = if (value == true && text.helpOn != null) stringResource(text.helpOn) else text.helpText()
-    NavRow(stringResource(text.title), help, stringResource(text.label(value)), settingTag(setting), onClick, modifier, text.panel)
+    NavRow(stringResource(text.title), help, stringResource(text.label(value)), settingTag(setting), onClick, modifier, setting.hasPanel)
 }
 
 /** A row with a [title] and [help] under it, and its [value] with an arrow on the right. */
@@ -998,10 +996,16 @@ internal fun Choice(
     }
 }
 
+/** Settings with more than two values pick one in a panel. The rest flip on Select and show their state in the row. */
+private val Setting.hasPanel get() = choices.size > 2
+
+/** The value a two-valued setting switches to from [value]. */
+private fun Setting.other(value: Any): Any = choices.first { it != value }
+
 /**
  * A setting's name and help line, and [label] names each of its values. With a [helpCount], [help] is a plurals
  * resource filled in with it. [helpOn] replaces the help while it's on, [panelHelp] heads its panel, and [detail]
- * goes under a choice there. Without a [panel], selecting the row switches it.
+ * goes under a choice there.
  */
 private class SettingText(
     @param:StringRes val title: Int,
@@ -1009,7 +1013,6 @@ private class SettingText(
     val helpCount: Int? = null,
     @param:StringRes val helpOn: Int? = null,
     @param:StringRes val panelHelp: Int? = null,
-    val panel: Boolean = true,
     val detail: (value: Any) -> Int? = { null },
     val label: (value: Any) -> Int,
 )
@@ -1079,12 +1082,7 @@ private fun Setting.text() =
         }
 
         Setting.CRASH_REPORTS -> {
-            // Selecting it turns it on or off, with no panel, like private mode.
-            SettingText(
-                R.string.settings_crash_reports,
-                R.string.settings_crash_reports_help,
-                panel = false,
-            ) { if (it == true) R.string.settings_on else R.string.settings_off }
+            SettingText(R.string.settings_crash_reports, R.string.settings_crash_reports_help) { if (it == true) R.string.settings_on else R.string.settings_off }
         }
 
         Setting.SUB_OR_DUB -> {
@@ -1138,7 +1136,6 @@ private fun Setting.text() =
                 R.string.settings_private_mode,
                 R.string.settings_private_mode_help,
                 helpOn = R.string.settings_private_mode_on_help,
-                panel = false,
             ) { if (it == true) R.string.settings_on else R.string.settings_off }
         }
 
@@ -1188,19 +1185,9 @@ private fun Setting.text() =
         }
 
         Setting.SUBTITLES -> {
-            SettingText(
-                R.string.settings_default_subtitles,
-                R.string.settings_default_subtitles_help,
-                detail = {
-                    if (it ==
-                        SubtitlesDefault.ON
-                    ) {
-                        R.string.settings_default_subtitles_on_help
-                    } else {
-                        R.string.settings_default_subtitles_off_help
-                    }
-                },
-            ) { if (it == SubtitlesDefault.ON) R.string.settings_on else R.string.settings_off }
+            SettingText(R.string.settings_default_subtitles, R.string.settings_default_subtitles_help) {
+                if (it == SubtitlesDefault.ON) R.string.settings_on else R.string.settings_off
+            }
         }
 
         Setting.QUALITY -> {

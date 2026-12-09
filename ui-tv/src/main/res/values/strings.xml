@@ -212,7 +212,6 @@
     <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
     <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
-    <string name="settings_setup">Setup</string>
     <string name="settings_run_setup">Run setup again</string>
     <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources.</string>
     <string name="settings_crash_reports">Send crash reports</string>
@@ -330,8 +329,6 @@
     <string name="settings_audio_english">English</string>
     <string name="settings_default_subtitles">Subtitles</string>
     <string name="settings_default_subtitles_help">On or off as each episode starts</string>
-    <string name="settings_default_subtitles_on_help">Shows the subtitles the server marks first</string>
-    <string name="settings_default_subtitles_off_help">Turn them on from the player any time</string>
     <string name="settings_quality">Quality</string>
     <string name="settings_quality_help">The best there is, or less to save data</string>
     <string name="settings_quality_panel_help">Starts at the best quality up to this. A server without one that low starts at its lowest.</string>
@@ -830,6 +827,8 @@
     <string name="subs_tile_mine">One of yours: once it’s in use, OK again opens it to edit or delete.</string>
     <string name="subs_reset_look">Reset this look</string>
     <string name="subs_delete_look">Delete this look</string>
+    <string name="subs_reset_look_about">Puts this look back to how it came.</string>
+    <string name="subs_delete_look_about">Deletes this look. Shows that use it go back to Classic.</string>
     <string name="subs_reset_look_ask">Reset %1$s?</string>
     <string name="subs_reset_look_detail">It goes back to how it came.</string>
     <string name="subs_delete_look_ask">Delete %1$s?</string>

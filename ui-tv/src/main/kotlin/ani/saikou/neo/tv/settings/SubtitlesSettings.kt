@@ -304,16 +304,20 @@ internal fun SubtitlesPage(
                         is LookId.BuiltIn -> {
                             HeadAction(
                                 stringResource(R.string.subs_reset_look),
+                                stringResource(R.string.subs_reset_look_about),
                                 NeoIcons.Reset,
                                 asker,
+                                onFocused = { about = it; preview = Preview.Look(now.look) },
                             ) { askFrom(Ask.ResetLook(look.look)) }
                         }
 
                         is LookId.Mine -> {
                             HeadAction(
                                 stringResource(R.string.subs_delete_look),
+                                stringResource(R.string.subs_delete_look_about),
                                 NeoIcons.Remove,
                                 asker,
+                                onFocused = { about = it; preview = Preview.Look(now.look) },
                             ) { askFrom(Ask.DeleteLook(look.number)) }
                         }
                     }
@@ -412,14 +416,21 @@ internal fun SubtitlesPage(
 @Composable
 private fun HeadAction(
     text: String,
+    help: String,
     icon: ImageVector,
     requester: FocusRequester,
+    onFocused: (About) -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = NeoTheme.colors
     Surface(
         onClick = onClick,
-        modifier = Modifier.testTag(SUBS_HEAD_TAG).height(32.dp).focusRequester(requester),
+        modifier =
+            Modifier
+                .testTag(SUBS_HEAD_TAG)
+                .height(32.dp)
+                .focusRequester(requester)
+                .onFocusChanged { if (it.isFocused) onFocused(About(text, help)) },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors =
             ClickableSurfaceDefaults.colors(
