@@ -55,6 +55,12 @@ class ExtensionApiTest {
         assertEquals(Compatibility.Compatible, ExtensionApi.compatibility(3))
     }
 
+    // A loader may now pass a request on. Loaders built before that never do, so a source built for version 4 still loads.
+    @Test
+    fun aVersionFourSourceStillLoadsUnderVersionFive() {
+        assertEquals(Compatibility.Compatible, ExtensionApi.compatibility(4))
+    }
+
     @Test
     fun aSourceNamesNoSiteUnlessItSaysSo() {
         assertNull(FakeExtension().siteUrl)
