@@ -197,6 +197,8 @@ internal fun BoxScope.PlayerControls(
     var onBar by remember { mutableStateOf(false) }
     val hold = remember { HeldKey() }
     var backDown by remember { mutableStateOf(false) }
+    // A Back press the controls acted on, which the Back handler may still be given too.
+    var backTaken by remember { mutableStateOf(false) }
     val pills = remember { PanelTab.entries.associateWith { FocusRequester() } }
     val episodesPill = remember { FocusRequester() }
     var panelFrom by remember { mutableStateOf<PanelTab?>(null) }
@@ -263,17 +265,21 @@ internal fun BoxScope.PlayerControls(
             return true
         }
         // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar,
-        // a button, or a row of the panel or the drawer, that took the first Back before the Back handler saw it (#498,
-        // #720), so the controls take it here.
+        // a button, or a row of the panel, that took the first Back before the Back handler saw it (#498, #720), so the
+        // controls take it here. From Android 13 the same press can reach the Back handler as well, which then skips it.
         if (event.key == Key.Back || event.key == Key.Escape) {
             if (event.type == KeyEventType.KeyDown && ((shown.shown && !covered) || shown.panel != null)) {
-                if (event.nativeKeyEvent.repeatCount == 0) back()
+                if (event.nativeKeyEvent.repeatCount == 0) {
+                    backTaken = true
+                    back()
+                }
                 backDown = true
                 return true
             }
             // The release of a Back taken here, so nothing after sees half a press.
             if (event.type == KeyEventType.KeyUp && backDown) {
                 backDown = false
+                backTaken = false
                 return true
             }
             return false
@@ -373,7 +379,10 @@ internal fun BoxScope.PlayerControls(
         }
     }
 
-    BackHandler(enabled = shown.shown || covered, onBack = ::back)
+    // Kept on for a press the controls took, so it can't fall through to leaving the player once they've gone.
+    BackHandler(enabled = shown.shown || covered || backTaken) {
+        if (backTaken) backTaken = false else back()
+    }
     BackHandler(enabled = resting, onBack = ::carryOn)
 
     Box(

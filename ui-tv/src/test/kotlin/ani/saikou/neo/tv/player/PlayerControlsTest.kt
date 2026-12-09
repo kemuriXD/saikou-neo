@@ -800,6 +800,37 @@ class PlayerControlsTest {
         compose.onNodeWithText("1080p").assertIsFocused()
     }
 
+    // From Android 13 the release of Back skips the window's views and goes to the back handler. The press alone, taken
+    // so focus stays put, must not act as well, or one Back closed the panel and then hid the controls.
+    @Test
+    fun oneBackWhoseReleaseGoesToTheBackHandlerClosesThePanelOnly() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        backWithReleaseToHandler()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+
+        backWithReleaseToHandler()
+        assertFalse(controlsShown())
+    }
+
+    /** Back as Android 13 and later send it: the press through the window's views, the release to the back handler. */
+    private fun backWithReleaseToHandler() {
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        }
+        compose.waitForIdle()
+        back()
+    }
+
     @Test
     fun oneRemoteBackClosesThePanelOpenedWithMenu() {
         show()
@@ -975,14 +1006,17 @@ class PlayerControlsTest {
         assertEquals(1, left)
     }
 
-    /** Back as the remote sends it: through the window's views, and to the activity only if nothing takes it. */
+    /**
+     * Back as the remote sends it: through the window's views, and to the activity only if nothing takes it. The screen
+     * changes between the press and the release, as it does on a TV.
+     */
     private fun remoteBack() {
-        compose.runOnUiThread {
-            for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            compose.runOnUiThread {
                 compose.activity.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK))
             }
+            compose.waitForIdle()
         }
-        compose.waitForIdle()
     }
 
     @Test

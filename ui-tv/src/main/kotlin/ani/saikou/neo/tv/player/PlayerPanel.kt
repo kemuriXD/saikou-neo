@@ -1,6 +1,5 @@
 package ani.saikou.neo.tv.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -116,7 +115,7 @@ private class Choice(
 /**
  * The side panel, over the video as it keeps playing. Focus starts on what's picked in [tab]. Left and Right move between
  * a tab's lists and then between tabs, and Up from the top of a list goes to the tabs. The subtitle [looks] open over
- * the Audio and subtitles tab while [looksOpen], and Back goes from them to their row.
+ * the Audio and subtitles tab while [looksOpen], and Back, which the controls handle, goes from them to their row.
  */
 @Composable
 internal fun BoxScope.PlayerPanel(
@@ -149,7 +148,6 @@ internal fun BoxScope.PlayerPanel(
         enter = false
         looksWere = looksOpen
     }
-    BackHandler(enabled = looksOpen, onBack = controls::closeLooks)
 
     fun move(by: Int) {
         val next = PanelTab.entries.getOrNull(tab.ordinal + by) ?: return
