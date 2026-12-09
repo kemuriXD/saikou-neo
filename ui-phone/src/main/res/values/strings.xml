@@ -397,6 +397,10 @@
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
     <string name="discord_status_view_on_anilist">View on AniList</string>
+    <!-- #777 The button every Discord status has, which opens saikou.tv. -->
+    <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
+    <!-- #777 Marks the preview's drawn poster, so it can't pass for a real show's cover. -->
+    <string name="discord_status_sample">Sample</string>
     <string name="discord_status_sample_title" translatable="false">Frieren: Beyond Journey’s End</string>
     <string name="discord_status_what">What it shows</string>
     <string name="discord_status_show_title">Show the title</string>

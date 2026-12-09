@@ -290,6 +290,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 viewOnAniList = getString(R.string.discord_status_view_on_anilist),
+                                watchOnSaikouNeo = getString(R.string.discord_status_watch_on_saikou_neo),
                             ),
                         tvNames = { withContext(Dispatchers.IO) { yourTvNames(applicationContext) } },
                     )

@@ -17,7 +17,10 @@ class DiscordStatusSettingsTest {
             watchingAnime = "Watching anime",
             episode = { number, total -> if (total == null) "Episode $number" else "Episode $number of $total" },
             viewOnAniList = "View on AniList",
+            watchOnSaikouNeo = "Watch on Saikou Neo",
         )
+
+    private val site = DiscordButton("Watch on Saikou Neo", "https://saikou.tv")
 
     private val watching =
         DiscordWatching(
@@ -96,7 +99,7 @@ class DiscordStatusSettingsTest {
         assertEquals("logo", activity.smallImage)
         assertEquals(now - 724_000, activity.startMillis)
         assertEquals(now - 724_000 + 1_450_000, activity.endMillis)
-        assertEquals(listOf(DiscordButton("View on AniList", "https://anilist.co/anime/154587")), activity.buttons)
+        assertEquals(listOf(site, DiscordButton("View on AniList", "https://anilist.co/anime/154587")), activity.buttons)
     }
 
     @Test
@@ -114,7 +117,7 @@ class DiscordStatusSettingsTest {
     fun hidingTheTitleAlsoHidesTheAniListButtonThatWouldNameTheShow() {
         val activity = discordActivity(watching, DiscordStatusSettings(title = false, aniListButton = true), text, now)
 
-        assertEquals(emptyList(), activity.buttons)
+        assertEquals(listOf(site), activity.buttons)
         assertFalse(DiscordStatusSettings(title = false).showsAniListButton)
         assertTrue(everything.showsAniListButton)
     }
@@ -139,7 +142,37 @@ class DiscordStatusSettingsTest {
         assertNull(activity.smallImage)
         assertNull(activity.startMillis)
         assertNull(activity.endMillis)
-        assertEquals(emptyList(), activity.buttons)
+        assertEquals(listOf(site), activity.buttons)
+    }
+
+    // #777: the site button is always there and goes first, as Discord shows two at most.
+    @Test
+    fun withTheAniListButtonOffOnlyTheSiteButtonShows() {
+        val activity = discordActivity(watching, DiscordStatusSettings(aniListButton = false), text, now)
+
+        assertEquals(listOf(site), activity.buttons)
+    }
+
+    // #777: hovering the cover names the show, or says Watching anime while the title is hidden, and the logo names the app.
+    @Test
+    fun theCoverAndLogoHaveHoverText() {
+        val shown = discordActivity(watching, everything, text, now)
+        assertEquals("A Long Show Name", shown.largeText)
+        assertEquals("Saikou Neo", shown.smallText)
+
+        val titleHidden = discordActivity(watching, DiscordStatusSettings(title = false), text, now)
+        assertEquals("Watching anime", titleHidden.largeText)
+        assertEquals("Saikou Neo", titleHidden.smallText)
+        assertFalse(titleHidden.toString().contains("A Long Show Name"))
+    }
+
+    @Test
+    fun theLogoInPlaceOfTheCoverNamesTheApp() {
+        val activity = discordActivity(watching, DiscordStatusSettings(cover = false), text, now)
+
+        assertEquals("logo", activity.largeImage)
+        assertEquals("Saikou Neo", activity.largeText)
+        assertNull(activity.smallText)
     }
 
     @Test
