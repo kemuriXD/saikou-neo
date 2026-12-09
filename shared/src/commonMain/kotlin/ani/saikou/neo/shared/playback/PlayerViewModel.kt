@@ -11,6 +11,7 @@ import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,8 @@ internal const val PLAYER_LOG_TAG = "Player"
  *
  * From Details' main button (#499), [findServer] says the one server listed is the show's last, standing in until its
  * source names the server of the same name and edition for this episode. [resume] says Resume was already pressed, so
- * the player carries on from [progress] without asking.
+ * the player carries on from [progress] without asking. [triesNext] says a server that fails before the video starts
+ * moves on to the next one listed. From Details' main button or Up next, only the show's last server plays (#760).
  */
 public data class PlayRequest(
     val show: AnimeDetails,
@@ -90,6 +92,7 @@ public data class PlayRequest(
     val audio: String? = null,
     val findServer: Boolean = false,
     val resume: Boolean = false,
+    val triesNext: Boolean = true,
 ) {
     /** The artwork behind the player while it starts: the one Details showed, or else the show's banner or cover. */
     val art: String? get() = backdrop ?: show.card.art
@@ -157,6 +160,10 @@ public sealed interface PlayerPhase<out S> {
 public data class PlayerState<out S>(
     val server: PlayServer,
     val phase: PlayerPhase<S>,
+    /** Every server listed for the episode, which the side panel offers, in the order of the servers page (#760). */
+    val servers: List<PlayServer> = listOf(server),
+    /** The servers that failed in this player, which the lists mark but still offer (#760). */
+    val failed: Set<PlayServer> = emptySet(),
     /** Where the player starts each stream it's given. */
     val startAtMs: Long = 0,
     /** Where the episode stopped, which the screens show. A resume that rewinds starts a little before it (#768). */
@@ -227,7 +234,9 @@ public class PlayerViewModel<S>(
     private var listed = request.servers
 
     private var index = request.picked
-    private var triedNext = false
+
+    // Set once the next server has been tried, or from the start when only the picked one plays.
+    private var triedNext = !request.triesNext
     private var refreshed = false
     private var asking: Job? = null
     private var counted = false
@@ -278,6 +287,7 @@ public class PlayerViewModel<S>(
             PlayerState<S>(
                 request.servers[index],
                 resumeAt?.takeIf { !request.resume }?.let { PlayerPhase.Resume(it) } ?: PlayerPhase.Starting(null),
+                servers = request.servers,
                 next = request.nextEpisode(),
             ),
         )
@@ -308,10 +318,12 @@ public class PlayerViewModel<S>(
                         null
                     }
                 }
-            val same = found?.firstOrNull { it.name == wanted.server.name && it.edition == wanted.server.edition }
+            val all = groupServers(found.orEmpty(), SubOrDub.BOTH).all
+            val same = all.firstOrNull { it.name == wanted.server.name && it.edition == wanted.server.edition }
             if (same == null) return@launch mutableState.update { it.copy(going = NextPlay.Choose(request.episode)) }
-            listed = listOf(PlayServer(wanted.source, same, found.size))
-            open(0, resumeAt?.let(::rewound) ?: ResumePoint(0))
+            // All of them, for the side panel to offer, though only this one plays (#760).
+            listed = all.map { PlayServer(wanted.source, it, all.size) }
+            open(all.indexOf(same), resumeAt?.let(::rewound) ?: ResumePoint(0))
         }
     }
 
@@ -582,7 +594,8 @@ public class PlayerViewModel<S>(
     /** The video started playing. */
     public fun started() {
         val answered = (state.value.phase as? PlayerPhase.Starting)?.answered ?: return
-        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered)) }
+        // A server that failed before is no longer marked once it plays.
+        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered), failed = it.failed - it.server) }
         val server = state.value.server
         val audio = answered.audio.getOrNull(state.value.pickedAudio)
         AppLog.i(PLAYER_LOG_TAG, "Playing show ${request.show.card.id} episode ${request.episode} on ${server.server.name}")
@@ -696,6 +709,7 @@ public class PlayerViewModel<S>(
         mutableState.update {
             it.copy(
                 server = server,
+                servers = listed,
                 phase = PlayerPhase.Starting(null),
                 startAtMs = point.startsAtMs,
                 stoppedAtMs = point.stoppedAtMs,
@@ -767,8 +781,10 @@ public class PlayerViewModel<S>(
     ) {
         val detail = "$reason${httpCode?.let { ", HTTP $it" }.orEmpty()}"
         val current = state.value
-        val next = listed.getOrNull(index + 1)
+        // From Play or Up next the stop screen offers no next server, as before they listed them all (#760).
+        val next = listed.getOrNull(index + 1).takeIf { request.triesNext }
         val starting = (current.phase as? PlayerPhase.Starting<*>)?.quiet == false
+        mutableState.update { it.copy(failed = it.failed + current.server) }
         if (starting && current.willTryNext) {
             AppLog.w(PLAYER_LOG_TAG, "Server failed: $detail. Trying the next one")
             triedNext = true

@@ -83,6 +83,7 @@ import ani.saikou.neo.shared.pairing.thisTv
 import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.NextPlay
 import ani.saikou.neo.shared.playback.PlayServer
+import ani.saikou.neo.shared.playback.PlayerPhase
 import ani.saikou.neo.shared.playback.PlayerViewModel
 import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
@@ -246,6 +247,8 @@ class MainActivity :
             var episodeFromPlayer by remember { mutableStateOf<Int?>(null) }
             // The show, episode and server the player played last, for that episode's servers page to focus the server.
             var played by remember { mutableStateOf<Triple<Int, Int, PlayServer>?>(null) }
+            // The servers that stopped answering in the player, by show and episode, for the servers page to mark (#760).
+            var failedServers by remember { mutableStateOf(emptyMap<Pair<Int, Int>, Set<PlayServer>>()) }
             // The AniList account on this TV, for Profile and Settings > Account. Read again once Sign in saves one.
             // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in.
             val account =
@@ -486,6 +489,7 @@ class MainActivity :
                                                 ),
                                             modifier = modifier,
                                             played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
+                                            failed = failedServers[animeId to episode].orEmpty(),
                                         )
                                     },
                                     // The episode plays on the show's last server, or its servers open (#499).
@@ -705,6 +709,21 @@ class MainActivity :
                                         )
                                     }
                                 val state by player.state.collectAsStateWithLifecycle()
+                                LaunchedEffect(state.failed) {
+                                    if (state.failed.isEmpty()) return@LaunchedEffect
+                                    val key = request.show.card.id to request.episode
+                                    failedServers = failedServers + (key to failedServers[key].orEmpty() + state.failed)
+                                }
+                                // A server that plays is no longer marked, whichever player marked it.
+                                val playing = state.phase is PlayerPhase.Playing
+                                LaunchedEffect(playing, state.server) {
+                                    val key = request.show.card.id to request.episode
+                                    val marked = failedServers[key] ?: return@LaunchedEffect
+                                    if (!playing) return@LaunchedEffect
+                                    val now = state.server
+                                    val left = marked.filterNot { it.source.id == now.source.id && it.server.id == now.server.id }.toSet()
+                                    failedServers = failedServers + (key to left)
+                                }
                                 // A notice from watching waits while the video is full screen, for Up next or the way out.
                                 OnScreen(players, fullScreen = state.upNext == null)
                                 // On to the next episode, or its servers page when the same server or audio isn't there (ADR 0054).

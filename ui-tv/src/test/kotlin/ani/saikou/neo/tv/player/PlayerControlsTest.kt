@@ -401,6 +401,17 @@ class PlayerControlsTest {
     }
 
     @Test
+    fun oneRemoteBackClosesTheDrawer() {
+        showDrawer()
+        press(Key.DirectionUp)
+        assertTrue(drawerOpen())
+
+        remoteBack()
+
+        assertFalse(drawerOpen())
+    }
+
+    @Test
     fun theEpisodesButtonOpensTheDrawerAndGetsFocusBack() {
         showDrawer()
         press(Key.DirectionDown)
@@ -498,7 +509,7 @@ class PlayerControlsTest {
         compose.setContent {
             NeoTheme {
                 PlayerScreen(
-                    PlayerState(sub, PlayerPhase.Playing(stream)),
+                    PlayerState(sub, PlayerPhase.Playing(stream), servers = listOf(sub, other)),
                     request.copy(servers = listOf(sub, other)),
                     PlayerActions(
                         onQuality = { height, at -> calls += "quality $height at $at" },
@@ -543,6 +554,40 @@ class PlayerControlsTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf("server 2 at 724000"), calls)
+    }
+
+    // #760: from Play, the request held only the saved server, so the tab listed that one, unticked and out of reach.
+    @Test
+    fun theServerTabListsEveryServerTheTickedOneFocusedAndMarksAFailedOne() {
+        val other = PlayServer(demo, FoundServer("2", "Demo, Dub", ServerEdition.DUB, 24), 2)
+        val third = PlayServer(demo, FoundServer("3", "Demo, Backup", ServerEdition.SUB, 24), 2)
+        val standIn = PlayServer(demo, FoundServer("", "Demo, Sub", ServerEdition.SUB, null), 1)
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(sub, PlayerPhase.Playing(answered), servers = listOf(third, sub, other), failed = setOf(third)),
+                    request.copy(servers = listOf(standIn)),
+                    PlayerActions(onServer = { server, at -> calls += "server ${server.server.id} at $at" }),
+                    playback,
+                    controls,
+                    video = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        controls.openPanel(PanelTab.Server)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Demo source · Demo, Sub · Sub").assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Demo source · Demo, Backup · Sub · Didn’t play").assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("server 2 at 724000", "server 3 at 724000"), calls)
     }
 
     @Test
@@ -649,10 +694,21 @@ class PlayerControlsTest {
         show()
         press(Key.Menu)
         press(Key.DirectionLeft)
-        compose.onNodeWithText("Track 2").assertIsFocused()
+        compose.onNodeWithText("Audio 2").assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals(listOf("track null"), playback.calls)
+    }
+
+    // #720: a stream's only audio track, with no name or language, was called Track 1.
+    @Test
+    fun theOnlyUnnamedAudioTrackIsTheOriginalAudio() {
+        playback.audio = listOf(TrackOption(0, 0, null, selected = true))
+        show()
+        press(Key.Menu)
+
+        compose.onNodeWithText("Original audio").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Track 1").fetchSemanticsNodes().size)
     }
 
     // #603: a stream with no audio tracks to pick has no Audio column for Left to land in.
@@ -723,6 +779,91 @@ class PlayerControlsTest {
         assertFalse(panelOpen())
         assertTrue(controlsShown())
         compose.onNodeWithText("1×").assertIsFocused()
+    }
+
+    // #720: the remote's first Back went to the focus system, which left nothing lit, and only a second Back closed the panel.
+    @Test
+    fun oneRemoteBackClosesThePanelAndFocusGoesBackToItsButton() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        compose.onNodeWithText("1080p").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        remoteBack()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+    }
+
+    // From Android 13 the release of Back skips the window's views and goes to the back handler. The press alone, taken
+    // so focus stays put, must not act as well, or one Back closed the panel and then hid the controls.
+    @Test
+    fun oneBackWhoseReleaseGoesToTheBackHandlerClosesThePanelOnly() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        backWithReleaseToHandler()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+
+        backWithReleaseToHandler()
+        assertFalse(controlsShown())
+    }
+
+    // The release can reach the views before the same press reaches the back handler.
+    @Test
+    fun oneBackWhoseReleaseComesBeforeTheBackHandlerClosesThePanelOnly() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        remoteBack()
+        back()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+
+        // The next press is a press of its own.
+        remoteBack()
+        assertFalse(controlsShown())
+    }
+
+    /** Back as Android 13 and later send it: the press through the window's views, the release to the back handler. */
+    private fun backWithReleaseToHandler() {
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        }
+        compose.waitForIdle()
+        back()
+    }
+
+    @Test
+    fun oneRemoteBackClosesThePanelOpenedWithMenu() {
+        show()
+        press(Key.Menu)
+        press(Key.DirectionDown)
+
+        remoteBack()
+
+        assertFalse(panelOpen())
+        assertFalse(controlsShown())
     }
 
     @Test
@@ -888,14 +1029,17 @@ class PlayerControlsTest {
         assertEquals(1, left)
     }
 
-    /** Back as the remote sends it: through the window's views, and to the activity only if nothing takes it. */
+    /**
+     * Back as the remote sends it: through the window's views, and to the activity only if nothing takes it. The screen
+     * changes between the press and the release, as it does on a TV.
+     */
     private fun remoteBack() {
-        compose.runOnUiThread {
-            for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            compose.runOnUiThread {
                 compose.activity.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK))
             }
+            compose.waitForIdle()
         }
-        compose.waitForIdle()
     }
 
     @Test
