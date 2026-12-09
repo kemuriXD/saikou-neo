@@ -66,11 +66,15 @@ public data class EditDraft(
     /** MyAnimeList follows status and progress, never the score (ADR 0082), so a draft with only a score for it is AniList only. */
     val reachesMyAnimeList: Boolean get() = statusChanged || progressChanged
 
-    /** The next status after this one in the lists' order, or the one before when [presses] is negative. */
+    /**
+     * The next status after this one in the lists' order, or the one before when [presses] is negative. Rewatching sits
+     * on Watching's place, so going round back to it on a show being rewatched keeps the rewatch rather than ending it.
+     */
     public fun statusMoved(presses: Int): EditDraft {
         val order = ListOrder
         val at = order.indexOf(if (status == ListStatus.REWATCHING) ListStatus.WATCHING else status)
-        return copy(status = order[(at + presses).mod(order.size)])
+        val next = order[(at + presses).mod(order.size)]
+        return copy(status = if (next == ListStatus.WATCHING && show.status == ListStatus.REWATCHING) ListStatus.REWATCHING else next)
     }
 
     public fun scoreMoved(presses: Int): EditDraft = copy(score = scoreFormat.moved(score, presses))

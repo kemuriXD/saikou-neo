@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.details
 
+import ani.saikou.neo.shared.catalogue.numericEntityText
+
 /** AniList's description as plain text, with the story apart from editors' notes and the source credit. */
 public data class Synopsis(
     /** What the anime is about. Null when AniList has nothing more than notes. */
@@ -65,15 +67,7 @@ public fun parseSynopsis(html: String?): Synopsis {
     )
 }
 
-private fun decode(name: String): String? {
-    val code =
-        when {
-            name.startsWith("#x", ignoreCase = true) -> name.drop(2).toIntOrNull(16)
-            name.startsWith("#") -> name.drop(1).toIntOrNull()
-            else -> return namedEntities[name]
-        }
-    return code?.takeIf { it in 1..0xFFFF }?.toChar()?.toString()
-}
+private fun decode(name: String): String? = if (name.startsWith("#")) numericEntityText(name.drop(1)) else namedEntities[name]
 
 /** AniList's average score out of 100 as a score out of ten, such as `8.5`. */
 public fun scoreOutOfTen(averageScore: Int?): String? = averageScore?.let { "${it / 10}.${it % 10}" }

@@ -26,6 +26,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
 
@@ -73,16 +75,18 @@ public class TvReachability(
     }
 
     private suspend fun listen() {
-        // No network yet, such as just after the TV wakes: look again now and then while the app is open.
-        var address = localAddress()
-        while (address == null) {
-            delay(NO_NETWORK_RETRY_MILLIS)
-            address = localAddress()
-        }
         val tvId = deviceId(context)
-        val server = ServerSocket(0, BACKLOG, address)
+        // Nothing here may throw but cancellation, as an exception in [scope] would close the app.
+        val server = bound()
         val listener =
-            ReconnectListener(tvId, KeystoreIdentityKey, PrefsPairedPhoneStore(context), server, sessionMillis = DISCORD_SESSION_MILLIS)
+            try {
+                ReconnectListener(tvId, KeystoreIdentityKey, PrefsPairedPhoneStore(context), server, sessionMillis = DISCORD_SESSION_MILLIS)
+            } catch (e: IOException) {
+                // Setting the socket's timeout failed.
+                AppLog.w(TAG, "Paired phones can't reach this TV", e)
+                server.close()
+                return
+            }
         val advert = advertise(context, tvId, listener.port, REACHABLE_TV_ATTRIBUTES)
         try {
             listener.serve {
@@ -96,6 +100,27 @@ public class TvReachability(
             listener.close()
         }
     }
+
+    /**
+     * A server socket on the TV's local address. With no network yet, such as just after the TV wakes, or an address
+     * that went away before it could be used, as when the network changes, it looks again now and then while the app
+     * is open.
+     */
+    private suspend fun bound(): ServerSocket {
+        while (true) {
+            localAddress()?.let(::bind)?.let { return it }
+            delay(NO_NETWORK_RETRY_MILLIS)
+        }
+    }
+
+    /** A server socket on [address], or null when the address can't take one, such as one the TV just lost. */
+    private fun bind(address: InetAddress): ServerSocket? =
+        try {
+            ServerSocket(0, BACKLOG, address)
+        } catch (e: IOException) {
+            AppLog.w(TAG, "Couldn't listen on the TV's address", e)
+            null
+        }
 
     private companion object {
         const val BACKLOG = 8

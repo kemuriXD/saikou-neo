@@ -29,6 +29,16 @@ class SynopsisTest {
     }
 
     @Test
+    fun entitiesPastTheBasicPlaneAreDecoded() {
+        assertEquals("Fun 😀 😀", parseSynopsis("Fun &#128512; &#x1F600;").story)
+    }
+
+    @Test
+    fun anEntityNamingNoCharacterIsLeftAsWritten() {
+        assertEquals("&#99999999999; &#xD800;", parseSynopsis("&#99999999999; &#xD800;").story)
+    }
+
+    @Test
     fun longGapsShrinkToOneBlankLine() {
         assertEquals("A\n\nB", parseSynopsis("A<br><br><br><br>B").story)
     }

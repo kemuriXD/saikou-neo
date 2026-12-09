@@ -95,6 +95,16 @@ class EditDraftTest {
     }
 
     @Test
+    fun `going round back to Watching keeps a rewatch`() {
+        val rewatching = EditDraft(show.copy(status = ListStatus.REWATCHING), ScoreFormat.POINT_10)
+
+        assertEquals(ListStatus.PLANNING, rewatching.statusMoved(1).status)
+        assertEquals(ListStatus.REWATCHING, rewatching.statusMoved(1).statusMoved(-1).status)
+        assertEquals(ListStatus.REWATCHING, rewatching.statusMoved(5).status)
+        assertFalse(rewatching.statusMoved(1).statusMoved(-1).statusChanged)
+    }
+
+    @Test
     fun `only a status or progress change reaches MyAnimeList`() {
         assertFalse(draft.scoreMoved(1).reachesMyAnimeList)
         assertTrue(draft.scoreMoved(1).progressMoved(1).reachesMyAnimeList)

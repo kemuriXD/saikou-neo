@@ -96,6 +96,34 @@ class ChiakiClientTest {
         }
 
     @Test
+    fun titlesKeepCharactersPastTheBasicPlane() {
+        val order = chiakiWatchOrder(row(title = "Love &#10084;&#65039; &#x1F600; Live &amp; More"))
+
+        assertEquals("Love ❤️ 😀 Live & More", order.single().title)
+    }
+
+    @Test
+    fun anEntityNamingNoCharacterDoesNotLoseThePage() {
+        val order =
+            chiakiWatchOrder(row(title = "Odd &#99999999999; &#xD800; title", related = """{"99999999999":"Sequel","2":"Prequel"}"""))
+
+        assertEquals("Odd &#99999999999; &#xD800; title", order.single().title)
+        assertEquals(mapOf(2 to "Prequel"), order.single().related)
+    }
+
+    private fun row(
+        title: String,
+        related: String = "{}",
+    ) = """
+        <table id="wo_list"><tbody>
+        <tr data-id="1" data-anilist-id="1" data-type="1" data-eps="12" data-duration="1440" data-related='$related'>
+            <td><span class="wo_title">$title</span><br>
+            <span class="wo_meta">Jan 8, 2012 | TV | 12ep × 24min. | <span class="wo_rating">★8.00</span></span></td>
+        </tr>
+        </tbody></table>
+        """.trimIndent()
+
+    @Test
     fun aShowChiakiDoesNotListHasNoOrder() =
         runTest {
             assertNull(ChiakiClient(chiaki(page = "no-list")).watchOrder(1))

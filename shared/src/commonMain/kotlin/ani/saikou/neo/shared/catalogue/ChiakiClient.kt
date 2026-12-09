@@ -161,7 +161,8 @@ private fun entry(
     val related =
         RELATED
             .findAll(unescape(attributes["data-related"].orEmpty()))
-            .associate { it.groupValues[1].toInt() to it.groupValues[2] }
+            .mapNotNull { match -> match.groupValues[1].toIntOrNull()?.let { it to match.groupValues[2] } }
+            .toMap()
     val recap = "Full Story" in related.values
     val secondary = "wo_row_secondary" in attributes["class"].orEmpty()
     return ChiakiEntry(
@@ -240,12 +241,9 @@ private fun unescape(text: String): String =
                 "'"
             }
 
+            // One that names no character, such as one too big for an Int, is left as written rather than failing the page.
             else -> {
-                name
-                    .drop(1)
-                    .let { code -> if (code.startsWith("x")) code.drop(1).toInt(16) else code.toInt() }
-                    .toChar()
-                    .toString()
+                numericEntityText(name.drop(1)) ?: it.value
             }
         }
     }
