@@ -30,14 +30,13 @@ public class MalQueueStore private constructor(
             val userId = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val malText = fields.getOrNull(1) ?: return@mapNotNull null
             val malId = if (malText.isEmpty()) null else malText.toIntOrNull() ?: return@mapNotNull null
-            val pairs = fields.drop(2).takeIf { it.isNotEmpty() && it.size % 2 == 0 } ?: return@mapNotNull null
             // A change this version doesn't know leaves the show's changes unread, rather than sent in part.
-            val changes = pairs.chunked(2).map { (kind, value) -> change(kind, value) ?: return@mapNotNull null }
-            MalPending(animeId, malId, userId, changes)
+            val (madeAt, changes) = decodeChanges(fields.drop(2)) ?: return@mapNotNull null
+            MalPending(animeId, malId, userId, changes, madeAt)
         }
 
     override suspend fun put(pending: MalPending) {
-        val changes = pending.changes.flatMap { it.fields().toList() }
+        val changes = encodeChanges(pending.changes, pending.madeAt)
         val value = (listOf(pending.userId.toString(), pending.malId?.toString().orEmpty()) + changes).joinToString(SEPARATOR)
         dataStore.edit { it[key(pending.animeId)] = value }
     }
@@ -76,32 +75,5 @@ public class MalIdStore private constructor(
             path: String,
             scope: CoroutineScope,
         ): MalIdStore = MalIdStore(PreferenceDataStoreFactory.createWithPath(scope = scope) { path.toPath() })
-    }
-}
-
-private fun MalChange.fields(): Pair<String, String> =
-    when (this) {
-        is MalChange.Watched -> "watched" to "$episode"
-        is MalChange.Status -> "status" to to.name
-        MalChange.Removed -> "removed" to ""
-        is MalChange.MarkedWatched -> "marked" to "$upTo"
-        is MalChange.MarkedUnwatched -> "unmarked" to "$episode"
-        is MalChange.MovedBack -> "moved" to "$progress"
-    }
-
-// A change this version doesn't know, such as one a newer version left, is skipped.
-private fun change(
-    kind: String?,
-    value: String?,
-): MalChange? {
-    val number = value?.toIntOrNull()
-    return when (kind) {
-        "watched" -> number?.let(MalChange::Watched)
-        "status" -> ListStatus.entries.firstOrNull { it.name == value }?.let(MalChange::Status)
-        "removed" -> MalChange.Removed
-        "marked" -> number?.let(MalChange::MarkedWatched)
-        "unmarked" -> number?.let(MalChange::MarkedUnwatched)
-        "moved" -> number?.let(MalChange::MovedBack)
-        else -> null
     }
 }

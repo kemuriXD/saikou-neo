@@ -1,7 +1,6 @@
 package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListError
-import ani.saikou.neo.shared.catalogue.AniListResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +34,7 @@ public class ServiceHealth(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val states = MutableStateFlow(Service.entries.associateWith { ServiceState.Up as ServiceState })
-    private val comebacks = mutableListOf<(Service) -> Unit>()
+    private val comebacks = MutableStateFlow<List<(Service) -> Unit>>(emptyList())
 
     /** Each service's state as last reported. A rate limit that has run out still shows here until [state] is asked. */
     public val all: StateFlow<Map<Service, ServiceState>> = states.asStateFlow()
@@ -86,7 +85,7 @@ public class ServiceHealth(
 
     /** [listener] hears each time a service that was down or rate-limited answers again, once per outage. */
     public fun onComeback(listener: (Service) -> Unit) {
-        synchronized(comebacks) { comebacks += listener }
+        comebacks.update { it + listener }
     }
 
     private fun down(service: Service) {
@@ -111,7 +110,7 @@ public class ServiceHealth(
         }
         val wasOut = before is ServiceState.Down || (before is ServiceState.RateLimited)
         if (wasOut && states.value.getValue(service) is ServiceState.Up) {
-            synchronized(comebacks) { comebacks.toList() }.forEach { it(service) }
+            comebacks.value.forEach { it(service) }
         }
     }
 }
@@ -125,39 +124,3 @@ private const val SERVER_ERROR = 500
 private const val REQUEST_TIMEOUT = 408
 private const val FORBIDDEN = 403
 private val REDIRECTS = 300..399
-
-/** Reports each MyAnimeList call's outcome to [health] (#787). */
-public class HealthReportingMalClient(
-    private val inner: MalListClient,
-    private val health: ServiceHealth,
-) : MalListClient {
-    override suspend fun show(
-        token: String,
-        malId: Int,
-    ): AniListResult<ShowEntry> = inner.show(token, malId).reported()
-
-    override suspend fun save(
-        token: String,
-        malId: Int,
-        update: ProgressUpdate,
-    ): AniListResult<Unit> = inner.save(token, malId, update).reported()
-
-    override suspend fun restore(
-        token: String,
-        malId: Int,
-        entry: ListEntry,
-    ): AniListResult<Unit> = inner.restore(token, malId, entry).reported()
-
-    override suspend fun remove(
-        token: String,
-        malId: Int,
-    ): AniListResult<Unit> = inner.remove(token, malId).reported()
-
-    private fun <T> AniListResult<T>.reported(): AniListResult<T> {
-        when (this) {
-            is AniListResult.Success -> health.succeeded(Service.MYANIMELIST)
-            is AniListResult.Failure -> health.failed(Service.MYANIMELIST, error)
-        }
-        return this
-    }
-}

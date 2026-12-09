@@ -99,11 +99,11 @@ class AniListSyncTest {
     }
 
     private class MemoryQueue : SyncQueue {
-        val items = linkedMapOf<Int, PendingProgress>()
+        val items = linkedMapOf<Int, AniListPending>()
 
         override suspend fun all() = items.values.toList()
 
-        override suspend fun put(pending: PendingProgress) {
+        override suspend fun put(pending: AniListPending) {
             items[pending.animeId] = pending
         }
 
@@ -240,7 +240,7 @@ class AniListSyncTest {
         }
 
     @Test
-    fun listChangesAniListRefusesAreNotMirrored() =
+    fun listChangesAreMirroredWhateverAniListSays() =
         runTest {
             val mirror = RecordingMirror()
             val sync = sync(FakeClient(failWith = AniListError.Http(400)), MemoryQueue(), mirror = mirror)
@@ -250,8 +250,10 @@ class AniListSyncTest {
             sync.markWatched(103, upTo = 5, forUser = 1)
             sync.markUnwatched(104, episode = 2, forUser = 1)
             sync.movedBack(105, 1, forUser = 1)
+            runCurrent()
 
-            assertTrue(mirror.changed.isEmpty())
+            // MyAnimeList no longer waits on AniList taking a change first (ADR 0090).
+            assertEquals(listOf(101, 102, 103, 104, 105), mirror.changed.map { it.first })
         }
 
     @Test
@@ -267,7 +269,8 @@ class AniListSyncTest {
             sync.watching(107, 4)
             runCurrent()
 
-            assertEquals(listOf(101, 107), mirror.noticed)
+            // Whether a notice follows isn't known until it's sent, so every watching change in the player says it may.
+            assertEquals(listOf(101, 106, 107), mirror.noticed)
         }
 
     @Test
@@ -474,26 +477,28 @@ class AniListSyncTest {
 
     // Details asks again next time, and nothing waiting is lost.
     @Test
-    fun aMoveBackThatFailsSaysSoAndKeepsWhatsWaiting() =
+    fun aMoveBackWhileAniListIsDownWaitsBehindWhatWasWaiting() =
         runTest {
             val queue = MemoryQueue()
             queue.put(PendingProgress(101, 9, userId = 1))
 
-            assertFalse(sync(FakeClient(failWith = AniListError.Network("offline")), queue).movedBack(101, 4, forUser = 1))
-            assertEquals(listOf(PendingProgress(101, 9, userId = 1)), queue.all())
+            assertTrue(sync(FakeClient(failWith = AniListError.Network("offline")), queue).movedBack(101, 4, forUser = 1))
+            runCurrent()
+            assertEquals(listOf(MalChange.Watched(9), MalChange.MovedBack(4)), queue.all().single().changes)
         }
 
     @Test
-    fun movingBackWithAnExpiredTokenSendsNothingAndKeepsWhatsWaiting() =
+    fun movingBackWithAnExpiredTokenSendsNothingAndWaits() =
         runTest {
             val client = FakeClient()
             val queue = MemoryQueue()
             queue.put(PendingProgress(101, 9, userId = 1))
             val expired = SignedInAccount(me.profile, AniListToken("old-token", 1_000))
 
-            assertFalse(sync(client, queue, account = expired).movedBack(101, 4, forUser = 1))
+            assertTrue(sync(client, queue, account = expired).movedBack(101, 4, forUser = 1))
+            runCurrent()
             assertEquals(0, client.calls)
-            assertEquals(1, queue.all().size)
+            assertEquals(listOf(MalChange.Watched(9), MalChange.MovedBack(4)), queue.all().single().changes)
         }
 
     @Test
@@ -571,14 +576,14 @@ class AniListSyncTest {
 
     // The kept list stays as AniList has it, so Details asks again.
     @Test
-    fun aMoveBackAniListDidntTakeLeavesTheList() =
+    fun aMoveBackWaitingForAniListMovesTheListToo() =
         runTest {
             val yourList = RecordedList()
             val sync = sync(FakeClient(failWith = AniListError.Network("offline")), MemoryQueue())
 
             SyncedSides(NoHistory, sync, yourList).moveAniList(101, watched = 4, listed = listed(7))
 
-            assertEquals(emptyList(), yourList.moved)
+            assertEquals(listOf(101 to 4), yourList.moved)
         }
 
     @Test
@@ -658,9 +663,35 @@ class AniListSyncTest {
         }
 
     @Test
-    fun aStatusAniListDoesntTakeSaysSo() =
+    fun aStatusWhileAniListIsDownWaitsAndSaysSo() =
         runTest {
-            assertFalse(sync(FakeClient(failWith = AniListError.Network("offline")), MemoryQueue()).changeStatus(101, ListStatus.PAUSED, 1))
+            val queue = MemoryQueue()
+            val sync = sync(FakeClient(failWith = AniListError.Network("offline")), queue)
+            val told = mutableListOf<ListNotice>()
+            backgroundScope.launch { sync.notices.collect { told += it } }
+            runCurrent()
+
+            assertTrue(sync.changeStatus(101, ListStatus.PAUSED, 1))
+            runCurrent()
+
+            assertEquals(listOf(MalChange.Status(ListStatus.PAUSED)), queue.all().single().changes)
+            assertTrue(told.single().change is NoticeChange.SavedForLater)
+        }
+
+    @Test
+    fun aStatusAniListRefusesIsDroppedAndSaysSo() =
+        runTest {
+            val queue = MemoryQueue()
+            val sync = sync(FakeClient(failWith = AniListError.Http(400)), queue)
+            val told = mutableListOf<ListNotice>()
+            backgroundScope.launch { sync.notices.collect { told += it } }
+            runCurrent()
+
+            assertTrue(sync.changeStatus(101, ListStatus.PAUSED, 1))
+            runCurrent()
+
+            assertEquals(emptyList(), queue.all())
+            assertEquals(NoticeChange.Refused, told.single().change)
         }
 
     // A waiting update would add the show back.
@@ -698,8 +729,11 @@ class AniListSyncTest {
             assertFalse(sync(client, queue).remove(101, forUser = 2))
             assertEquals(0, client.calls)
             client.failWith = AniListError.Network("offline")
-            assertFalse(sync(client, queue).remove(101, forUser = 1))
-            assertEquals(1, queue.all().size)
+            // A removal waits, and drops the episode that waited before it, which would add the show back.
+            assertTrue(sync(client, queue).remove(101, forUser = 1))
+            runCurrent()
+            assertEquals(listOf(MalChange.Removed), queue.all().single().changes)
+            assertEquals(emptyList(), client.removed)
         }
 
     // ADR 0052: Details follows each change the TV makes, so a watched episode tells it the new progress.
@@ -734,12 +768,18 @@ class AniListSyncTest {
     fun markingWatchedDropsOnlyTheUpdatesItCovers() =
         runTest {
             val queue = MemoryQueue().apply { items[101] = PendingProgress(101, 6, userId = 1) }
-            assertTrue(sync(FakeClient(), queue).markWatched(101, upTo = 8, forUser = 1))
+            val client = FakeClient()
+            assertTrue(sync(client, queue).markWatched(101, upTo = 8, forUser = 1))
+            runCurrent()
             assertEquals(emptyList(), queue.all())
+            assertEquals(listOf(8), client.saved.map { it.second.progress })
 
+            // A later episode waiting is kept: the mark doesn't move it back.
             queue.items[101] = PendingProgress(101, 10, userId = 1)
-            assertTrue(sync(FakeClient(), queue).markWatched(101, upTo = 8, forUser = 1))
-            assertEquals(listOf(PendingProgress(101, 10, userId = 1)), queue.all())
+            val other = FakeClient()
+            assertTrue(sync(other, queue).markWatched(101, upTo = 8, forUser = 1))
+            runCurrent()
+            assertEquals(listOf(10), other.saved.map { it.second.progress })
         }
 
     @Test
@@ -772,20 +812,23 @@ class AniListSyncTest {
         runTest {
             val client = FakeClient(ShowEntry(12, null))
 
-            assertFalse(sync(client, MemoryQueue()).markUnwatched(101, episode = 3, forUser = 1))
+            assertTrue(sync(client, MemoryQueue()).markUnwatched(101, episode = 3, forUser = 1))
+            runCurrent()
             assertEquals(emptyList(), client.saved)
         }
 
     // Details read 10, then the phone set 2: unmarking episode 8 would move AniList up to 7.
     @Test
-    fun markingUnwatchedAboveAniListsProgressNowSendsNothing() =
+    fun markingUnwatchedAnEpisodeWaitingForAniListMovesBelowIt() =
         runTest {
             val client = FakeClient(ShowEntry(12, ListEntry(ListStatus.WATCHING, 2, hasStartDate = true)))
             val queue = MemoryQueue().apply { items[101] = PendingProgress(101, 9, userId = 1) }
 
-            assertFalse(sync(client, queue).markUnwatched(101, episode = 8, forUser = 1))
-            assertEquals(emptyList(), client.saved)
-            assertEquals(listOf(PendingProgress(101, 9, userId = 1)), queue.all())
+            assertTrue(sync(client, queue).markUnwatched(101, episode = 8, forUser = 1))
+            runCurrent()
+            // Judged in the order they were made: 9 first, then the one before 8.
+            assertEquals(listOf(7), client.saved.map { it.second.progress })
+            assertEquals(emptyList(), queue.all())
         }
 
     @Test
@@ -798,9 +841,14 @@ class AniListSyncTest {
             assertFalse(sync(client, queue).markUnwatched(101, episode = 2, forUser = 2))
             assertEquals(0, client.calls)
             client.failWith = AniListError.Network("offline")
-            assertFalse(sync(client, queue).markWatched(101, upTo = 8, forUser = 1))
-            assertFalse(sync(client, queue).markUnwatched(101, episode = 2, forUser = 1))
-            assertEquals(1, queue.all().size)
+            assertTrue(sync(client, queue).markWatched(101, upTo = 8, forUser = 1))
+            assertTrue(sync(client, queue).markUnwatched(101, episode = 2, forUser = 1))
+            runCurrent()
+            assertEquals(emptyList(), client.saved)
+            assertEquals(
+                listOf(MalChange.Watched(2), MalChange.MarkedWatched(8), MalChange.MarkedUnwatched(2)),
+                queue.all().single().changes,
+            )
         }
 
     private class MemoryAnswers : ShowAnswers {
@@ -1085,17 +1133,23 @@ class AniListSyncTest {
             val collecting = launch { sync.notices.collect { told += it } }
             runCurrent()
 
-            assertFalse(sync.markWatched(101, upTo = 5, forUser = 1, title = title))
-            assertFalse(sync.markUnwatched(101, episode = 3, forUser = 1, title = title))
+            assertTrue(sync.markWatched(101, upTo = 5, forUser = 1, title = title))
             runCurrent()
             collecting.cancel()
 
-            assertEquals(
-                listOf(NoticeChange.NotSaved(5, watched = true), NoticeChange.NotSaved(3, watched = false)),
-                told.map { it.change },
-            )
-            assertTrue(told.all { it.title == title && it.animeId == 101 && it.userId == 1 && !it.fromWatching })
-            assertFalse(sync.undo(told.first()))
+            // AniList can't be reached, so the mark waits and says so; a refusal is what says "Not saved".
+            val saved = told.single()
+            assertTrue(saved.change is NoticeChange.SavedForLater)
+            assertTrue(saved.title == title && saved.animeId == 101 && saved.userId == 1 && !saved.fromWatching)
+            val refusing = sync(FakeClient(failWith = AniListError.Http(400)), MemoryQueue())
+            val refused = mutableListOf<ListNotice>()
+            backgroundScope.launch { refusing.notices.collect { refused += it } }
+            runCurrent()
+            assertTrue(refusing.markWatched(101, upTo = 5, forUser = 1, title = title))
+            assertTrue(refusing.markUnwatched(101, episode = 3, forUser = 1, title = title))
+            runCurrent()
+            assertEquals(NoticeChange.NotSaved(5, watched = true), refused.first().change)
+            assertFalse(refusing.undo(refused.first()))
         }
 
     @Test
@@ -1169,9 +1223,19 @@ class AniListSyncTest {
             assertFalse(sync(client, MemoryQueue(), account = someoneElse).undo(notice))
             assertFalse(sync(client, MemoryQueue(), settings = Settings(privateMode = true)).undo(notice))
             assertEquals(0, client.calls)
+            // With AniList out of reach it waits in the queue, to be put back once it answers (ADR 0090).
             client.failWith = AniListError.Network("offline")
-            assertFalse(sync(client, MemoryQueue()).undo(notice))
+            val queue = MemoryQueue()
+            assertTrue(sync(client, queue).undo(notice))
             assertEquals(emptyList(), client.restored)
+            assertEquals(1, queue.all().size)
+            assertTrue(
+                queue
+                    .all()
+                    .single()
+                    .changes
+                    .single() is MalChange.Restored,
+            )
         }
 
     @Test
@@ -1252,8 +1316,9 @@ class AniListSyncTest {
             val client = FakeClient(ShowEntry(12, watching3), failWith = AniListError.Network("offline"))
             val sync = sync(client, MemoryQueue(), yourList = list)
 
-            assertFalse(sync.changeStatus(101, ListStatus.PAUSED, forUser = 1))
-            assertFalse(sync.markWatched(101, upTo = 5, forUser = 1))
+            assertTrue(sync.changeStatus(101, ListStatus.PAUSED, forUser = 1))
+            assertTrue(sync.markWatched(101, upTo = 5, forUser = 1))
+            runCurrent()
 
             assertEquals(0, list.forgot)
         }
@@ -1522,9 +1587,9 @@ class AniListSyncTest {
 
     // Such as a queue file that can't be read.
     private class BrokenQueue : SyncQueue {
-        override suspend fun all(): List<PendingProgress> = throw IOException("unreadable")
+        override suspend fun all(): List<AniListPending> = throw IOException("unreadable")
 
-        override suspend fun put(pending: PendingProgress): Unit = throw IOException("unreadable")
+        override suspend fun put(pending: AniListPending): Unit = throw IOException("unreadable")
 
         override suspend fun remove(animeId: Int): Unit = throw IOException("unreadable")
     }
@@ -1724,8 +1789,9 @@ class AniListSyncTest {
             val client = FakeClient(ShowEntry(12, null))
             val sync = sync(client, MemoryQueue())
 
-            assertFalse(sync.changeProgress(101, 2, forUser = 1))
-            assertFalse(sync.changeScore(101, 80, forUser = 1))
+            assertTrue(sync.changeProgress(101, 2, forUser = 1))
+            assertTrue(sync.changeScore(101, 80, forUser = 1))
+            runCurrent()
             assertTrue(client.saved.isEmpty())
         }
 
@@ -1786,9 +1852,11 @@ class AniListSyncTest {
             val mirror = RecordingMirror()
             val sync = sync(FakeClient(scored, failWith = AniListError.Http(400)), MemoryQueue(), mirror = mirror)
 
-            assertFalse(sync.changeProgress(101, 8, forUser = 1))
-            assertFalse(sync.changeScore(101, 85, forUser = 1))
-            assertTrue(mirror.changed.isEmpty())
+            // Kept first, so MyAnimeList hears of it whatever AniList says; only a refusal drops it on AniList.
+            assertTrue(sync.changeProgress(101, 8, forUser = 1))
+            assertTrue(sync.changeScore(101, 85, forUser = 1))
+            runCurrent()
+            assertEquals(listOf<Pair<Int, MalChange>>(101 to MalChange.MovedBack(8)), mirror.changed)
         }
 
     @Test

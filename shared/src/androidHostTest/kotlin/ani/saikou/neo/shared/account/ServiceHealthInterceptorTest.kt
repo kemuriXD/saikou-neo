@@ -95,4 +95,42 @@ class ServiceHealthInterceptorTest {
 
             assertTrue(health.state(Service.ANILIST) is ServiceState.Down)
         }
+
+    private fun budgeted(
+        engine: HttpEngine,
+        budget: RequestBudget,
+    ) = AniListClient(
+        ApolloClient
+            .Builder()
+            .serverUrl("https://anilist.test/graphql")
+            .httpEngine(engine)
+            .httpExposeErrorBody(true)
+            .addHttpInterceptor(BudgetInterceptor(budget))
+            .build(),
+    )
+
+    @Test
+    fun everyRequestCountsAgainstTheBudget() =
+        runTest {
+            val budget = RequestBudget(limit = 2, now = { 0 })
+            val client = budgeted(RecordedEngine("search"), budget)
+
+            client.search("frieren")
+            client.search("frieren")
+
+            assertTrue(budget.waitTime() > kotlin.time.Duration.ZERO)
+        }
+
+    @Test
+    fun aTooManyRequestsAnswerBlocksSendingForItsRetryAfter() =
+        runTest {
+            val budget = RequestBudget(limit = 100, now = { 0 })
+
+            budgeted(
+                RecordedEngine("rate-limited", status = 429, headers = listOf(HttpHeader("Retry-After", "45"))),
+                budget,
+            ).search("frieren")
+
+            assertEquals(kotlin.time.Duration.parse("45s"), budget.waitTime())
+        }
 }

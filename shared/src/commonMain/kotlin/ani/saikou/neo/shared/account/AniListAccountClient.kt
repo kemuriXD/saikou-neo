@@ -83,13 +83,18 @@ public class AniListAccountClient internal constructor(
     ContinueListClient,
     LibraryClient {
     // AniList's error body tells a refused token apart from a bad query, as both are 400s.
-    public constructor(health: ServiceHealth? = null) : this(
+    public constructor(
+        health: ServiceHealth? = null,
+        budget: RequestBudget? = null,
+    ) : this(
         ApolloClient
             .Builder()
             .serverUrl(ANILIST_URL)
             .httpExposeErrorBody(true)
-            .apply { health?.let { addInterceptor(ServiceHealthInterceptor(it)) } }
-            .build(),
+            .apply {
+                health?.let { addInterceptor(ServiceHealthInterceptor(it)) }
+                budget?.let { addHttpInterceptor(BudgetInterceptor(it)) }
+            }.build(),
     )
 
     /**
@@ -210,6 +215,12 @@ public class AniListAccountClient internal constructor(
                 .distinctBy { it.id }
         return AniListResult.Success(Library(profile, shows))
     }
+
+    override suspend fun ping(token: AniListToken): AniListResult<Unit> =
+        when (val answer = viewer(token)) {
+            is AniListResult.Success -> AniListResult.Success(Unit)
+            is AniListResult.Failure -> answer
+        }
 
     override suspend fun showEntry(
         token: AniListToken,

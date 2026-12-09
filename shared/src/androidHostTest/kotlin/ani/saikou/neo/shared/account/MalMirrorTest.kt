@@ -117,7 +117,7 @@ class MalMirrorTest {
         queue: MalQueue = MemoryQueue(),
         ids: MalIds = MemoryIds(101 to 21),
         access: MalAccess = MalAccess { me },
-    ) = MalMirror(backgroundScope, access, client, queue, ids) { today }
+    ) = MalMirror(backgroundScope, access, client, queue, ids, today = { today }, now = { 0 }, nowMillis = { testScheduler.currentTime })
 
     // Runs the coroutines it's given last first, as a busy thread pool may.
     private class LastFirst : CoroutineDispatcher() {
@@ -142,7 +142,14 @@ class MalMirrorTest {
         val scope = CoroutineScope(threads)
         val queue = MemoryQueue()
         val mirror =
-            MalMirror(scope, MalAccess { me }, FakeMal(failWith = AniListError.Network("offline")), queue, MemoryIds(101 to 21)) { today }
+            MalMirror(
+                scope,
+                MalAccess { me },
+                FakeMal(failWith = AniListError.Network("offline")),
+                queue,
+                MemoryIds(101 to 21),
+                today = { today },
+            )
 
         mirror.changed(101, MalChange.Removed)
         mirror.changed(101, MalChange.Watched(5))
@@ -532,7 +539,7 @@ class MalMirrorTest {
         }
 
     @Test
-    fun undoThatCantReachMyAnimeListIsDroppedQuietly() =
+    fun undoThatCantReachMyAnimeListWaitsAndGoesOnceItIsBack() =
         runTest {
             val client = FakeMal(ShowEntry(12, watching3))
             val queue = MemoryQueue()
@@ -543,12 +550,21 @@ class MalMirrorTest {
             client.failWith = AniListError.Network("offline")
             mirror.undo(101)
             runCurrent()
-            client.failWith = null
-            client.entry = ShowEntry(12, watching3.copy(progress = 4))
-            mirror.undo(101)
-            runCurrent()
 
             assertTrue(client.restored.isEmpty())
+            assertTrue(
+                queue.items.values
+                    .single()
+                    .changes
+                    .single() is MalChange.Restored,
+            )
+
+            client.failWith = null
+            client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
             assertTrue(queue.items.isEmpty())
         }
 
