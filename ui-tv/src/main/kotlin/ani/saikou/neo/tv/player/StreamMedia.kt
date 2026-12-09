@@ -20,6 +20,8 @@ import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.PlayerError
 import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.failReason
+import ani.saikou.neo.shared.playback.startingSubtitle
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import okhttp3.Call
 
 /** What plays: the [video], with its subtitles, and the [audio] served apart from it, if any. */
@@ -30,15 +32,17 @@ class StreamParts(
 
 /**
  * The quality of [height], or else the best, with the separate audio track at [audio] and every subtitle. On a Sub
- * server the first subtitle is on.
+ * server the subtitle [subtitleLanguage] picks is on.
  */
 fun Stream.parts(
     edition: ServerEdition,
     height: Int? = null,
     audio: Int = 0,
+    subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
 ): StreamParts {
     val quality = qualities.firstOrNull { it.height == height } ?: qualities.maxBy { it.height }
     val type = quality.format.mimeType()
+    val starting = subtitles.startingSubtitle(subtitleLanguage).takeIf { edition == ServerEdition.SUB }
     val subtitles =
         subtitles.mapIndexed { index, track ->
             MediaItem.SubtitleConfiguration
@@ -46,7 +50,7 @@ fun Stream.parts(
                 .setMimeType(track.format.mimeType())
                 .setLanguage(track.language)
                 .setLabel(track.label)
-                .setSelectionFlags(if (index == 0 && edition == ServerEdition.SUB) C.SELECTION_FLAG_DEFAULT else 0)
+                .setSelectionFlags(if (index == starting) C.SELECTION_FLAG_DEFAULT else 0)
                 .build()
         }
     val video =
@@ -76,9 +80,10 @@ fun Stream.mediaSource(
     callFactory: Call.Factory,
     height: Int? = null,
     audio: Int = 0,
+    subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
 ): MediaSource {
     val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory(callFactory))
-    val parts = parts(edition, height, audio)
+    val parts = parts(edition, height, audio, subtitleLanguage)
     val video = factory.createMediaSource(parts.video)
     val audio = parts.audio ?: return video
     return MergingMediaSource(video, factory.createMediaSource(audio))

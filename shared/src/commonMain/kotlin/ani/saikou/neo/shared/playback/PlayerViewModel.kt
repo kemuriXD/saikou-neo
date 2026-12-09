@@ -12,6 +12,7 @@ import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.SubOrDub
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.CancellationException
@@ -194,6 +195,8 @@ public data class PlayerState<out S>(
     val opened: Int = 0,
     /** Whether the server starts with subtitles on. */
     val subtitlesOn: Boolean = true,
+    /** The subtitle language the server starts on, when it has it. */
+    val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
     /** The audio language the server starts with, when it has more than one, or null for its own pick. */
     val audioLanguage: String? = null,
 ) {
@@ -718,6 +721,7 @@ public class PlayerViewModel<S>(
                 pickedAudio = 0,
                 opened = it.opened + 1,
                 subtitlesOn = chosen.subtitles == SubtitlesDefault.ON,
+                subtitleLanguage = chosen.subtitleLanguage,
                 audioLanguage = chosen.audio.language,
             )
         }

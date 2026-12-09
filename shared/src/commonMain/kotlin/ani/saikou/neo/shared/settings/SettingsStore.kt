@@ -46,6 +46,7 @@ private val NextEpisodeKey = stringPreferencesKey("next_episode")
 private val RewindKey = stringPreferencesKey("rewind_on_resume")
 private val AudioKey = stringPreferencesKey("default_audio")
 private val SubtitlesKey = stringPreferencesKey("default_subtitles")
+private val SubtitleLanguageKey = stringPreferencesKey("subtitle_language")
 private val QualityKey = stringPreferencesKey("default_quality")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
@@ -93,6 +94,7 @@ public class SettingsStore private constructor(
             saved[RewindKey] = changed.rewind.name
             saved[AudioKey] = changed.audio.name
             saved[SubtitlesKey] = changed.subtitles.name
+            saved[SubtitleLanguageKey] = changed.subtitleLanguage.name
             saved[QualityKey] = changed.quality.name
         }
     }
@@ -205,6 +207,7 @@ private fun Preferences.toSettings(): Settings {
         rewind = read(RewindKey, defaults.rewind),
         audio = read(AudioKey, defaults.audio),
         subtitles = read(SubtitlesKey, defaults.subtitles),
+        subtitleLanguage = read(SubtitleLanguageKey, defaults.subtitleLanguage),
         quality = read(QualityKey, defaults.quality),
     )
 }

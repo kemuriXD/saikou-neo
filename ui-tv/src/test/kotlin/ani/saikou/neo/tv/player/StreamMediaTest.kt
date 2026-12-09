@@ -130,6 +130,22 @@ class StreamMediaTest {
     }
 
     @Test
+    fun aSubServerSkipsAForcedTrackListedFirst() {
+        val tracks =
+            listOf(
+                SubtitleTrack("https://example.com/forced.vtt", "en", "English (Forced)", SubtitleFormat.Vtt),
+                SubtitleTrack("https://example.com/full.vtt", "en", "English", SubtitleFormat.Vtt),
+            )
+        val configs =
+            Stream(qualities, subtitles = tracks)
+                .parts(ServerEdition.SUB)
+                .video.localConfiguration!!
+                .subtitleConfigurations
+
+        assertEquals(listOf(0, C.SELECTION_FLAG_DEFAULT), configs.map { it.selectionFlags })
+    }
+
+    @Test
     fun aDubServerLeavesSubtitlesOff() {
         val configs =
             Stream(qualities, subtitles = subtitles)

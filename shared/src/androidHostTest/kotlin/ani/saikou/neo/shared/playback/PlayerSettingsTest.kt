@@ -9,6 +9,7 @@ import ani.saikou.neo.shared.settings.NextEpisode
 import ani.saikou.neo.shared.settings.QualityDefault
 import ani.saikou.neo.shared.settings.Rewind
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.Dispatchers
@@ -218,9 +219,12 @@ class PlayerSettingsTest {
     @Test
     fun eachServerOpensWithTheChosenTracks() =
         test {
-            val player = player(Settings(subtitles = SubtitlesDefault.OFF, audio = AudioDefault.ENGLISH)).also { it.started() }
+            val chosen =
+                Settings(subtitles = SubtitlesDefault.OFF, subtitleLanguage = SubtitleLanguage.FRENCH, audio = AudioDefault.ENGLISH)
+            val player = player(chosen).also { it.started() }
             assertEquals(1, player.state.value.opened)
             assertEquals(false, player.state.value.subtitlesOn)
+            assertEquals(SubtitleLanguage.FRENCH, player.state.value.subtitleLanguage)
             assertEquals("en", player.state.value.audioLanguage)
 
             // A new quality keeps whatever the viewer turned on since.
@@ -229,6 +233,7 @@ class PlayerSettingsTest {
 
             val defaults = player()
             assertEquals(true, defaults.state.value.subtitlesOn)
+            assertEquals(SubtitleLanguage.SERVER, defaults.state.value.subtitleLanguage)
             assertNull(defaults.state.value.audioLanguage)
         }
 

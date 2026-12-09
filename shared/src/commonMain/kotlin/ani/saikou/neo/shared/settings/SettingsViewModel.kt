@@ -29,6 +29,7 @@ public enum class Setting(
     REWIND(Rewind.entries),
     AUDIO(AudioDefault.entries),
     SUBTITLES(SubtitlesDefault.entries),
+    SUBTITLE_LANGUAGE(SubtitleLanguage.entries),
     QUALITY(QualityDefault.entries),
     CRASH_REPORTS(OffOn),
 }
@@ -51,6 +52,7 @@ public operator fun Settings.get(setting: Setting): Any =
         Setting.REWIND -> rewind
         Setting.AUDIO -> audio
         Setting.SUBTITLES -> subtitles
+        Setting.SUBTITLE_LANGUAGE -> subtitleLanguage
         Setting.QUALITY -> quality
         Setting.CRASH_REPORTS -> crashReports
     }
@@ -75,6 +77,7 @@ internal fun Settings.with(
         Setting.REWIND -> copy(rewind = value as Rewind)
         Setting.AUDIO -> copy(audio = value as AudioDefault)
         Setting.SUBTITLES -> copy(subtitles = value as SubtitlesDefault)
+        Setting.SUBTITLE_LANGUAGE -> copy(subtitleLanguage = value as SubtitleLanguage)
         Setting.QUALITY -> copy(quality = value as QualityDefault)
         Setting.CRASH_REPORTS -> copy(crashReports = value as Boolean)
     }

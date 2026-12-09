@@ -117,7 +117,7 @@ internal fun StreamVideo(
             player.trackSelectionParameters = player.trackSelectionParameters.starting(state.subtitlesOn, state.audioLanguage)
         }
         player.setMediaSource(
-            answered.stream.mediaSource(context, edition, callFactory, state.pickedHeight, state.pickedAudio),
+            answered.stream.mediaSource(context, edition, callFactory, state.pickedHeight, state.pickedAudio, state.subtitleLanguage),
             state.startAtMs,
         )
         player.prepare()
