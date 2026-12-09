@@ -1,5 +1,8 @@
 package ani.saikou.neo.shared.catalogue
 
+import ani.saikou.neo.shared.account.ServiceHealth
+import ani.saikou.neo.shared.account.ServiceHealthInterceptor
+import ani.saikou.neo.shared.account.isNotJson
 import ani.saikou.neo.shared.catalogue.anilist.AiringWeekQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardsQuery
@@ -62,12 +65,14 @@ public class AniListClient internal constructor(
         token: suspend () -> String? = { null },
         saved: SavedResponses? = null,
         backup: BackupCatalogue? = null,
+        health: ServiceHealth? = null,
     ) : this(
         // AniList's error body tells a refused token apart from a bad query, as both can be 400s.
         ApolloClient
             .Builder()
             .serverUrl(ANILIST_URL)
             .httpExposeErrorBody(true)
+            .apply { health?.let { addInterceptor(ServiceHealthInterceptor(it)) } }
             .build(),
         showUnreleased,
         isOnline,
@@ -457,6 +462,14 @@ public class AniListClient internal constructor(
 }
 
 internal fun ApolloException.toAniListError(): AniListError =
+    when {
+        // A page that isn't JSON, such as a maintenance page sent with a 200, means AniList wasn't reached (#787).
+        isNotJson() -> AniListError.Network("Not an answer from AniList")
+
+        else -> toAniListErrorByType()
+    }
+
+private fun ApolloException.toAniListErrorByType(): AniListError =
     when (this) {
         is ApolloHttpException -> {
             if (statusCode == 429) AniListError.RateLimited(retryAfter(headers)) else AniListError.Http(statusCode)

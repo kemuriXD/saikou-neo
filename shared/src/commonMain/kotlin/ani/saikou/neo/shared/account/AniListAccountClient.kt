@@ -83,11 +83,12 @@ public class AniListAccountClient internal constructor(
     ContinueListClient,
     LibraryClient {
     // AniList's error body tells a refused token apart from a bad query, as both are 400s.
-    public constructor() : this(
+    public constructor(health: ServiceHealth? = null) : this(
         ApolloClient
             .Builder()
             .serverUrl(ANILIST_URL)
             .httpExposeErrorBody(true)
+            .apply { health?.let { addInterceptor(ServiceHealthInterceptor(it)) } }
             .build(),
     )
 
