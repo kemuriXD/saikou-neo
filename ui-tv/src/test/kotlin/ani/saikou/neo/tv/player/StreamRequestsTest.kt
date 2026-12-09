@@ -224,4 +224,117 @@ class StreamRequestsTest {
 
         assertTrue(response.closed)
     }
+
+    @Test
+    fun aPassedOnRequestLoadsOverTheSharedClientWithTheStreamsHeaders() {
+        serve()
+        val seen = CopyOnWriteArrayList<String>()
+        val tagged =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    seen += chain.request().url.toString()
+                    chain.proceed(chain.request())
+                }.build()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val asked = mutableListOf<MediaRequest>()
+        val loader =
+            MediaLoader {
+                asked += it
+                MediaResponse.PASS_ON
+            }
+
+        val source =
+            stream(loader).dataSourceFactory(tagged).createDataSource().also {
+                it.open(DataSpec.Builder().setUri(Uri.parse("$base/seg.ts")).build())
+            }
+        val buffer = ByteArray(16)
+        val count = source.read(buffer, 0, 16)
+        source.close()
+
+        assertEquals(1, asked.size)
+        assertEquals("#EXTM3U", String(buffer, 0, count))
+        assertTrue(seen.any { it.endsWith("/seg.ts") })
+        assertEquals(listOf(headers), received.toList())
+    }
+
+    @Test
+    fun aPassedOnRequestKeepsItsRange() {
+        val ranges = CopyOnWriteArrayList<String?>()
+        server.createContext("/") { exchange ->
+            ranges += exchange.requestHeaders.getFirst("Range")
+            exchange.sendResponseHeaders(206, 0)
+            exchange.responseBody.close()
+        }
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+
+        stream({ MediaResponse.PASS_ON }).dataSourceFactory(client).createDataSource().also {
+            it.open(
+                DataSpec
+                    .Builder()
+                    .setUri(Uri.parse("$base/seg.ts"))
+                    .setPosition(100)
+                    .setLength(50)
+                    .build(),
+            )
+            it.close()
+        }
+
+        assertEquals(listOf<String?>("bytes=100-149"), ranges.toList())
+    }
+
+    @Test
+    fun aLoaderThatAnswersStillServesItself() {
+        serve()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val own = byteArrayOf(9, 8, 7)
+
+        val source = open(stream({ FakeResponse(own) }), "$base/a.m3u8")
+        val buffer = ByteArray(8)
+
+        assertEquals(3, source.read(buffer, 0, 8))
+        assertEquals(emptyList<Map<String, String?>>(), received.toList())
+    }
+
+    @Test
+    fun theLoaderCanAnswerSomeRequestsAndPassOnOthers() {
+        serve()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val loader =
+            MediaLoader { if (it.url.endsWith(".m3u8")) FakeResponse(byteArrayOf(1)) else MediaResponse.PASS_ON }
+
+        val playlist = open(stream(loader), "$base/a.m3u8")
+        val segment = open(stream(loader), "$base/a.ts")
+
+        assertEquals(1, playlist.read(ByteArray(8), 0, 8))
+        assertEquals(7, segment.read(ByteArray(8), 0, 8))
+        assertEquals(1, received.size)
+        playlist.close()
+        segment.close()
+    }
+
+    @Test
+    fun aFailedPassedOnRequestLeavesTheDataSourceReusable() {
+        var status = 403
+        server.createContext("/") { exchange ->
+            val body = "ok".toByteArray()
+            exchange.sendResponseHeaders(status, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val own = FakeResponse(byteArrayOf(5))
+        val source = stream({ if (it.url.endsWith("/own")) own else MediaResponse.PASS_ON }).dataSourceFactory(client).createDataSource()
+
+        assertThrows(IOException::class.java) { source.open(DataSpec(Uri.parse("$base/seg.ts"))) }
+        source.close()
+        status = 200
+        source.open(DataSpec(Uri.parse("$base/seg.ts")))
+        assertEquals(2, source.read(ByteArray(8), 0, 8))
+        source.close()
+        source.open(DataSpec(Uri.parse("$base/own")))
+        assertEquals(1, source.read(ByteArray(8), 0, 8))
+        source.close()
+    }
 }

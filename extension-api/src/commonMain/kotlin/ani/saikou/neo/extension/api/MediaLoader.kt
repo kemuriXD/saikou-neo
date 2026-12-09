@@ -6,6 +6,11 @@ package ani.saikou.neo.extension.api
  * the player interrupts that thread, then calls [MediaResponse.close] on it once
  * [MediaResponse.read] returns. Reads should give up when interrupted or after a
  * timeout, or a stalled one holds the thread until it does.
+ *
+ * A loader doesn't have to serve every request. Return [MediaResponse.PASS_ON] and the
+ * app loads that request itself, over its own HTTP client with the stream's headers and
+ * the request's range. A source can then change one file of a stream, such as its
+ * playlist, and leave the rest to the app.
  */
 public fun interface MediaLoader {
     public fun open(request: MediaRequest): MediaResponse
@@ -42,6 +47,26 @@ public interface MediaResponse {
     public fun close()
 
     public companion object {
+        /**
+         * Return this from [MediaLoader.open] to leave the request to the app. It has no
+         * bytes: the app never reads or closes it, and a source shouldn't either.
+         * Needs API version 5 or later.
+         */
+        public val PASS_ON: MediaResponse =
+            object : MediaResponse {
+                override val length: Long? = null
+
+                override fun read(
+                    buffer: ByteArray,
+                    offset: Int,
+                    length: Int,
+                ): Int = throw IllegalStateException("A passed-on request has no bytes")
+
+                override fun close() = Unit
+
+                override fun toString(): String = "MediaResponse.PASS_ON"
+            }
+
         /** Returned by [read] when there's nothing left. */
         public const val END: Int = -1
     }

@@ -20,12 +20,14 @@ import java.io.InterruptedIOException
 /**
  * Where the player gets every playlist, segment, key and subtitle of this stream: over HTTP through the app's shared
  * client [callFactory], so the cookie jar, pinned User-Agent and Cloudflare clearance carry into playback, or from the
- * source's own [Stream.mediaLoader] when it has one. HTTP runs on threads whose names don't carry the stream's host.
+ * source's own [Stream.mediaLoader] when it has one. A loader can pass a request on with [MediaResponse.PASS_ON], and
+ * that request goes over HTTP as if the stream had no loader. HTTP runs on threads whose names don't carry the stream's host.
  */
 @OptIn(UnstableApi::class)
 fun Stream.dataSourceFactory(callFactory: Call.Factory): DataSource.Factory {
-    val loader = mediaLoader ?: return OkHttpDataSource.Factory(PlainThreadCalls(callFactory)).setDefaultRequestProperties(headers)
-    return DataSource.Factory { LoaderDataSource(loader, headers) }
+    val http = OkHttpDataSource.Factory(PlainThreadCalls(callFactory)).setDefaultRequestProperties(headers)
+    val loader = mediaLoader ?: return http
+    return DataSource.Factory { LoaderDataSource(loader, headers, http) }
 }
 
 /**
@@ -36,9 +38,13 @@ fun Stream.dataSourceFactory(callFactory: Call.Factory): DataSource.Factory {
 private class LoaderDataSource(
     private val loader: MediaLoader,
     private val headers: Map<String, String>,
+    private val http: DataSource.Factory,
 ) : BaseDataSource(true) {
     private var spec: DataSpec? = null
     private var response: MediaResponse? = null
+
+    /** Set while a request the loader passed on is open. This class reports its transfers, so it has no listeners. */
+    private var passedOn: DataSource? = null
 
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
@@ -46,6 +52,13 @@ private class LoaderDataSource(
         val length = dataSpec.length.takeUnless { it == C.LENGTH_UNSET.toLong() }
         val request = MediaRequest(dataSpec.uri.toString(), headers + dataSpec.httpRequestHeaders, dataSpec.position, length)
         val opened = fromSource { loader.open(request) }
+        if (opened === MediaResponse.PASS_ON) {
+            val source = http.createDataSource()
+            val size = source.open(dataSpec)
+            passedOn = source
+            transferStarted(dataSpec)
+            return size
+        }
         response = opened
         transferStarted(dataSpec)
         return length ?: opened.length ?: C.LENGTH_UNSET.toLong()
@@ -57,6 +70,11 @@ private class LoaderDataSource(
         length: Int,
     ): Int {
         if (length == 0) return 0
+        passedOn?.let {
+            val count = it.read(buffer, offset, length)
+            if (count != C.RESULT_END_OF_INPUT) bytesTransferred(count)
+            return count
+        }
         val opened = response ?: throw IOException("Not open")
         val count = fromSource { opened.read(buffer, offset, length) }
         if (count == MediaResponse.END) return C.RESULT_END_OF_INPUT
@@ -65,9 +83,20 @@ private class LoaderDataSource(
         return count
     }
 
-    override fun getUri(): Uri? = spec?.uri
+    override fun getUri(): Uri? = passedOn?.uri ?: spec?.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = passedOn?.responseHeaders ?: super.getResponseHeaders()
 
     override fun close() {
+        passedOn?.let {
+            passedOn = null
+            try {
+                it.close()
+            } finally {
+                transferEnded()
+            }
+            return
+        }
         val opened = response ?: return
         response = null
         try {
