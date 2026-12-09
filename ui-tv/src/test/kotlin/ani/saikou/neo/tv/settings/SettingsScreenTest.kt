@@ -789,6 +789,28 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun signedInRunSetupAgainComesAfterCrashReports() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(
+                    Settings(),
+                    onChoose = { setting, value -> chosen += setting to value },
+                    start = SettingsCategory.ACCOUNT,
+                    account = AccountSettings(AniListProfile(7, "Hikari", null)),
+                    onRunSetup = { setupRuns++ },
+                )
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 5)
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, setupRuns)
+        assertEquals(emptyList<Pair<Setting, Any>>(), chosen)
+    }
+
+    @Test
     fun focusingACategoryShowsItsSettings() {
         show(Settings(stillWatching = StillWatching.NEVER))
 
