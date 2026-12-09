@@ -77,7 +77,7 @@ public class TvReachability(
     private suspend fun listen() {
         val tvId = deviceId(context)
         // Nothing here may throw but cancellation, as an exception in [scope] would close the app.
-        val server = bound()
+        val server = listenWhenReachable(::localAddress, { ServerSocket(0, BACKLOG, it) }, NO_NETWORK_RETRY_MILLIS)
         val listener =
             try {
                 ReconnectListener(tvId, KeystoreIdentityKey, PrefsPairedPhoneStore(context), server, sessionMillis = DISCORD_SESSION_MILLIS)
@@ -101,30 +101,33 @@ public class TvReachability(
         }
     }
 
-    /**
-     * A server socket on the TV's local address. With no network yet, such as just after the TV wakes, or an address
-     * that went away before it could be used, as when the network changes, it looks again now and then while the app
-     * is open.
-     */
-    private suspend fun bound(): ServerSocket {
-        while (true) {
-            localAddress()?.let(::bind)?.let { return it }
-            delay(NO_NETWORK_RETRY_MILLIS)
-        }
-    }
-
-    /** A server socket on [address], or null when the address can't take one, such as one the TV just lost. */
-    private fun bind(address: InetAddress): ServerSocket? =
-        try {
-            ServerSocket(0, BACKLOG, address)
-        } catch (e: IOException) {
-            AppLog.w(TAG, "Couldn't listen on the TV's address", e)
-            null
-        }
-
     private companion object {
         const val BACKLOG = 8
         const val NO_NETWORK_RETRY_MILLIS = 5_000L
+    }
+}
+
+/**
+ * A server socket on the address [lookup] finds, made by [bind]. With no address yet, such as just after the TV wakes, or
+ * a lookup or bind that fails, as when the network changes, it looks again every [retryMillis] while the app is open.
+ * Neither [lookup] nor [bind] suspends, so nothing they throw is a cancellation.
+ */
+@Suppress("TooGenericExceptionCaught") // A failure here runs where nothing would catch it, which would close the app.
+internal suspend fun listenWhenReachable(
+    lookup: () -> InetAddress?,
+    bind: (InetAddress) -> ServerSocket,
+    retryMillis: Long,
+): ServerSocket {
+    var failing = false
+    while (true) {
+        try {
+            lookup()?.let { return bind(it) }
+        } catch (e: Exception) {
+            // Once per run of failures, not every few seconds while it lasts.
+            if (!failing) AppLog.w(TAG, "Couldn't listen on the TV's address", e)
+            failing = true
+        }
+        delay(retryMillis)
     }
 }
 

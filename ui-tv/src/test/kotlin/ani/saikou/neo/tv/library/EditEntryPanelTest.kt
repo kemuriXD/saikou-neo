@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,6 +28,7 @@ import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.LibraryState
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.theme.NeoTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +52,10 @@ class EditEntryPanelTest {
     private val removed = mutableListOf<LibraryShow>()
     private var saveResult = true
 
+    // Set, a save or remove waits for it, as one that's slow to finish would.
+    private var saveAnswer: CompletableDeferred<Boolean>? = null
+    private var removeAnswer: CompletableDeferred<Boolean>? = null
+
     private fun screen(
         canEdit: Boolean = true,
         mal: Boolean = false,
@@ -72,11 +78,11 @@ class EditEntryPanelTest {
                     malConnected = mal,
                     onSave = {
                         saved += it
-                        saveResult
+                        saveAnswer?.await() ?: saveResult
                     },
                     onRemove = {
                         removed += it
-                        true
+                        removeAnswer?.await() ?: true
                     },
                 ),
                 now = { 1_000 },
@@ -107,6 +113,99 @@ class EditEntryPanelTest {
     }
 
     private fun key(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun nextEpisode() {
+        compose.onNodeWithTag(EDIT_PROGRESS_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
+        key(Key.DirectionRight)
+    }
+
+    private fun answer(
+        answer: CompletableDeferred<Boolean>,
+        done: Boolean,
+    ) {
+        compose.runOnUiThread { answer.complete(done) }
+        compose.waitForIdle()
+    }
+
+    // Saves a change, then leaves with Back and opens the same show again while the save is still going.
+    private fun saveThenReopen(): CompletableDeferred<Boolean> {
+        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
+        screen()
+        openPanel()
+        nextEpisode()
+        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
+        back()
+        openPanel()
+        return answer
+    }
+
+    @Test
+    fun aSaveFinishingAfterBackLeavesTheSameShowsNewPanelOpen() {
+        val answer = saveThenReopen()
+        nextEpisode()
+        answer(answer, done = true)
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
+        compose.onNodeWithText("4 / 12 episodes").assertExists()
+    }
+
+    @Test
+    fun aSaveFailingAfterBackDoesNotMarkTheNewPanel() {
+        val answer = saveThenReopen()
+        answer(answer, done = false)
+        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
+    }
+
+    @Test
+    fun aSaveFailingWhileClosedDoesNotMarkTheNextPanel() {
+        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
+        screen()
+        openPanel()
+        nextEpisode()
+        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
+        back()
+        answer(answer, done = false)
+        openPanel()
+        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewPanelSavesWhileAnEarlierSaveIsStillGoing() {
+        saveThenReopen()
+        nextEpisode()
+        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
+        compose.waitForIdle()
+        assertEquals(2, saved.size)
+    }
+
+    @Test
+    fun aRemoveFailingAfterBackDoesNotMarkTheNextPanel() {
+        val answer = CompletableDeferred<Boolean>().also { removeAnswer = it }
+        screen()
+        openPanel()
+        compose.onNodeWithTag(EDIT_REMOVE_TAG).press()
+        back()
+        answer(answer, done = false)
+        openPanel()
+        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRemoveFinishingAfterBackPutsFocusOnTheList() {
+        val answer = CompletableDeferred<Boolean>().also { removeAnswer = it }
+        screen()
+        openPanel()
+        compose.onNodeWithTag(EDIT_REMOVE_TAG).press()
+        back()
+        answer(answer, done = true)
+        compose.onNodeWithTag(libraryListTag(LibraryList.WATCHING)).assertIsFocused()
+        compose.onNodeWithTag(libraryPosterTag(0)).assertIsNotFocused()
+    }
 
     @Test
     fun holdingAPosterOpensThePanelOnStatus() {

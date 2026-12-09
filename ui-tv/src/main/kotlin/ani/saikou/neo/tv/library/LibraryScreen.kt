@@ -150,6 +150,9 @@ fun LibraryScreen(
     var editing by remember { mutableStateOf<EditDraft?>(null) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+
+    // Counts the panels opened, so a save or remove that finishes after its panel closed leaves a later one alone.
+    var opened by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     fun close() {
@@ -210,6 +213,8 @@ fun LibraryScreen(
                                 { show ->
                                     editing = EditDraft(show, content.profile.scoreFormat)
                                     failed = false
+                                    saving = false
+                                    opened++
                                 }
                             } else {
                                 null
@@ -240,30 +245,40 @@ fun LibraryScreen(
                 onSave = {
                     saving = true
                     failed = false
+                    val panel = opened
                     scope.launch {
                         val done = if (draft.changed) actions.onSave(draft) else true
+                        // Another panel opened since, even for the same show: that one is left be.
+                        if (opened != panel) return@launch
                         saving = false
-                        // Closed with Back meanwhile, perhaps with another show's panel open since: that one is left be.
-                        if (editing?.show?.id != draft.show.id) return@launch
-                        if (done) {
-                            close()
-                            refocus++
-                        } else {
-                            failed = true
+                        when {
+                            // Closed with Back meanwhile, which already took focus back to the poster.
+                            editing == null -> {}
+
+                            done -> {
+                                close()
+                                refocus++
+                            }
+
+                            else -> {
+                                failed = true
+                            }
                         }
                     }
                 },
                 onRemove = {
                     saving = true
                     failed = false
+                    val panel = opened
                     scope.launch {
                         val done = actions.onRemove(draft.show)
+                        if (opened != panel) return@launch
                         saving = false
-                        if (editing?.show?.id != draft.show.id) return@launch
                         if (done) {
+                            // Even after Back, as the show's poster is gone from the list.
                             close()
                             val _ = runCatching { listFocus.requestFocus() }
-                        } else {
+                        } else if (editing != null) {
                             failed = true
                         }
                     }

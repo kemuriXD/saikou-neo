@@ -3,8 +3,8 @@
 Discord post that shares them.
 
   release_notes.py notes <tag> --repo owner/name
-      Prints the notes for the commits since the channel's last release, one
-      line per change: the commit hash, the title and a link to its PR.
+      Prints the notes for the commits since the channel's last release (for
+      the first beta, the last alpha), one line per change: the commit hash, the title and a link to its PR.
   release_notes.py discord --notes FILE --channel alpha --version 0.2.0 --repo owner/name [--dry-run]
       Posts the notes to the channel's Discord thread, or prints the message.
 
@@ -81,16 +81,26 @@ def channel_of(tag):
 
 
 def previous_tag(tag, tags):
-    """The newest version tag of the same channel below this one, or None."""
+    """The newest version tag of the same channel below this one, or None.
+
+    The first beta has no beta before it, so it starts from the last alpha.
+    """
     channel, current = channel_of(tag), TAG.match(tag).groups()[:3]
     version = tuple(int(n) for n in current)
-    earlier = [
-        (tuple(int(n) for n in TAG.match(t).groups()[:3]), t)
-        for t in tags
-        if channel_of(t) == channel and t != tag
-    ]
-    earlier = [item for item in earlier if item[0] < version]
-    return max(earlier)[1] if earlier else None
+
+    def newest(of):
+        earlier = [
+            (tuple(int(n) for n in TAG.match(t).groups()[:3]), t)
+            for t in tags
+            if channel_of(t) == of and t != tag
+        ]
+        earlier = [item for item in earlier if item[0] < version]
+        return max(earlier)[1] if earlier else None
+
+    found = newest(channel)
+    if found is None and channel == "beta":
+        found = newest("alpha")
+    return found
 
 
 def commits_for(tag, cwd="."):
