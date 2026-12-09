@@ -310,5 +310,31 @@ class StreamRequestsTest {
         assertEquals(1, playlist.read(ByteArray(8), 0, 8))
         assertEquals(7, segment.read(ByteArray(8), 0, 8))
         assertEquals(1, received.size)
+        playlist.close()
+        segment.close()
+    }
+
+    @Test
+    fun aFailedPassedOnRequestLeavesTheDataSourceReusable() {
+        var status = 403
+        server.createContext("/") { exchange ->
+            val body = "ok".toByteArray()
+            exchange.sendResponseHeaders(status, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val own = FakeResponse(byteArrayOf(5))
+        val source = stream({ if (it.url.endsWith("/own")) own else MediaResponse.PASS_ON }).dataSourceFactory(client).createDataSource()
+
+        assertThrows(IOException::class.java) { source.open(DataSpec(Uri.parse("$base/seg.ts"))) }
+        source.close()
+        status = 200
+        source.open(DataSpec(Uri.parse("$base/seg.ts")))
+        assertEquals(2, source.read(ByteArray(8), 0, 8))
+        source.close()
+        source.open(DataSpec(Uri.parse("$base/own")))
+        assertEquals(1, source.read(ByteArray(8), 0, 8))
+        source.close()
     }
 }
