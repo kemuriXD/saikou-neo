@@ -14,6 +14,7 @@ their APK assets under `legal/`.
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization and atomicfu | JetBrains and contributors | [Apache-2.0](licenses/Apache-2.0.txt) |
 | JetBrains annotations | JetBrains | [Apache-2.0](licenses/Apache-2.0.txt) |
 | OkHttp and Okio | Square, Inc. | [Apache-2.0](licenses/Apache-2.0.txt) |
+| Conscrypt, which includes BoringSSL (used on Android 9 and older) | The Android Open Source Project and the BoringSSL authors | [Apache-2.0](licenses/Apache-2.0.txt) |
 | Guava ListenableFuture | The Guava authors | [Apache-2.0](licenses/Apache-2.0.txt) |
 | JSpecify annotations | The JSpecify authors | [Apache-2.0](licenses/Apache-2.0.txt) |
 | Coil | Coil Contributors | [Apache-2.0](licenses/Apache-2.0.txt) |

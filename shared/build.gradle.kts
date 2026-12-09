@@ -28,12 +28,17 @@ kotlin {
             implementation(project(":extension-api"))
             // The player reuses the shared client (ADR 0027), so it's part of this module's surface.
             api(libs.okhttp)
+            // TLS 1.3 and newer roots on Android 9 and older (ADR 0092).
+            implementation(libs.conscrypt.android)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.okhttp.mockwebserver)
+            implementation(libs.okhttp.tls)
+            // The JVM build of the same library, so the TLS tests run on the host.
+            implementation(libs.conscrypt.openjdk.uber)
             implementation(libs.robolectric)
             implementation(libs.junit)
         }
