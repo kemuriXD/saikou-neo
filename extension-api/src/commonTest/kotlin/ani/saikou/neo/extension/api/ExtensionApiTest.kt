@@ -31,8 +31,8 @@ class ExtensionApiTest {
     }
 
     @Test
-    fun theApiIsAtVersionFourAndNothingHasBrokenYet() {
-        assertEquals(4, ExtensionApi.VERSION)
+    fun theApiIsAtVersionFiveAndNothingHasBrokenYet() {
+        assertEquals(5, ExtensionApi.VERSION)
         assertEquals(1, ExtensionApi.MIN_VERSION)
         assertTrue(ExtensionApi.MIN_VERSION <= ExtensionApi.VERSION)
     }
@@ -53,6 +53,12 @@ class ExtensionApiTest {
     @Test
     fun aVersionThreeSourceStillLoadsUnderVersionFour() {
         assertEquals(Compatibility.Compatible, ExtensionApi.compatibility(3))
+    }
+
+    // A loader may now pass a request on. Loaders built before that never do, so a source built for version 4 still loads.
+    @Test
+    fun aVersionFourSourceStillLoadsUnderVersionFive() {
+        assertEquals(Compatibility.Compatible, ExtensionApi.compatibility(4))
     }
 
     @Test
