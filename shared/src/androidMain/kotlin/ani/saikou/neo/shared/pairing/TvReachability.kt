@@ -273,8 +273,7 @@ internal suspend fun collectFrom(
                 .map { tv ->
                     // Its turn first, so a TV busy with something else doesn't hold a place another TV could use (#703).
                     async { TvTurns.take(tv.id) { reaching.withPermit { collectOne(tv, inbox, inboxLock, reach) } } }
-                }
-                .awaitAll()
+                }.awaitAll()
         }
     val reached = results.filterIsInstance<FromOneTv.Reached>()
     return CollectedFromTvs(
