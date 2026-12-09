@@ -44,6 +44,7 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.UpdateAniList
@@ -226,7 +227,7 @@ class SettingsScreenTest {
             }
         }
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 8)
+        press(Key.DirectionDown, times = 7)
 
         setting(Setting.QUALITY).assertIsFocused().assertIsDisplayed()
         compose.onNodeWithText("WHEN AN EPISODE STARTS").assertIsDisplayed()
@@ -1098,16 +1099,31 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun defaultSubtitlesFlipsBetweenItsTwoValues() {
-        show(start = SettingsCategory.PLAYBACK)
+    fun subtitlesOnOrOffSitsInSubtitlesAndFlipsBetweenItsTwoValues() {
+        show(start = SettingsCategory.SUBTITLES)
 
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 7)
+        press(Key.DirectionDown)
         setting(Setting.SUBTITLES).assertIsFocused()
         press(Key.DirectionCenter)
 
         panel().assertDoesNotExist()
         assertEquals(listOf(Setting.SUBTITLES to SubtitlesDefault.OFF), chosen)
+    }
+
+    @Test
+    fun subtitleLanguageOpensItsChoicesUnderSubtitles() {
+        show(start = SettingsCategory.SUBTITLES)
+
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 2)
+        setting(Setting.SUBTITLE_LANGUAGE).assertIsFocused()
+        press(Key.DirectionCenter)
+        panel().assertExists()
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(Setting.SUBTITLE_LANGUAGE to SubtitleLanguage.SPANISH), chosen)
     }
 
     /** Shows Settings, runs [before], then recreates it as after the app was killed. */

@@ -35,6 +35,8 @@ public data class Settings(
     val audio: AudioDefault = AudioDefault.SERVER,
     /** Whether an episode starts with subtitles on. */
     val subtitles: SubtitlesDefault = SubtitlesDefault.ON,
+    /** The subtitle language an episode starts on when its server has it. */
+    val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
     /** The quality an episode starts at. */
     val quality: QualityDefault = QualityDefault.BEST,
 )

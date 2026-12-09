@@ -89,6 +89,7 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.settings.TickList
@@ -168,8 +169,8 @@ enum class SettingsCategory(
         ),
     ),
 
-    // Opens its own page rather than listing settings.
-    SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, emptyList()),
+    // Opens its own page for the look, then lists its settings.
+    SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, listOf(Setting.SUBTITLES, Setting.SUBTITLE_LANGUAGE)),
 
     // Lists the installed sources rather than settings.
     SOURCES(R.string.settings_sources, R.string.settings_sources_intro, emptyList()),
@@ -192,7 +193,7 @@ enum class SettingsCategory(
 }
 
 // Playback lists these under "When an episode starts", after its other settings.
-private val PlayerDefaults = listOf(Setting.AUDIO, Setting.SUBTITLES, Setting.QUALITY)
+private val PlayerDefaults = listOf(Setting.AUDIO, Setting.QUALITY)
 
 // From the design, less the rail: the title sits on the safe area and both panes start 80 dp down. Categories are
 // 220 dp wide from the margin, and the settings start 248 dp after it and run to the safe area.
@@ -926,17 +927,23 @@ private fun BoxScope.ChoicesPanel(
             color = colors.textMuted,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        setting.choices.forEach { choice ->
-            Choice(
-                stringResource(text.label(choice)),
-                text.detail(choice)?.let { stringResource(it) },
-                selected = choice == value,
-                onClick = { onChoose(choice) },
-                modifier =
-                    Modifier
-                        .testTag(settingChoiceTag(setting, choice))
-                        .focusRequester(choices.getValue(choice)),
-            )
+        // Longer lists, such as subtitle languages, scroll to the focused choice.
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(PanelGap),
+        ) {
+            setting.choices.forEach { choice ->
+                Choice(
+                    stringResource(text.label(choice)),
+                    text.detail(choice)?.let { stringResource(it) },
+                    selected = choice == value,
+                    onClick = { onChoose(choice) },
+                    modifier =
+                        Modifier
+                            .testTag(settingChoiceTag(setting, choice))
+                            .focusRequester(choices.getValue(choice)),
+                )
+            }
         }
     }
 }
@@ -1195,6 +1202,22 @@ private fun Setting.text() =
         Setting.SUBTITLES -> {
             SettingText(R.string.settings_default_subtitles, R.string.settings_default_subtitles_help) {
                 if (it == SubtitlesDefault.ON) R.string.settings_on else R.string.settings_off
+            }
+        }
+
+        Setting.SUBTITLE_LANGUAGE -> {
+            SettingText(R.string.settings_subtitle_language, R.string.settings_subtitle_language_help) {
+                when (it as SubtitleLanguage) {
+                    SubtitleLanguage.SERVER -> R.string.settings_subtitle_language_server
+                    SubtitleLanguage.ENGLISH -> R.string.settings_language_english
+                    SubtitleLanguage.SPANISH -> R.string.settings_language_spanish
+                    SubtitleLanguage.PORTUGUESE -> R.string.settings_language_portuguese
+                    SubtitleLanguage.FRENCH -> R.string.settings_language_french
+                    SubtitleLanguage.GERMAN -> R.string.settings_language_german
+                    SubtitleLanguage.ITALIAN -> R.string.settings_language_italian
+                    SubtitleLanguage.ARABIC -> R.string.settings_language_arabic
+                    SubtitleLanguage.RUSSIAN -> R.string.settings_language_russian
+                }
             }
         }
 

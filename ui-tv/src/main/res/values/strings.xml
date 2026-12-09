@@ -769,7 +769,18 @@
     <string name="player_hint_faster">scrub faster</string>
     <!-- Settings > Subtitles. -->
     <string name="settings_subtitles">Subtitles</string>
-    <string name="settings_subtitles_intro">Set up how subtitles look before you press play.</string>
+    <string name="settings_subtitles_intro">Set up subtitles before you press play.</string>
+    <string name="settings_subtitle_language">Language</string>
+    <string name="settings_subtitle_language_help">Episodes start on it when a server has it</string>
+    <string name="settings_subtitle_language_server">As the server lists</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_spanish">Spanish</string>
+    <string name="settings_language_portuguese">Portuguese</string>
+    <string name="settings_language_french">French</string>
+    <string name="settings_language_german">German</string>
+    <string name="settings_language_italian">Italian</string>
+    <string name="settings_language_arabic">Arabic</string>
+    <string name="settings_language_russian">Russian</string>
     <string name="settings_subtitles_open">Look, size and position</string>
     <string name="settings_subtitles_open_help">Looks, your own looks, and where lines sit</string>
     <!-- The look in use and its size, such as Classic · 100%. -->

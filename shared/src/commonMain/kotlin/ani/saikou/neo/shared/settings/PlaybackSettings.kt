@@ -44,6 +44,32 @@ public enum class AudioDefault(
 /** Whether an episode starts with subtitles on, as the server marks them, or off. */
 public enum class SubtitlesDefault { ON, OFF }
 
+/** The subtitle language an episode starts on when its server has it, or with [SERVER], the server's first language. */
+public enum class SubtitleLanguage(
+    private val names: List<String>,
+) {
+    SERVER(emptyList()),
+    ENGLISH(listOf("english", "eng", "en")),
+    SPANISH(listOf("spanish", "español", "spa", "es")),
+    PORTUGUESE(listOf("portuguese", "português", "por", "pt")),
+    FRENCH(listOf("french", "fre", "fra", "fr")),
+    GERMAN(listOf("german", "deutsch", "ger", "deu", "de")),
+    ITALIAN(listOf("italian", "italiano", "ita", "it")),
+    ARABIC(listOf("arabic", "ara", "ar")),
+    RUSSIAN(listOf("russian", "rus", "ru")),
+    ;
+
+    /** Whether a track with [language], a code such as "pt-BR", or else [label] is in this language. */
+    public fun matches(
+        language: String?,
+        label: String,
+    ): Boolean {
+        val code = language?.lowercase()?.split('-', '_')?.firstOrNull()
+        val word = label.lowercase().split(Regex("[^\\p{L}]+")).firstOrNull { it.isNotEmpty() }
+        return (code != null && code in names) || (word != null && word in names)
+    }
+}
+
 /** The quality an episode starts at: the best there is, or the best at or under a [height]. */
 public enum class QualityDefault(
     public val height: Int?,

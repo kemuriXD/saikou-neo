@@ -117,6 +117,7 @@ class SettingsStoreTest {
             assertEquals(Rewind.S5, defaults.rewind)
             assertEquals(AudioDefault.SERVER, defaults.audio)
             assertEquals(SubtitlesDefault.ON, defaults.subtitles)
+            assertEquals(SubtitleLanguage.SERVER, defaults.subtitleLanguage)
             assertEquals(QualityDefault.BEST, defaults.quality)
             val (first, scope) = store()
             val chosen =
@@ -127,6 +128,7 @@ class SettingsStoreTest {
                     rewind = Rewind.S15,
                     audio = AudioDefault.JAPANESE,
                     subtitles = SubtitlesDefault.OFF,
+                    subtitleLanguage = SubtitleLanguage.SPANISH,
                     quality = QualityDefault.P720,
                 )
             first.update { chosen }
