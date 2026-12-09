@@ -5,8 +5,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,6 +24,7 @@ import ani.saikou.neo.shared.discord.status.DiscordWatching
 import ani.saikou.neo.shared.discord.status.TvSettingsSync
 import ani.saikou.neo.shared.discord.status.discordActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +50,14 @@ class DiscordStatusScreenTest {
             SAMPLE_DURATION_MILLIS,
         )
     private val text =
-        DiscordStatusText("Saikou Neo", PREVIEW_LOGO, "Watching anime", { n, t -> "Episode $n of $t" }, "View on AniList")
+        DiscordStatusText(
+            "Saikou Neo",
+            PREVIEW_LOGO,
+            "Watching anime",
+            { n, t -> "Episode $n of $t" },
+            "View on AniList",
+            "Watch on Saikou Neo",
+        )
     private val tvs =
         listOf(
             DiscordStatusTv("tv-1", "Living room TV", TvSettingsSync.UpToDate),
@@ -72,6 +83,50 @@ class DiscordStatusScreenTest {
         compose.onNodeWithText("12:04").assertIsDisplayed()
         compose.onNodeWithText("24:10").assertIsDisplayed()
         compose.onNodeWithText("View on AniList").assertIsDisplayed()
+    }
+
+    // #777: the site button always shows, first, with the AniList one under it while that's on.
+    @Test
+    fun thePreviewShowsTheSiteButtonFirstThenAniList() {
+        show(page())
+
+        val site = compose.onNodeWithText("Watch on Saikou Neo").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val aniList = compose.onNodeWithText("View on AniList").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(site.top < aniList.top)
+    }
+
+    @Test
+    fun withTheAniListButtonOffOnlyTheSiteButtonShows() {
+        show(page(DiscordStatusSettings(aniListButton = false)))
+
+        compose.onNodeWithText("Watch on Saikou Neo").assertIsDisplayed()
+        compose.onNodeWithText("View on AniList").assertDoesNotExist()
+    }
+
+    // #777: the preview draws a sample poster for the cover, and its images carry the status's hover text.
+    @Test
+    fun withTheCoverOnThePreviewShowsASamplePosterNamedLikeTheHoverText() {
+        show(page())
+
+        compose.onNodeWithTag(SAMPLE_POSTER_TAG, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Frieren: Beyond Journey’s End", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("Saikou Neo", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun withTheCoverOffThePreviewShowsTheLogo() {
+        show(page(DiscordStatusSettings(cover = false)))
+
+        compose.onNodeWithTag(SAMPLE_POSTER_TAG, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Saikou Neo", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun withTheTitleHiddenThePosterSaysWatchingAnime() {
+        show(page(DiscordStatusSettings(title = false)))
+
+        compose.onNodeWithTag(SAMPLE_POSTER_TAG, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Watching anime", useUnmergedTree = true).assertExists()
     }
 
     @Test

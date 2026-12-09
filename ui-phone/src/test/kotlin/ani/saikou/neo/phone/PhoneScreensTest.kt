@@ -255,6 +255,27 @@ class PhoneScreensTest {
         compose.onNodeWithText("Living room TV removed").assertIsDisplayed()
     }
 
+    // TV setup says to choose Send a source on the phone, so a phone with no TVs offers it too (#753).
+    @Test
+    fun withNoTvsHomeStillSendsASource() {
+        var sending = false
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, onSendSourceToAnyTv = { sending = true }) } }
+
+        compose.onNodeWithText("Send a source").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No pairing needed. Scan or type the code your TV shows.").assertIsDisplayed()
+        compose.onNodeWithText("Send a source").performClick()
+
+        assertTrue(sending)
+    }
+
+    @Test
+    fun withTvsSendASourceIsInEachTvsOptions() {
+        val livingRoom = PairedTv("tv-1", "Living room TV", 1)
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(livingRoom)) } }
+
+        compose.onNodeWithText("Send a source").assertDoesNotExist()
+    }
+
     @Test
     fun aTvsOptionsSendASourceToIt() {
         val livingRoom = PairedTv("tv-1", "Living room TV", 1)

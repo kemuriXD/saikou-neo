@@ -69,7 +69,15 @@ class DiscordWhilePlayingTest {
             show = { sent += "${it.details} ${it.state} from ${it.startMillis}" },
             clear = { sent += "clear" },
             settings = { DiscordStatusSettings() },
-            text = DiscordStatusText("Saikou Neo", "logo", "Watching anime", { n, t -> "Episode $n of $t" }, "View on AniList"),
+            text =
+                DiscordStatusText(
+                    "Saikou Neo",
+                    "logo",
+                    "Watching anime",
+                    { n, t -> "Episode $n of $t" },
+                    "View on AniList",
+                    "Watch on Saikou Neo",
+                ),
             nowMillis = { 2_000_000L },
         )
     private val playback = FakePlayback()

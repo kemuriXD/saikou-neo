@@ -239,11 +239,11 @@
     <string name="settings_account_from_phone">Signed in from your phone</string>
     <string name="settings_account_sign_out">Sign out</string>
     <string name="settings_account_sign_out_title">Sign out on this TV?</string>
-    <string name="settings_account_sign_out_body">Your list stops syncing here. Your phone and any other TVs stay signed in.</string>
+    <string name="settings_account_sign_out_body">Your list stops syncing here, and MyAnimeList is removed from this TV. Discord stays connected. Your phone and any other TVs stay signed in.</string>
     <string name="settings_account_stay">Stay signed in</string>
     <string name="settings_account_mal">MyAnimeList</string>
     <string name="settings_account_mal_from_phone">Connected from your phone</string>
-    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.</string>
+    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Account, MyAnimeList, Connect to a TV.</string>
     <string name="settings_phones">Paired phones</string>
     <string name="settings_phones_intro">Phones that can reach this TV while Saikou Neo is open on it. Remove one you no longer use.</string>
     <string name="settings_phones_paired">Paired %1$s</string>
@@ -272,6 +272,8 @@
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
     <string name="discord_status_view_on_anilist">View on AniList</string>
+    <!-- #777 The button every Discord status has, which opens saikou.tv. -->
+    <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
     <string name="settings_account_watching">Watching on this TV</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>
@@ -445,6 +447,8 @@
     <string name="from_phone_eyebrow">Sources</string>
     <string name="from_phone_title">Pick sources on your phone</string>
     <string name="from_phone_send_a_source">Send a source</string>
+    <!-- #753 %1$s is Send a source, as the phone names it: on its Home before any TV is paired, or in a paired TV's options. -->
+    <string name="from_phone_step_2">Choose %1$s on Home or in this TV’s options, then scan this code.</string>
     <string name="from_phone_step_3">Paste a link and tick the sources you want.</string>
     <string name="from_phone_back">Back</string>
     <string name="from_phone_check_body">Choose It matches here and on your phone only if the numbers are exactly the same. Your phone can send sources once you do.</string>

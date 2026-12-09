@@ -450,7 +450,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.",
+                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Account, MyAnimeList, Connect to a TV.",
             ).assertIsDisplayed()
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
     }

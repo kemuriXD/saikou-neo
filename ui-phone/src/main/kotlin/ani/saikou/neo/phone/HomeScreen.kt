@@ -92,6 +92,7 @@ internal fun HomeScreen(
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
     onSendSource: (PairedTv) -> Unit = {},
+    onSendSourceToAnyTv: () -> Unit = {},
     waiting: List<ReportFromTv> = emptyList(),
     onFinishReport: (ReportFromTv) -> Unit = {},
     onDismissReport: (ReportFromTv) -> Unit = {},
@@ -191,24 +192,40 @@ internal fun HomeScreen(
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
                 YourTvs(tvs, reachable, outdated) { optionsFor = it.id }
+                if (tvs.isEmpty()) SendSourceToAnyTv(onSendSourceToAnyTv)
             }
         }
     }
 }
 
-/** "Saikou Neo", with Neo in pink, as on the splash. */
+/** "Saikou Neo", with Neo in pink, as on the splash, and the channel after it in test builds, as the TV says it (#741). */
 @Composable
 private fun Wordmark() {
     val saikou = stringResource(R.string.home_title_saikou)
     val neo = stringResource(R.string.home_title_neo)
+    val channel = stringResource(R.string.home_title_channel)
     Text(
         buildAnnotatedString {
             append(saikou)
             append(' ')
             withStyle(SpanStyle(color = PhoneColors.pink)) { append(neo) }
+            if (channel.isNotEmpty()) append(" $channel")
         },
         style = MaterialTheme.typography.titleLarge,
     )
+}
+
+/** With no TVs yet, Send a source goes to whichever TV shows its code, as TV setup asks (#753). */
+@Composable
+private fun SendSourceToAnyTv(onSend: () -> Unit) {
+    ListItem(
+        supportingContent = { Text(stringResource(R.string.home_send_source_any_body)) },
+        leadingContent = { Icon(painterResource(R.drawable.icon_send), contentDescription = null, Modifier.size(24.dp)) },
+        colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onSend),
+    ) {
+        Text(stringResource(R.string.home_send_source), style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable

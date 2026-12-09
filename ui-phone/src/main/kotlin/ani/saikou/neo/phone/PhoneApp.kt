@@ -1,6 +1,7 @@
 package ani.saikou.neo.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -27,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ani.saikou.neo.shared.account.AccountState
@@ -87,6 +90,34 @@ internal fun reportName(
         is AccountState.SignedOut -> if (state.problem == null) "welcome" else "sign_in_problem"
         is AccountState.SignedIn if state.justSignedIn -> "signed_in"
         is AccountState.SignedIn -> top.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()
+    }
+
+/**
+ * The title a bug report shows for the screen [reportName] called [name], or null for a name it doesn't know, such as
+ * one from an older version (#741).
+ */
+@StringRes
+internal fun reportTitle(name: String): Int? =
+    when (name) {
+        "loading" -> R.string.report_screen_loading
+        "checking" -> R.string.report_screen_checking
+        "welcome" -> R.string.report_screen_welcome
+        "sign_in_problem" -> R.string.report_screen_sign_in_problem
+        "signed_in" -> R.string.report_screen_signed_in
+        "home" -> R.string.report_screen_home
+        "account" -> R.string.account_title
+        "scan", "type" -> R.string.pair_title
+        "pair" -> R.string.report_screen_pair
+        "send_scan", "send_type", "send" -> R.string.send_title
+        "report" -> R.string.report_title
+        "finish" -> R.string.report_finish_title
+        "updates" -> R.string.phone_updates_title
+        "my_anime_list" -> R.string.mal_title
+        "mal_picker" -> R.string.report_screen_mal_picker
+        "discord" -> R.string.discord_title
+        "discord_picker" -> R.string.report_screen_discord_picker
+        "discord_status" -> R.string.discord_status_title
+        else -> null
     }
 
 /**
@@ -327,6 +358,10 @@ private fun SignedIn(
                     sendTo = it.name
                     open(PhoneScreen.SendScan)
                 },
+                onSendSourceToAnyTv = {
+                    sendTo = ""
+                    open(PhoneScreen.SendScan)
+                },
                 waiting = if (reports.canSend) waiting else emptyList(),
                 onFinishReport = {
                     finishing = it.code
@@ -379,8 +414,9 @@ private fun SignedIn(
         PhoneScreen.MyAnimeList -> {
             models.mal?.let { mal ->
                 val malState by mal.state.collectAsStateWithLifecycle()
-                // Each time it shows, look again for which TVs are in reach.
-                LaunchedEffect(Unit) { mal.refresh() }
+                // Each time it shows, and on coming back to the app, look again for which TVs are in reach and which still
+                // have MyAnimeList, such as one signed out on the TV meanwhile (#774).
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mal.refresh() }
                 MalScreen(malState, MalActions(back, { open(PhoneScreen.MalPicker) }, mal::retry, mal::dismiss))
             }
         }
@@ -493,7 +529,10 @@ private fun SignedIn(
         }
 
         PhoneScreen.Send -> {
-            SendRoute(sources, sendTo) { next -> replace(listOfNotNull(PhoneScreen.Home, next)) }
+            SendRoute(
+                sources,
+                sendTo.ifEmpty { stringResource(R.string.send_your_tv) },
+            ) { next -> replace(listOfNotNull(PhoneScreen.Home, next)) }
         }
 
         PhoneScreen.Pair -> {
@@ -524,6 +563,7 @@ private fun SignedIn(
                         replace(listOf(PhoneScreen.Home, PhoneScreen.Type))
                     },
                 ),
+                typed = pairing.typed,
             )
         }
     }

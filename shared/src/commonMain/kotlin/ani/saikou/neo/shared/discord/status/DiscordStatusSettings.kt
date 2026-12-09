@@ -87,6 +87,8 @@ public class DiscordStatusText(
     /** "Episode 5 of 28", or "Episode 5" when how many isn't known. */
     public val episode: (number: Int, total: Int?) -> String,
     public val viewOnAniList: String,
+    /** The site button every status has (#777), which opens saikou.tv. */
+    public val watchOnSaikouNeo: String,
 )
 
 /**
@@ -102,18 +104,30 @@ public fun discordActivity(
     val cover = watching.coverUrl.takeIf { settings.cover }
     val start = watching.positionMillis?.takeIf { settings.progress }?.let { nowMillis - it }
     val aniListId = watching.aniListId.takeIf { settings.showsAniListButton }
+    val details = if (settings.title) watching.title else text.watchingAnime
     return DiscordActivity(
         // Discord shows the name in the card's heading and under your name in the member list.
         name = if (settings.namesTheShow) watching.title else text.appName,
-        details = if (settings.title) watching.title else text.watchingAnime,
+        details = details,
         state = if (settings.episode) text.episode(watching.episode, watching.episodes) else null,
         largeImage = cover ?: text.logoImage,
+        // Hovering an image shows its text (#777): the cover names the show as the status does, and the logo the app.
+        largeText = if (cover != null) details else text.appName,
         // The logo sits on the cover's corner, as Discord shows a small image.
         smallImage = text.logoImage.takeIf { cover != null },
+        smallText = text.appName.takeIf { cover != null },
         startMillis = start,
         endMillis = start?.let { from -> watching.durationMillis?.let { from + it } },
-        buttons = listOfNotNull(aniListId?.let { DiscordButton(text.viewOnAniList, "$ANILIST_ANIME$it") }),
+        // Discord shows two buttons at most: the site's always, first, then AniList's while it's on (#777).
+        buttons =
+            listOfNotNull(
+                DiscordButton(text.watchOnSaikouNeo, SITE),
+                aniListId?.let {
+                    DiscordButton(text.viewOnAniList, "$ANILIST_ANIME$it")
+                },
+            ),
     )
 }
 
+private const val SITE = "https://saikou.tv"
 private const val ANILIST_ANIME = "https://anilist.co/anime/"

@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairedTvStore
 import ani.saikou.neo.shared.pairing.PairingException
 import ani.saikou.neo.shared.pairing.PairingFormatException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -82,12 +83,13 @@ class MalConnectViewModelTest {
         send: suspend () -> MalGrantResult = { MalGrantResult.SAVED },
         clientId: String = "cid",
         now: Long = 1_000,
+        look: suspend () -> CollectedFromTvs = { CollectedFromTvs(emptyList(), reach, myAnimeList) },
     ) = MalConnectViewModel(
         clientId = clientId,
         redirectUri = redirect,
         store = saved,
         tvStore = tvs,
-        findTvs = { CollectedFromTvs(emptyList(), reach, myAnimeList) },
+        findTvs = look,
         exchange = { code, verifier ->
             calls.exchanged = code to verifier
             calls.attemptWhenExchanging = saved.attempt
@@ -216,6 +218,34 @@ class MalConnectViewModelTest {
             assertNull(model.state.value.problem)
             assertNull(model.state.value.connecting)
             assertNull(saved.attempt)
+        }
+
+    @Test
+    fun aLookThatReachedTheTvBeforeItsSignInLandedDoesNotForgetIt() =
+        runTest(main) {
+            val saved = Saved(attempt = pending())
+            val lookDone = CompletableDeferred<Unit>()
+            // The look reached the TV before MyAnimeList was on it, and is still waiting on another TV.
+            val model =
+                model(saved = saved, look = {
+                    lookDone.await()
+                    CollectedFromTvs(emptyList(), mapOf("tv-1" to true), mapOf("tv-1" to false))
+                })
+            model.refresh()
+            advanceUntilIdle()
+
+            model.finish("$redirect?code=the-code&state=the-state")
+            advanceUntilIdle()
+            lookDone.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(mapOf("tv-1" to "kemuri_ml"), saved.connections)
+            assertEquals(
+                "kemuri_ml",
+                model.state.value.tvs
+                    .first { it.tv.id == "tv-1" }
+                    .connectedAs,
+            )
         }
 
     @Test

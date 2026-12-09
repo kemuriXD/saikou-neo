@@ -42,6 +42,8 @@
     <!-- 2.1 Home: no TVs yet -->
     <string name="home_title_saikou">Saikou</string>
     <string name="home_title_neo">Neo</string>
+    <!-- #741 The build channel after the name, as the TV names it: empty on stable, Alpha or Beta in test builds. -->
+    <string name="home_title_channel" translatable="false"></string>
     <string name="home_account">Account</string>
     <string name="home_pair_first">Pair your first TV</string>
     <string name="home_step_one">On your TV, open Saikou Neo and choose Sign in.</string>
@@ -67,6 +69,10 @@
     <string name="home_tv_options">Options for %1$s</string>
     <string name="home_send_source">Send a source</string>
     <string name="home_send_source_body">Add a link or code to this TV</string>
+    <!-- #753 On Home before any TV is paired, Send a source goes to whichever TV shows its code. -->
+    <string name="home_send_source_any_body">No pairing needed. Scan or type the code your TV shows.</string>
+    <!-- Names the TV in Send a source when it wasn't picked from Your TVs. -->
+    <string name="send_your_tv">your TV</string>
     <string name="home_remove_tv">Remove this TV</string>
     <string name="home_remove_tv_body">Takes it off Your TVs</string>
     <!-- %1$s is the TV's name. -->
@@ -273,6 +279,16 @@
     <string name="report_included_app_body">%1$s · Saikou Neo on the phone</string>
     <string name="report_included_device">Device</string>
     <string name="report_included_screen">Screen</string>
+    <!-- #741 The screen a report was opened from, by title, for screens whose own title doesn't name them. -->
+    <string name="report_screen_loading">Starting up</string>
+    <string name="report_screen_checking">Checking with AniList</string>
+    <string name="report_screen_welcome">Welcome</string>
+    <string name="report_screen_sign_in_problem">Sign-in didn’t work</string>
+    <string name="report_screen_signed_in">Signed in</string>
+    <string name="report_screen_home">Home</string>
+    <string name="report_screen_pair">Pair a TV · Connecting</string>
+    <string name="report_screen_mal_picker">MyAnimeList · Connect to a TV</string>
+    <string name="report_screen_discord_picker">Discord · Connect to a TV</string>
     <string name="report_included_anilist">AniList</string>
     <string name="report_included_no_anilist">No AniList account</string>
     <string name="report_included_log">App log</string>
@@ -381,6 +397,10 @@
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
     <string name="discord_status_view_on_anilist">View on AniList</string>
+    <!-- #777 The button every Discord status has, which opens saikou.tv. -->
+    <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
+    <!-- #777 Marks the preview's drawn poster, so it can't pass for a real show's cover. -->
+    <string name="discord_status_sample">Sample</string>
     <string name="discord_status_sample_title" translatable="false">Frieren: Beyond Journey’s End</string>
     <string name="discord_status_what">What it shows</string>
     <string name="discord_status_show_title">Show the title</string>

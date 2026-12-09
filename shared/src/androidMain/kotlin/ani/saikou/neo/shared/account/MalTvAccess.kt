@@ -1,5 +1,9 @@
 package ani.saikou.neo.shared.account
 
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -31,6 +35,19 @@ public interface MalAccountStore {
  */
 internal val malAccountWrites = Mutex()
 
+private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+/**
+ * Says each time the TV's MyAnimeList account is saved or forgotten, such as when a phone connects it, so Settings >
+ * Account can show it without the app starting again (#774). One for the whole process, like [malAccountWrites].
+ */
+public val malAccountChanges: SharedFlow<Unit> = changes.asSharedFlow()
+
+/** Tells [malAccountChanges] the account was saved or forgotten. */
+internal fun malAccountChanged() {
+    changes.tryEmit(Unit)
+}
+
 /**
  * The MyAnimeList user this TV mirrors to, or null. An account kept for another AniList user than [aniListUser], or for
  * none, isn't used, so it doesn't count.
@@ -39,7 +56,10 @@ public fun MalAccountStore.connectedUser(aniListUser: Int?): MalProfile? =
     readMalAccount()?.takeIf { aniListUser != null && it.aniListUserId == aniListUser }?.profile
 
 /** Remove MyAnimeList, and signing out of AniList: forgets the account, between any other check and write. */
-public suspend fun MalAccountStore.removeMalAccount(): Unit = malAccountWrites.withLock { clearMalAccount() }
+public suspend fun MalAccountStore.removeMalAccount() {
+    malAccountWrites.withLock { clearMalAccount() }
+    malAccountChanged()
+}
 
 /**
  * The TV's MyAnimeList account for [MalMirror]. It's only used while the AniList user it was sent for is still signed in
@@ -101,11 +121,12 @@ public class MalTvAccess(
         account: MalAccount,
         write: () -> Unit,
     ): Boolean =
-        malAccountWrites.withLock {
-            val unchanged = store.readMalAccount()?.token?.refreshToken == account.token.refreshToken
-            if (unchanged) write()
-            unchanged
-        }
+        malAccountWrites
+            .withLock {
+                val unchanged = store.readMalAccount()?.token?.refreshToken == account.token.refreshToken
+                if (unchanged) write()
+                unchanged
+            }.also { if (it) malAccountChanged() }
 
     private fun MalAccount.signedIn() = MalSignedIn(profile.id, token.accessToken)
 

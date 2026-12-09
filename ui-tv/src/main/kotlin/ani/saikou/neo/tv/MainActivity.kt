@@ -47,6 +47,7 @@ import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListButtonViewModel
 import ani.saikou.neo.shared.account.connectedUser
+import ani.saikou.neo.shared.account.malAccountChanges
 import ani.saikou.neo.shared.account.removeMalAccount
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniListClient
@@ -250,7 +251,8 @@ class MainActivity :
             // The servers that stopped answering in the player, by show and episode, for the servers page to mark (#760).
             var failedServers by remember { mutableStateOf(emptyMap<Pair<Int, Int>, Set<PlayServer>>()) }
             // The AniList account on this TV, for Profile and Settings > Account. Read again once Sign in saves one.
-            // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in.
+            // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in, read
+            // again whenever a phone connects it or the TV drops it.
             val account =
                 viewModel {
                     val store = KeystoreAccountStore(applicationContext)
@@ -259,6 +261,7 @@ class MainActivity :
                         store,
                         readMalUser = { mal.connectedUser(store.readAccount()?.profile?.id)?.name },
                         removeMal = mal::removeMalAccount,
+                        malChanges = malAccountChanges,
                     )
                 }
             // Discord on this TV (ADR 0045), for Settings > Account.
