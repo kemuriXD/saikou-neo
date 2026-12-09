@@ -4,8 +4,13 @@ import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
+import ani.saikou.neo.shared.account.malAccountChanges
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -42,9 +47,13 @@ class MalGrantLinkTest {
     private class MemoryMalStore : MalAccountStore {
         var account: MalAccount? = null
 
+        /** How long a save takes, to hold the TV on a sign-in. */
+        var saveMillis = 0L
+
         override fun readMalAccount(): MalAccount? = account
 
         override fun saveMalAccount(account: MalAccount): Boolean {
+            Thread.sleep(saveMillis)
             this.account = account
             return true
         }
@@ -90,6 +99,37 @@ class MalGrantLinkTest {
             assertEquals("access.jwt-part", store.account?.token?.accessToken)
             assertEquals("refresh.jwt-part", store.account?.token?.refreshToken)
             assertEquals(tvNow + month, store.account?.token?.expiresAtEpochSeconds)
+            listener.close()
+        }
+
+    @Test
+    fun aSavedSignInTellsTheScreensOnTheTv() =
+        linked {
+            val listener = tv()
+            val told = async(start = CoroutineStart.UNDISPATCHED) { malAccountChanges.first() }
+
+            assertEquals(MalGrantResult.SAVED, sendMalGrant(phone(listener), profile, token) { phoneNow })
+
+            told.await()
+            listener.close()
+        }
+
+    @Test
+    fun aLookForYourTvsWhileASignInIsOnTheWayWaitsItsTurnSoBothGetThrough() =
+        linked {
+            // The TV keeps one connection per phone, so a second one at the same time would close the first (#703).
+            store.saveMillis = 500
+            val listener = tv()
+            val tv = PairedTv(TV_ID, "Living room", 1, tvIdentity.publicKey())
+            val sending = async(Dispatchers.IO) { TvTurns.take(TV_ID) { sendMalGrant(phone(listener), profile, token) { phoneNow } } }
+            // The sign-in is on the TV, being saved.
+            delay(200)
+
+            val look = collectFrom(listOf(tv), ReportsLinkTest.MemoryInbox()) { phone(listener) }
+
+            assertEquals(MalGrantResult.SAVED, sending.await())
+            assertEquals(setOf(TV_ID), look.reached)
+            assertEquals(mapOf(TV_ID to true), look.myAnimeList)
             listener.close()
         }
 

@@ -128,7 +128,7 @@ public suspend fun sendMalGrantToTv(
     tv: PairedTv,
     profile: MalProfile,
     token: MalToken,
-): MalGrantResult = sendMalGrant(reachTv(context, tv), profile, token) { System.currentTimeMillis() / 1_000 }
+): MalGrantResult = TvTurns.take(tv.id) { sendMalGrant(reachTv(context, tv), profile, token) { System.currentTimeMillis() / 1_000 } }
 
 /**
  * Sends a Discord grant this phone just got for [tv] from the Discord app [clientId] to it, for the TV to check, keep and refresh (ADR 0045). Forget
@@ -140,17 +140,18 @@ public suspend fun sendDiscordGrantToTv(
     tv: PairedTv,
     clientId: String,
     grant: DiscordGrant,
-): DiscordGrantResult {
-    val channel =
-        try {
-            reachTv(context, tv)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw DiscordGrantNotSentException(e)
-        }
-    return sendDiscordGrant(channel, clientId, grant) { System.currentTimeMillis() / 1_000 }
-}
+): DiscordGrantResult =
+    TvTurns.take(tv.id) {
+        val channel =
+            try {
+                reachTv(context, tv)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw DiscordGrantNotSentException(e)
+            }
+        sendDiscordGrant(channel, clientId, grant) { System.currentTimeMillis() / 1_000 }
+    }
 
 /**
  * Disconnects Discord on [tv]: it clears its status, revokes its grant and deletes it (ADR 0045). Throws
@@ -159,7 +160,7 @@ public suspend fun sendDiscordGrantToTv(
 public suspend fun disconnectDiscordOnTv(
     context: Context,
     tv: PairedTv,
-): Unit = sendDiscordDisconnect(reachTv(context, tv))
+): Unit = TvTurns.take(tv.id) { sendDiscordDisconnect(reachTv(context, tv)) }
 
 /** Discord on this TV for the link. [clearStatus] takes down the status the TV shows, with the grant being deleted. */
 public fun discordOnTv(
@@ -291,23 +292,26 @@ private suspend fun collectOne(
     inboxLock: Any,
     reach: suspend (PairedTv) -> PairingChannel,
 ): FromOneTv =
-    try {
-        FromOneTv.Reached(tv, collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } })
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: TvForgotPhoneException) {
-        AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
-        FromOneTv.RemovedPhone(tv)
-    } catch (e: PairingFormatException) {
-        AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
-        FromOneTv.Outdated(tv, e.outdated)
-    } catch (e: PairingException) {
-        AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
-        FromOneTv.Missed
-    } catch (e: Exception) {
-        // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
-        AppLog.w(TAG, "Couldn't collect reports from a TV", e)
-        FromOneTv.Missed
+    // In its turn, so the look doesn't cut off another connection to this TV, such as a sign-in on its way (#703).
+    TvTurns.take(tv.id) {
+        try {
+            FromOneTv.Reached(tv, collectReports(reach(tv)) { got -> synchronized(inboxLock) { inbox.add(got.map { it.from(tv) }) } })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TvForgotPhoneException) {
+            AppLog.i(TAG, "A TV removed this phone, so it has to pair again")
+            FromOneTv.RemovedPhone(tv)
+        } catch (e: PairingFormatException) {
+            AppLog.i(TAG, "A paired TV speaks another pairing format: update the ${e.outdated}")
+            FromOneTv.Outdated(tv, e.outdated)
+        } catch (e: PairingException) {
+            AppLog.i(TAG, "Couldn't collect reports from a TV: ${e.message}")
+            FromOneTv.Missed
+        } catch (e: Exception) {
+            // Such as the Keystore or service discovery failing, or the reports not saving, so the TV keeps them.
+            AppLog.w(TAG, "Couldn't collect reports from a TV", e)
+            FromOneTv.Missed
+        }
     }
 
 private fun CollectedReport.from(tv: PairedTv) = ReportFromTv(code, secret, sentAtEpochSeconds, tv.id, tv.name)
