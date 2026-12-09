@@ -527,6 +527,7 @@ private fun SignedIn(
                         replace(listOf(PhoneScreen.Home, PhoneScreen.Type))
                     },
                 ),
+                typed = pairing.typed,
             )
         }
     }

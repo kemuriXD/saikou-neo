@@ -89,9 +89,11 @@ public sealed interface CodeLookup {
 /**
  * Looks in [sightings] for the TV showing [code], and gives the first one whose advert passes
  * [AdvertisedTv.toInvite]. If its advert gives another pairing format than [format], it says which side to update.
- * If another TV turns up and none named [code] does within [wrongCodeMillis], the code is
- * wrong. If nothing answers within [timeoutMillis], or the TV named [code] never resolves, there's no TV to reach.
- * Service names are public on the network, so telling these apart gives nothing away.
+ * If another TV showing a code turns up and none named [code] does within [wrongCodeMillis], the code is wrong. An open
+ * TV that isn't showing a code answers with its ID, which a TV showing the code may send well before the code, so
+ * when only those answer the code is wrong once [timeoutMillis] is up (#747). If nothing answers within
+ * [timeoutMillis], or the TV named [code] never resolves, there's no TV to reach. Service names are public on the
+ * network, so telling these apart gives nothing away.
  */
 public suspend fun findTvByCode(
     code: String,
@@ -99,14 +101,17 @@ public suspend fun findTvByCode(
     timeoutMillis: Long = TV_LOOKUP_MILLIS,
     wrongCodeMillis: Long = WRONG_CODE_MILLIS,
     format: Int = PAIRING_FORMAT,
-): CodeLookup =
-    withTimeoutOrNull(timeoutMillis) {
+): CodeLookup {
+    // Set from the search, which runs in this coroutine's children, and read once it has ended.
+    var named = false
+    var answered = false
+    return withTimeoutOrNull(timeoutMillis) {
         channelFlow {
-            var named = false
             var wrongCode: Job? = null
             sightings.collect { sighting ->
                 when (sighting) {
                     is TvSighting.Named -> {
+                        answered = true
                         if (sighting.name.equals(code, ignoreCase = true)) {
                             named = true
                             wrongCode?.cancel()
@@ -130,7 +135,8 @@ public suspend fun findTvByCode(
                 }
             }
         }.firstOrNull()
-    } ?: CodeLookup.NoTv
+    } ?: if (answered && !named) CodeLookup.WrongCode else CodeLookup.NoTv
+}
 
 /** Only a TV showing a code advertises a name like this. An open TV also advertises its ID, which is longer. */
 private fun String.isTvCodeShaped(): Boolean = length == TV_CODE_LENGTH && all { it.isLetterOrDigit() }

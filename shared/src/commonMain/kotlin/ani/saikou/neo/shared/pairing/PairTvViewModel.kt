@@ -197,6 +197,9 @@ public class PairTvViewModel(
     public val outdated: StateFlow<Map<String, OutdatedSide>> = mutableOutdated.asStateFlow()
 
     private var request: PairingRequest? = null
+
+    /** Whether the code was typed rather than scanned, so a message offers to type it again (#747). */
+    public val typed: Boolean get() = request is PairingRequest.Typed
     private var link: TvLink? = null
     private var job: Job? = null
     private var sending: Job? = null

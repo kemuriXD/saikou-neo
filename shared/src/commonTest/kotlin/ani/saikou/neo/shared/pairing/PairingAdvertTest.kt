@@ -155,6 +155,18 @@ class PairingAdvertTest {
             assertEquals(CodeLookup.NoTv, findTvByCode("K74Q9M", sightings))
         }
 
+    // An open TV that isn't showing a code still answers with its ID, so the network works and the code is wrong (#747).
+    @Test
+    fun aCodeNoTvIsShowingIsWrongWhenOnlyOpenTvsAnswer() =
+        runTest {
+            val sightings =
+                flow {
+                    emit(named("9f0c2a51-7d3e-4b8a-9c11-2f6e8d4a1b70"))
+                    awaitCancellation()
+                }
+            assertEquals(CodeLookup.WrongCode, findTvByCode("K74Q9M", sightings))
+        }
+
     @Test
     fun aSearchThatEndsWithOnlyOtherTvsIsAWrongCode() =
         runTest {

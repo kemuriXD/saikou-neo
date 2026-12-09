@@ -44,7 +44,10 @@ class PairTvScreenTest {
             typeAgain = { taps += "type" },
         )
 
-    private fun show(state: PairTvState) = compose.setContent { PhoneTheme { PairTvScreen(state, actions) } }
+    private fun show(
+        state: PairTvState,
+        typed: Boolean = false,
+    ) = compose.setContent { PhoneTheme { PairTvScreen(state, actions, typed) } }
 
     @Test
     fun connectingSaysToKeepTheTvOnAndCancelStopsIt() {
@@ -99,6 +102,18 @@ class PairTvScreenTest {
         compose.onNodeWithText("Scan a new code").performClick()
 
         assertEquals(listOf("retry", "scan"), taps)
+    }
+
+    @Test
+    fun aTypedCodeThatCouldNotReachTheTvOffersTypingAgain() {
+        show(PairTvState.Unreachable, typed = true)
+
+        compose.onNodeWithText("Couldn’t reach the TV").assertIsDisplayed()
+        compose.onNodeWithText("Scan a new code").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Type it again").performClick()
+
+        assertEquals(listOf("retry", "type"), taps)
     }
 
     @Test
