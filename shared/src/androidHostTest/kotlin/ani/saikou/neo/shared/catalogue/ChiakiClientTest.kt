@@ -103,6 +103,11 @@ class ChiakiClientTest {
     }
 
     @Test
+    fun aCapitalXHexEntityIsDecoded() {
+        assertEquals("A 😀 title", chiakiWatchOrder(row(title = "&#X41; &#X1F600; title")).single().title)
+    }
+
+    @Test
     fun anEntityNamingNoCharacterDoesNotLoseThePage() {
         val order =
             chiakiWatchOrder(row(title = "Odd &#99999999999; &#xD800; title", related = """{"99999999999":"Sequel","2":"Prequel"}"""))

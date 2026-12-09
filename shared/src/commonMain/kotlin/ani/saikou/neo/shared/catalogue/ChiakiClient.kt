@@ -216,7 +216,7 @@ private fun date(
     return AirDate(year.toIntOrNull() ?: return null, number + 1, day.toIntOrNull() ?: 1)
 }
 
-private val ENTITY = Regex("""&(#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos);""")
+private val ENTITY = Regex("""&(#\d+|#[xX][0-9a-fA-F]+|amp|lt|gt|quot|apos);""")
 
 private fun unescape(text: String): String =
     ENTITY.replace(text) {

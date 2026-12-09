@@ -15,7 +15,7 @@ public data class Synopsis(
 private val spoiler = Regex("""~!.*?!~""", RegexOption.DOT_MATCHES_ALL)
 private val lineBreak = Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE)
 private val tag = Regex("""<[^>]*>""")
-private val entity = Regex("""&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);""")
+private val entity = Regex("""&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
 private val longGap = Regex("""\n{3,}""")
 
 // A note is a line of its own that starts with its label.

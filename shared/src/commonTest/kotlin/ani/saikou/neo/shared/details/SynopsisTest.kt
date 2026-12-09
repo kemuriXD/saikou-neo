@@ -34,6 +34,11 @@ class SynopsisTest {
     }
 
     @Test
+    fun aCapitalXHexEntityIsDecoded() {
+        assertEquals("A 😀", parseSynopsis("&#X41; &#X1F600;").story)
+    }
+
+    @Test
     fun anEntityNamingNoCharacterIsLeftAsWritten() {
         assertEquals("&#99999999999; &#xD800;", parseSynopsis("&#99999999999; &#xD800;").story)
     }
