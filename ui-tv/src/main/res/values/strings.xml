@@ -385,6 +385,15 @@
     <string name="sign_in_check_label">Check code %1$s</string>
     <string name="sign_in_waiting_phone">Waiting for your phone</string>
     <string name="sign_in_done_eyebrow">Signed in</string>
+    <!-- The same pairing opened from Pair a phone (#730): worded as pairing, as the TV may already be signed in. -->
+    <string name="sign_in_pair_eyebrow">Pair a phone</string>
+    <string name="sign_in_pair_title">Pair a phone with this TV</string>
+    <string name="sign_in_pair_step_1">Open Saikou Neo on the phone you want to pair.</string>
+    <string name="sign_in_pair_step_3">Check your phone and this TV show the same numbers. This TV then uses that phone’s AniList account.</string>
+    <string name="sign_in_pair_done_eyebrow">Paired</string>
+    <string name="sign_in_pair_done_title">Your phone is paired</string>
+    <string name="sign_in_pair_done_body">It’s listed in Settings, under Paired phones. This TV uses the AniList account shown here.</string>
+    <string name="sign_in_pair_done">Done</string>
     <string name="sign_in_done_title">This TV is signed in to AniList</string>
     <string name="sign_in_done_body">Your list and watch progress sync from now on. You can sign out in Settings, under Account.</string>
     <string name="sign_in_done_account">AniList account</string>

@@ -31,6 +31,7 @@ import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.search.SearchGenre
+import ani.saikou.neo.tv.signin.SignInPurpose
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoRail
 import ani.saikou.neo.tv.ui.Section
@@ -74,8 +75,13 @@ sealed interface Screen {
         override val visit: Int = 0,
     ) : Visited
 
-    /** Sign in with a phone, opened from Profile or Settings > Account. Pairing doesn't outlive the app, so it isn't saved. */
-    data object SignIn : Screen
+    /**
+     * Sign in with a phone, opened from Profile or Settings > Account, or Pair a phone, opened from Paired phones or a bug
+     * report: the same pairing, worded for [purpose]. Pairing doesn't outlive the app, so it isn't saved.
+     */
+    data class SignIn(
+        val purpose: SignInPurpose = SignInPurpose.SignIn,
+    ) : Screen
 
     /** Profile while the TV is signed out, which leads to Sign in. Not saved, as the TV may have signed in since. */
     data object SignedOutProfile : Screen
@@ -102,7 +108,7 @@ internal fun Screen.reportName(): String =
         is Screen.Genre -> "genre"
         is Screen.Details -> "details"
         is Screen.Recommendations -> "recommendations"
-        Screen.SignIn -> "sign_in"
+        is Screen.SignIn -> "sign_in"
         Screen.SignedOutProfile -> "signed_out_profile"
         is Screen.Player -> "player"
     }
@@ -118,7 +124,7 @@ private val BackStackSaver =
         save = { stack ->
             stack.mapNotNull { screen ->
                 when (screen) {
-                    Screen.Home, Screen.SignIn, Screen.SignedOutProfile, is Screen.Player -> null
+                    Screen.Home, is Screen.SignIn, Screen.SignedOutProfile, is Screen.Player -> null
                     is Screen.SeeMore -> "s${screen.row.ordinal}"
                     is Screen.Section -> "t${screen.section.ordinal}"
                     Screen.Sources -> "o"
@@ -151,11 +157,11 @@ private val BackStackSaver =
 
 /** Opens screens from outside [NeoNavigation], such as from a dialog over them. */
 class NavigationActions {
-    internal var openSignIn: () -> Unit = {}
+    internal var openPairPhone: () -> Unit = {}
     internal var openUpdates: () -> Unit = {}
 
-    /** Opens Sign in with your phone. */
-    fun signIn() = openSignIn()
+    /** Opens Pair a phone, worded as pairing rather than signing in. */
+    fun pairPhone() = openPairPhone()
 
     /** Opens Settings on Updates. */
     fun updates() = openUpdates()
@@ -191,7 +197,7 @@ fun NeoNavigation(
     },
     sources: @Composable (openSignIn: () -> Unit) -> Unit = { section(Section.SETTINGS, it) },
     updates: @Composable (openSignIn: () -> Unit) -> Unit = { section(Section.SETTINGS, it) },
-    signIn: @Composable (leave: () -> Unit, goHome: () -> Unit) -> Unit = { _, _ -> },
+    signIn: @Composable (purpose: SignInPurpose, leave: () -> Unit, goHome: () -> Unit) -> Unit = { _, _, _ -> },
     // Asked when Profile is chosen: signed out, it opens [signedOutProfile] rather than the profile.
     signedIn: () -> Boolean = { true },
     // The AniList account signed in on this TV, for the rail's profile. Null while signed out.
@@ -215,7 +221,9 @@ fun NeoNavigation(
 ) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
     SideEffect {
-        actions.openSignIn = { if (backStack.lastOrNull() != Screen.SignIn) backStack.add(Screen.SignIn) }
+        actions.openPairPhone = {
+            if (backStack.lastOrNull() !is Screen.SignIn) backStack.add(Screen.SignIn(SignInPurpose.PairPhone))
+        }
         actions.openUpdates = {
             beforeSettings()
             backStack.add(Screen.Updates)
@@ -242,7 +250,7 @@ fun NeoNavigation(
         entryProvider =
             entryProvider {
                 val openDetails: (Int) -> Unit = { animeId -> backStack.add(Screen.Details(animeId, nextVisit(backStack))) }
-                val openSignIn: () -> Unit = { backStack.add(Screen.SignIn) }
+                val openSignIn: () -> Unit = { backStack.add(Screen.SignIn()) }
 
                 // A screen fading out keeps its focus until the next one takes it, which can wait for that screen to load.
                 // Only the top screen takes the remote's keys, so a quick press can't move focus on the one left behind.
@@ -338,7 +346,7 @@ fun NeoNavigation(
                 }
                 entry<Screen.SignIn> {
                     it.TakesKeysOnTop {
-                        signIn({ if (backStack.lastOrNull() == Screen.SignIn) backStack.removeLastOrNull() }) {
+                        signIn(it.purpose, { if (backStack.lastOrNull() is Screen.SignIn) backStack.removeLastOrNull() }) {
                             backStack.retainAll(listOf(Screen.Home))
                         }
                     }
