@@ -72,16 +72,16 @@ class SettingsScreenTest {
         settings: Settings = Settings(),
         start: SettingsCategory = SettingsCategory.BROWSING,
     ) = compose.setContent {
-            NeoTheme {
-                SettingsScreen(
-                    settings,
-                    start = start,
-                    onChoose = { setting, value -> chosen += setting to value },
-                    onTick = { list, item, on -> ticks += Triple(list, item, on) },
-                    onRunSetup = { setupRuns++ },
-                )
-            }
+        NeoTheme {
+            SettingsScreen(
+                settings,
+                start = start,
+                onChoose = { setting, value -> chosen += setting to value },
+                onTick = { list, item, on -> ticks += Triple(list, item, on) },
+                onRunSetup = { setupRuns++ },
+            )
         }
+    }
 
     private fun press(
         key: Key,
@@ -317,7 +317,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Send crash reports", useUnmergedTree = true).assertExists()
         compose
             .onNodeWithText(
-                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.",
+                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs",
                 useUnmergedTree = true,
             ).assertExists()
         compose
@@ -762,8 +762,8 @@ class SettingsScreenTest {
     fun eachSettingShowsItsHelpAndValue() {
         show()
 
-        compose.onNodeWithText("Anime that haven't aired").assertIsDisplayed()
-        compose.onNodeWithText("Shows them in rows and search before their first episode is out.").assertIsDisplayed()
+        compose.onNodeWithText("Anime that haven’t aired").assertIsDisplayed()
+        compose.onNodeWithText("Shows them in rows and search before their first episode is out").assertIsDisplayed()
         compose.onNodeWithText("Hidden").assertIsDisplayed()
         compose.onNodeWithText("Upcoming episodes").assertIsDisplayed()
         compose.onNodeWithText("Shown").assertIsDisplayed()
@@ -870,7 +870,7 @@ class SettingsScreenTest {
 
         category(SettingsCategory.PLAYBACK).assertIsFocused().assertIsSelected()
         compose.onNodeWithText("How episodes start, skip and carry on.").assertIsDisplayed()
-        compose.onNodeWithText("Sub or Dub").assertIsDisplayed()
+        compose.onNodeWithText("Sub or dub").assertIsDisplayed()
         compose.onNodeWithText("Which servers to show").assertIsDisplayed()
         compose.onNodeWithText("Both").assertIsDisplayed()
     }

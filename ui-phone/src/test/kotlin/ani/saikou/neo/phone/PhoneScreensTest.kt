@@ -107,7 +107,7 @@ class PhoneScreensTest {
         compose.setContent { PhoneTheme { CheckingScreen() } }
 
         compose.onNodeWithText("Checking with AniList…").assertIsDisplayed()
-        compose.onNodeWithText("Making sure it's your account. This only takes a moment.").assertIsDisplayed()
+        compose.onNodeWithText("Making sure it’s your account. This only takes a moment.").assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +137,7 @@ class PhoneScreensTest {
         var tries = 0
         compose.setContent { PhoneTheme { SignInProblemScreen(SignInProblem.NO_NETWORK, onTryAgain = { tries++ }) } }
 
-        compose.onNodeWithText("Couldn't reach AniList").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t reach AniList").assertIsDisplayed()
         compose
             .onNodeWithText(
                 "Your phone looks offline. Check Wi-Fi or mobile data, then try again. Nothing was saved, so you start the sign-in from the top.",

@@ -307,7 +307,10 @@ internal fun SubtitlesPage(
                                 stringResource(R.string.subs_reset_look_about),
                                 NeoIcons.Reset,
                                 asker,
-                                onFocused = { about = it; preview = Preview.Look(now.look) },
+                                onFocused = {
+                                    about = it
+                                    preview = Preview.Look(now.look)
+                                },
                             ) { askFrom(Ask.ResetLook(look.look)) }
                         }
 
@@ -317,7 +320,10 @@ internal fun SubtitlesPage(
                                 stringResource(R.string.subs_delete_look_about),
                                 NeoIcons.Remove,
                                 asker,
-                                onFocused = { about = it; preview = Preview.Look(now.look) },
+                                onFocused = {
+                                    about = it
+                                    preview = Preview.Look(now.look)
+                                },
                             ) { askFrom(Ask.DeleteLook(look.number)) }
                         }
                     }

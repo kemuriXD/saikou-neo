@@ -1082,7 +1082,15 @@ private fun Setting.text() =
         }
 
         Setting.CRASH_REPORTS -> {
-            SettingText(R.string.settings_crash_reports, R.string.settings_crash_reports_help) { if (it == true) R.string.settings_on else R.string.settings_off }
+            SettingText(R.string.settings_crash_reports, R.string.settings_crash_reports_help) {
+                if (it ==
+                    true
+                ) {
+                    R.string.settings_on
+                } else {
+                    R.string.settings_off
+                }
+            }
         }
 
         Setting.SUB_OR_DUB -> {

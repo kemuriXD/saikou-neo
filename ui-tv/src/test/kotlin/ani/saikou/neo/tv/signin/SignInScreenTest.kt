@@ -93,7 +93,7 @@ class SignInScreenTest {
         // Drawn focused too: the paper fill, not the tonal one (seen on the Fire TV).
         val bounds = compose.onNodeWithText("Go to Home").fetchSemanticsNode().boundsInRoot
         val fill = compose.onRoot().captureToImage().toPixelMap()[bounds.left.toInt() + 16, bounds.center.y.toInt()]
-        assertTrue("Go to Home isn't drawn focused: $fill", fill.red > 0.8f && fill.green > 0.8f)
+        assertTrue("Go to Home isn’t drawn focused: $fill", fill.red > 0.8f && fill.green > 0.8f)
     }
 
     @Test

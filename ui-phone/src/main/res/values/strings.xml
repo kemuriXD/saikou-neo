@@ -13,30 +13,30 @@
     <string name="welcome_finish_body">Bug reports and new sources come here to finish.</string>
     <string name="welcome_sign_in">Sign in with AniList</string>
     <string name="welcome_browser_note">Opens anilist.co in your browser. Saikou Neo never sees your password.</string>
-    <string name="no_browser">There\'s no browser on this phone to open anilist.co.</string>
+    <string name="no_browser">There’s no browser on this phone to open anilist.co.</string>
 
     <!-- 1.3a Checking with AniList, straight after the browser -->
     <string name="checking_title">Checking with AniList…</string>
-    <string name="checking_body">Making sure it\'s your account. This only takes a moment.</string>
+    <string name="checking_body">Making sure it’s your account. This only takes a moment.</string>
 
     <!-- 1.3 Signed in. %1$s is the AniList user name. -->
     <string name="signed_in_title">Signed in as %1$s</string>
     <string name="signed_in_body">Your AniList list and progress are ready. Pair a TV next so it signs in too.</string>
     <string name="signed_in_pair">Pair a TV</string>
 
-    <!-- 1.4 Sign-in didn't work: what happened, then how to fix it. -->
+    <!-- 1.4 Sign-in didn’t work: what happened, then how to fix it. -->
     <string name="sign_in_try_again">Try again</string>
-    <string name="sign_in_no_network">Couldn\'t reach AniList</string>
+    <string name="sign_in_no_network">Couldn’t reach AniList</string>
     <string name="phone_sign_in_no_network_body">Your phone looks offline. Check Wi-Fi or mobile data, then try again. Nothing was saved, so you start the sign-in from the top.</string>
     <string name="sign_in_expired">The sign-in timed out</string>
     <string name="phone_sign_in_expired_body">The AniList page was open for more than 10 minutes. Try again and finish it in one go.</string>
-    <string name="sign_in_failed">AniList didn\'t accept the sign-in</string>
+    <string name="sign_in_failed">AniList didn’t accept the sign-in</string>
     <string name="sign_in_failed_body">Try again. If it keeps happening, sign out of anilist.co in your browser and sign back in.</string>
-    <string name="sign_in_not_saved">Couldn\'t finish signing in</string>
-    <string name="sign_in_not_saved_body">The phone couldn\'t keep your sign-in. Try again, and restart the phone if it keeps happening.</string>
-    <string name="sign_in_session_ended">You\'ve been signed out</string>
-    <string name="sign_in_session_ended_body">AniList stopped accepting this phone\'s sign-in, which happens after a while or when you change your password. Sign in again to carry on.</string>
-    <string name="sign_in_not_set_up">Sign-in isn\'t set up in this build</string>
+    <string name="sign_in_not_saved">Couldn’t finish signing in</string>
+    <string name="sign_in_not_saved_body">The phone couldn’t keep your sign-in. Try again, and restart the phone if it keeps happening.</string>
+    <string name="sign_in_session_ended">You’ve been signed out</string>
+    <string name="sign_in_session_ended_body">AniList stopped accepting this phone’s sign-in, which happens after a while or when you change your password. Sign in again to carry on.</string>
+    <string name="sign_in_not_set_up">Sign-in isn’t set up in this build</string>
     <string name="sign_in_not_set_up_body">It has no AniList client ID. Install a build from the releases page.</string>
 
     <!-- 2.1 Home: no TVs yet -->
@@ -60,27 +60,27 @@
     <!-- #428 The phone reached the TV the last time it looked, so it can send things to it now. -->
     <string name="home_tv_in_reach">Signed in · In reach now</string>
     <string name="home_tv_signed_out_in_reach">Signed out · In reach now</string>
-    <!-- #428 The TV was paired before saved keys, or it removed this phone, so the phone can't reach it until they pair again. -->
+    <!-- #428 The TV was paired before saved keys, or it removed this phone, so the phone can’t reach it until they pair again. -->
     <string name="home_tv_pair_again">Pair again to reach it</string>
     <string name="home_pair_again">Pair again</string>
     <string name="home_pair_again_body">Scan the code in the TV’s Settings > Account</string>
-    <!-- 2.3 to 2.5 A TV's options, and removing it (ADR 0040: removing only forgets it on the phone). -->
-    <!-- %1$s is the TV's name. -->
+    <!-- 2.3 to 2.5 A TV’s options, and removing it (ADR 0040: removing only forgets it on the phone). -->
+    <!-- %1$s is the TV’s name. -->
     <string name="home_tv_options">Options for %1$s</string>
     <string name="home_send_source">Send a source</string>
     <string name="home_send_source_body">Add a link or code to this TV</string>
     <!-- #753 On Home before any TV is paired, Send a source goes to whichever TV shows its code. -->
     <string name="home_send_source_any_body">No pairing needed. Scan or type the code your TV shows.</string>
-    <!-- Names the TV in Send a source when it wasn't picked from Your TVs. -->
+    <!-- Names the TV in Send a source when it wasn’t picked from Your TVs. -->
     <string name="send_your_tv">your TV</string>
     <string name="home_remove_tv">Remove this TV</string>
     <string name="home_remove_tv_body">Takes it off Your TVs</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="home_remove_title">Remove %1$s?</string>
     <string name="home_remove_body">It leaves Your TVs. To sign it out of AniList too, choose Sign out in its Settings > Account.</string>
     <string name="home_remove_cancel">Cancel</string>
     <string name="home_remove_confirm">Remove</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="home_removed">%1$s removed</string>
 
     <!-- 3.1 to 3.3 Pair a TV -->
@@ -114,7 +114,7 @@
     <string name="pair_check_body">Tap It matches only if the numbers are exactly the same. Your AniList account goes to the TV once you do.</string>
     <string name="pair_matches">It matches</string>
     <string name="pair_no_match">It doesn’t match</string>
-    <!-- %1$s is the TV's name, such as Living room TV. -->
+    <!-- %1$s is the TV’s name, such as Living room TV. -->
     <string name="pair_signed_in">%1$s is signed in</string>
     <string name="pair_signed_in_body">It’s in Your TVs now. Send it sources or remove it from there.</string>
     <string name="pair_done">Done</string>
@@ -148,7 +148,7 @@
     <string name="send_connecting">Connecting to the TV…</string>
     <string name="send_connecting_body">Keep Add from my phone open on the TV.</string>
     <string name="send_check_body">Tap It matches only if the numbers are exactly the same, and choose It matches on the TV too. Then you can pick sources to send.</string>
-    <!-- %1$s is the TV's name, such as Living room TV. -->
+    <!-- %1$s is the TV’s name, such as Living room TV. -->
     <string name="send_to">To %1$s</string>
     <string name="send_link_body">Paste the link or short code for a source or a list of sources.</string>
     <string name="send_link_field">Link or code</string>
@@ -157,7 +157,7 @@
     <string name="send_trust">Sources run inside the app. Only add ones you trust.</string>
     <string name="send_check_link">Check link</string>
     <string name="send_error_code">No source has that code. Check it and try again.</string>
-    <string name="send_error_not_secure">That link isn’t secure. Use one that starts with https://.</string>
+    <string name="send_error_not_secure">That link isn’t secure. Use one that starts with https://</string>
     <string name="send_error_not_a_source">This link isn’t a source or a list of sources.</string>
     <string name="send_error_broken_list">Couldn’t read the list at that link. Check it and try again.</string>
     <string name="send_pick_title">Pick sources</string>
@@ -180,25 +180,25 @@
         <item quantity="one">Send %d source</item>
         <item quantity="other">Send %d sources</item>
     </plurals>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_sent">%1$s has the list</string>
     <string name="send_sent_body">Finish on the TV: it lists what’s arriving and installs nothing until you press Install.</string>
     <string name="send_done">Done</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_lost">Lost the connection to %1$s</string>
     <string name="send_lost_body">Open Add from my phone on the TV again, then scan its new code.</string>
     <string name="send_no_match">The codes don’t match</string>
     <string name="send_no_match_body">Nothing was sent. Someone else may be connecting, so scan the code on the TV again and check it before you tap It matches.</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_no_match_tv">%1$s says the codes don’t match</string>
     <string name="send_no_match_tv_body">Someone else may be connecting. Open Add from my phone on the TV again and check the code before you tap It matches.</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_stopped_tv">Stopped on %1$s</string>
     <string name="send_stopped_tv_body">Open Add from my phone on the TV again to send sources.</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_timed_out">%1$s stopped waiting</string>
     <string name="send_timed_out_body">Nothing was sent in time. The TV still shows its code, so you can scan it again.</string>
-    <!-- %1$s is the TV's name. -->
+    <!-- %1$s is the TV’s name. -->
     <string name="send_refused">%1$s didn’t take the sources</string>
     <string name="send_refused_body">Nothing will install. The TV still shows its code, so you can scan it again and try another link.</string>
     <string name="send_scan_again">Scan again</string>
@@ -279,7 +279,7 @@
     <string name="report_included_app_body">%1$s · Saikou Neo on the phone</string>
     <string name="report_included_device">Device</string>
     <string name="report_included_screen">Screen</string>
-    <!-- #741 The screen a report was opened from, by title, for screens whose own title doesn't name them. -->
+    <!-- #741 The screen a report was opened from, by title, for screens whose own title doesn’t name them. -->
     <string name="report_screen_loading">Starting up</string>
     <string name="report_screen_checking">Checking with AniList</string>
     <string name="report_screen_welcome">Welcome</string>
@@ -344,7 +344,7 @@
     <string name="phone_updates_failed">Couldn’t download the update. Check your connection and try again.</string>
     <string name="phone_updates_try_again">Try again</string>
     <string name="phone_updates_channel">Update channel</string>
-    <string name="phone_updates_channel_help">Saikou Neo offers the newest build on this channel. Other versions lists the rest.</string>
+    <string name="phone_updates_channel_help">Saikou Neo offers the newest build on this channel.</string>
     <string name="phone_updates_channel_alpha">Alpha and beta</string>
     <string name="phone_updates_channel_alpha_detail">Every test build, as soon as it’s out</string>
     <string name="phone_updates_channel_beta">Beta only</string>
@@ -399,7 +399,7 @@
     <string name="discord_status_view_on_anilist">View on AniList</string>
     <!-- #777 The button every Discord status has, which opens saikou.tv. -->
     <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
-    <!-- #777 Marks the preview's drawn poster, so it can't pass for a real show's cover. -->
+    <!-- #777 Marks the preview’s drawn poster, so it can’t pass for a real show’s cover. -->
     <string name="discord_status_sample">Sample</string>
     <string name="discord_status_sample_title" translatable="false">Frieren: Beyond Journey’s End</string>
     <string name="discord_status_what">What it shows</string>

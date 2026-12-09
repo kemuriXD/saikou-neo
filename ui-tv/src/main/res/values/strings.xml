@@ -2,14 +2,14 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Saikou Neo</string>
 
-    <!-- The rail's sections. -->
+    <!-- The rail’s sections. -->
     <string name="section_search">Search</string>
     <string name="section_home">Home</string>
     <string name="section_discover">Discover</string>
     <string name="section_schedule">Schedule</string>
     <string name="section_settings">Settings</string>
     <string name="section_profile">Profile</string>
-    <!-- Under the name of a section whose screen isn't built yet. -->
+    <!-- Under the name of a section whose screen isn’t built yet. -->
     <string name="section_coming_soon">Coming in a future update.</string>
 
     <string name="home_row_continue_watching">Continue watching</string>
@@ -24,7 +24,7 @@
     <string name="home_add_to_list">Add to list</string>
     <!-- The main button for a show already started, such as "Resume E7". -->
     <string name="home_resume">Resume E%1$d</string>
-    <!-- Above the spotlight's title, saying why the show is featured. -->
+    <!-- Above the spotlight’s title, saying why the show is featured. -->
     <string name="home_reason_episode_today">New episode today</string>
     <string name="home_reason_episode_tomorrow">New episode tomorrow</string>
     <!-- Such as "New episode Saturday". -->
@@ -38,10 +38,10 @@
     <!-- The dots under the spotlight, read out such as "Featured shows, 2 of 6: Frieren". -->
     <string name="home_featured_shows">Featured shows</string>
     <string name="home_featured_position">%1$d of %2$d: %3$s</string>
-    <!-- Ends each Home row and opens the row's whole list. -->
+    <!-- Ends each Home row and opens the row’s whole list. -->
     <string name="home_see_more">See more</string>
 
-    <!-- A Home row's whole list. -->
+    <!-- A Home row’s whole list. -->
     <string name="see_more_failed">Couldn’t load these shows</string>
     <string name="see_more_offline">No internet connection. Check the TV’s Wi-Fi or cable, then try again.</string>
     <string name="see_more_busy">AniList has had a lot of requests from this TV. Wait a minute, then try again.</string>
@@ -55,7 +55,7 @@
     <string name="home_offline_retrying">Tries again by itself every 30 s.</string>
     <!-- A large faint word behind the message, for decoration. -->
 
-    <!-- AniList's formats, as shown in card details such as "TV · 2026 · 12 episodes". -->
+    <!-- AniList’s formats, as shown in card details such as "TV · 2026 · 12 episodes". -->
     <string name="home_format_tv">TV</string>
     <string name="home_format_tv_short">TV short</string>
     <string name="home_format_movie">Movie</string>
@@ -152,19 +152,19 @@
     <string name="details_fact_released">Released</string>
     <string name="details_fact_studio">Studio</string>
     <string name="details_synopsis">Synopsis</string>
-    <!-- An editors' note from AniList, shown after the synopsis. -->
+    <!-- An editors’ note from AniList, shown after the synopsis. -->
     <string name="details_note">Note</string>
-    <!-- Where AniList's synopsis came from, such as "Source: Crunchyroll". -->
+    <!-- Where AniList’s synopsis came from, such as "Source: Crunchyroll". -->
     <string name="details_source">Source: %1$s</string>
-    <string name="details_failed">Couldn\'t load this anime.</string>
-    <!-- Instead of details_failed when the TV isn't online. -->
+    <string name="details_failed">Couldn’t load this anime.</string>
+    <!-- Instead of details_failed when the TV isn’t online. -->
     <string name="details_offline">No internet connection, so this anime couldn’t load.</string>
     <string name="details_offline_retrying">Tries again by itself every 30 s.</string>
-    <!-- A show's headline rating, such as "Rated 8.6 out of 10", for screen readers. -->
+    <!-- A show’s headline rating, such as "Rated 8.6 out of 10", for screen readers. -->
     <string name="details_rating">Rated %1$s out of 10</string>
     <!-- After the headline rating, such as the "/10" in "8.6/10". -->
     <string name="details_out_of_ten">/10</string>
-    <!-- One site's rating, such as "IMDb 8.9", for screen readers. -->
+    <!-- One site’s rating, such as "IMDb 8.9", for screen readers. -->
     <string name="details_site_rating">%1$s %2$s</string>
     <string name="rating_anilist" translatable="false">AniList</string>
     <string name="rating_mal" translatable="false">MyAnimeList</string>
@@ -206,17 +206,17 @@
     </plurals>
     <string name="settings_playback">Playback</string>
     <string name="settings_playback_intro">How episodes start, skip and carry on.</string>
-    <string name="settings_unaired_anime">Anime that haven\'t aired</string>
-    <string name="settings_unaired_anime_help">Shows them in rows and search before their first episode is out.</string>
+    <string name="settings_unaired_anime">Anime that haven’t aired</string>
+    <string name="settings_unaired_anime_help">Shows them in rows and search before their first episode is out</string>
     <string name="settings_hide_spoilers">Hide spoilers</string>
-    <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven\'t watched.</string>
+    <string name="settings_hide_spoilers_help">Blurs the stills and hides the titles and summaries of episodes you haven’t watched</string>
     <string name="settings_upcoming_episodes">Upcoming episodes</string>
-    <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven\'t aired yet.</string>
+    <string name="settings_upcoming_episodes_help">Episode lists include episodes that haven’t aired yet</string>
     <string name="settings_run_setup">Run setup again</string>
-    <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources.</string>
+    <string name="settings_run_setup_help">Sub or dub, openings and endings, sign-in and sources</string>
     <string name="settings_crash_reports">Send crash reports</string>
-    <string name="settings_crash_reports_help">When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.</string>
-    <string name="settings_sub_or_dub">Sub or Dub</string>
+    <string name="settings_crash_reports_help">When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs</string>
+    <string name="settings_sub_or_dub">Sub or dub</string>
     <string name="settings_sub_or_dub_help">Which servers to show</string>
     <string name="settings_sub">Sub</string>
     <string name="settings_dub">Dub</string>
@@ -266,7 +266,7 @@
     <string name="settings_account_discord_disconnect_body">This TV stops showing your status and deletes its Discord sign-in. You can connect it again from your phone.</string>
     <string name="settings_account_discord_stay">Stay connected</string>
     <string name="settings_account_discord_disconnect_confirm">Disconnect</string>
-    <!-- The Discord status while a show plays (#436). The phone's preview says the same. -->
+    <!-- The Discord status while a show plays (#436). The phone’s preview says the same. -->
     <string name="discord_status_watching_anime">Watching anime</string>
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
@@ -339,7 +339,7 @@
     <string name="settings_private_mode_on_help">Nothing goes to AniList until you turn it off</string>
     <string name="home_private_mode">Private mode</string>
     <string name="home_private_mode_detail">· AniList isn’t updated</string>
-    <!-- Home and Details while they show a saved or backup copy of AniList's catalogue, because it isn't answering (#319, #670). -->
+    <!-- Home and Details while they show a saved or backup copy of AniList’s catalogue, because it isn’t answering (#319, #670). -->
     <string name="saved_copy">Backup copy</string>
     <string name="saved_copy_detail">· AniList isn’t answering</string>
     <string name="player_ask_anilist_title">Update AniList as you watch?</string>
@@ -419,20 +419,20 @@
     <string name="sources_keep">Keep</string>
     <string name="sources_empty_title">No sources yet</string>
     <string name="sources_empty_body">Sources are extensions that find streams for the anime you pick. Without one you can browse and keep your list, but not play.</string>
-    <string name="sources_trust">Only add sources you trust. They run with the app\'s permissions.</string>
+    <string name="sources_trust">Only add sources you trust. They run with the app’s permissions.</string>
     <string name="sources_add_body">Enter the link or short code that came with the source.</string>
     <string name="sources_field_label">Link or code</string>
     <string name="sources_add_button">Add</string>
     <string name="sources_checking">Checking…</string>
     <string name="sources_error_code">No source has that code. Check it and try again.</string>
-    <string name="sources_error_not_secure">That link isn\'t secure. Use one that starts with https://.</string>
-    <string name="sources_error_not_a_source">Couldn\'t get a source from that link. Check it and try again.</string>
-    <string name="sources_cant_use">Can\'t use this source</string>
+    <string name="sources_error_not_secure">That link isn’t secure. Use one that starts with https://</string>
+    <string name="sources_error_not_a_source">Couldn’t get a source from that link. Check it and try again.</string>
+    <string name="sources_cant_use">Can’t use this source</string>
     <string name="sources_built_for_newer_app">This source was built for a newer version of Saikou Neo. Update the app, then add it again.</string>
     <string name="sources_built_for_older_app">This source was built for an older version of Saikou Neo. Get a newer version of the source, then add it again.</string>
-    <string name="sources_broken">This source doesn\'t work with this version of Saikou Neo. Get a newer version of the source, then add it again.</string>
+    <string name="sources_broken">This source doesn’t work with this version of Saikou Neo. Get a newer version of the source, then add it again.</string>
     <string name="sources_close">Close</string>
-    <string name="sources_error_broken_list">Couldn\'t read the list at that link. Check it and try again.</string>
+    <string name="sources_error_broken_list">Couldn’t read the list at that link. Check it and try again.</string>
     <string name="sources_error_nothing_in_list">None of the sources in that list work with this version of the app.</string>
     <string name="sources_error_all_installed">You already have every source in that list.</string>
     <string name="sources_choose_title">Choose sources</string>
@@ -444,7 +444,7 @@
     <string name="from_phone_eyebrow">Sources</string>
     <string name="from_phone_title">Pick sources on your phone</string>
     <string name="from_phone_send_a_source">Send a source</string>
-    <!-- #753 %1$s is Send a source, as the phone names it: on its Home before any TV is paired, or in a paired TV's options. -->
+    <!-- #753 %1$s is Send a source, as the phone names it: on its Home before any TV is paired, or in a paired TV’s options. -->
     <string name="from_phone_step_2">Choose %1$s on Home or in this TV’s options, then scan this code.</string>
     <string name="from_phone_step_3">Paste a link and tick the sources you want.</string>
     <string name="from_phone_back">Back</string>
@@ -492,8 +492,8 @@
     <string name="from_phone_row_installing">Installing…</string>
     <string name="from_phone_row_waiting">Waiting</string>
     <string name="from_phone_already">Already installed</string>
-    <string name="from_phone_not_downloaded">Couldn\'t download it</string>
-    <string name="from_phone_not_the_source">Its file isn\'t the source the list names</string>
+    <string name="from_phone_not_downloaded">Couldn’t download it</string>
+    <string name="from_phone_not_the_source">Its file isn’t the source the list names</string>
     <string name="sources_update_button">Update</string>
     <string name="sources_update_all">Update all (%1$d)</string>
     <string name="sources_updating">Updating %1$d of %2$d</string>
@@ -502,7 +502,7 @@
     <string name="sources_update_no_list">No updates: add it again from its list</string>
     <string name="sources_update_installing">Updating to %1$s</string>
     <string name="sources_update_waiting">Waiting to update to %1$s</string>
-    <string name="sources_update_failed">Didn\'t update. Still on %1$s</string>
+    <string name="sources_update_failed">Didn’t update. Still on %1$s</string>
     <string name="sources_updated">Updated to %1$s</string>
     <plurals name="sources_updates_count">
         <item quantity="one">%1$d update</item>
@@ -511,8 +511,8 @@
     <string name="sources_add_again">Installed. Tick to get updates</string>
     <string name="sources_needs_newer_app">Needs a newer version of the app</string>
     <string name="sources_needs_newer_source">Built for an older version of the app</string>
-    <string name="sources_does_not_work">Doesn\'t work with this version of the app</string>
-    <string name="sources_failed">Couldn\'t add this source. Try again.</string>
+    <string name="sources_does_not_work">Doesn’t work with this version of the app</string>
+    <string name="sources_failed">Couldn’t add this source. Try again.</string>
     <string name="sources_add_none">Add sources</string>
     <string name="sources_tick_one">Tick a source first</string>
     <plurals name="sources_add_count">
@@ -586,13 +586,13 @@
     <string name="streams_episode_titled">E%1$d · %2$s</string>
     <string name="streams_sub">Sub</string>
     <string name="streams_dub">Dub</string>
-    <string name="streams_hard_sub">Hard Sub</string>
+    <string name="streams_hard_sub">Hard sub</string>
     <!-- On a server that stopped answering in the player this session. It can still be picked. -->
     <string name="streams_failed">Didn’t play</string>
     <string name="server_default">Default server</string>
     <!-- A video height on a server row, such as "1080p". -->
     <string name="streams_quality">%1$dp</string>
-    <!-- Between a server's qualities and its runtime, as in "1080p · 720p · 24 min". -->
+    <!-- Between a server’s qualities and its runtime, as in "1080p · 720p · 24 min". -->
     <string name="streams_meta_separator">" · "</string>
     <string name="streams_all">All</string>
     <string name="streams_sources">Sources</string>
@@ -628,7 +628,7 @@
     <string name="streams_not_out_body_undated">Come back once it airs to watch it.</string>
     <string name="streams_back">Back to episodes</string>
     <string name="streams_missing_title">No %1$s yet for episode %2$d</string>
-    <string name="streams_missing_body">Your sources only have %1$s for this one. You can change Sub or Dub in Settings\u00A0>\u00A0Playback.</string>
+    <string name="streams_missing_body">Your sources only have %1$s for this one. You can change Sub or dub in Settings\u00A0>\u00A0Playback.</string>
     <!-- The player, starting and when a server stops (#241). -->
     <plurals name="player_found">
         <item quantity="one">Found on %1$s · %2$d server</item>
@@ -715,7 +715,7 @@
     <string name="player_panel_off">Off</string>
     <!-- A track with no name or language, by its place in the list. -->
     <string name="player_panel_track">Track %1$d</string>
-    <!-- An audio track with no name or language: the stream's only one, or one of several by its place in the list. -->
+    <!-- An audio track with no name or language: the stream’s only one, or one of several by its place in the list. -->
     <string name="player_panel_original_audio">Original audio</string>
     <string name="player_panel_audio_track">Audio %1$d</string>
     <plurals name="player_panel_more">
@@ -921,16 +921,16 @@
     <string name="schedule_nothing_on">Nothing airing on %1$s</string>
     <string name="schedule_nothing_body">No new episodes are listed for this day.</string>
     <string name="schedule_see_all">See all shows</string>
-    <string name="schedule_failed">Schedule couldn\'t load</string>
-    <string name="schedule_failed_network">Check the TV\'s connection, then try again.</string>
+    <string name="schedule_failed">Schedule couldn’t load</string>
+    <string name="schedule_failed_network">Check the TV’s connection, then try again.</string>
     <string name="schedule_failed_busy">AnimeSchedule.net is busy. Try again in a minute.</string>
     <string name="schedule_failed_other">Something went wrong reading the schedule. Try again in a bit.</string>
     <string name="schedule_try_again">Try again</string>
     <string name="schedule_back_home">Back to Home</string>
-    <string name="schedule_no_token">Schedule isn\'t available</string>
-    <string name="schedule_no_token_body">This version of the app can\'t read this week\'s schedule.</string>
-    <string name="schedule_cant_open">This show isn\'t on AniList yet, so it can\'t be opened.</string>
-    <string name="schedule_cant_open_retry">Couldn\'t find this show on AniList just now. Try again in a moment.</string>
+    <string name="schedule_no_token">Schedule isn’t available</string>
+    <string name="schedule_no_token_body">This version of the app can’t read this week’s schedule.</string>
+    <string name="schedule_cant_open">This show isn’t on AniList yet, so it can’t be opened.</string>
+    <string name="schedule_cant_open_retry">Couldn’t find this show on AniList just now. Try again in a moment.</string>
     <!-- Asking where to pick up when AniList and this TV disagree (ADR 0050). -->
     <string name="details_pick_up_title">AniList and this TV disagree</string>
     <string name="details_pick_up_body">Pick where to carry on. The other one is updated to match.</string>
@@ -952,7 +952,7 @@
         <item quantity="other">%d days ago</item>
     </plurals>
 
-    <!-- The list button on Home and Details, and its panel for changing the show's status on your AniList list. -->
+    <!-- The list button on Home and Details, and its panel for changing the show’s status on your AniList list. -->
     <string name="list_watching">Watching</string>
     <string name="list_planning">Planning</string>
     <string name="list_completed">Completed</string>
@@ -988,14 +988,14 @@
     <!-- Such as "It was Planning, episode 0". -->
     <string name="notice_it_was_status">It was %1$s, episode %2$d</string>
     <string name="notice_it_was">It was %1$s</string>
-    <string name="notice_wasnt_on_your_list">It wasn\'t on your list</string>
-    <string name="notice_couldnt_undo">Couldn\'t undo %1$s</string>
-    <string name="notice_couldnt_undo_why">AniList changed since, or can\'t be reached</string>
-    <!-- A mark from Details that AniList didn't take, so it went back (#512). %2$d is the episode. -->
+    <string name="notice_wasnt_on_your_list">It wasn’t on your list</string>
+    <string name="notice_couldnt_undo">Couldn’t undo %1$s</string>
+    <string name="notice_couldnt_undo_why">AniList changed since, or can’t be reached</string>
+    <!-- A mark from Details that AniList didn’t take, so it went back (#512). %2$d is the episode. -->
     <string name="notice_not_marked_watched" tools:ignore="PluralsCandidate">%1$s · episode %2$d not marked watched</string>
     <string name="notice_not_marked_unwatched" tools:ignore="PluralsCandidate">%1$s · episode %2$d not marked unwatched</string>
-    <string name="notice_not_saved_why">Not saved. AniList changed since, or can\'t be reached</string>
-    <!-- Stands in for the show's name when AniList didn't give one. -->
+    <string name="notice_not_saved_why">Not saved. AniList changed since, or can’t be reached</string>
+    <!-- Stands in for the show’s name when AniList didn’t give one. -->
     <string name="notice_this_show">This show</string>
     <string name="notice_undo">Undo</string>
 
@@ -1047,7 +1047,7 @@
     <string name="updates_try_again">Try again</string>
     <string name="updates_channel">Update channel</string>
     <string name="updates_channel_help">Which test builds this TV is offered</string>
-    <string name="updates_channel_panel_help">Saikou Neo offers the newest build on this channel. Other versions lists the rest.</string>
+    <string name="updates_channel_panel_help">Saikou Neo offers the newest build on this channel.</string>
     <string name="updates_channel_alpha">Alpha and beta</string>
     <string name="updates_channel_alpha_detail">Every test build, as soon as it’s out</string>
     <string name="updates_channel_beta">Beta only</string>
@@ -1072,7 +1072,7 @@
     <string name="report_other_help">Anything that isn’t above</string>
     <string name="report_included">What’s included</string>
     <string name="report_no_screenshot">Screenshot not available</string>
-    <!-- App version and channel, then the device's make and model, such as "Saikou Neo 0.1.0 Alpha · Amazon AFTMM". -->
+    <!-- App version and channel, then the device’s make and model, such as "Saikou Neo 0.1.0 Alpha · Amazon AFTMM". -->
     <string name="report_app_device">Saikou Neo %1$s · %2$s</string>
     <string name="report_anilist">AniList: %1$s</string>
     <string name="report_no_anilist">No AniList account</string>
@@ -1131,7 +1131,7 @@
     <string name="report_screen_recommendations">Recommendations</string>
     <string name="report_screen_sign_in">Sign in</string>
     <string name="report_screen_player">Player</string>
-    <!-- Library (#676): your AniList lists, opened from the rail's profile picture. -->
+    <!-- Library (#676): your AniList lists, opened from the rail’s profile picture. -->
     <string name="library_stats">%1$s · %2$s</string>
     <plurals name="library_episodes">
         <item quantity="one">%s episode</item>
@@ -1205,10 +1205,12 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
-    <!-- The app's icon on the web, for the Discord status. Discord's headless sessions don't look art assets up by name. -->
+    <!-- The app’s icon on the web, for the Discord status. Discord’s headless sessions don’t look art assets up by name. -->
     <string name="discord_logo" translatable="false">https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/main/res/mipmap-xxxhdpi/saikou_neo_icon.png</string>
     <!-- First-run setup (#707) -->
     <string name="setup_eyebrow">Setup · %1$d of %2$d</string>
+    <!-- The arrows point at the neighbouring choices, so a right-to-left language swaps them here. -->
+    <string name="setup_choice">"‹  %1$s  ›"</string>
     <string name="setup_continue">Continue</string>
     <string name="setup_later">Later</string>
     <string name="setup_skip">Skip setup</string>

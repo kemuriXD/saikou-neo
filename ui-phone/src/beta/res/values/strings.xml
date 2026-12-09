@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The phone's header names the channel, as the TV does (#741). -->
+    <!-- The phone’s header names the channel, as the TV does (#741). -->
     <string name="home_title_channel" translatable="false">Beta</string>
 </resources>
