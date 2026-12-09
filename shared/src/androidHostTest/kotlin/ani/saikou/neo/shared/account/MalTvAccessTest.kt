@@ -1,8 +1,10 @@
 package ani.saikou.neo.shared.account
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,9 +54,12 @@ class MalTvAccessTest {
         runBlocking {
             val store = MemoryStore(account(expiresIn = 10 * 86_400))
 
+            val told = async(start = CoroutineStart.UNDISPATCHED) { malAccountChanges.first() }
+
             store.removeMalAccount()
 
             assertNull(store.account)
+            told.await()
         }
 
     @Test

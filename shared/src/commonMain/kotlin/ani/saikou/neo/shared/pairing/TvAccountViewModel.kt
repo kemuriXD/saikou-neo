@@ -9,21 +9,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
  * The AniList account this TV is signed in to, for Settings > Account. Null while signed out. With it, the MyAnimeList
- * user the TV mirrors to (ADR 0082), read with [readMalUser] and forgotten with [removeMal].
+ * user the TV mirrors to (ADR 0082), read with [readMalUser] and forgotten with [removeMal]. It's read again each time
+ * [malChanges] says the TV's MyAnimeList account changed, such as when a phone connects it while the screen is open.
  */
 public class TvAccountViewModel(
     private val store: AccountStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val readMalUser: suspend () -> String? = { null },
     private val removeMal: suspend () -> Unit = {},
+    malChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
     private val mutableProfile = MutableStateFlow<AniListProfile?>(null)
     public val profile: StateFlow<AniListProfile?> = mutableProfile.asStateFlow()
@@ -35,8 +41,12 @@ public class TvAccountViewModel(
 
     private var reading: Job? = null
 
+    /** Held while the MyAnimeList user is read or forgotten, so a read from before can't show it again after. */
+    private val malTurns = Mutex()
+
     init {
         refresh()
+        viewModelScope.launch { malChanges.collect { readMal() } }
     }
 
     /** Reads the account again, such as after Sign in or when Settings opens. */
@@ -44,8 +54,12 @@ public class TvAccountViewModel(
         reading =
             viewModelScope.launch {
                 mutableProfile.value = withContext(io) { store.readAccount() }?.profile
-                mutableMalUser.value = withContext(io) { readMalUser() }
+                readMal()
             }
+    }
+
+    private suspend fun readMal() {
+        malTurns.withLock { mutableMalUser.value = withContext(io) { readMalUser() } }
     }
 
     /**
@@ -71,8 +85,10 @@ public class TvAccountViewModel(
         viewModelScope.launch {
             // A read from before would show the account again.
             running?.cancelAndJoin()
-            withContext(io) { work() }
-            mutableMalUser.value = null
+            malTurns.withLock {
+                withContext(io) { work() }
+                mutableMalUser.value = null
+            }
         }
     }
 }

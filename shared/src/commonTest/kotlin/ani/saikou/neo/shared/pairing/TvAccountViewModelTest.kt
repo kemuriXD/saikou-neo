@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.account.SignInAttempt
 import ani.saikou.neo.shared.account.SignedInAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -124,6 +125,48 @@ class TvAccountViewModelTest {
 
             assertNull(store.account)
             assertNull(mal)
+            assertNull(model.malUser.value)
+        }
+
+    @Test
+    fun aMyAnimeListConnectionFromThePhoneShowsWhileTheScreenIsOpen() =
+        runTest(main) {
+            val store = OneAccount()
+            store.saveAccount(SignedInAccount(AniListProfile(7, "Hikari", null), AniListToken("t", 9_000)))
+            var mal: String? = null
+            val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            val model = TvAccountViewModel(store, io = main, readMalUser = { mal }, malChanges = changes)
+            advanceUntilIdle()
+            assertNull(model.malUser.value)
+
+            // A phone connects MyAnimeList while Settings > Account is open, with no refresh from the screen.
+            mal = "kemuri_ml"
+            changes.tryEmit(Unit)
+            advanceUntilIdle()
+            assertEquals("kemuri_ml", model.malUser.value)
+
+            // And when the TV drops it, such as when MyAnimeList refuses the token, the screen follows.
+            mal = null
+            changes.tryEmit(Unit)
+            advanceUntilIdle()
+            assertNull(model.malUser.value)
+        }
+
+    @Test
+    fun aConnectionArrivingAfterSignOutDoesNotShowMyAnimeList() =
+        runTest(main) {
+            val store = OneAccount()
+            store.saveAccount(SignedInAccount(AniListProfile(7, "Hikari", null), AniListToken("t", 9_000)))
+            var mal: String? = "kemuri_ml"
+            val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            val model = TvAccountViewModel(store, io = main, readMalUser = { mal }, removeMal = { mal = null }, malChanges = changes)
+            advanceUntilIdle()
+
+            model.signOut()
+            changes.tryEmit(Unit)
+            advanceUntilIdle()
+
+            assertNull(model.profile.value)
             assertNull(model.malUser.value)
         }
 }

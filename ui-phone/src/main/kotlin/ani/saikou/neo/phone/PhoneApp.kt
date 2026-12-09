@@ -27,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ani.saikou.neo.shared.account.AccountState
@@ -379,8 +381,9 @@ private fun SignedIn(
         PhoneScreen.MyAnimeList -> {
             models.mal?.let { mal ->
                 val malState by mal.state.collectAsStateWithLifecycle()
-                // Each time it shows, look again for which TVs are in reach.
-                LaunchedEffect(Unit) { mal.refresh() }
+                // Each time it shows, and on coming back to the app, look again for which TVs are in reach and which still
+                // have MyAnimeList, such as one signed out on the TV meanwhile (#774).
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mal.refresh() }
                 MalScreen(malState, MalActions(back, { open(PhoneScreen.MalPicker) }, mal::retry, mal::dismiss))
             }
         }

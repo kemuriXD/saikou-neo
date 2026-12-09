@@ -239,11 +239,11 @@
     <string name="settings_account_from_phone">Signed in from your phone</string>
     <string name="settings_account_sign_out">Sign out</string>
     <string name="settings_account_sign_out_title">Sign out on this TV?</string>
-    <string name="settings_account_sign_out_body">Your list stops syncing here. Your phone and any other TVs stay signed in.</string>
+    <string name="settings_account_sign_out_body">Your list stops syncing here, and MyAnimeList is removed from this TV. Discord stays connected. Your phone and any other TVs stay signed in.</string>
     <string name="settings_account_stay">Stay signed in</string>
     <string name="settings_account_mal">MyAnimeList</string>
     <string name="settings_account_mal_from_phone">Connected from your phone</string>
-    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.</string>
+    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Account, MyAnimeList, Connect to a TV.</string>
     <string name="settings_phones">Paired phones</string>
     <string name="settings_phones_intro">Phones that can reach this TV while Saikou Neo is open on it. Remove one you no longer use.</string>
     <string name="settings_phones_paired">Paired %1$s</string>

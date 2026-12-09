@@ -134,6 +134,9 @@ public class MalConnectViewModel(
     /** By ID, the TVs reached the last time the phone looked and whether each is signed in. Null until it has looked. */
     private var reached: Map<String, Boolean>? = null
 
+    /** TVs connected since the last look began, so a look that reached one before its sign-in landed doesn't forget it. */
+    private val connectedSince = mutableSetOf<String>()
+
     init {
         viewModelScope.launch { show() }
     }
@@ -144,6 +147,7 @@ public class MalConnectViewModel(
         finding =
             viewModelScope.launch {
                 mutableState.update { it.copy(finding = true) }
+                connectedSince.clear()
                 try {
                     val found = findTvs()
                     reached = found.signedIn
@@ -217,6 +221,7 @@ public class MalConnectViewModel(
                         val kept = store.readConnections() + (tv.id to user.name)
                         store.saveConnections(kept)
                     }
+                    connectedSince += tv.id
                     show()
                     null
                 }
@@ -251,7 +256,7 @@ public class MalConnectViewModel(
 
     /** Forgets the name of each TV that said it no longer has MyAnimeList. */
     private suspend fun forgetLost(myAnimeList: Map<String, Boolean>) {
-        val lost = myAnimeList.filterValues { !it }.keys
+        val lost = myAnimeList.filterValues { !it }.keys - connectedSince
         if (lost.isEmpty()) return
         withContext(io) {
             val kept = store.readConnections()

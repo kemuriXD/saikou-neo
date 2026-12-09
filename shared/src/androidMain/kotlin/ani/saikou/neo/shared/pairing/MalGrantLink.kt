@@ -4,6 +4,7 @@ import ani.saikou.neo.shared.account.MalAccount
 import ani.saikou.neo.shared.account.MalAccountStore
 import ani.saikou.neo.shared.account.MalProfile
 import ani.saikou.neo.shared.account.MalToken
+import ani.saikou.neo.shared.account.malAccountChanged
 import ani.saikou.neo.shared.account.malAccountWrites
 import ani.saikou.neo.shared.log.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
@@ -143,6 +144,7 @@ internal suspend fun serveMalGrant(
                 }
             }
         }
+    if (result == MalGrantResult.SAVED) malAccountChanged()
     AppLog.i(TAG, "A paired phone sent a MyAnimeList sign-in: ${result.wire}")
     channel.send(MalGrantMessages.result(result))
 }
