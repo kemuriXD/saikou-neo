@@ -45,6 +45,11 @@ kotlin {
     }
 }
 
+// The host tests use Conscrypt's JVM build. Keep the Android one, whose native library can't load on a PC, off their classpath.
+configurations.matching { it.name.startsWith("androidHostTest") && it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
+}
+
 apollo {
     service("anilist") {
         packageName.set("ani.saikou.neo.shared.catalogue.anilist")

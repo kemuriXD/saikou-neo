@@ -10,9 +10,11 @@ import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import java.net.InetAddress
 import java.security.MessageDigest
+import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.util.Date
 import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.X509TrustManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -20,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BundledTlsTest {
@@ -88,6 +91,33 @@ class BundledTlsTest {
     }
 
     @Test
+    fun aRefusalThatIsNotAboutTheRootDoesNotFallBack() {
+        // A pin or policy failure from the system must stand, even for a chain the extra root would accept.
+        val pinned = rejectAll(CertificateException("Pin verification failed"))
+        val tls = bundledTls(bundledProvider(), extraRoots = listOf(serverRoot.certificate), platformTrust = pinned)
+
+        assertFailsWith<CertificateException> {
+            tls.trustManager.checkServerTrusted(arrayOf(serverLeaf.certificate, serverRoot.certificate), "ECDHE_ECDSA")
+        }
+    }
+
+    @Test
+    fun theBundledClientStillChecksTheHostName() {
+        server.enqueue(MockResponse.Builder().body("ok").build())
+        val tls = bundledTls(bundledProvider(), extraRoots = listOf(serverRoot.certificate), platformTrust = rejectAll())
+        val client = OkHttpClient.Builder().bundledTlsWhenNeeded(sdk = 28) { tls }.build()
+        // The certificate names localhost, not the address.
+        val url =
+            server
+                .url("/")
+                .newBuilder()
+                .host("127.0.0.1")
+                .build()
+
+        assertFailsWith<SSLPeerUnverifiedException> { client.newCall(Request.Builder().url(url).build()).execute() }
+    }
+
+    @Test
     fun aServerTheSystemTrustsStillWorksAfterTheSwitch() {
         val platform =
             HandshakeCertificates
@@ -132,6 +162,14 @@ class BundledTlsTest {
     }
 
     @Test
+    fun aBundledLibraryThatFailsToStartLeavesTheSystemTls() {
+        // Whatever goes wrong, the client must still be built, with the system TLS.
+        assertNull(tlsOrNull { throw NoClassDefFoundError("org/conscrypt/Conscrypt") })
+        assertNull(tlsOrNull { throw IllegalStateException("no trust manager") })
+        assertNull(tlsOrNull { throw java.io.IOException("key store") })
+    }
+
+    @Test
     fun androidTenAndNewerKeepTheSystemTls() {
         val builder = OkHttpClient.Builder()
         val before = builder.build().sslSocketFactory
@@ -144,18 +182,21 @@ class BundledTlsTest {
     // The test server listens on IPv4 only.
     private val ipv4Only = Dns { listOf(InetAddress.getByName("127.0.0.1")) }
 
-    private fun rejectAll() =
+    /** A system that refuses every chain, by default the way Android does when it knows none of the chain's roots. */
+    private fun rejectAll(refusal: CertificateException = noTrustAnchor()) =
         object : X509TrustManager {
             override fun checkClientTrusted(
                 chain: Array<java.security.cert.X509Certificate>,
                 authType: String,
-            ) = throw CertificateException("no")
+            ) = throw refusal
 
             override fun checkServerTrusted(
                 chain: Array<java.security.cert.X509Certificate>,
                 authType: String,
-            ) = throw CertificateException("no")
+            ) = throw refusal
 
             override fun getAcceptedIssuers() = emptyArray<java.security.cert.X509Certificate>()
         }
+
+    private fun noTrustAnchor() = CertificateException(CertPathValidatorException("Trust anchor for certification path not found."))
 }

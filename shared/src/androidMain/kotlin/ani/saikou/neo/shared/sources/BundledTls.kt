@@ -4,14 +4,18 @@ import android.os.Build
 import ani.saikou.neo.shared.log.AppLog
 import okhttp3.OkHttpClient
 import org.conscrypt.Conscrypt
+import java.net.Socket
 import java.security.KeyStore
 import java.security.Provider
+import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -52,18 +56,24 @@ internal fun OkHttpClient.Builder.bundledTlsWhenNeeded(
     return sslSocketFactory(setup.socketFactory, setup.trustManager)
 }
 
-/** Built once. Null if the bundled library can't load, so the client falls back to the system TLS rather than failing. */
-private val deviceTls: TlsSetup? by lazy {
+/** Built once. Null if the bundled library can't start, so the client falls back to the system TLS. */
+private val deviceTls: TlsSetup? by lazy { tlsOrNull { bundledTls(bundledProvider()) } }
+
+/**
+ * [build], or null if it fails in any way: a missing or broken native library surfaces as a [LinkageError], anything
+ * else as an [Exception]. The system TLS then stays, rather than the app failing to build its client.
+ */
+@Suppress("TooGenericExceptionCaught") // Any failure here must leave the system TLS, never crash the app.
+internal fun tlsOrNull(build: () -> TlsSetup): TlsSetup? =
     try {
-        bundledTls(bundledProvider())
-    } catch (e: UnsatisfiedLinkError) {
+        build()
+    } catch (e: LinkageError) {
         AppLog.w("BundledTls", "Bundled TLS couldn't load; using the system's", e)
         null
-    } catch (e: java.security.GeneralSecurityException) {
+    } catch (e: Exception) {
         AppLog.w("BundledTls", "Bundled TLS couldn't start; using the system's", e)
         null
     }
-}
 
 /** The bundled library as a provider of its own, not registered with the process. */
 internal fun bundledProvider(): Provider = Conscrypt.newProviderBuilder().provideTrustManager(true).build()
@@ -88,24 +98,62 @@ private fun trustManagerFor(
     return factory.trustManagers.filterIsInstance<X509TrustManager>().single()
 }
 
-/** Trusts a server chain when the system does, and otherwise only when it ends at one of the extra roots. */
+/**
+ * Trusts a server chain when the system does. Only when the system refuses it for its path, because none of its roots
+ * is known, is the chain tried against the extra roots, so a pin or policy refusal stands. Calls that carry the socket or
+ * engine reach the system with the host name, as they would without this wrapper.
+ */
 private class PlatformThenExtraTrustManager(
     private val platform: X509TrustManager,
     private val extra: X509TrustManager?,
-) : X509TrustManager {
+) : X509ExtendedTrustManager() {
     override fun checkClientTrusted(
         chain: Array<X509Certificate>,
         authType: String,
     ) = platform.checkClientTrusted(chain, authType)
 
+    override fun checkClientTrusted(
+        chain: Array<X509Certificate>,
+        authType: String,
+        socket: Socket?,
+    ) = (platform as? X509ExtendedTrustManager)?.checkClientTrusted(chain, authType, socket) ?: checkClientTrusted(chain, authType)
+
+    override fun checkClientTrusted(
+        chain: Array<X509Certificate>,
+        authType: String,
+        engine: SSLEngine?,
+    ) = (platform as? X509ExtendedTrustManager)?.checkClientTrusted(chain, authType, engine) ?: checkClientTrusted(chain, authType)
+
     override fun checkServerTrusted(
         chain: Array<X509Certificate>,
         authType: String,
+    ) = checkServer(chain, authType) { platform.checkServerTrusted(chain, authType) }
+
+    override fun checkServerTrusted(
+        chain: Array<X509Certificate>,
+        authType: String,
+        socket: Socket?,
+    ) = checkServer(chain, authType) {
+        (platform as? X509ExtendedTrustManager)?.checkServerTrusted(chain, authType, socket) ?: platform.checkServerTrusted(chain, authType)
+    }
+
+    override fun checkServerTrusted(
+        chain: Array<X509Certificate>,
+        authType: String,
+        engine: SSLEngine?,
+    ) = checkServer(chain, authType) {
+        (platform as? X509ExtendedTrustManager)?.checkServerTrusted(chain, authType, engine) ?: platform.checkServerTrusted(chain, authType)
+    }
+
+    private inline fun checkServer(
+        chain: Array<X509Certificate>,
+        authType: String,
+        byPlatform: () -> Unit,
     ) {
         try {
-            platform.checkServerTrusted(chain, authType)
+            byPlatform()
         } catch (platformRefused: CertificateException) {
-            if (extra == null) throw platformRefused
+            if (extra == null || !platformRefused.isAboutThePath()) throw platformRefused
             try {
                 extra.checkServerTrusted(chain, authType)
             } catch (extraRefused: CertificateException) {
@@ -117,6 +165,12 @@ private class PlatformThenExtraTrustManager(
 
     override fun getAcceptedIssuers(): Array<X509Certificate> = platform.acceptedIssuers + (extra?.acceptedIssuers ?: emptyArray())
 }
+
+/** Whether the refusal came from checking the chain's path, as when its root isn't trusted, rather than from a pin or policy. */
+private fun CertificateException.isAboutThePath(): Boolean =
+    generateSequence<Throwable>(this) {
+        it.cause
+    }.any { it is CertPathValidatorException }
 
 /** ISRG Root X2, which Android only trusts from version 14. Valid until 2040-09-17. */
 internal fun isrgRootX2(): X509Certificate =
