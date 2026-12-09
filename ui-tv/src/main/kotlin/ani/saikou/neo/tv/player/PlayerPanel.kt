@@ -138,21 +138,19 @@ internal fun BoxScope.PlayerPanel(
     val lookRow = remember { FocusRequester() }
     // Set when focus should land on the next tab's list, not stay on the tabs.
     var enter by remember { mutableStateOf(true) }
-    // Set when Back leaves the looks, so focus goes back to their row.
-    var fromLooks by remember { mutableStateOf(false) }
+    // Whether the looks were open last time, so leaving them puts focus back on their row.
+    var looksWere by remember { mutableStateOf(looksOpen) }
     var lookFocus by remember { mutableStateOf<LookFocus?>(null) }
     LaunchedEffect(tab, looksOpen) {
         when {
             looksOpen || enter -> picked.requestFocus()
-            fromLooks -> lookRow.requestFocus()
+            // Not when a tab took focus from the looks and moved to another tab, where the row isn't.
+            looksWere && tab == PanelTab.Tracks -> lookRow.requestFocus()
         }
         enter = false
-        fromLooks = false
+        looksWere = looksOpen
     }
-    BackHandler(enabled = looksOpen) {
-        fromLooks = true
-        controls.closeLooks()
-    }
+    BackHandler(enabled = looksOpen, onBack = controls::closeLooks)
 
     fun move(by: Int) {
         val next = PanelTab.entries.getOrNull(tab.ordinal + by) ?: return
@@ -297,7 +295,20 @@ private fun Tracks(
     move: (Int) -> Unit,
 ) {
     // Audio served apart from the video is the source's to list. The player only knows the one playing.
-    val audio = apartAudio.ifEmpty { playback.audio.mapIndexed { index, track -> track.choice(index) { playback.selectTrack(track) } } }
+    val audio =
+        apartAudio.ifEmpty {
+            val tracks = playback.audio
+            tracks.mapIndexed { index, track ->
+                // A stream's only audio is its own, so it says that rather than a number (#720).
+                val unnamed =
+                    if (tracks.size == 1) {
+                        stringResource(R.string.player_panel_original_audio)
+                    } else {
+                        stringResource(R.string.player_panel_audio_track, index + 1)
+                    }
+                Choice(track.label ?: unnamed, track.selected) { playback.selectTrack(track) }
+            }
+        }
     val subtitles = playback.subtitles
     Row(horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
         // With no audio track to pick, an empty Audio column only adds noise, so subtitles take the whole width.

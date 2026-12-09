@@ -242,6 +242,7 @@ internal fun BoxScope.PlayerControls(
 
     fun back() {
         when {
+            shown.looks -> controls.closeLooks()
             shown.panel != null -> controls.closePanel(playback.playing)
             shown.episodes -> controls.closeEpisodes(playback.playing)
             shown.scrub != null -> controls.stay()
@@ -261,10 +262,11 @@ internal fun BoxScope.PlayerControls(
             wokeBy = null
             return true
         }
-        // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar
-        // or a button that took the first Back before the Back handler saw it (#498), so the controls take it here.
+        // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar,
+        // a button, or a row of the panel or the drawer, that took the first Back before the Back handler saw it (#498,
+        // #720), so the controls take it here.
         if (event.key == Key.Back || event.key == Key.Escape) {
-            if (event.type == KeyEventType.KeyDown && shown.shown && !covered) {
+            if (event.type == KeyEventType.KeyDown && ((shown.shown && !covered) || shown.panel != null)) {
                 if (event.nativeKeyEvent.repeatCount == 0) back()
                 backDown = true
                 return true

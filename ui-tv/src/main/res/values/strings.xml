@@ -710,6 +710,9 @@
     <string name="player_panel_off">Off</string>
     <!-- A track with no name or language, by its place in the list. -->
     <string name="player_panel_track">Track %1$d</string>
+    <!-- An audio track with no name or language: the stream's only one, or one of several by its place in the list. -->
+    <string name="player_panel_original_audio">Original audio</string>
+    <string name="player_panel_audio_track">Audio %1$d</string>
     <plurals name="player_panel_more">
         <item quantity="one">%1$d more below</item>
         <item quantity="other">%1$d more below</item>

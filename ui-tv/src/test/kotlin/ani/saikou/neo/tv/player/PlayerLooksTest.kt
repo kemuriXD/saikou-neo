@@ -159,6 +159,30 @@ class PlayerLooksTest {
         compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
     }
 
+    // #720: Back from the remote still leaves the looks for their row first, and the next one closes the panel.
+    @Test
+    fun remoteBackLeavesTheLooksForTheirRowThenClosesThePanel() {
+        show()
+        openLooks()
+
+        remoteBack()
+        assertFalse(controls.state.value.looks)
+        compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
+
+        remoteBack()
+        assertEquals(null, controls.state.value.panel)
+    }
+
+    /** Back as the remote sends it: through the window's views, and to the activity only if nothing takes it. */
+    private fun remoteBack() {
+        compose.runOnUiThread {
+            for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                compose.activity.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK))
+            }
+        }
+        compose.waitForIdle()
+    }
+
     @Test
     fun leftAndRightChangeTheSizeAndThePosition() {
         show()

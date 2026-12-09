@@ -401,6 +401,17 @@ class PlayerControlsTest {
     }
 
     @Test
+    fun oneRemoteBackClosesTheDrawer() {
+        showDrawer()
+        press(Key.DirectionUp)
+        assertTrue(drawerOpen())
+
+        remoteBack()
+
+        assertFalse(drawerOpen())
+    }
+
+    @Test
     fun theEpisodesButtonOpensTheDrawerAndGetsFocusBack() {
         showDrawer()
         press(Key.DirectionDown)
@@ -649,10 +660,21 @@ class PlayerControlsTest {
         show()
         press(Key.Menu)
         press(Key.DirectionLeft)
-        compose.onNodeWithText("Track 2").assertIsFocused()
+        compose.onNodeWithText("Audio 2").assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals(listOf("track null"), playback.calls)
+    }
+
+    // #720: a stream's only audio track, with no name or language, was called Track 1.
+    @Test
+    fun theOnlyUnnamedAudioTrackIsTheOriginalAudio() {
+        playback.audio = listOf(TrackOption(0, 0, null, selected = true))
+        show()
+        press(Key.Menu)
+
+        compose.onNodeWithText("Original audio").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Track 1").fetchSemanticsNodes().size)
     }
 
     // #603: a stream with no audio tracks to pick has no Audio column for Left to land in.
@@ -723,6 +745,37 @@ class PlayerControlsTest {
         assertFalse(panelOpen())
         assertTrue(controlsShown())
         compose.onNodeWithText("1×").assertIsFocused()
+    }
+
+    // #720: the remote's first Back went to the focus system, which left nothing lit, and only a second Back closed the panel.
+    @Test
+    fun oneRemoteBackClosesThePanelAndFocusGoesBackToItsButton() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        compose.onNodeWithText("1080p").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        remoteBack()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+    }
+
+    @Test
+    fun oneRemoteBackClosesThePanelOpenedWithMenu() {
+        show()
+        press(Key.Menu)
+        press(Key.DirectionDown)
+
+        remoteBack()
+
+        assertFalse(panelOpen())
+        assertFalse(controlsShown())
     }
 
     @Test
