@@ -358,6 +358,10 @@ private fun SignedIn(
                     sendTo = it.name
                     open(PhoneScreen.SendScan)
                 },
+                onSendSourceToAnyTv = {
+                    sendTo = ""
+                    open(PhoneScreen.SendScan)
+                },
                 waiting = if (reports.canSend) waiting else emptyList(),
                 onFinishReport = {
                     finishing = it.code
@@ -525,7 +529,10 @@ private fun SignedIn(
         }
 
         PhoneScreen.Send -> {
-            SendRoute(sources, sendTo) { next -> replace(listOfNotNull(PhoneScreen.Home, next)) }
+            SendRoute(
+                sources,
+                sendTo.ifEmpty { stringResource(R.string.send_your_tv) },
+            ) { next -> replace(listOfNotNull(PhoneScreen.Home, next)) }
         }
 
         PhoneScreen.Pair -> {

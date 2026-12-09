@@ -105,7 +105,11 @@ internal fun SendSourcesScreen(
 
         SendSourcesState.Sent -> {
             PairFrame(actions.close, title = R.string.send_title) {
-                Status(Modifier.weight(1f), stringResource(R.string.send_sent, tvName), stringResource(R.string.send_sent_body)) {
+                Status(
+                    Modifier.weight(1f),
+                    stringResource(R.string.send_sent, tvName).sentence(),
+                    stringResource(R.string.send_sent_body),
+                ) {
                     Badge(R.drawable.icon_check_circle, PhoneColors.pinkLight, PhoneColors.fillTonal)
                 }
                 Actions { Button(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_done) } }
@@ -157,19 +161,19 @@ private fun Ended(
             }
 
             SendEnd.NoMatchOnTv -> {
-                stringResource(R.string.send_no_match_tv, tvName) to R.string.send_no_match_tv_body
+                stringResource(R.string.send_no_match_tv, tvName).sentence() to R.string.send_no_match_tv_body
             }
 
             SendEnd.StoppedOnTv -> {
-                stringResource(R.string.send_stopped_tv, tvName) to R.string.send_stopped_tv_body
+                stringResource(R.string.send_stopped_tv, tvName).sentence() to R.string.send_stopped_tv_body
             }
 
             SendEnd.TimedOut -> {
-                stringResource(R.string.send_timed_out, tvName) to R.string.send_timed_out_body
+                stringResource(R.string.send_timed_out, tvName).sentence() to R.string.send_timed_out_body
             }
 
             SendEnd.Refused -> {
-                stringResource(R.string.send_refused, tvName) to R.string.send_refused_body
+                stringResource(R.string.send_refused, tvName).sentence() to R.string.send_refused_body
             }
 
             SendEnd.Lost, SendEnd.Unreachable, SendEnd.PhoneOutdated, SendEnd.TvOutdated -> {
@@ -436,3 +440,6 @@ private fun problemText(problem: SourceProblem): Int =
 
 /** Material's disabled content opacity, as the kit's disabled list items use. */
 private const val DISABLED_ALPHA = 0.38f
+
+/** A line that starts with the TV's name starts with a capital, even when the name is "your TV" (#753). */
+private fun String.sentence(): String = replaceFirstChar { it.titlecase() }

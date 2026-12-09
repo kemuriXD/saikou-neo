@@ -92,6 +92,7 @@ internal fun HomeScreen(
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
     onSendSource: (PairedTv) -> Unit = {},
+    onSendSourceToAnyTv: () -> Unit = {},
     waiting: List<ReportFromTv> = emptyList(),
     onFinishReport: (ReportFromTv) -> Unit = {},
     onDismissReport: (ReportFromTv) -> Unit = {},
@@ -191,6 +192,7 @@ internal fun HomeScreen(
                 if (waiting.isNotEmpty()) WaitingForYou(waiting, onFinishReport, onDismissReport)
                 if (tvs.isEmpty()) PairFirstTv(onScan, onType)
                 YourTvs(tvs, reachable, outdated) { optionsFor = it.id }
+                if (tvs.isEmpty()) SendSourceToAnyTv(onSendSourceToAnyTv)
             }
         }
     }
@@ -211,6 +213,19 @@ private fun Wordmark() {
         },
         style = MaterialTheme.typography.titleLarge,
     )
+}
+
+/** With no TVs yet, Send a source goes to whichever TV shows its code, as TV setup asks (#753). */
+@Composable
+private fun SendSourceToAnyTv(onSend: () -> Unit) {
+    ListItem(
+        supportingContent = { Text(stringResource(R.string.home_send_source_any_body)) },
+        leadingContent = { Icon(painterResource(R.drawable.icon_send), contentDescription = null, Modifier.size(24.dp)) },
+        colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onSend),
+    ) {
+        Text(stringResource(R.string.home_send_source), style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable

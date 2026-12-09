@@ -140,6 +140,15 @@ class FromPhoneTest {
         assertEquals(1, closed)
     }
 
+    // The phone has Send a source on Home before any TV is paired, and in a paired TV's options (#753).
+    @Test
+    fun theStepsSayWhereThePhoneHasSendASource() {
+        show()
+        set(FromPhoneState.Waiting("qr", "K74Q9M", 590))
+
+        text("Choose Send a source on Home or in this TV’s options, then scan this code.").assertIsDisplayed()
+    }
+
     @Test
     fun eachWayThePhoneLeftHasItsOwnNoteUnderTheCode() {
         show()

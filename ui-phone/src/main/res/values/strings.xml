@@ -69,6 +69,10 @@
     <string name="home_tv_options">Options for %1$s</string>
     <string name="home_send_source">Send a source</string>
     <string name="home_send_source_body">Add a link or code to this TV</string>
+    <!-- #753 On Home before any TV is paired, Send a source goes to whichever TV shows its code. -->
+    <string name="home_send_source_any_body">No pairing needed. Scan or type the code your TV shows.</string>
+    <!-- Names the TV in Send a source when it wasn't picked from Your TVs. -->
+    <string name="send_your_tv">your TV</string>
     <string name="home_remove_tv">Remove this TV</string>
     <string name="home_remove_tv_body">Takes it off Your TVs</string>
     <!-- %1$s is the TV's name. -->

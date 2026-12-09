@@ -245,7 +245,7 @@ private fun Buttons(
 private fun Steps() {
     val colors = NeoTheme.colors
     val button = stringResource(R.string.from_phone_send_a_source)
-    val step2 = stringResource(R.string.sign_in_step_2, button)
+    val step2 = stringResource(R.string.from_phone_step_2, button)
     val steps =
         listOf(
             AnnotatedString(stringResource(R.string.sign_in_step_1)),
