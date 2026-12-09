@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
@@ -202,6 +203,8 @@ class MainActivity :
             token = app.catalogueToken,
             saved = app.savedResponses,
             backup = app.backupCatalogue,
+            health = app.serviceHealth,
+            budget = app.aniListBudget,
         )
     }
     private val aniZip by lazy { AniZipClient() }
@@ -1162,10 +1165,29 @@ class MainActivity :
             return
         }
         reachability.start()
+        // Changes waiting for AniList or MyAnimeList go as soon as the app is in front or a network comes back (#785).
+        app.sync.flush()
+        try {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkBack)
+        } catch (_: RuntimeException) {
+            // Without it, changes still go on the next start, and each time the service answers.
+        }
     }
+
+    private val networkBack =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                app.sync.flush()
+            }
+        }
 
     override fun onStop() {
         super.onStop()
+        try {
+            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkBack)
+        } catch (_: RuntimeException) {
+            // It never registered.
+        }
         reachability.stop()
         absence.stopped()
     }

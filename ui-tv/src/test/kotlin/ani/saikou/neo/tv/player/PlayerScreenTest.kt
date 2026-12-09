@@ -14,11 +14,13 @@ import androidx.compose.ui.test.pressKey
 import ani.saikou.neo.extension.api.Quality
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
+import ani.saikou.neo.shared.account.AniListPending
 import ani.saikou.neo.shared.account.ListEntry
 import ani.saikou.neo.shared.account.ListNotice
 import ani.saikou.neo.shared.account.ListStatus
+import ani.saikou.neo.shared.account.MalChange
 import ani.saikou.neo.shared.account.NoticeChange
-import ani.saikou.neo.shared.account.PendingProgress
+import ani.saikou.neo.shared.account.Service
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
@@ -225,13 +227,22 @@ class PlayerScreenTest {
 
     @Test
     fun anUpdateSavedForLaterSaysItWillBeSent() {
-        val pending = PendingProgress(1535, 7, 1)
+        val pending = AniListPending(1535, 1, listOf(MalChange.Watched(7)), 0)
         notice.value = ShownNotice(watched.copy(change = NoticeChange.SavedForLater(pending, null), before = null))
         showUpNext(UpNext(secondsLeft = 8))
 
         compose.onNodeWithText("Death Note · episode 7 saved for later").assertExists()
         compose.onNodeWithText("Sent to AniList when this TV is back online").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertExists()
+    }
+
+    @Test
+    fun aCatchUpSaysWhichServiceIsBackAndHasNoUndo() {
+        notice.value = ShownNotice(watched.copy(change = NoticeChange.CatchingUp(Service.MYANIMELIST, 3), before = null))
+        showUpNext(UpNext(secondsLeft = 8))
+
+        compose.onNodeWithText("MyAnimeList is back · sending 3 changes").assertExists()
+        compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
     }
 
     // Undo gone from under focus, focus goes back to Play.

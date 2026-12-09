@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +44,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.account.NoticeChange
+import ani.saikou.neo.shared.account.Service
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
@@ -120,7 +122,7 @@ internal fun BoxScope.AniListNotice(
     val change = shown.notice.change
     val icon =
         when {
-            shown.failed || change is NoticeChange.NotSaved -> NeoIcons.Warning
+            shown.failed || change is NoticeChange.NotSaved || change == NoticeChange.Refused -> NeoIcons.Warning
             change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
             else -> NeoIcons.Passed
         }
@@ -250,8 +252,24 @@ private fun words(shown: ShownNotice): Pair<String, String> {
         }
 
         is NoticeChange.SavedForLater -> {
-            stringResource(R.string.notice_saved_for_later, show, change.pending.episode) to
-                stringResource(R.string.notice_sent_when_online)
+            val episode = change.pending.episode
+            val title =
+                if (episode != null) {
+                    stringResource(R.string.notice_saved_for_later, show, episode)
+                } else {
+                    stringResource(R.string.notice_change_saved_for_later, show)
+                }
+            title to stringResource(R.string.notice_sent_when_online)
+        }
+
+        NoticeChange.Refused -> {
+            stringResource(R.string.notice_refused, show) to stringResource(R.string.notice_refused_why)
+        }
+
+        is NoticeChange.CatchingUp -> {
+            val service = stringResource(if (change.service == Service.ANILIST) R.string.rating_anilist else R.string.rating_mal)
+            pluralStringResource(R.plurals.notice_catching_up, change.count, service, change.count) to
+                stringResource(R.string.notice_catching_up_detail)
         }
 
         NoticeChange.Removed -> {
