@@ -368,8 +368,8 @@ class ScheduleScreenTest {
     fun whenItFailsTryAgainLoadsItAgain() {
         show(ScheduleState.Failed(LoadProblem.NO_NETWORK))
 
-        compose.onNodeWithText("Schedule couldn't load").assertExists()
-        compose.onNodeWithText("Check the TV's connection, then try again.").assertExists()
+        compose.onNodeWithText("Schedule couldn’t load").assertExists()
+        compose.onNodeWithText("Check the TV’s connection, then try again.").assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1, retried) }
 
@@ -384,7 +384,7 @@ class ScheduleScreenTest {
     fun withoutATokenScheduleSaysItIsntAvailable() {
         show(ScheduleState.NoToken)
 
-        compose.onNodeWithText("Schedule isn't available").assertExists()
+        compose.onNodeWithText("Schedule isn’t available").assertExists()
     }
 
     @Test
@@ -398,6 +398,6 @@ class ScheduleScreenTest {
     fun aShowWithNoAniListMatchSaysItCantBeOpened() {
         show(cantOpen = ScheduleEvent.CantOpen(tryAgain = false))
 
-        compose.onNodeWithText("This show isn't on AniList yet, so it can't be opened.").assertExists()
+        compose.onNodeWithText("This show isn’t on AniList yet, so it can’t be opened.").assertExists()
     }
 }

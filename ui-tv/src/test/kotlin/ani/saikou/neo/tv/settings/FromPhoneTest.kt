@@ -318,7 +318,7 @@ class FromPhoneTest {
         )
 
         text("1 of 2 sources installed.").assertIsDisplayed()
-        text("Its file isn't the source the list names").assertIsDisplayed()
+        text("Its file isn’t the source the list names").assertIsDisplayed()
         press(Key.DirectionCenter)
 
         assertEquals(1, closed)

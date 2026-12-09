@@ -255,8 +255,8 @@ class PlayerScreenTest {
         notice.value = ShownNotice(watched, failed = true)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Couldn't undo Death Note").assertExists()
-        compose.onNodeWithText("AniList changed since, or can't be reached").assertExists()
+        compose.onNodeWithText("Couldn’t undo Death Note").assertExists()
+        compose.onNodeWithText("AniList changed since, or can’t be reached").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
         compose.onNodeWithTag(UP_NEXT_PLAY_TAG).assertIsFocused()
     }

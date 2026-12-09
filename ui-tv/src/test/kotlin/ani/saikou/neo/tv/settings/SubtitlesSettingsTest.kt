@@ -168,6 +168,28 @@ class SubtitlesSettingsTest {
     }
 
     @Test
+    fun theHelpFollowsFocusUpToResetThisLook() {
+        show(SubtitleSettings(look = boxed))
+        press(Key.DirectionCenter, 2)
+
+        press(Key.DirectionUp)
+
+        row(SUBS_HEAD_TAG).assertIsFocused()
+        compose.onNodeWithText("Puts this look back to how it came.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theHelpFollowsFocusUpToDeleteThisLook() {
+        show(SubtitleSettings(look = LookId.Mine(1), myLooks = mapOf(1 to LookStyle())))
+        press(Key.DirectionCenter, 2)
+
+        press(Key.DirectionUp)
+
+        row(SUBS_HEAD_TAG).assertIsFocused()
+        compose.onNodeWithText("Deletes this look.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun resettingABuiltInLookAsksFirst() {
         show(SubtitleSettings(look = boxed))
         press(Key.DirectionCenter, 2)

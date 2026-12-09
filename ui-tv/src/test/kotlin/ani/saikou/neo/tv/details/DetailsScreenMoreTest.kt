@@ -402,7 +402,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     // A long title takes the room the header has, rather than half of it.
     @Test
     fun aLongTitleUsesTheHeadersRoom() {
-        val name = "Frieren: Beyond Journey's End, the Complete Second Season and Its Specials"
+        val name = "Frieren: Beyond Journey’s End, the Complete Second Season and Its Specials"
         val long = details.copy(card = card(7).copy(title = card(7).title.copy(english = name)))
         show(DetailsState.Loaded(long, logo = Logo.None))
         press(Key.DirectionDown)
@@ -441,7 +441,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     @Test
     fun aLongTitleUnderTheLogoWraps() {
         imagesAre(800, 310)
-        val name = "Frieren: Beyond Journey's End, the Complete Second Season and Its Specials"
+        val name = "Frieren: Beyond Journey’s End, the Complete Second Season and Its Specials"
         val long = details.copy(card = card(7).copy(title = card(7).title.copy(english = name)))
         show(DetailsState.Loaded(long, logo = Logo.Image(LOGO)))
         compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
@@ -633,7 +633,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     fun aFailedLoadSaysSo() {
         show(DetailsState.Failed())
 
-        compose.onNodeWithText("Couldn't load this anime.").assertExists()
+        compose.onNodeWithText("Couldn’t load this anime.").assertExists()
         compose.onNodeWithText("Tries again by itself every 30 s.").assertDoesNotExist()
     }
 

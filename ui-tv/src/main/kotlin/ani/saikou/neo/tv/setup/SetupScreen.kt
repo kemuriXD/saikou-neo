@@ -304,7 +304,7 @@ private fun <T> Choice(
     NavRow(
         title,
         help,
-        "‹  ${label(value)}  ›",
+        stringResource(R.string.setup_choice, label(value)),
         tag,
         onClick = { step(1) },
         modifier =

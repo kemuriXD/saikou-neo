@@ -215,7 +215,7 @@ class StreamsPageTest {
 
         compose.onNodeWithText("SUB · 2").assertDoesNotExist()
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertDoesNotExist()
-        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard Sub"))
+        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard sub"))
         press(Key.DirectionRight)
         compose.onNodeWithTag(serverTag(demo.id, sub.id)).assertIsFocused()
         press(Key.DirectionDown)
