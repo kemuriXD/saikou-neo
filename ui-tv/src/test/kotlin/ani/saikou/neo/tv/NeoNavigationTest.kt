@@ -63,6 +63,7 @@ import ani.saikou.neo.tv.settings.ADD_SOURCE_TAG
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.settingsCategoryTag
+import ani.saikou.neo.tv.signin.SignInPurpose
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.RAIL_SCRIM_TAG
 import ani.saikou.neo.tv.ui.RAIL_TAG
@@ -112,6 +113,7 @@ class NeoNavigationTest {
         searchState: SearchState = SearchState(),
         signedIn: Boolean = true,
         profile: AniListProfile? = null,
+        actions: NavigationActions = NavigationActions(),
     ) = restoration.setContent {
         NeoTheme {
             NeoNavigation(
@@ -161,7 +163,9 @@ class NeoNavigationTest {
                     }
                 },
                 player = { request, _, _ -> Text("Playing E${request.episode}") },
-                signIn = { _, _ -> Text("Sign in with your phone") },
+                signIn = { purpose, _, _ ->
+                    Text(if (purpose == SignInPurpose.PairPhone) "Pair with your phone" else "Sign in with your phone")
+                },
                 signedIn = { signedIn },
                 profile = profile,
                 signedOutProfile = { openSignIn, _ ->
@@ -170,6 +174,7 @@ class NeoNavigationTest {
                     Button(onClick = openSignIn, modifier = Modifier.focusRequester(signIn)) { Text("Sign in with AniList") }
                 },
                 beforeSettings = { beforeSettings += compose.onAllNodesWithTag(RAIL_TAG).fetchSemanticsNodes().isNotEmpty() },
+                actions = actions,
             )
         }
     }
@@ -492,6 +497,18 @@ class NeoNavigationTest {
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("Sign in with your phone").assertExists()
+    }
+
+    @Test
+    fun pairAPhoneOpensPairingRatherThanSignIn() {
+        val actions = NavigationActions()
+        show(actions = actions)
+
+        compose.runOnUiThread { actions.pairPhone() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Pair with your phone").assertExists()
+        compose.onNodeWithText("Sign in with your phone").assertDoesNotExist()
     }
 
     @Test

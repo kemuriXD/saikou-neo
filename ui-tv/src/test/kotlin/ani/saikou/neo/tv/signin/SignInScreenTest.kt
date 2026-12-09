@@ -40,10 +40,10 @@ class SignInScreenTest {
 
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
-    private fun show() =
+    private fun show(purpose: SignInPurpose = SignInPurpose.SignIn) =
         compose.setContent {
             NeoTheme {
-                SignInScreen(state.value, onNewCode = { newCodes++ }, onLeave = { left++ }, onHome = { home++ })
+                SignInScreen(state.value, onNewCode = { newCodes++ }, onLeave = { left++ }, onHome = { home++ }, purpose = purpose)
             }
         }
 
@@ -160,5 +160,38 @@ class SignInScreenTest {
         compose.onNodeWithText("Go to Home").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(1, home)
+    }
+
+    @Test
+    fun pairingAPhoneHasItsOwnTitleAndSteps() {
+        show(SignInPurpose.PairPhone)
+
+        compose.onNodeWithText("Pair a phone with this TV").assertExists()
+        compose.onNodeWithText("Use your phone to sign in to AniList").assertDoesNotExist()
+        compose.onNodeWithText("Open Saikou Neo on the phone you want to pair.").assertExists()
+        compose.onNodeWithText("This TV then uses that phone’s AniList account.", substring = true).assertExists()
+        compose.onNodeWithText("Get a new code").assertIsFocused()
+    }
+
+    @Test
+    fun signingInKeepsTheSignInWording() {
+        show(SignInPurpose.SignIn)
+
+        compose.onNodeWithText("Use your phone to sign in to AniList").assertExists()
+        compose.onNodeWithText("Open Saikou Neo on your phone.").assertExists()
+        compose.onNodeWithText("Pair a phone with this TV").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPairedPhoneSaysSoAndDoneGoesBack() {
+        state.value = TvSignInState.SignedIn(AniListProfile(7, "Hikari", null))
+        show(SignInPurpose.PairPhone)
+
+        compose.onNodeWithText("Your phone is paired").assertExists()
+        compose.onNodeWithText("Hikari").assertExists()
+        compose.onNodeWithText("Done").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, left)
+        assertEquals(0, home)
     }
 }

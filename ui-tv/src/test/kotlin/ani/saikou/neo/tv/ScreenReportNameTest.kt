@@ -18,7 +18,7 @@ class ScreenReportNameTest {
         assertEquals("genre", Screen.Genre(SearchGenre.entries.first()).reportName())
         assertEquals("details", Screen.Details(21).reportName())
         assertEquals("recommendations", Screen.Recommendations(21).reportName())
-        assertEquals("sign_in", Screen.SignIn.reportName())
+        assertEquals("sign_in", Screen.SignIn().reportName())
         assertEquals("signed_out_profile", Screen.SignedOutProfile.reportName())
     }
 

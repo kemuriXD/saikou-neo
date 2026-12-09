@@ -48,8 +48,8 @@ import java.util.Locale
 
 /**
  * Settings > Paired phones (ADR 0044): [state] lists the phones that can reach this TV, or is null where the TV can't
- * have any, which hides the category. Remove asks first, through [onAskRemove], then [onKeep] or [onRemove]. With none,
- * Pair a phone calls [onPairPhone]. [onShow] reads the list again each time it comes into view.
+ * have any, which hides the category. Remove asks first, through [onAskRemove], then [onKeep] or [onRemove]. Pair a
+ * phone, below the list, calls [onPairPhone]. [onShow] reads the list again each time it comes into view.
  */
 class PairedPhones(
     val state: PairedPhonesState? = null,
@@ -118,7 +118,7 @@ private val PhoneRowPadding = 18.dp
 private val PaneWidth = 596.dp
 private val FocusRoom = 24.dp
 
-/** The list of paired phones, each with Remove, or a card saying there are none with Pair a phone. */
+/** The list of paired phones, each with Remove, or a card saying there are none, then Pair a phone. */
 @Composable
 internal fun PairedPhonesPane(
     phones: PairedPhones,
@@ -177,12 +177,6 @@ internal fun PairedPhonesPane(
                 Text(stringResource(R.string.settings_phones_empty_title), style = Intro, color = colors.paper)
                 Text(stringResource(R.string.settings_phones_empty_body), style = Intro, color = colors.textMuted)
             }
-            NeoButton(
-                stringResource(R.string.report_pair_phone),
-                onClick = phones.onPairPhone,
-                icon = NeoIcons.Phone,
-                modifier = toCategory.padding(top = 8.dp).testTag(PHONES_PAIR_TAG).focusRequester(ui.pair),
-            )
         }
         rows.forEach { row ->
             key(row.id) {
@@ -194,6 +188,13 @@ internal fun PairedPhonesPane(
                 )
             }
         }
+        // Always below the list, so another phone can pair without removing one (#730).
+        NeoButton(
+            stringResource(R.string.report_pair_phone),
+            onClick = phones.onPairPhone,
+            icon = NeoIcons.Phone,
+            modifier = toCategory.padding(top = 8.dp).testTag(PHONES_PAIR_TAG).focusRequester(ui.pair),
+        )
     }
 }
 

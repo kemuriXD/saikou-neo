@@ -161,6 +161,42 @@ class PairedPhonesTest {
     }
 
     @Test
+    fun pairAPhoneShowsBelowTheListOfPhones() {
+        show()
+
+        val pair =
+            compose
+                .onNodeWithTag(PHONES_PAIR_TAG)
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val last = compose.onNodeWithTag(phoneRemoveTag("phone-2")).fetchSemanticsNode().boundsInRoot
+        assertTrue("Pair a phone isn’t below the list", pair.top >= last.bottom)
+    }
+
+    @Test
+    fun downFromTheLastPhoneReachesPairAPhoneAndUpGoesBack() {
+        show()
+        press(Key.DirectionRight)
+
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(PHONES_PAIR_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, pairs)
+
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(phoneRemoveTag("phone-2")).assertIsFocused()
+    }
+
+    @Test
+    fun pairAPhoneWaitsForTheListToBeRead() {
+        show(PairedPhonesState(phones = null))
+
+        compose.onNodeWithTag(PHONES_PAIR_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun theCategoryIsHiddenWhenTheScreenHasNoList() {
         compose.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }) } }
 

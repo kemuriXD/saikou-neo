@@ -89,7 +89,8 @@ private const val SPIN_MILLIS = 900
 /**
  * Sign in on the TV with a phone (#116): what the TV shows at each [state]. [onNewCode] gets a new code, [onLeave] is
  * Not now and Cancel (Back does the same), and [onHome] is Go to Home once signed in. Within first-run [setup], its
- * eyebrow shows throughout, and its title and buttons while the code waits for a phone.
+ * eyebrow shows throughout, and its title and buttons while the code waits for a phone. Opened to pair a phone, the
+ * [purpose] words it as pairing, and Done once paired goes back with [onLeave].
  */
 @Composable
 fun SignInScreen(
@@ -98,10 +99,11 @@ fun SignInScreen(
     onLeave: () -> Unit,
     onHome: () -> Unit,
     setup: SetupChrome? = null,
+    purpose: SignInPurpose = SignInPurpose.SignIn,
 ) {
     val first = remember { FocusRequester() }
     SignInBoard(
-        message = { Message(state, first, onNewCode, onLeave, onHome, setup) },
+        message = { Message(state, first, onNewCode, onLeave, onHome, setup, purpose) },
         // The panel isn't drawn while the listener opens.
         panel = if (state == TvSignInState.Starting) null else ({ Panel(state) }),
         panelHeight = PanelHeight.takeIf { state !is TvSignInState.Waiting },
@@ -159,27 +161,61 @@ private fun ColumnScope.Message(
     onLeave: () -> Unit,
     onHome: () -> Unit,
     setup: SetupChrome?,
+    purpose: SignInPurpose,
 ) {
     val signedIn = state is TvSignInState.SignedIn
     val waiting = state == TvSignInState.Starting || state is TvSignInState.Waiting
+    val pairing = purpose == SignInPurpose.PairPhone
+    val eyebrow =
+        when {
+            pairing && signedIn -> R.string.sign_in_pair_done_eyebrow
+            pairing -> R.string.sign_in_pair_eyebrow
+            signedIn -> R.string.sign_in_done_eyebrow
+            else -> R.string.sign_in_eyebrow
+        }
     Text(
-        (setup?.eyebrow ?: stringResource(if (signedIn) R.string.sign_in_done_eyebrow else R.string.sign_in_eyebrow)).uppercase(),
+        (setup?.eyebrow ?: stringResource(eyebrow)).uppercase(),
         style = Eyebrow,
         color = NeoTheme.colors.pink,
     )
     val (title, body) =
         when (state) {
-            TvSignInState.Starting, is TvSignInState.Waiting -> R.string.sign_in_title to null
-            TvSignInState.Connecting -> R.string.sign_in_connecting_title to R.string.sign_in_connecting_body
-            is TvSignInState.CheckCode -> R.string.sign_in_check_title to R.string.sign_in_check_body
-            is TvSignInState.SignedIn -> R.string.sign_in_done_title to R.string.sign_in_done_body
-            is TvSignInState.Expired -> R.string.sign_in_expired_title to R.string.sign_in_expired_body
-            TvSignInState.Stopped -> R.string.sign_in_stopped_title to R.string.sign_in_stopped_body
-            TvSignInState.NoNetwork -> R.string.sign_in_no_network_title to R.string.sign_in_no_network_body
+            TvSignInState.Starting, is TvSignInState.Waiting -> {
+                (if (pairing) R.string.sign_in_pair_title else R.string.sign_in_title) to
+                    null
+            }
+
+            TvSignInState.Connecting -> {
+                R.string.sign_in_connecting_title to R.string.sign_in_connecting_body
+            }
+
+            is TvSignInState.CheckCode -> {
+                R.string.sign_in_check_title to R.string.sign_in_check_body
+            }
+
+            is TvSignInState.SignedIn -> {
+                if (pairing) {
+                    R.string.sign_in_pair_done_title to R.string.sign_in_pair_done_body
+                } else {
+                    R.string.sign_in_done_title to R.string.sign_in_done_body
+                }
+            }
+
+            is TvSignInState.Expired -> {
+                R.string.sign_in_expired_title to R.string.sign_in_expired_body
+            }
+
+            TvSignInState.Stopped -> {
+                R.string.sign_in_stopped_title to R.string.sign_in_stopped_body
+            }
+
+            TvSignInState.NoNetwork -> {
+                R.string.sign_in_no_network_title to R.string.sign_in_no_network_body
+            }
         }
     Text(setup?.title?.takeIf { waiting } ?: stringResource(title), style = Title, color = NeoTheme.colors.paper)
     body?.let { Text(stringResource(it), style = Body, color = NeoTheme.colors.textMuted) }
-    if (body == null) Steps()
+    if (body == null) Steps(pairing)
     // Each board's buttons are new, and the first takes focus: Get a new code, Cancel or Go to Home. When the focused
     // button goes, focus can land on the new one before it watches for focus, and it then has focus without showing it
     // (seen on the Fire TV going to Signed in). So focus is let go, and taken again a frame later.
@@ -188,7 +224,8 @@ private fun ColumnScope.Message(
         if (setup != null && waiting) {
             NeoButtonRow(Modifier.padding(top = 14.dp)) { setup.buttons(Modifier.focusRequester(first)) }
         } else {
-            Buttons(state, first, onNewCode, onLeave, onHome)
+            // Paired from Paired phones, Done goes back there, where the new phone is listed.
+            Buttons(state, first, onNewCode, onLeave, if (pairing) onLeave else onHome, pairing)
         }
         LaunchedEffect(Unit) {
             focusManager.clearFocus()
@@ -205,6 +242,7 @@ private fun Buttons(
     onNewCode: () -> Unit,
     onLeave: () -> Unit,
     onHome: () -> Unit,
+    pairing: Boolean,
 ) {
     NeoButtonRow(Modifier.padding(top = 14.dp)) {
         val focused = Modifier.focusRequester(first)
@@ -214,7 +252,8 @@ private fun Buttons(
             }
 
             is TvSignInState.SignedIn -> {
-                NeoButton(stringResource(R.string.sign_in_go_home), onClick = onHome, modifier = focused)
+                val done = if (pairing) R.string.sign_in_pair_done else R.string.sign_in_go_home
+                NeoButton(stringResource(done), onClick = onHome, modifier = focused)
             }
 
             TvSignInState.NoNetwork -> {
@@ -231,7 +270,7 @@ private fun Buttons(
 }
 
 @Composable
-private fun Steps() {
+private fun Steps(pairing: Boolean) {
     val colors = NeoTheme.colors
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Step 2 names the phone's button in bold.
@@ -239,13 +278,13 @@ private fun Steps() {
         val step2 = stringResource(R.string.sign_in_step_2, pairATv)
         val steps =
             listOf(
-                AnnotatedString(stringResource(R.string.sign_in_step_1)),
+                AnnotatedString(stringResource(if (pairing) R.string.sign_in_pair_step_1 else R.string.sign_in_step_1)),
                 buildAnnotatedString {
                     append(step2)
                     val at = step2.indexOf(pairATv)
                     if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + pairATv.length)
                 },
-                AnnotatedString(stringResource(R.string.sign_in_step_3)),
+                AnnotatedString(stringResource(if (pairing) R.string.sign_in_pair_step_3 else R.string.sign_in_step_3)),
             )
         steps.forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

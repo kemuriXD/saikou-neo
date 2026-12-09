@@ -343,6 +343,17 @@ class TvSignInViewModelTest {
         }
 
     @Test
+    fun pairingASecondPhoneKeepsTheFirst() =
+        runTest(main) {
+            val first = PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50)
+            phones.phones = listOf(first)
+
+            signInWith(viewModel(), thatPhone)
+
+            assertEquals(listOf(first, PairedPhone("phone-1", "Pixel 9", thatPhone.key, 1_761_868_800)), phones.phones)
+        }
+
+    @Test
     fun pairingTheSamePhoneAgainUpdatesItsNameAndDate() =
         runTest(main) {
             val galaxy = PairedPhone("phone-2", "Galaxy", oldPhoneKey, 50)

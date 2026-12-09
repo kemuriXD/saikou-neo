@@ -619,6 +619,7 @@ class MainActivity :
                                     SettingsSection(
                                         SettingsCategory.BROWSING,
                                         openSignIn,
+                                        navigation::pairPhone,
                                         accountSettings,
                                         sourceUpdates,
                                         appUpdates,
@@ -634,6 +635,7 @@ class MainActivity :
                                 SettingsSection(
                                     SettingsCategory.SOURCES,
                                     openSignIn,
+                                    navigation::pairPhone,
                                     accountSettings,
                                     sourceUpdates,
                                     appUpdates,
@@ -646,6 +648,7 @@ class MainActivity :
                                 SettingsSection(
                                     SettingsCategory.UPDATES,
                                     openSignIn,
+                                    navigation::pairPhone,
                                     accountSettings,
                                     sourceUpdates,
                                     appUpdates,
@@ -689,14 +692,14 @@ class MainActivity :
                             signedIn = { profile != null },
                             profile = profile,
                             signedOutProfile = { openSignIn, back -> ProfileSignedOutScreen(onSignIn = openSignIn, onHome = back) },
-                            signIn = { leave, goHome ->
+                            signIn = { purpose, leave, goHome ->
                                 val signIn = viewModel { newSignIn() }
                                 val state by signIn.state.collectAsStateWithLifecycle()
                                 LaunchedEffect(state is TvSignInState.SignedIn) { if (state is TvSignInState.SignedIn) account.refresh() }
                                 // No pairing in the background: a phone can't finish signing in while nobody's watching.
                                 LifecycleEventEffect(Lifecycle.Event.ON_STOP) { signIn.cancel() }
                                 // Leaving clears the ViewModel, which closes the listener and any phone without signing in.
-                                SignInScreen(state, onNewCode = signIn::newCode, onLeave = leave, onHome = goHome)
+                                SignInScreen(state, onNewCode = signIn::newCode, onLeave = leave, onHome = goHome, purpose = purpose)
                             },
                             player = { request, back, playNext ->
                                 val player =
@@ -886,7 +889,7 @@ class MainActivity :
                         onAddOnPhone = closed::addOnPhone,
                         onPairPhone = {
                             closed.close()
-                            navigation.signIn()
+                            navigation.pairPhone()
                         },
                     )
                     // Once it closes, focus goes back into the screen under it, such as to Home's Play.
@@ -912,13 +915,14 @@ class MainActivity :
 
     /**
      * Settings with the installed sources and their [updates], opened on [start]. Account shows [accountSettings] and
-     * opens Sign in with [openSignIn], with Discord from [discordAccount]. Updates shows [appUpdates], in builds that
+     * opens Sign in with [openSignIn], with Discord from [discordAccount]. Pair a phone opens [openPairPhone]. Updates shows [appUpdates], in builds that
      * check.
      */
     @Composable
     private fun SettingsSection(
         start: SettingsCategory,
         openSignIn: () -> Unit,
+        openPairPhone: () -> Unit,
         accountSettings: AccountSettings,
         updates: SourceUpdatesViewModel,
         appUpdates: AppUpdateViewModel?,
@@ -1042,7 +1046,7 @@ class MainActivity :
                         onSend = { reportScreen?.send() },
                         onDone = { reportScreen?.done() },
                         onAddOnPhone = { reportScreen?.addOnPhone() },
-                        onPairPhone = openSignIn,
+                        onPairPhone = openPairPhone,
                         past = past,
                         pastActions =
                             PastActions(
@@ -1062,7 +1066,7 @@ class MainActivity :
                         onAskRemove = phonesScreen::askToRemove,
                         onKeep = phonesScreen::keep,
                         onRemove = phonesScreen::remove,
-                        onPairPhone = openSignIn,
+                        onPairPhone = openPairPhone,
                     ),
                 fromPhone =
                     FromPhone(
@@ -1090,7 +1094,7 @@ class MainActivity :
 
     /**
      * Report a bug over the error screen [host] has open, if any. Closing it puts focus back on Report this. Pair a phone
-     * closes it and opens Sign in through [navigation].
+     * closes it and opens Pair a phone through [navigation].
      */
     @Composable
     private fun ReportOverError(
@@ -1126,7 +1130,7 @@ class MainActivity :
                 onAddOnPhone = report::addOnPhone,
                 onPairPhone = {
                     host.close()
-                    navigation.signIn()
+                    navigation.pairPhone()
                 },
             ),
             screenshot = image,
