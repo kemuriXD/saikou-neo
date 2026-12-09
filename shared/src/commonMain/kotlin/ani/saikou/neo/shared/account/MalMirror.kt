@@ -292,6 +292,7 @@ public class MalMirror(
     }
 
     // Runs [work] in order with the calls made before it, and gives its answer, or [fallback] if it throws, which is logged.
+    @Suppress("TooGenericExceptionCaught") // The caller gets [fallback] whatever fails, and the error is passed on to be logged.
     private suspend fun <T> inCalls(
         fallback: T,
         work: suspend () -> T,

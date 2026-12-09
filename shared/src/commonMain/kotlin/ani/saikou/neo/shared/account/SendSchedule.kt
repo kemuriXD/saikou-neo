@@ -73,6 +73,7 @@ internal class SendSchedule(
 
     // One run at a time. A poke that lands as a run ends, on another thread, finds the lock still held and leaves [asked],
     // so the run that's ending starts again rather than leave the change waiting for the next poke.
+    @Suppress("TooGenericExceptionCaught") // Whatever fails, the sender must not die or take the app down with it.
     private suspend fun drive() {
         while (asked && running.tryLock()) {
             try {
