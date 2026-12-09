@@ -184,6 +184,15 @@ public interface ListMirror {
         noticed: Boolean = false,
     )
 
+    /** The TV made [changes] to [animeId] as one, so they're kept as one too. */
+    public fun changed(
+        animeId: Int,
+        changes: List<MalChange>,
+        noticed: Boolean,
+    ) {
+        changes.forEach { changed(animeId, it, noticed) }
+    }
+
     /** Sends what's waiting. */
     public fun flush()
 
@@ -337,7 +346,7 @@ public class AniListSync(
                     }
                 }
             if (sentNow != null) return@guarded sentNow
-            (enqueue(notice.animeId, signedIn.profile.id, restore, spec = null) != null).also { if (it) schedule.poke() }
+            (enqueue(notice.animeId, signedIn.profile.id, listOf(restore), spec = null) != null).also { if (it) schedule.poke() }
         }
     }
 
@@ -410,6 +419,18 @@ public class AniListSync(
         score: Int,
         forUser: Int,
     ): Boolean = guarded { submit(forUser, animeId, MalChange.Scored(score), ToldSpec(), noticed = true) }
+
+    override suspend fun changeEntry(
+        animeId: Int,
+        status: ListStatus?,
+        progress: Int?,
+        score: Int?,
+        forUser: Int,
+    ): Boolean {
+        val changes = listOfNotNull(status?.let(MalChange::Status), progress?.let(MalChange::MovedBack), score?.let(MalChange::Scored))
+        if (changes.isEmpty()) return true
+        return guarded { submit(forUser, animeId, changes, ToldSpec(), noticed = true) }
+    }
 
     /** Takes [animeId] off the list of [forUser], and drops what waited for it, which would add it back. */
     override suspend fun remove(
@@ -503,13 +524,23 @@ public class AniListSync(
         change: MalChange,
         spec: ToldSpec?,
         noticed: Boolean,
+    ): Boolean = submit(forUser, animeId, listOf(change), spec, noticed)
+
+    // [changes] are kept as one, in one write, so none is kept without the rest.
+    private suspend fun submit(
+        forUser: Int?,
+        animeId: Int,
+        changes: List<MalChange>,
+        spec: ToldSpec?,
+        noticed: Boolean,
     ): Boolean {
         val signedIn = account() ?: return false
         if (forUser != null && signedIn.profile.id != forUser) return false
         if (settings().privateMode) return false
-        val kept = enqueue(animeId, signedIn.profile.id, change, spec) ?: return false
+        val kept = enqueue(animeId, signedIn.profile.id, changes, spec) ?: return false
         // MyAnimeList gets it whether or not AniList does, except the score, which it never gets (ADR 0082).
-        if (change !is MalChange.Scored && change !is MalChange.Restored) mirror?.changed(animeId, change, noticed)
+        val mirrored = changes.filter { it !is MalChange.Scored && it !is MalChange.Restored }
+        if (mirrored.isNotEmpty()) mirror?.changed(animeId, mirrored, noticed)
         kept.sayNow?.let {
             AppLog.i(TAG, "A list change is kept for later while AniList can't be reached")
             savedForLater(it)
@@ -531,18 +562,18 @@ public class AniListSync(
     private suspend fun enqueue(
         animeId: Int,
         userId: Int,
-        change: MalChange,
+        added: List<MalChange>,
         spec: ToldSpec?,
     ): Kept? =
         queueLock.withLock {
             if (account()?.profile?.id != userId) return@withLock null
             val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId }
-            val changes = waiting?.changes.orEmpty().then(change)
+            val changes = added.fold(waiting?.changes.orEmpty()) { list, change -> list.then(change) }
             val pending = AniListPending(animeId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
             // Watching an earlier episode again adds nothing to a later one still waiting.
             if (changes != waiting?.changes) queue.put(pending)
             // The same episode again, from an earlier try, is still this change saved for later (#504).
-            val fresh = waiting?.changes != changes || changes.lastOrNull() == change
+            val fresh = waiting?.changes != changes || changes.lastOrNull() == added.last()
             val said = Told(pending, waiting, spec ?: return@withLock Kept(pending, null)).takeIf { fresh }
             when {
                 said == null -> Kept(pending, null)

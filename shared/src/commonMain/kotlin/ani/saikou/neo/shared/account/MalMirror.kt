@@ -205,8 +205,17 @@ public class MalMirror(
         change: MalChange,
         noticed: Boolean,
     ) {
+        changed(animeId, listOf(change), noticed)
+    }
+
+    override fun changed(
+        animeId: Int,
+        changes: List<MalChange>,
+        noticed: Boolean,
+    ) {
         // MyAnimeList never gets the score (ADR 0082).
-        if (change is MalChange.Scored) return
+        val added = changes.filter { it !is MalChange.Scored }
+        if (added.isEmpty()) return
         locked {
             // A newer change, with a notice or not, is the one MyAnimeList shows now, so an older notice can't undo it.
             undos.remove(animeId)
@@ -214,7 +223,7 @@ public class MalMirror(
             val malId = ids.malId(animeId)
             if (malId == null && animeId in notOnMal) return@locked
             val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId }
-            val changes = waiting?.changes.orEmpty().then(change)
+            val changes = added.fold(waiting?.changes.orEmpty()) { list, change -> list.then(change) }
             val pending = MalPending(animeId, malId ?: waiting?.malId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
             // Watching an earlier episode again adds nothing to a later one still waiting.
             if (changes != waiting?.changes) {

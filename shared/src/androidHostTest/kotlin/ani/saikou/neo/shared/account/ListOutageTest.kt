@@ -114,10 +114,12 @@ class ListOutageTest {
 
     private class Queue : SyncQueue {
         val items = linkedMapOf<Int, AniListPending>()
+        var puts = 0
 
         override suspend fun all() = items.values.toList()
 
         override suspend fun put(pending: AniListPending) {
+            puts++
             items[pending.animeId] = pending
         }
 
@@ -271,6 +273,8 @@ class ListOutageTest {
 
             assertTrue(draft.save(sync, userId = 1))
             runCurrent()
+            // One write, so a crash part way through can't keep only some of it.
+            assertEquals(1, queue.puts)
             assertEquals(
                 listOf(MalChange.Status(ListStatus.PAUSED), MalChange.MovedBack(8), MalChange.Scored(85)),
                 queue.all().single().changes,

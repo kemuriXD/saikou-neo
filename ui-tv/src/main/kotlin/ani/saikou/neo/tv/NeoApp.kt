@@ -403,7 +403,9 @@ open class NeoApp :
 
     private companion object {
         const val TAG = "App"
-        const val ANILIST_REQUESTS_A_MINUTE = 30
+
+        // Below AniList's 30 a minute, as its own replies can't be relied on to say when it's close.
+        const val ANILIST_REQUESTS_A_MINUTE = 25
         const val MAL_REQUESTS_A_MINUTE = 12
         const val RUN_KEY = "run"
     }
