@@ -586,6 +586,8 @@
     <string name="streams_sub">Sub</string>
     <string name="streams_dub">Dub</string>
     <string name="streams_hard_sub">Hard Sub</string>
+    <!-- On a server that stopped answering in the player this session. It can still be picked. -->
+    <string name="streams_failed">Didn’t play</string>
     <string name="server_default">Default server</string>
     <!-- A video height on a server row, such as "1080p". -->
     <string name="streams_quality">%1$dp</string>
@@ -704,6 +706,8 @@
     <string name="player_panel_speed">Speed</string>
     <!-- A server in the side panel: source · server · edition. -->
     <string name="player_panel_server">%1$s · %2$s · %3$s</string>
+    <!-- A server in the side panel that stopped answering this session. It can still be picked. -->
+    <string name="player_panel_server_failed">%1$s · Didn’t play</string>
     <!-- List titles in the side panel, with how many rows each has. -->
     <string name="player_panel_audio">Audio · %1$d</string>
     <string name="player_panel_subtitles">Subtitles · %1$d</string>

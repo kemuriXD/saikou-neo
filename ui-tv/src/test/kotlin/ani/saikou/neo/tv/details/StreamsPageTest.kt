@@ -31,6 +31,7 @@ import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.FoundServer
+import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.ServersState
 import ani.saikou.neo.shared.playback.SourceAnswer
@@ -100,6 +101,7 @@ class StreamsPageTest {
     private var opens = 0
     private var addedSource = false
     private val fromMain = mutableStateOf<Int?>(null)
+    private val failed = mutableStateOf(emptySet<PlayServer>())
 
     private fun show(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
         setContent {
@@ -123,6 +125,7 @@ class StreamsPageTest {
                                     onOpen = { opens++ },
                                 ),
                             modifier = modifier,
+                            failed = failed.value,
                         )
                     },
                     openStreams = fromMain.value,
@@ -143,6 +146,22 @@ class StreamsPageTest {
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
         press(Key.DirectionCenter)
         compose.waitForIdle()
+    }
+
+    // #760: a server that stopped answering in the player is marked, and can still be picked.
+    @Test
+    fun aServerThatFailedIsMarkedAndCanStillBePicked() {
+        failed.value = setOf(PlayServer(demo, dub, 2))
+        openEpisodeTwo()
+
+        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(hasText("Didn’t play", substring = true))
+        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("Didn’t play", substring = true).not())
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(demo.id to dub.name), picked)
     }
 
     @Test

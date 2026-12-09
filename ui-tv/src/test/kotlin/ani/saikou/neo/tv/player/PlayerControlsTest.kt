@@ -509,7 +509,7 @@ class PlayerControlsTest {
         compose.setContent {
             NeoTheme {
                 PlayerScreen(
-                    PlayerState(sub, PlayerPhase.Playing(stream)),
+                    PlayerState(sub, PlayerPhase.Playing(stream), servers = listOf(sub, other)),
                     request.copy(servers = listOf(sub, other)),
                     PlayerActions(
                         onQuality = { height, at -> calls += "quality $height at $at" },
@@ -554,6 +554,40 @@ class PlayerControlsTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf("server 2 at 724000"), calls)
+    }
+
+    // #760: from Play, the request held only the saved server, so the tab listed that one, unticked and out of reach.
+    @Test
+    fun theServerTabListsEveryServerTheTickedOneFocusedAndMarksAFailedOne() {
+        val other = PlayServer(demo, FoundServer("2", "Demo, Dub", ServerEdition.DUB, 24), 2)
+        val third = PlayServer(demo, FoundServer("3", "Demo, Backup", ServerEdition.SUB, 24), 2)
+        val standIn = PlayServer(demo, FoundServer("", "Demo, Sub", ServerEdition.SUB, null), 1)
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(sub, PlayerPhase.Playing(answered), servers = listOf(third, sub, other), failed = setOf(third)),
+                    request.copy(servers = listOf(standIn)),
+                    PlayerActions(onServer = { server, at -> calls += "server ${server.server.id} at $at" }),
+                    playback,
+                    controls,
+                    video = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        controls.openPanel(PanelTab.Server)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Demo source · Demo, Sub · Sub").assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Demo source · Demo, Backup · Sub · Didn’t play").assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("server 2 at 724000", "server 3 at 724000"), calls)
     }
 
     @Test

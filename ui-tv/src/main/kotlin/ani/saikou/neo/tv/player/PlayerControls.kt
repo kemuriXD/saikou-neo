@@ -402,7 +402,7 @@ internal fun BoxScope.PlayerControls(
             }
 
             panel != null -> {
-                PlayerPanel(panel, state, answered, request, actions, playback, controls, looks, shown.looks)
+                PlayerPanel(panel, state, answered, actions, playback, controls, looks, shown.looks)
             }
 
             shown.episodes && episodes != null -> {

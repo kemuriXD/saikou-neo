@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.playback
 
+import ani.saikou.neo.shared.settings.SubOrDub
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -91,16 +92,18 @@ internal suspend fun PlayRequest.next(
         } catch (_: Exception) {
             return NextPlay.Choose(next.number)
         }
-    val same = servers.firstOrNull { it.name == playing.server.name && it.edition == playing.server.edition }
+    val listed = groupServers(servers, SubOrDub.BOTH).all
+    val same = listed.firstOrNull { it.name == playing.server.name && it.edition == playing.server.edition }
     same ?: return NextPlay.Choose(next.number)
-    // Only that server: the player never moves to another on its own.
+    // Every server, for the side panel to offer (#760), but only that one plays: the player never moves to another on its own.
     return NextPlay.Play(
         copy(
             episode = next.number,
             episodeTitle = next.title,
-            servers = listOf(PlayServer(playing.source, same, 1)),
-            picked = 0,
+            servers = listed.map { PlayServer(playing.source, it, listed.size) },
+            picked = listed.indexOf(same),
             audio = audio,
+            triesNext = false,
         ),
     )
 }

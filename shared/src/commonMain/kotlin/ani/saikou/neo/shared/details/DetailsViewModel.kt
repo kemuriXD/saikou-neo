@@ -384,6 +384,8 @@ public class DetailsViewModel(
                 audio = audio,
                 findServer = true,
                 resume = true,
+                // Only the show's last server plays, as before (#760).
+                triesNext = false,
             ),
         )
     }

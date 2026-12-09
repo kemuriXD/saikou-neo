@@ -45,11 +45,15 @@ private val show =
 
 private class ResumeStreams(
     private val audio: List<String> = emptyList(),
+    private val failing: Set<String> = emptySet(),
 ) : StreamFinder<String> {
     override suspend fun stream(
         source: InstalledSource,
         server: FoundServer,
-    ) = FoundStream("stream ${server.id}", 1080, audio = audio)
+    ): FoundStream<String> {
+        if (server.id in failing) throw SourceFailure(FailReason.SourceDown)
+        return FoundStream("stream ${server.id}", 1080, audio = audio)
+    }
 
     override suspend fun refresh(
         source: InstalledSource,
@@ -111,8 +115,9 @@ class PlayerResumeTest {
         saved: SavedServers = SavedServers(),
         audio: List<String> = emptyList(),
         wantsAudio: String? = null,
+        failing: Set<String> = emptySet(),
     ) = PlayerViewModel(
-        ResumeStreams(audio),
+        ResumeStreams(audio, failing),
         PlayRequest(
             show,
             5,
@@ -141,6 +146,33 @@ class PlayerResumeTest {
             // A few seconds back, as the settings start.
             assertEquals((12.minutes - 5.seconds).inWholeMilliseconds, player.state.value.startAtMs)
             assertNull(player.state.value.going)
+        }
+
+    // #760: the Server tab listed only the stand-in for the saved server, which matched nothing playing.
+    @Test
+    fun everyServerFoundIsListedInThePagesOrderWithTheOnePlaying() =
+        test {
+            val player = resuming(ResumeServers())
+
+            val listed = listOf(sub, other, dub).map { PlayServer(resumeSource, it, 3) }
+            assertEquals(listed, player.state.value.servers)
+            assertEquals(PlayServer(resumeSource, dub, 3), player.state.value.server)
+
+            player.started()
+            player.changeServer(listed[0], 60_000)
+
+            assertEquals(listed[0], player.state.value.server)
+            assertEquals(60_000, player.state.value.startAtMs)
+        }
+
+    @Test
+    fun theSavedServerFailingDoesNotMoveToAnotherOnItsOwn() =
+        test {
+            val player = resuming(ResumeServers(), failing = setOf(dub.id))
+
+            assertEquals(PlayServer(resumeSource, dub, 3), player.state.value.server)
+            assertIs<PlayerPhase.Stopped>(player.state.value.phase)
+            assertEquals(setOf(PlayServer(resumeSource, dub, 3)), player.state.value.failed)
         }
 
     @Test

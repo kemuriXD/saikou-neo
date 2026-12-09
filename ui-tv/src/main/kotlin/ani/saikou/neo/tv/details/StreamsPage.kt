@@ -110,7 +110,7 @@ private const val ROW_FOCUS_SCALE = 1.02f
  * the servers of the one focused on the right, under All, Sub and Dub. A source that failed can be asked again with
  * [onRetry]. When nothing can play, it says why and offers the next step through [actions]. [title] names the show
  * where a source couldn't find it. Focus stays on the page. [played] is the server the player played last for this
- * episode, which takes focus once it shows.
+ * episode, which takes focus once it shows. Servers [failed] in the player are marked, and can still be picked (#760).
  */
 @Composable
 internal fun StreamsPage(
@@ -123,6 +123,7 @@ internal fun StreamsPage(
     actions: StreamsActions,
     modifier: Modifier = Modifier,
     played: PlayServer? = null,
+    failed: Set<PlayServer> = emptySet(),
 ) {
     LaunchedEffect(Unit) { actions.onOpen() }
     val page = modifier.keepsArrowsIn()
@@ -131,7 +132,7 @@ internal fun StreamsPage(
         StreamsOutcome.NothingPlays -> NothingPlays(state, title, actions, page)
         is StreamsOutcome.MissingEdition -> MissingEdition(episode, outcome.missing, outcome.have, actions.onBack, page)
         is StreamsOutcome.NotOutYet -> NotOutYet(episode, outcome.airsOn, actions.onBack, page)
-        null -> SourcesAndServers(state, episode, title, onPick, onEdition, onRetry, page, played)
+        null -> SourcesAndServers(state, episode, title, onPick, onEdition, onRetry, page, played, failed)
     }
 }
 
@@ -150,6 +151,7 @@ private fun SourcesAndServers(
     onRetry: (InstalledSource) -> Unit,
     modifier: Modifier,
     played: PlayServer?,
+    failed: Set<PlayServer>,
 ) {
     var currentId by rememberSaveable { mutableStateOf(played?.source?.id) }
     val current = state.sources.firstOrNull { it.source.id == currentId } ?: state.sources.firstOrNull()
@@ -257,6 +259,7 @@ private fun SourcesAndServers(
                     title,
                     panelFocus,
                     playedId to playedFocus,
+                    failed.filter { it.source.id == current.source.id }.mapTo(mutableSetOf()) { it.server.id },
                     onPick,
                     onEdition,
                     onRetry = {
@@ -279,6 +282,7 @@ private fun Panel(
     title: String,
     first: FocusRequester,
     played: Pair<String?, FocusRequester>,
+    failedIds: Set<String>,
     onPick: (InstalledSource, FoundServer) -> Unit,
     onEdition: (SubOrDub) -> Unit,
     onRetry: () -> Unit,
@@ -302,7 +306,7 @@ private fun Panel(
             if (answer.servers.isEmpty()) {
                 Trouble(source.name, stringResource(R.string.streams_no_servers), canRetry = true, first, onRetry)
             } else {
-                Servers(entry, state, episode, title, first, played, onPick, onEdition)
+                Servers(entry, state, episode, title, first, played, failedIds, onPick, onEdition)
             }
         }
     }
@@ -350,6 +354,7 @@ private fun Servers(
     title: String,
     first: FocusRequester,
     played: Pair<String?, FocusRequester>,
+    failedIds: Set<String>,
     onPick: (InstalledSource, FoundServer) -> Unit,
     onEdition: (SubOrDub) -> Unit,
 ) {
@@ -387,7 +392,7 @@ private fun Servers(
                         .then(if (server.id == playedId) Modifier.focusRequester(playedFocus) else Modifier)
                         .testTag(serverTag(source.id, server.id))
                 val modifier = if (server == firstServer) tag.focusRequester(first) else tag
-                ServerRow(server, source.name, onClick = { onPick(source, server) }, modifier)
+                ServerRow(server, source.name, server.id in failedIds, onClick = { onPick(source, server) }, modifier)
             }
         }
         group(ServerEdition.SUB, groups.sub)
@@ -548,6 +553,7 @@ private fun failedText(
 private fun ServerRow(
     server: FoundServer,
     sourceName: String,
+    failed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -581,6 +587,17 @@ private fun ServerRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            // Marked, so a server that just stopped answering isn't picked again by mistake (#760).
+            if (failed) {
+                Text(
+                    text = stringResource(R.string.streams_failed),
+                    style = NeoTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
+                    modifier =
+                        Modifier
+                            .background(LocalContentColor.current.copy(alpha = PILL), CircleShape)
+                            .padding(horizontal = dimensions.space2, vertical = 2.dp),
+                )
+            }
             if (server.edition == ServerEdition.HARD_SUB) {
                 Text(
                     text = stringResource(R.string.streams_hard_sub),

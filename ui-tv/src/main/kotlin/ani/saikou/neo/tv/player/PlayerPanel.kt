@@ -63,7 +63,6 @@ import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.FoundStream
 import ani.saikou.neo.shared.playback.PLAYBACK_SPEEDS
 import ani.saikou.neo.shared.playback.PanelTab
-import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.playback.PlayerState
 import ani.saikou.neo.shared.playback.formatSpeed
 import ani.saikou.neo.shared.playback.formatSubtitleDelay
@@ -124,7 +123,6 @@ internal fun BoxScope.PlayerPanel(
     tab: PanelTab,
     state: PlayerState<Stream>,
     answered: FoundStream<Stream>,
-    request: PlayRequest,
     actions: PlayerActions,
     playback: Playback,
     controls: ControlsViewModel,
@@ -144,6 +142,7 @@ internal fun BoxScope.PlayerPanel(
     LaunchedEffect(tab, looksOpen) {
         when {
             looksOpen || enter -> picked.requestFocus()
+
             // Not when a tab took focus from the looks and moved to another tab, where the row isn't.
             looksWere && tab == PanelTab.Tracks -> lookRow.requestFocus()
         }
@@ -231,9 +230,10 @@ internal fun BoxScope.PlayerPanel(
             }
 
             tab == PanelTab.Server -> {
+                // Every server listed, not just those the request held, so the one playing is there to tick (#760).
                 OneList(
-                    request.servers.map { each ->
-                        val name =
+                    state.servers.map { each ->
+                        val named =
                             stringResource(
                                 R.string.player_panel_server,
                                 each.source.name,
@@ -241,6 +241,7 @@ internal fun BoxScope.PlayerPanel(
                                     ?: stringResource(R.string.server_default),
                                 editionName(each.server.edition),
                             )
+                        val name = if (each in state.failed) stringResource(R.string.player_panel_server_failed, named) else named
                         Choice(name, each == state.server) { actions.onServer(each, playback.positionMs) }
                     },
                     picked,

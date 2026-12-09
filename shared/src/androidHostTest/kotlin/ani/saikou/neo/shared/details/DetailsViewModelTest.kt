@@ -489,6 +489,7 @@ class DetailsViewModelTest {
             audio = "English",
             findServer = true,
             resume = true,
+            triesNext = false,
         ),
     )
 

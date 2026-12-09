@@ -35,6 +35,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -268,6 +269,20 @@ class PlayerViewModelTest {
 
             assertEquals(false, player.state.value.willTryNext)
             assertEquals(false, player(FakeStreams(), picked = 2).state.value.willTryNext)
+        }
+
+    // #760: a server that failed is marked, so it isn't picked again by mistake.
+    @Test
+    fun theServersListedAndThoseThatFailedAreKept() =
+        test {
+            val finder = FakeStreams()
+            finder.fail(one, SourceFailure(FailReason.SourceDown))
+            finder.fail(two, SourceFailure(FailReason.NotFound))
+            val player = player(finder)
+
+            assertEquals(servers, player.state.value.servers)
+            assertEquals(setOf(PlayServer(demo, one, 2), PlayServer(demo, two, 2)), player.state.value.failed)
+            assertIs<PlayerPhase.Stopped>(player.phase)
         }
 
     @Test
