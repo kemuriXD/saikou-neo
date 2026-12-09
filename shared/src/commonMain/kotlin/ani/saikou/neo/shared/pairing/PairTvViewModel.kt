@@ -292,8 +292,8 @@ public class PairTvViewModel(
             AppLog.w(TAG, "A TV sent a saved ID with another key, so Your TVs kept the saved one")
             return PairTvState.SignedIn(reply.name)
         }
-        // A name of your own outlasts pairing again; otherwise the TV's own name is the latest.
-        val renamed = before?.renamed == true
+        // A name of your own outlasts pairing again, but only for the TV holding the key it was saved with.
+        val renamed = before?.renamed == true && before.key != null && before.key == reply.key
         val name = if (renamed) before.name else reply.name
         val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, name, now(), reply.key, renamed = renamed)
         try {
