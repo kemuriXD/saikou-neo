@@ -354,6 +354,7 @@ private fun SignedIn(
                 onScan = { open(PhoneScreen.Scan) },
                 onType = { openType() },
                 onRemoveTv = { pairing.removeTv(it.id) },
+                onRenameTv = { tv, name -> pairing.renameTv(tv.id, name) },
                 onSendSource = {
                     sendTo = it.name
                     open(PhoneScreen.SendScan)

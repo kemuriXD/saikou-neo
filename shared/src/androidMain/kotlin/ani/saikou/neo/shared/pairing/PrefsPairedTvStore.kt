@@ -26,6 +26,7 @@ public class PrefsPairedTvStore(
                     // Saved before the phone knew a TV could sign out (#602).
                     tv.optBoolean("signedIn", true),
                     tv.optBoolean("removedPhone", false),
+                    tv.optBoolean("renamed", false),
                 )
             }
         } catch (_: JSONException) {
@@ -40,6 +41,7 @@ public class PrefsPairedTvStore(
             tv.key?.let { json.put("key", encodeKey(it)) }
             if (!tv.signedIn) json.put("signedIn", false)
             if (tv.removedPhone) json.put("removedPhone", true)
+            if (tv.renamed) json.put("renamed", true)
             array.put(json)
         }
         preferences.edit().putString(TVS, array.toString()).commit()

@@ -269,6 +269,18 @@ class PhoneScreensTest {
     }
 
     @Test
+    fun aTvsOptionsOfferRename() {
+        val tv = PairedTv("tv-1", "Amazon AFTSSS", 1)
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(tv)) } }
+
+        compose.onNodeWithContentDescription("Options for Amazon AFTSSS").performClick()
+
+        // The dialog itself isn't opened here: a text field in a dialog never goes idle under Robolectric.
+        compose.onNodeWithText("Rename").assertIsDisplayed()
+        compose.onNodeWithText("Give it a name you’ll recognise").assertIsDisplayed()
+    }
+
+    @Test
     fun withTvsSendASourceIsInEachTvsOptions() {
         val livingRoom = PairedTv("tv-1", "Living room TV", 1)
         compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(livingRoom)) } }
