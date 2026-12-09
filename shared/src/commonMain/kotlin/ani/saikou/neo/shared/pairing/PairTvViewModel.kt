@@ -66,7 +66,8 @@ public data class PairedTvReply(
 /**
  * A TV in Your TVs. [key] is null for a TV paired before identity keys, which has to pair once more (ADR 0044).
  * [signedIn] is what the TV said the last time the phone reached it, and true until then (#602). [removedPhone] is
- * true once the TV said it removed this phone, until they pair again (#428).
+ * true once the TV said it removed this phone, until they pair again (#428). [renamed] is true once someone gave it a
+ * name of their own on this phone, which it keeps when it pairs again (#742).
  */
 public data class PairedTv(
     val id: String,
@@ -75,10 +76,14 @@ public data class PairedTv(
     val key: IdentityKey? = null,
     val signedIn: Boolean = true,
     val removedPhone: Boolean = false,
+    val renamed: Boolean = false,
 ) {
     /** The phone can't reach this TV until they pair again (#428). */
     val needsPairing: Boolean get() = key == null || removedPhone
 }
+
+/** The longest name a TV in Your TVs can have. */
+public const val MAX_TV_NAME: Int = 64
 
 /** Where the phone keeps Your TVs. Calls block, so make them off the main thread. */
 public interface PairedTvStore {
@@ -287,7 +292,10 @@ public class PairTvViewModel(
             AppLog.w(TAG, "A TV sent a saved ID with another key, so Your TVs kept the saved one")
             return PairTvState.SignedIn(reply.name)
         }
-        val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, reply.name, now(), reply.key)
+        // A name of your own outlasts pairing again, but only for the TV holding the key it was saved with.
+        val renamed = before?.renamed == true && before.key != null && before.key == reply.key
+        val name = if (renamed) before.name else reply.name
+        val saved = mutableTvs.value.filterNot { it.id == reply.id } + PairedTv(reply.id, name, now(), reply.key, renamed = renamed)
         try {
             withContext(io) { store.saveTvs(saved) }
         } catch (e: CancellationException) {
@@ -298,7 +306,7 @@ public class PairTvViewModel(
         }
         mutableTvs.value = saved
         AppLog.i(TAG, "Paired")
-        return PairTvState.SignedIn(reply.name)
+        return PairTvState.SignedIn(name)
     }
 
     /** It matches: sends the account. The TV then has [replyTimeoutMillis] to answer. */
@@ -387,6 +395,26 @@ public class PairTvViewModel(
                 if (kept.size == mutableTvs.value.size) return@withLock
                 withContext(io) { store.saveTvs(kept) }
                 mutableTvs.value = kept
+            }
+        }
+    }
+
+    /**
+     * Rename: gives the TV with [id] a name of your own, kept on this phone (#742). Spaces at either end are dropped, a
+     * name longer than [MAX_TV_NAME] is cut, and a blank one changes nothing.
+     */
+    public fun renameTv(
+        id: String,
+        name: String,
+    ) {
+        val wanted = name.trim().take(MAX_TV_NAME).trim()
+        if (wanted.isEmpty()) return
+        viewModelScope.launch {
+            editing.withLock {
+                if (mutableTvs.value.none { it.id == id }) return@withLock
+                val renamed = mutableTvs.value.map { if (it.id == id) it.copy(name = wanted, renamed = true) else it }
+                withContext(io) { store.saveTvs(renamed) }
+                mutableTvs.value = renamed
             }
         }
     }

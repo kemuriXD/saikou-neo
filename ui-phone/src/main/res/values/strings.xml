@@ -73,6 +73,13 @@
     <string name="home_send_source_any_body">No pairing needed. Scan or type the code your TV shows.</string>
     <!-- Names the TV in Send a source when it wasn’t picked from Your TVs. -->
     <string name="send_your_tv">your TV</string>
+    <!-- #742 A name of your own for the TV, kept on this phone. -->
+    <string name="home_rename_tv">Rename</string>
+    <string name="home_rename_tv_body">Give it a name you’ll recognise</string>
+    <string name="home_rename_title">Rename this TV</string>
+    <string name="home_rename_label">Name</string>
+    <string name="home_rename_cancel">Cancel</string>
+    <string name="home_rename_confirm">Save</string>
     <string name="home_remove_tv">Remove this TV</string>
     <string name="home_remove_tv_body">Takes it off Your TVs</string>
     <!-- %1$s is the TV’s name. -->

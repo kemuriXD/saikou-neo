@@ -45,6 +45,14 @@ class PrefsPairedTvStoreTest {
     }
 
     @Test
+    fun aRenamedTvReadsBackRenamed() {
+        val tvs = listOf(PairedTv("tv-1", "Living room", 1_761_868_800, renamed = true))
+        PrefsPairedTvStore(context).saveTvs(tvs)
+
+        assertEquals(tvs, PrefsPairedTvStore(context).readTvs())
+    }
+
+    @Test
     fun aTvSavedBeforeIdentityKeysReadsWithoutOne() {
         context
             .getSharedPreferences(PrefsPairedTvStore.FILE, Context.MODE_PRIVATE)

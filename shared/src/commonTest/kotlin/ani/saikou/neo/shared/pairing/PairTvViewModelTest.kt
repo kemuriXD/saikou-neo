@@ -786,4 +786,65 @@ class PairTvViewModelTest {
             assertEquals(listOf(bedroom), store.tvs)
             assertEquals(listOf(bedroom), model.tvs.value)
         }
+
+    @Test
+    fun renameGivesOnlyThatTvTheNewName() =
+        runTest(main) {
+            val bedroom = PairedTv("tv-2", "Bedroom Fire TV", 100)
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Amazon AFTSSS", 50, tvKey), bedroom))
+            val model = viewModel(store) { FakeTv { livingRoom } }
+
+            model.renameTv("tv-1", "  Living room  ")
+            advanceUntilIdle()
+
+            val expected = listOf(PairedTv("tv-1", "Living room", 50, tvKey, renamed = true), bedroom)
+            assertEquals(expected, store.tvs)
+            assertEquals(expected, model.tvs.value)
+        }
+
+    @Test
+    fun aBlankNameChangesNothing() =
+        runTest(main) {
+            val saved = listOf(PairedTv("tv-1", "Amazon AFTSSS", 50))
+            val store = MemoryTvStore(saved)
+            val model = viewModel(store) { FakeTv { livingRoom } }
+
+            model.renameTv("tv-1", "   ")
+            advanceUntilIdle()
+
+            assertEquals(saved, store.tvs)
+        }
+
+    @Test
+    fun aLongNameIsCutTo64Characters() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Amazon AFTSSS", 50)))
+            val model = viewModel(store) { FakeTv { livingRoom } }
+
+            model.renameTv("tv-1", "a".repeat(100))
+            advanceUntilIdle()
+
+            assertEquals("a".repeat(64), store.tvs.single().name)
+        }
+
+    @Test
+    fun aRenamedTvKeepsItsNameWhenItPairsAgain() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room", 100, tvKey, renamed = true)))
+
+            val model = pairWith(store, livingRoom.copy(name = "Amazon AFTSSS", key = tvKey))
+
+            assertEquals(listOf(PairedTv("tv-1", "Living room", 1_761_868_800, tvKey, renamed = true)), store.tvs)
+            assertEquals(PairTvState.SignedIn("Living room"), model.state.value)
+        }
+
+    @Test
+    fun aRenamedTvWithoutAKeyDoesNotPassItsNameOn() =
+        runTest(main) {
+            val store = MemoryTvStore(listOf(PairedTv("tv-1", "Living room", 100, renamed = true)))
+
+            pairWith(store, livingRoom.copy(name = "Amazon AFTSSS", key = tvKey))
+
+            assertEquals(listOf(PairedTv("tv-1", "Amazon AFTSSS", 1_761_868_800, tvKey)), store.tvs)
+        }
 }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,6 +34,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,11 +64,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.pairing.MAX_TV_NAME
 import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.ReportFromTv
@@ -91,6 +97,7 @@ internal fun HomeScreen(
     onScan: () -> Unit = {},
     onType: () -> Unit = {},
     onRemoveTv: (PairedTv) -> Unit = {},
+    onRenameTv: (PairedTv, String) -> Unit = { _, _ -> },
     onSendSource: (PairedTv) -> Unit = {},
     onSendSourceToAnyTv: () -> Unit = {},
     waiting: List<ReportFromTv> = emptyList(),
@@ -101,6 +108,7 @@ internal fun HomeScreen(
 ) {
     // 2.3 the options sheet and 2.4 the confirm dialog, by TV ID; 2.5 the snackbar once one is removed.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameFor by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmFor by rememberSaveable { mutableStateOf<String?>(null) }
     var removed by remember { mutableStateOf<String?>(null) }
     val snackbars = remember { SnackbarHostState() }
@@ -126,9 +134,19 @@ internal fun HomeScreen(
                 optionsFor = null
                 onSendSource(tv)
             },
+            onRename = {
+                optionsFor = null
+                renameFor = tv.id
+            },
         ) {
             optionsFor = null
             confirmFor = tv.id
+        }
+    }
+    tvs.find { it.id == renameFor }?.let { tv ->
+        RenameTvDialog(tv, onDismiss = { renameFor = null }) { name ->
+            renameFor = null
+            onRenameTv(tv, name)
         }
     }
     tvs.find { it.id == confirmFor }?.let { tv ->
@@ -483,6 +501,7 @@ private fun TvOptions(
     onDismiss: () -> Unit,
     onPairAgain: () -> Unit,
     onSend: () -> Unit,
+    onRename: () -> Unit,
     onRemove: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = PhoneColors.surfaceRaised) {
@@ -523,6 +542,14 @@ private fun TvOptions(
                 Text(stringResource(R.string.home_send_source), style = MaterialTheme.typography.bodyLarge)
             }
             ListItem(
+                supportingContent = { Text(stringResource(R.string.home_rename_tv_body)) },
+                leadingContent = { Icon(painterResource(R.drawable.icon_edit), contentDescription = null, Modifier.size(24.dp)) },
+                colors = ListItemDefaults.colors(containerColor = PhoneColors.surfaceRaised),
+                modifier = Modifier.clickable(onClick = onRename).padding(horizontal = 8.dp),
+            ) {
+                Text(stringResource(R.string.home_rename_tv), style = MaterialTheme.typography.bodyLarge)
+            }
+            ListItem(
                 supportingContent = { Text(stringResource(R.string.home_remove_tv_body)) },
                 leadingContent = { Icon(painterResource(R.drawable.icon_delete), contentDescription = null, Modifier.size(24.dp)) },
                 colors = ListItemDefaults.colors(containerColor = PhoneColors.surfaceRaised),
@@ -532,6 +559,38 @@ private fun TvOptions(
             }
         }
     }
+}
+
+/** Rename this TV (#742): a name of your own, kept on this phone. Save stays off while the name is blank. */
+@Composable
+private fun RenameTvDialog(
+    tv: PairedTv,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var name by rememberSaveable(tv.id) { mutableStateOf(tv.name) }
+    val canSave = name.isNotBlank()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.icon_edit), contentDescription = null, Modifier.size(24.dp)) },
+        title = { Text(stringResource(R.string.home_rename_title), textAlign = TextAlign.Center) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(MAX_TV_NAME) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.home_rename_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(name) }),
+            )
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_rename_cancel)) } },
+        confirmButton = {
+            TextButton(onClick = { onSave(name) }, enabled = canSave) { Text(stringResource(R.string.home_rename_confirm)) }
+        },
+        containerColor = PhoneColors.surfaceRaised,
+    )
 }
 
 /** 2.4 Remove a TV? It only leaves Your TVs; the TV signs out in its own Settings (ADR 0040). */
