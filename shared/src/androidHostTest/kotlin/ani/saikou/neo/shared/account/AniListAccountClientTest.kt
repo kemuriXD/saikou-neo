@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.catalogue.failure
 import ani.saikou.neo.shared.library.Library
 import ani.saikou.neo.shared.library.LibraryProfile
 import ani.saikou.neo.shared.library.LibraryShow
@@ -155,6 +156,54 @@ class AniListAccountClientTest {
             val result = clientFor(RecordedEngine("list-entry-unknown")).showEntry(token, mediaId = 101)
 
             assertIs<AniListResult.Failure>(result)
+        }
+
+    // A maintenance or proxy page in place of AniList's answer means AniList isn't answering, so an update waits (#714).
+    @Test
+    fun aPageThatIsntJsonForAnUpdateIsAniListOutOfReach() =
+        runTest {
+            val engine = RecordedEngine("list-entry", change = { MAINTENANCE_PAGE })
+
+            assertIs<AniListError.Network>(clientFor(engine).showEntry(token, mediaId = 101).failure())
+            assertIs<AniListError.Network>(clientFor(engine).saveProgress(token, 101, ProgressUpdate(5, null, null)).failure())
+        }
+
+    // Other screens say what they said before.
+    @Test
+    fun aPageThatIsntJsonForTheLibraryIsStillUnexpected() =
+        runTest {
+            val engine = RecordedEngine("library", change = { MAINTENANCE_PAGE })
+
+            assertIs<AniListError.Unexpected>(clientFor(engine).library(token, userId = 5412345).failure())
+        }
+
+    // AniList sometimes answers 200 with its error inside, and the status it gives there says what went wrong (#714).
+    @Test
+    fun anErrorInsideA200ForAnUpdateKeepsAniListsStatus() =
+        runTest {
+            val answers =
+                mapOf(
+                    """{"errors":[{"message":"Internal Server Error","status":500}],"data":null}""" to AniListError.Http(500),
+                    """{"errors":[{"message":"Not Found.","status":404}],"data":{"Media":null}}""" to AniListError.Http(404),
+                    VALIDATION_ERROR to AniListError.Http(400),
+                    """{"errors":[{"message":"Invalid token","status":400}],"data":null}""" to AniListError.SignedOut,
+                    """{"errors":[{"message":"Unauthorized.","status":401}],"data":null}""" to AniListError.SignedOut,
+                    """{"errors":[{"message":"Too Many Requests.","status":429}],"data":null}""" to AniListError.RateLimited(60.seconds),
+                )
+            for ((body, error) in answers) {
+                val engine = RecordedEngine("list-entry", change = { body })
+
+                assertEquals(error, clientFor(engine).showEntry(token, mediaId = 101).failure(), body)
+                assertEquals(error, clientFor(engine).saveProgress(token, 101, ProgressUpdate(5, null, null)).failure(), body)
+            }
+        }
+
+    @Test
+    fun anErrorInsideA200WithoutAStatusIsUnexpected() =
+        runTest {
+            val engine = RecordedEngine("list-entry", change = { """{"errors":[{"message":"Something broke"}],"data":null}""" })
+
+            assertIs<AniListError.Unexpected>(clientFor(engine).showEntry(token, mediaId = 101).failure())
         }
 
     @Test
@@ -503,6 +552,12 @@ class AniListAccountClientTest {
             assertEquals(AniListResult.Failure(AniListError.Http(500)), down)
         }
 }
+
+private const val MAINTENANCE_PAGE = "<!DOCTYPE html><html><body><h1>AniList is down for maintenance</h1></body></html>"
+
+private const val VALIDATION_ERROR =
+    """{"errors":[{"message":"validation","status":400,"validation":{"progress":["The progress may not be greater than 9999."]}}],""" +
+        """"data":null}"""
 
 /** A network that drops everything: the request is never answered. */
 private object SilentEngine : HttpEngine {

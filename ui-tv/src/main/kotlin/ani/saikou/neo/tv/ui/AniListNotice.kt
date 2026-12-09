@@ -28,10 +28,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +44,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.account.NoticeChange
+import ani.saikou.neo.shared.account.Service
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
@@ -115,10 +118,38 @@ internal fun BoxScope.AniListNotice(
     modifier: Modifier = Modifier,
     undoFocused: Boolean = false,
 ) {
+    val (title, detail) = words(shown)
+    val change = shown.notice.change
+    val icon =
+        when {
+            shown.failed || change is NoticeChange.NotSaved || change == NoticeChange.Refused -> NeoIcons.Warning
+            change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
+            else -> NeoIcons.Passed
+        }
+    val tint = if (icon == NeoIcons.WifiOff) NeoTheme.colors.textMuted else NeoTheme.colors.pink
+    NoticeCard(icon, tint, title, detail, shown.canUndo, actions, undo, NOTICE_TAG, modifier, undoFocused)
+}
+
+/**
+ * The notice's card, bottom left, 48 dp in: an [icon], what changed and Undo when [canUndo]. Past reports uses it for a
+ * deleted report too. [undo] gives Undo real focus; without it, [undoFocused] only draws it focused, for [NoticeKeys].
+ */
+@Composable
+internal fun BoxScope.NoticeCard(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    detail: String,
+    canUndo: Boolean,
+    actions: NoticeActions,
+    undo: FocusRequester?,
+    tag: String,
+    modifier: Modifier = Modifier,
+    undoFocused: Boolean = false,
+) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val shape = RoundedCornerShape(16.dp)
-    val (title, detail) = words(shown)
     Row(
         modifier
             .align(Alignment.BottomStart)
@@ -126,19 +157,11 @@ internal fun BoxScope.AniListNotice(
             .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .background(colors.surfaceRaised, shape)
             .border(1.dp, colors.line, shape)
-            .testTag(NOTICE_TAG)
+            .testTag(tag)
             .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val change = shown.notice.change
-        val icon =
-            when {
-                shown.failed || change is NoticeChange.NotSaved -> NeoIcons.Warning
-                change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
-                else -> NeoIcons.Passed
-            }
-        val tint = if (icon == NeoIcons.WifiOff) colors.textMuted else colors.pink
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -149,7 +172,7 @@ internal fun BoxScope.AniListNotice(
             )
             Text(detail, style = typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = colors.textMuted, maxLines = 1)
         }
-        if (!shown.canUndo) return@Row
+        if (!canUndo) return@Row
         Box(Modifier.width(4.dp))
         val label = stringResource(R.string.notice_undo)
         if (undo != null) {
@@ -229,8 +252,24 @@ private fun words(shown: ShownNotice): Pair<String, String> {
         }
 
         is NoticeChange.SavedForLater -> {
-            stringResource(R.string.notice_saved_for_later, show, change.pending.episode) to
-                stringResource(R.string.notice_sent_when_online)
+            val episode = change.pending.episode
+            val title =
+                if (episode != null) {
+                    stringResource(R.string.notice_saved_for_later, show, episode)
+                } else {
+                    stringResource(R.string.notice_change_saved_for_later, show)
+                }
+            title to stringResource(R.string.notice_sent_when_online)
+        }
+
+        NoticeChange.Refused -> {
+            stringResource(R.string.notice_refused, show) to stringResource(R.string.notice_refused_why)
+        }
+
+        is NoticeChange.CatchingUp -> {
+            val service = stringResource(if (change.service == Service.ANILIST) R.string.rating_anilist else R.string.rating_mal)
+            pluralStringResource(R.plurals.notice_catching_up, change.count, service, change.count) to
+                stringResource(R.string.notice_catching_up_detail)
         }
 
         NoticeChange.Removed -> {

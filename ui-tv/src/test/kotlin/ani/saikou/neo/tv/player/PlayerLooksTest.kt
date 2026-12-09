@@ -19,6 +19,7 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.FoundServer
 import ani.saikou.neo.shared.playback.FoundStream
+import ani.saikou.neo.shared.playback.PanelTab
 import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.playback.PlayerPhase
@@ -157,6 +158,47 @@ class PlayerLooksTest {
         assertEquals("preview null", calls.last())
         assertFalse(controls.state.value.looks)
         compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
+    }
+
+    // #720: Back from the remote still leaves the looks for their row first, and the next one closes the panel.
+    @Test
+    fun remoteBackLeavesTheLooksForTheirRowThenClosesThePanel() {
+        show()
+        openLooks()
+
+        remoteBack()
+        assertFalse(controls.state.value.looks)
+        compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
+
+        remoteBack()
+        assertEquals(null, controls.state.value.panel)
+    }
+
+    // From Android 13 the release goes to the back handler, not through the window's views.
+    @Test
+    fun backWithItsReleaseToTheBackHandlerLeavesTheLooksForTheirRow() {
+        show()
+        openLooks()
+
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        }
+        compose.waitForIdle()
+        back()
+
+        assertFalse(controls.state.value.looks)
+        assertEquals(PanelTab.Tracks, controls.state.value.panel)
+        compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
+    }
+
+    /** Back as the remote sends it, with the screen changing between the press and the release, as it does on a TV. */
+    private fun remoteBack() {
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            compose.runOnUiThread {
+                compose.activity.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK))
+            }
+            compose.waitForIdle()
+        }
     }
 
     @Test

@@ -107,7 +107,7 @@ class PhoneScreensTest {
         compose.setContent { PhoneTheme { CheckingScreen() } }
 
         compose.onNodeWithText("Checking with AniList…").assertIsDisplayed()
-        compose.onNodeWithText("Making sure it's your account. This only takes a moment.").assertIsDisplayed()
+        compose.onNodeWithText("Making sure it’s your account. This only takes a moment.").assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +137,7 @@ class PhoneScreensTest {
         var tries = 0
         compose.setContent { PhoneTheme { SignInProblemScreen(SignInProblem.NO_NETWORK, onTryAgain = { tries++ }) } }
 
-        compose.onNodeWithText("Couldn't reach AniList").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t reach AniList").assertIsDisplayed()
         compose
             .onNodeWithText(
                 "Your phone looks offline. Check Wi-Fi or mobile data, then try again. Nothing was saved, so you start the sign-in from the top.",
@@ -253,6 +253,27 @@ class PhoneScreensTest {
 
         assertEquals(listOf(livingRoom), removed)
         compose.onNodeWithText("Living room TV removed").assertIsDisplayed()
+    }
+
+    // TV setup says to choose Send a source on the phone, so a phone with no TVs offers it too (#753).
+    @Test
+    fun withNoTvsHomeStillSendsASource() {
+        var sending = false
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, onSendSourceToAnyTv = { sending = true }) } }
+
+        compose.onNodeWithText("Send a source").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No pairing needed. Scan or type the code your TV shows.").assertIsDisplayed()
+        compose.onNodeWithText("Send a source").performClick()
+
+        assertTrue(sending)
+    }
+
+    @Test
+    fun withTvsSendASourceIsInEachTvsOptions() {
+        val livingRoom = PairedTv("tv-1", "Living room TV", 1)
+        compose.setContent { PhoneTheme { HomeScreen(kemuri, onAccount = {}, tvs = listOf(livingRoom)) } }
+
+        compose.onNodeWithText("Send a source").assertDoesNotExist()
     }
 
     @Test

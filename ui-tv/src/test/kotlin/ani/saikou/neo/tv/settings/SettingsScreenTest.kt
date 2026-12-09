@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -43,6 +44,7 @@ import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
+import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.UpdateAniList
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -64,16 +66,22 @@ class SettingsScreenTest {
     private val chosen = mutableListOf<Pair<Setting, Any>>()
     private val ticks = mutableListOf<Triple<TickList, Any, Boolean>>()
 
-    private fun show(settings: Settings = Settings()) =
-        compose.setContent {
-            NeoTheme {
-                SettingsScreen(
-                    settings,
-                    onChoose = { setting, value -> chosen += setting to value },
-                    onTick = { list, item, on -> ticks += Triple(list, item, on) },
-                )
-            }
+    private var setupRuns = 0
+
+    private fun show(
+        settings: Settings = Settings(),
+        start: SettingsCategory = SettingsCategory.BROWSING,
+    ) = compose.setContent {
+        NeoTheme {
+            SettingsScreen(
+                settings,
+                start = start,
+                onChoose = { setting, value -> chosen += setting to value },
+                onTick = { list, item, on -> ticks += Triple(list, item, on) },
+                onRunSetup = { setupRuns++ },
+            )
         }
+    }
 
     private fun press(
         key: Key,
@@ -100,7 +108,7 @@ class SettingsScreenTest {
         compose.waitForIdle()
     }
 
-    // From Browsing, Select on its first setting.
+    // From Playback, Select on its first setting, Skip openings, which has three choices and so opens a panel.
     private fun openFirstSetting() {
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
@@ -309,7 +317,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Send crash reports", useUnmergedTree = true).assertExists()
         compose
             .onNodeWithText(
-                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs.",
+                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs",
                 useUnmergedTree = true,
             ).assertExists()
         compose
@@ -446,7 +454,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Settings, MyAnimeList, Connect to a TV.",
+                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Account, MyAnimeList, Connect to a TV.",
             ).assertIsDisplayed()
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
     }
@@ -742,23 +750,64 @@ class SettingsScreenTest {
 
     @Test
     fun thePanelTakesTheRightOfTheScreen() {
-        show()
+        show(start = SettingsCategory.PLAYBACK)
 
         openFirstSetting()
 
         panel().assertLeftPositionInRootIsEqualTo(600.dp).assertWidthIsEqualTo(360.dp)
-        choice(Setting.UNAIRED_ANIME, false).assertLeftPositionInRootIsEqualTo(624.dp).assertHeightIsEqualTo(64.dp)
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertLeftPositionInRootIsEqualTo(624.dp).assertHeightIsEqualTo(64.dp)
     }
 
     @Test
     fun eachSettingShowsItsHelpAndValue() {
         show()
 
-        compose.onNodeWithText("Anime that haven't aired").assertIsDisplayed()
-        compose.onNodeWithText("Shows them in rows and search before their first episode is out.").assertIsDisplayed()
+        compose.onNodeWithText("Anime that haven’t aired").assertIsDisplayed()
+        compose.onNodeWithText("Shows them in rows and search before their first episode is out").assertIsDisplayed()
         compose.onNodeWithText("Hidden").assertIsDisplayed()
         compose.onNodeWithText("Upcoming episodes").assertIsDisplayed()
         compose.onNodeWithText("Shown").assertIsDisplayed()
+    }
+
+    @Test
+    fun browsingHoldsOnlyBrowsingSettings() {
+        show()
+
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun runSetupAgainSitsUnderThisAppInAccountSignedInOrNot() {
+        show(start = SettingsCategory.ACCOUNT)
+        compose.onNodeWithText("THIS APP").assertIsDisplayed()
+        compose.onNodeWithTag(RUN_SETUP_TAG).assert(hasText("Run setup again"))
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, setupRuns)
+    }
+
+    @Test
+    fun signedInRunSetupAgainComesAfterCrashReports() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(
+                    Settings(),
+                    onChoose = { setting, value -> chosen += setting to value },
+                    start = SettingsCategory.ACCOUNT,
+                    account = AccountSettings(AniListProfile(7, "Hikari", null)),
+                    onRunSetup = { setupRuns++ },
+                )
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 5)
+        compose.onNodeWithTag(RUN_SETUP_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, setupRuns)
+        assertEquals(emptyList<Pair<Setting, Any>>(), chosen)
     }
 
     @Test
@@ -776,31 +825,31 @@ class SettingsScreenTest {
 
     @Test
     fun selectOpensEveryChoiceWithTheCurrentOneMarked() {
-        show()
+        show(start = SettingsCategory.PLAYBACK)
 
         openFirstSetting()
 
         panel().assertIsDisplayed()
-        choice(Setting.UNAIRED_ANIME, false).assertIsFocused().assertIsSelected()
-        choice(Setting.UNAIRED_ANIME, true).assertIsNotSelected()
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertIsFocused().assertIsSelected()
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Never).assertIsNotSelected()
     }
 
     @Test
     fun selectingAChoiceSetsItAndClosesThePanel() {
-        show()
+        show(start = SettingsCategory.PLAYBACK)
 
         openFirstSetting()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
 
-        assertEquals(listOf(Setting.UNAIRED_ANIME to true), chosen)
+        assertEquals(listOf(Setting.SKIP_OPENINGS to SkipChoice.SkipOnItsOwn), chosen)
         panel().assertDoesNotExist()
-        setting(Setting.UNAIRED_ANIME).assertIsFocused()
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
     }
 
     @Test
     fun backClosesThePanelWithoutChangingAnything() {
-        show()
+        show(start = SettingsCategory.PLAYBACK)
 
         openFirstSetting()
         press(Key.DirectionDown)
@@ -808,18 +857,18 @@ class SettingsScreenTest {
 
         assertEquals(emptyList<Pair<Setting, Any>>(), chosen)
         panel().assertDoesNotExist()
-        setting(Setting.UNAIRED_ANIME).assertIsFocused()
+        setting(Setting.SKIP_OPENINGS).assertIsFocused()
     }
 
     @Test
     fun focusStaysInThePanelWhileItsOpen() {
-        show()
+        show(start = SettingsCategory.PLAYBACK)
 
         openFirstSetting()
         press(Key.DirectionLeft)
         press(Key.DirectionUp)
 
-        choice(Setting.UNAIRED_ANIME, false).assertIsFocused()
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertIsFocused()
     }
 
     @Test
@@ -843,7 +892,7 @@ class SettingsScreenTest {
 
         category(SettingsCategory.PLAYBACK).assertIsFocused().assertIsSelected()
         compose.onNodeWithText("How episodes start, skip and carry on.").assertIsDisplayed()
-        compose.onNodeWithText("Sub or Dub").assertIsDisplayed()
+        compose.onNodeWithText("Sub or dub").assertIsDisplayed()
         compose.onNodeWithText("Which servers to show").assertIsDisplayed()
         compose.onNodeWithText("Both").assertIsDisplayed()
     }
@@ -1005,24 +1054,69 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun chineseAnimationOffersOffAndOn() {
+    fun chineseAnimationFlipsWithOneSelectAndShowsItsState() {
         showSchedule(ScheduleSettings())
 
         press(Key.DirectionRight)
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionCenter)
-        choice(Setting.CHINESE_ANIMATION, false).assertIsFocused().assertIsSelected()
-        press(Key.DirectionDown)
-        press(Key.DirectionCenter)
 
+        panel().assertDoesNotExist()
         assertEquals(listOf(Setting.CHINESE_ANIMATION to true), chosen)
         setting(Setting.CHINESE_ANIMATION).assertIsFocused()
     }
 
+    @Test
+    fun everySettingWithTwoValuesFlipsOnSelectAndEveryOtherOpensAPanel() {
+        val flipping = Setting.entries.filter { it.choices.size == 2 }
+        assertEquals(
+            setOf(
+                Setting.UNAIRED_ANIME,
+                Setting.UPCOMING_EPISODES,
+                Setting.HIDE_SPOILERS,
+                Setting.CHINESE_ANIMATION,
+                Setting.SHORT_EPISODES,
+                Setting.PRIVATE_MODE,
+                Setting.CRASH_REPORTS,
+                Setting.SUBTITLES,
+            ),
+            flipping.toSet(),
+        )
+    }
+
+    @Test
+    fun hideSpoilersFlipsOnOneSelectWithNoSheet() {
+        show()
+
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 2)
+        setting(Setting.HIDE_SPOILERS).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        panel().assertDoesNotExist()
+        assertEquals(listOf(Setting.HIDE_SPOILERS to true), chosen)
+    }
+
+    @Test
+    fun defaultSubtitlesFlipsBetweenItsTwoValues() {
+        show(start = SettingsCategory.PLAYBACK)
+
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 7)
+        setting(Setting.SUBTITLES).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        panel().assertDoesNotExist()
+        assertEquals(listOf(Setting.SUBTITLES to SubtitlesDefault.OFF), chosen)
+    }
+
     /** Shows Settings, runs [before], then recreates it as after the app was killed. */
-    private fun recreate(before: () -> Unit) {
+    private fun recreate(
+        start: SettingsCategory = SettingsCategory.BROWSING,
+        before: () -> Unit,
+    ) {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }) } }
+        restoration.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = start) } }
         before()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
@@ -1047,11 +1141,11 @@ class SettingsScreenTest {
 
     @Test
     fun anOpenPanelKeepsFocusAfterRecreation() {
-        recreate {
+        recreate(SettingsCategory.PLAYBACK) {
             openFirstSetting()
             press(Key.DirectionDown)
         }
 
-        choice(Setting.UNAIRED_ANIME, false).assertIsFocused()
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertIsFocused()
     }
 }

@@ -124,7 +124,7 @@ class SourcesSettingsTest {
 
         addSource().assertIsFocused()
         compose.onNodeWithText("No sources yet").assertIsDisplayed()
-        compose.onNodeWithText("Only add sources you trust. They run with the app's permissions.").assertIsDisplayed()
+        compose.onNodeWithText("Only add sources you trust. They run with the app’s permissions.").assertIsDisplayed()
     }
 
     @Test
@@ -342,7 +342,7 @@ class SourcesSettingsTest {
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(SOURCE_FIELD_TAG).assertIsFocused()
-        compose.onNodeWithText("That link isn't secure. Use one that starts with https://.").assertDoesNotExist()
+        compose.onNodeWithText("That link isn’t secure. Use one that starts with https://").assertDoesNotExist()
         assertEquals(1, dismissed)
     }
 
@@ -377,7 +377,7 @@ class SourcesSettingsTest {
 
         update { copy(adding = Adding.CantUse(example.copy(version = "2.0.0", problem = SourceProblem.BUILT_FOR_NEWER_APP))) }
 
-        compose.onNodeWithText("Can't use this source").assertIsDisplayed()
+        compose.onNodeWithText("Can’t use this source").assertIsDisplayed()
         compose.onNodeWithText("Version 2.0.0").assertIsDisplayed()
         compose
             .onNodeWithText("This source was built for a newer version of Saikou Neo. Update the app, then add it again.")
@@ -540,7 +540,7 @@ class SourcesSettingsTest {
         val failed = Adding.Choosing(listOf(Choice(listed(starter), ChoiceStatus.Failed, ticked = true)))
         openList(failed)
 
-        choice(starter).assert(described("Starter source, Couldn't add this source. Try again."))
+        choice(starter).assert(described("Starter source, Couldn’t add this source. Try again."))
     }
 
     @Test
@@ -572,7 +572,7 @@ class SourcesSettingsTest {
         press(Key.DirectionCenter)
 
         update { copy(adding = Adding.Failed(AddError.BROKEN_LIST)) }
-        compose.onNodeWithText("Couldn't read the list at that link. Check it and try again.").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t read the list at that link. Check it and try again.").assertIsDisplayed()
 
         update { copy(adding = Adding.Failed(AddError.NOTHING_IN_LIST)) }
         compose.onNodeWithText("None of the sources in that list work with this version of the app.").assertIsDisplayed()

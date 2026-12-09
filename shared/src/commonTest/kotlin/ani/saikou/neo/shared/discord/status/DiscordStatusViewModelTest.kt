@@ -51,6 +51,7 @@ class DiscordStatusViewModelTest {
             watchingAnime = "Watching anime",
             episode = { number, total -> "Episode $number of $total" },
             viewOnAniList = "View on AniList",
+            watchOnSaikouNeo = "Watch on Saikou Neo",
         )
 
     private val names = mapOf(LIVING_ROOM to "Living room TV", DEN to "Den Fire TV", BEDROOM to "Bedroom TV")
@@ -86,7 +87,7 @@ class DiscordStatusViewModelTest {
             assertEquals("Episode 5 of 28", preview.state)
             assertEquals("cover", preview.largeImage)
             assertEquals(NOW - 724_000, preview.startMillis)
-            assertEquals(listOf("View on AniList"), preview.buttons.map { it.label })
+            assertEquals(listOf("Watch on Saikou Neo", "View on AniList"), preview.buttons.map { it.label })
             assertEquals(NOW, model.state.value.previewNowMillis)
         }
 
@@ -110,11 +111,25 @@ class DiscordStatusViewModelTest {
 
         model.choose(DiscordStatusOption.AniListButton, false)
 
-        assertTrue(
+        assertEquals(
+            listOf("Watch on Saikou Neo"),
             model.state.value.preview.buttons
-                .isEmpty(),
+                .map { it.label },
         )
         assertFalse(model.state.value.settings.aniListButton)
+    }
+
+    @Test
+    fun theNameSwitchNamesThePreviewAfterTheShow() {
+        val model = runTestModel()
+        assertEquals("Saikou Neo", model.state.value.preview.name)
+
+        model.choose(DiscordStatusOption.ShowAsName, true)
+        assertEquals("Sample Show", model.state.value.preview.name)
+        assertTrue(model.state.value.settings.showAsName)
+
+        model.choose(DiscordStatusOption.Title, false)
+        assertEquals("Saikou Neo", model.state.value.preview.name)
     }
 
     @Test
@@ -122,13 +137,14 @@ class DiscordStatusViewModelTest {
         val model = runTestModel()
 
         model.choose(DiscordStatusOption.Title, false)
-        assertTrue(
+        assertEquals(
+            listOf("Watch on Saikou Neo"),
             model.state.value.preview.buttons
-                .isEmpty(),
+                .map { it.label },
         )
         model.choose(DiscordStatusOption.Title, true)
 
-        assertEquals(1, model.state.value.preview.buttons.size)
+        assertEquals(2, model.state.value.preview.buttons.size)
     }
 
     @Test

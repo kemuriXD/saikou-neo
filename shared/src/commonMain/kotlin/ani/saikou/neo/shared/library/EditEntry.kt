@@ -27,6 +27,21 @@ public interface EntryEdits {
         animeId: Int,
         forUser: Int,
     ): Boolean
+
+    /**
+     * One edit's [status], [progress] and [score], each null where it didn't change, kept and sent together so the entry
+     * never ends up with only some of them (#782).
+     */
+    public suspend fun changeEntry(
+        animeId: Int,
+        status: ListStatus?,
+        progress: Int?,
+        score: Int?,
+        forUser: Int,
+    ): Boolean =
+        (status == null || changeStatus(animeId, status, forUser)) &&
+            (progress == null || changeProgress(animeId, progress, forUser)) &&
+            (score == null || changeScore(animeId, score, forUser))
 }
 
 /**
@@ -67,18 +82,21 @@ public data class EditDraft(
     public fun progressMoved(presses: Int): EditDraft = copy(progress = (progress + presses).coerceIn(0, maxProgress))
 
     /**
-     * Sends what changed for [userId]: the status, then the progress, then the score, stopping at the first one AniList
-     * doesn't take. True once all of them are saved, including when nothing changed.
+     * Sends what changed for [userId] as one change: the status, the progress and the score. True once it's kept,
+     * including when nothing changed.
      */
     public suspend fun save(
         edits: EntryEdits,
         userId: Int,
     ): Boolean {
-        val id = show.id
-        if (statusChanged && !edits.changeStatus(id, status, userId)) return false
-        if (progressChanged && !edits.changeProgress(id, progress, userId)) return false
-        if (scoreChanged && !edits.changeScore(id, scoreFormat.toRaw(score), userId)) return false
-        return true
+        if (!statusChanged && !progressChanged && !scoreChanged) return true
+        return edits.changeEntry(
+            show.id,
+            status.takeIf { statusChanged },
+            progress.takeIf { progressChanged },
+            scoreFormat.toRaw(score).takeIf { scoreChanged },
+            userId,
+        )
     }
 }
 

@@ -98,7 +98,7 @@ public suspend fun sendDiscordSettingsToTv(
     context: Context,
     tv: PairedTv,
     settings: DiscordStatusSettings,
-): Boolean = sendDiscordSettings(reachTv(context, tv), settings)
+): Boolean = TvTurns.take(tv.id) { sendDiscordSettings(reachTv(context, tv), settings) }
 
 /**
  * The phone's status settings, sent over the link to each of Your TVs connected to Discord. Reads its store now, so keep

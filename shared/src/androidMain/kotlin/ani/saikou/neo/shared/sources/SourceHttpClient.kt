@@ -74,6 +74,7 @@ internal fun sharedHttpClient(
 ): OkHttpClient =
     OkHttpClient
         .Builder()
+        .bundledTlsWhenNeeded()
         .cookieJar(cookieJar)
         .callTimeout(callLimit.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         // First, so it sees what the call finally came to, after the Cloudflare retry.

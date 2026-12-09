@@ -24,6 +24,7 @@ import ani.saikou.neo.shared.sources.ListedSource
 import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.SourceProblem
 import ani.saikou.neo.shared.sources.SourcesState
+import ani.saikou.neo.tv.setup.SetupChrome
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -137,6 +138,15 @@ class FromPhoneTest {
         compose.waitForIdle()
 
         assertEquals(1, closed)
+    }
+
+    // The phone has Send a source on Home before any TV is paired, and in a paired TV's options (#753).
+    @Test
+    fun theStepsSayWhereThePhoneHasSendASource() {
+        show()
+        set(FromPhoneState.Waiting("qr", "K74Q9M", 590))
+
+        text("Choose Send a source on Home or in this TV’s options, then scan this code.").assertIsDisplayed()
     }
 
     @Test
@@ -308,9 +318,25 @@ class FromPhoneTest {
         )
 
         text("1 of 2 sources installed.").assertIsDisplayed()
-        text("Its file isn't the source the list names").assertIsDisplayed()
+        text("Its file isn’t the source the list names").assertIsDisplayed()
         press(Key.DirectionCenter)
 
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun withinSetupTheCheckCodeKeepsSetupsEyebrow() {
+        compose.setContent {
+            NeoTheme {
+                FromPhoneBoard(
+                    FromPhone(FromPhoneState.CheckCode("482913")),
+                    SetupChrome("Setup · 3 of 3", "Add a source to start watching") {},
+                )
+            }
+        }
+
+        text("SETUP · 3 OF 3").assertIsDisplayed()
+        text("482 913").assertIsDisplayed()
+        compose.onAllNodesWithText("Add a source to start watching").assertCountEquals(0)
     }
 }

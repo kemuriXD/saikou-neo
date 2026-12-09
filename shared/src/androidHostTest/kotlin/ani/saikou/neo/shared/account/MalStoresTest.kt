@@ -1,11 +1,15 @@
 package ani.saikou.neo.shared.account
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -70,6 +74,41 @@ class MalStoresTest {
                 changes.mapIndexed { index, change -> MalPending(100 + index, 20 + index, 7, change) }.toMutableList()
             expected[0] = MalPending(100, 20, 7, MalChange.Watched(5))
             assertEquals(expected.toSet(), again.all().toSet())
+        }
+
+    @Test
+    fun severalChangesToAShowAndAMissingIdAreKeptAfterARestart() =
+        runBlocking {
+            val path = File(folder, "mal_queue.preferences_pb").absolutePath
+            val firstScope = scope()
+            val pending =
+                listOf(
+                    MalPending(100, 20, 7, listOf(MalChange.Watched(5), MalChange.Status(ListStatus.PAUSED))),
+                    MalPending(101, null, 7, MalChange.Watched(2)),
+                )
+            val first = MalQueueStore.at(path, firstScope)
+            pending.forEach { first.put(it) }
+            firstScope.end()
+
+            assertEquals(pending.toSet(), MalQueueStore.at(path, scope()).all().toSet())
+        }
+
+    // A queue an earlier version left, one change per show, still loads.
+    @Test
+    fun aQueueAnEarlierVersionLeftStillLoads() =
+        runBlocking {
+            val path = File(folder, "mal_queue.preferences_pb").absolutePath
+            val firstScope = scope()
+            PreferenceDataStoreFactory.createWithPath(scope = firstScope) { path.toPath() }.edit {
+                it[stringPreferencesKey("pending_100")] = "7;20;watched;4"
+                it[stringPreferencesKey("pending_101")] = "7;21;status;PAUSED"
+            }
+            firstScope.end()
+
+            assertEquals(
+                setOf(MalPending(100, 20, 7, MalChange.Watched(4)), MalPending(101, 21, 7, MalChange.Status(ListStatus.PAUSED))),
+                MalQueueStore.at(path, scope()).all().toSet(),
+            )
         }
 
     @Test

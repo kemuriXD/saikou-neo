@@ -58,6 +58,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.shared.pairing.TvPairingNote
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.setup.SetupChrome
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
@@ -87,7 +88,8 @@ private const val SPIN_MILLIS = 900
 
 /**
  * Sign in on the TV with a phone (#116): what the TV shows at each [state]. [onNewCode] gets a new code, [onLeave] is
- * Not now and Cancel (Back does the same), and [onHome] is Go to Home once signed in.
+ * Not now and Cancel (Back does the same), and [onHome] is Go to Home once signed in. Within first-run [setup], its
+ * eyebrow shows throughout, and its title and buttons while the code waits for a phone.
  */
 @Composable
 fun SignInScreen(
@@ -95,10 +97,11 @@ fun SignInScreen(
     onNewCode: () -> Unit,
     onLeave: () -> Unit,
     onHome: () -> Unit,
+    setup: SetupChrome? = null,
 ) {
     val first = remember { FocusRequester() }
     SignInBoard(
-        message = { Message(state, first, onNewCode, onLeave, onHome) },
+        message = { Message(state, first, onNewCode, onLeave, onHome, setup) },
         // The panel isn't drawn while the listener opens.
         panel = if (state == TvSignInState.Starting) null else ({ Panel(state) }),
         panelHeight = PanelHeight.takeIf { state !is TvSignInState.Waiting },
@@ -107,13 +110,14 @@ fun SignInScreen(
 
 /**
  * The layout every Sign in board shares (Figma "TV · Start and Home", Start section): ink under a violet glow, the
- * [message] on the left and the [panel] on the right, [panelHeight] tall or as tall as it needs.
+ * [message] on the left, [messageWidth] wide, and the [panel] on the right, [panelHeight] tall or as tall as it needs.
  */
 @Composable
 internal fun SignInBoard(
     message: @Composable ColumnScope.() -> Unit,
     panel: (@Composable ColumnScope.() -> Unit)?,
     panelHeight: Dp? = null,
+    messageWidth: Dp = MessageWidth,
 ) {
     val colors = NeoTheme.colors
     Box(Modifier.fillMaxSize().background(colors.ink)) {
@@ -126,7 +130,7 @@ internal fun SignInBoard(
             )
         }
         Column(
-            Modifier.padding(start = MessageStart, top = MessageTop).width(MessageWidth),
+            Modifier.padding(start = MessageStart, top = MessageTop).width(messageWidth),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             content = message,
         )
@@ -154,10 +158,12 @@ private fun ColumnScope.Message(
     onNewCode: () -> Unit,
     onLeave: () -> Unit,
     onHome: () -> Unit,
+    setup: SetupChrome?,
 ) {
     val signedIn = state is TvSignInState.SignedIn
+    val waiting = state == TvSignInState.Starting || state is TvSignInState.Waiting
     Text(
-        stringResource(if (signedIn) R.string.sign_in_done_eyebrow else R.string.sign_in_eyebrow).uppercase(),
+        (setup?.eyebrow ?: stringResource(if (signedIn) R.string.sign_in_done_eyebrow else R.string.sign_in_eyebrow)).uppercase(),
         style = Eyebrow,
         color = NeoTheme.colors.pink,
     )
@@ -171,7 +177,7 @@ private fun ColumnScope.Message(
             TvSignInState.Stopped -> R.string.sign_in_stopped_title to R.string.sign_in_stopped_body
             TvSignInState.NoNetwork -> R.string.sign_in_no_network_title to R.string.sign_in_no_network_body
         }
-    Text(stringResource(title), style = Title, color = NeoTheme.colors.paper)
+    Text(setup?.title?.takeIf { waiting } ?: stringResource(title), style = Title, color = NeoTheme.colors.paper)
     body?.let { Text(stringResource(it), style = Body, color = NeoTheme.colors.textMuted) }
     if (body == null) Steps()
     // Each board's buttons are new, and the first takes focus: Get a new code, Cancel or Go to Home. When the focused
@@ -179,7 +185,11 @@ private fun ColumnScope.Message(
     // (seen on the Fire TV going to Signed in). So focus is let go, and taken again a frame later.
     val focusManager = LocalFocusManager.current
     key(state::class) {
-        Buttons(state, first, onNewCode, onLeave, onHome)
+        if (setup != null && waiting) {
+            NeoButtonRow(Modifier.padding(top = 14.dp)) { setup.buttons(Modifier.focusRequester(first)) }
+        } else {
+            Buttons(state, first, onNewCode, onLeave, onHome)
+        }
         LaunchedEffect(Unit) {
             focusManager.clearFocus()
             withFrameNanos {}

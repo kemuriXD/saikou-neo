@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -46,6 +48,7 @@ import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListButtonViewModel
 import ani.saikou.neo.shared.account.connectedUser
+import ani.saikou.neo.shared.account.malAccountChanges
 import ani.saikou.neo.shared.account.removeMalAccount
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniListClient
@@ -82,6 +85,7 @@ import ani.saikou.neo.shared.pairing.thisTv
 import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.NextPlay
 import ani.saikou.neo.shared.playback.PlayServer
+import ani.saikou.neo.shared.playback.PlayerPhase
 import ani.saikou.neo.shared.playback.PlayerViewModel
 import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
@@ -104,6 +108,7 @@ import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitleSettingsViewModel
 import ani.saikou.neo.shared.settings.appVersion
+import ani.saikou.neo.shared.setup.SetupViewModel
 import ani.saikou.neo.shared.sources.FromPhoneState
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceChecker
@@ -122,6 +127,7 @@ import ani.saikou.neo.tv.home.SeeMoreScreen
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.library.LibraryActions
 import ani.saikou.neo.tv.library.LibraryScreen
+import ani.saikou.neo.tv.player.DiscordWhilePlaying
 import ani.saikou.neo.tv.player.LookActions
 import ani.saikou.neo.tv.player.Looks
 import ani.saikou.neo.tv.player.OnScreen
@@ -146,6 +152,8 @@ import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
 import ani.saikou.neo.tv.settings.SubtitleActions
+import ani.saikou.neo.tv.setup.FirstRunSetup
+import ani.saikou.neo.tv.setup.SetupBoards
 import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
 import ani.saikou.neo.tv.signin.SignInScreen
 import ani.saikou.neo.tv.sources.sourceThreads
@@ -195,6 +203,8 @@ class MainActivity :
             token = app.catalogueToken,
             saved = app.savedResponses,
             backup = app.backupCatalogue,
+            health = app.serviceHealth,
+            budget = app.aniListBudget,
         )
     }
     private val aniZip by lazy { AniZipClient() }
@@ -241,8 +251,11 @@ class MainActivity :
             var episodeFromPlayer by remember { mutableStateOf<Int?>(null) }
             // The show, episode and server the player played last, for that episode's servers page to focus the server.
             var played by remember { mutableStateOf<Triple<Int, Int, PlayServer>?>(null) }
+            // The servers that stopped answering in the player, by show and episode, for the servers page to mark (#760).
+            var failedServers by remember { mutableStateOf(emptyMap<Pair<Int, Int>, Set<PlayServer>>()) }
             // The AniList account on this TV, for Profile and Settings > Account. Read again once Sign in saves one.
-            // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in.
+            // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in, read
+            // again whenever a phone connects it or the TV drops it.
             val account =
                 viewModel {
                     val store = KeystoreAccountStore(applicationContext)
@@ -251,6 +264,7 @@ class MainActivity :
                         store,
                         readMalUser = { mal.connectedUser(store.readAccount()?.profile?.id)?.name },
                         removeMal = mal::removeMalAccount,
+                        malChanges = malAccountChanges,
                     )
                 }
             // Discord on this TV (ADR 0045), for Settings > Account.
@@ -280,6 +294,35 @@ class MainActivity :
             val screens = remember { FocusRequester() }
             val homeFocus = remember { FocusRequester() }
             val navigation = remember { NavigationActions() }
+            // First-run setup (#707), until it's finished or skipped, and again when Settings runs it.
+            val setup = viewModel { SetupViewModel(app.settingsStore, KeystoreAccountStore(applicationContext), app.sources.installed) }
+            val setupState by setup.state.collectAsStateWithLifecycle()
+            // The screens start once setup is first done, and stay while it runs again.
+            var appShown by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(setupState?.done) { if (setupState?.done == true) appShown = true }
+            // Once setup run again is done, focus goes back to Run setup again in Settings.
+            val runSetupFocus = remember { FocusRequester() }
+            // Where focus goes in setup when something over it, such as the crash report, closes.
+            val setupFocus = remember { FocusRequester() }
+            var setupRan by remember { mutableStateOf(false) }
+            LaunchedEffect(setupState?.done) {
+                when (setupState?.done) {
+                    false -> {
+                        setupRan = appShown
+                    }
+
+                    true -> {
+                        if (setupRan) {
+                            setupRan = false
+                            if (!runCatching { runSetupFocus.requestFocus() }.getOrDefault(false)) {
+                                val _ = runCatching { screens.requestFocus() }
+                            }
+                        }
+                    }
+
+                    null -> {}
+                }
+            }
             NeoTheme {
                 // Every key passes through HeldKeys before it can move focus, and tells the run of episodes someone's
                 // there (ADR 0055). While the AniList notice's Undo shows focused, its keys come first (ADR 0056). Test
@@ -294,8 +337,10 @@ class MainActivity :
                                 noticeKeys.onKey(it) || heldKeys.drop(it.nativeKeyEvent)
                             },
                 ) {
-                    // The screens, which take focus back when the closed-unexpectedly prompt closes.
+                    // The screens, which take focus back when the closed-unexpectedly prompt closes. The first time, setup
+                    // comes before them; run again from Settings, it shows over them and they wait underneath.
                     Box(Modifier.focusRequester(screens).focusGroup()) {
+                        if (!appShown) return@Box
                         NeoNavigation(
                             home = { openDetails, openSeeMore ->
                                 // Showing unaired anime or not changes the rows, so Home loads them again.
@@ -379,6 +424,7 @@ class MainActivity :
                                             installed = app.sources.installed,
                                             chiaki = app.chiaki::watchOrder,
                                             malCover = mal::cover,
+                                            sendsWatching = { userId -> app.settingsStore.sendsWatching(userId, animeId) },
                                         )
                                     }
                                 val state by details.state.collectAsStateWithLifecycle()
@@ -404,8 +450,12 @@ class MainActivity :
                                                     episode,
                                                     settings.subOrDub,
                                                     siteChecking = app.sourceHost.siteChecking,
+                                                    // An episode still to air by AniList's schedule asks no source (#721).
+                                                    airing = (state as? DetailsState.Loaded)?.airing(episode),
                                                 )
                                             }
+                                        // The model outlives the page, so coming back checks whether the episode has aired.
+                                        LaunchedEffect(servers) { servers.opened() }
                                         val serversState by servers.state.collectAsStateWithLifecycle()
                                         val episodeTitle =
                                             (state as? DetailsState.Loaded)
@@ -445,6 +495,7 @@ class MainActivity :
                                                 ),
                                             modifier = modifier,
                                             played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
+                                            failed = failedServers[animeId to episode].orEmpty(),
                                         )
                                     },
                                     // The episode plays on the show's last server, or its servers open (#499).
@@ -572,6 +623,8 @@ class MainActivity :
                                         sourceUpdates,
                                         appUpdates,
                                         discordAccount,
+                                        setup::runAgain,
+                                        runSetupFocus,
                                     )
                                 } else {
                                     SectionPlaceholder(section)
@@ -585,6 +638,8 @@ class MainActivity :
                                     sourceUpdates,
                                     appUpdates,
                                     discordAccount,
+                                    setup::runAgain,
+                                    runSetupFocus,
                                 )
                             },
                             updates = { openSignIn ->
@@ -595,6 +650,8 @@ class MainActivity :
                                     sourceUpdates,
                                     appUpdates,
                                     discordAccount,
+                                    setup::runAgain,
+                                    runSetupFocus,
                                 )
                             },
                             library = { openDetails, browse, goHome, openSignIn ->
@@ -633,16 +690,7 @@ class MainActivity :
                             profile = profile,
                             signedOutProfile = { openSignIn, back -> ProfileSignedOutScreen(onSignIn = openSignIn, onHome = back) },
                             signIn = { leave, goHome ->
-                                val signIn =
-                                    viewModel {
-                                        TvSignInViewModel(
-                                            open = { code -> openTvPairing(applicationContext, code) },
-                                            viewer = AniListAccountClient()::viewer,
-                                            store = KeystoreAccountStore(applicationContext),
-                                            tv = { thisTv(applicationContext) },
-                                            phones = PrefsPairedPhoneStore(applicationContext),
-                                        )
-                                    }
+                                val signIn = viewModel { newSignIn() }
                                 val state by signIn.state.collectAsStateWithLifecycle()
                                 LaunchedEffect(state is TvSignInState.SignedIn) { if (state is TvSignInState.SignedIn) account.refresh() }
                                 // No pairing in the background: a phone can't finish signing in while nobody's watching.
@@ -667,6 +715,21 @@ class MainActivity :
                                         )
                                     }
                                 val state by player.state.collectAsStateWithLifecycle()
+                                LaunchedEffect(state.failed) {
+                                    if (state.failed.isEmpty()) return@LaunchedEffect
+                                    val key = request.show.card.id to request.episode
+                                    failedServers = failedServers + (key to failedServers[key].orEmpty() + state.failed)
+                                }
+                                // A server that plays is no longer marked, whichever player marked it.
+                                val playing = state.phase is PlayerPhase.Playing
+                                LaunchedEffect(playing, state.server) {
+                                    val key = request.show.card.id to request.episode
+                                    val marked = failedServers[key] ?: return@LaunchedEffect
+                                    if (!playing) return@LaunchedEffect
+                                    val now = state.server
+                                    val left = marked.filterNot { it.source.id == now.source.id && it.server.id == now.server.id }.toSet()
+                                    failedServers = failedServers + (key to left)
+                                }
                                 // A notice from watching waits while the video is full screen, for Up next or the way out.
                                 OnScreen(players, fullScreen = state.upNext == null)
                                 // On to the next episode, or its servers page when the same server or audio isn't there (ADR 0054).
@@ -688,6 +751,7 @@ class MainActivity :
                                 var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
                                 val leaveThen = { go: () -> Unit -> if (player.leave()) leaving = go else go() }
                                 val playback = rememberExoPlayback()
+                                DiscordWhilePlaying(app.discordNowPlaying, state, request, playback)
                                 val subtitles =
                                     viewModel {
                                         PlayerSubtitlesViewModel(
@@ -787,6 +851,20 @@ class MainActivity :
                             actions = navigation,
                         )
                     }
+                    if (setupState?.done == false) {
+                        FirstRunSetup(
+                            checkNotNull(setupState),
+                            setup,
+                            boards =
+                                SetupBoards(
+                                    newSignIn = ::newSignIn,
+                                    newFromPhone = ::newFromPhone,
+                                    newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
+                                ),
+                            onSignedIn = account::refresh,
+                            modifier = Modifier.focusRequester(setupFocus),
+                        )
+                    }
                     if (!players.inPlayer) NoticeOverScreens(notice, noticeActions, noticeKeys)
                     ReportOverError(fromError, navigation)
                     // After a crash or freeze, the first screen offers a report (#546).
@@ -818,8 +896,10 @@ class MainActivity :
                             prompted = true
                         } else if (prompted) {
                             prompted = false
-                            // Home's own requester skips the rail; any other screen is entered as usual.
-                            val home = runCatching { homeFocus.requestFocus() }.getOrDefault(false)
+                            // Setup over the screens takes it back; else Home's own requester skips the rail, and any
+                            // other screen is entered as usual.
+                            val inSetup = setupState?.done == false && runCatching { setupFocus.requestFocus() }.getOrDefault(false)
+                            val home = inSetup || runCatching { homeFocus.requestFocus() }.getOrDefault(false)
                             if (!home) {
                                 val _ = runCatching { screens.requestFocus() }
                             }
@@ -843,6 +923,8 @@ class MainActivity :
         updates: SourceUpdatesViewModel,
         appUpdates: AppUpdateViewModel?,
         discordAccount: TvDiscordViewModel,
+        onRunSetup: () -> Unit,
+        runSetup: FocusRequester,
     ) {
         val settingsScreen = viewModel { SettingsViewModel(app.settingsStore) }
         val state by settingsScreen.state.collectAsStateWithLifecycle()
@@ -873,12 +955,7 @@ class MainActivity :
         val fromPhoneBoard =
             fromPhoneHost.run?.let { run ->
                 viewModel(viewModelStoreOwner = fromPhoneHost, key = "from-phone-$run") {
-                    SourcesFromPhoneViewModel(
-                        open = { code -> openTvSourcesPairing(applicationContext, code) },
-                        store = app.sources,
-                        downloads = SourceDownloads(),
-                        api = ExtensionApi.MIN_VERSION..ExtensionApi.VERSION,
-                    )
+                    newFromPhone()
                 }
             }
         val fromPhoneState = fromPhoneBoard?.state?.collectAsStateWithLifecycle()?.value
@@ -972,6 +1049,7 @@ class MainActivity :
                                 onOpen = { pastScreen?.open() },
                                 onClose = { pastScreen?.close() },
                                 onDelete = { pastScreen?.delete(it) },
+                                onUndo = { pastScreen?.undo() },
                                 onAskClear = { pastScreen?.askToClear() },
                                 onClear = { pastScreen?.clear() },
                                 onKeep = { pastScreen?.keep() },
@@ -1004,6 +1082,8 @@ class MainActivity :
                         onOpenPermission = { appUpdates?.openPermission() },
                         onFollow = { channel -> appUpdates?.followChannel(channel) },
                     ),
+                onRunSetup = onRunSetup,
+                runSetup = runSetup,
             )
         }
     }
@@ -1085,10 +1165,29 @@ class MainActivity :
             return
         }
         reachability.start()
+        // Changes waiting for AniList or MyAnimeList go as soon as the app is in front or a network comes back (#785).
+        app.sync.flush()
+        try {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkBack)
+        } catch (_: RuntimeException) {
+            // Without it, changes still go on the next start, and each time the service answers.
+        }
     }
+
+    private val networkBack =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                app.sync.flush()
+            }
+        }
 
     override fun onStop() {
         super.onStop()
+        try {
+            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkBack)
+        } catch (_: RuntimeException) {
+            // It never registered.
+        }
         reachability.stop()
         absence.stopped()
     }
@@ -1110,6 +1209,25 @@ class MainActivity :
         userId: Int?,
         privateMode: Boolean,
     ): ListButtonViewModel = viewModel(key = "list-$animeId-$userId-$privateMode") { ListButtonViewModel(animeId, app.sync) }
+
+    /** Sign in with a phone (#116), for Sign in and setup's Your list. */
+    private fun newSignIn() =
+        TvSignInViewModel(
+            open = { code -> openTvPairing(applicationContext, code) },
+            viewer = AniListAccountClient()::viewer,
+            store = KeystoreAccountStore(applicationContext),
+            tv = { thisTv(applicationContext) },
+            phones = PrefsPairedPhoneStore(applicationContext),
+        )
+
+    /** Add from my phone (ADR 0042), for Sources and setup's Add a source. */
+    private fun newFromPhone() =
+        SourcesFromPhoneViewModel(
+            open = { code -> openTvSourcesPairing(applicationContext, code) },
+            store = app.sources,
+            downloads = SourceDownloads(),
+            api = ExtensionApi.MIN_VERSION..ExtensionApi.VERSION,
+        )
 
     private fun season() = AnimeSeason.forMonth(Calendar.getInstance().get(Calendar.MONTH) + 1)
 

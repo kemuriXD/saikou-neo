@@ -59,6 +59,7 @@ import ani.saikou.neo.shared.sources.InstallOutcome
 import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.size
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.setup.SetupChrome
 import ani.saikou.neo.tv.signin.CheckCode
 import ani.saikou.neo.tv.signin.CodeCharacter
 import ani.saikou.neo.tv.signin.CodeOverline
@@ -125,24 +126,29 @@ internal val FromPhoneState.onBoard: Boolean
 
 /**
  * The board a phone connects to, over the whole screen like Sign in: what to do on the left, and the code, the check
- * code or what went wrong on the right. Focus stays on it, and Back leaves.
+ * code or what went wrong on the right. Focus stays on it, and Back leaves. Within first-run [setup], its eyebrow shows
+ * throughout, and its title and buttons while the code waits for a phone; setup keeps focus in and takes Back then.
  */
 @Composable
-internal fun FromPhoneBoard(fromPhone: FromPhone) {
+internal fun FromPhoneBoard(
+    fromPhone: FromPhone,
+    setup: SetupChrome? = null,
+) {
     val state = fromPhone.state ?: return
-    BackHandler(onBack = fromPhone.onClose)
+    val chromed = setup != null && (state == FromPhoneState.Starting || state is FromPhoneState.Waiting)
+    if (!chromed) BackHandler(onBack = fromPhone.onClose)
     val presses = remember(state::class, (state as? FromPhoneState.CheckCode)?.confirmed) { OwnPresses() }
     Box(
         Modifier
             .testTag(FROM_PHONE_TAG)
             .fillMaxSize()
             .onPreviewKeyEvent(presses::filter)
-            .focusProperties { onExit = { cancelFocusChange() } }
+            .then(if (setup == null) Modifier.focusProperties { onExit = { cancelFocusChange() } } else Modifier)
             .focusGroup(),
     ) {
         val first = remember { FocusRequester() }
         SignInBoard(
-            message = { BoardMessage(state, first, fromPhone) },
+            message = { BoardMessage(state, first, fromPhone, setup?.eyebrow, setup.takeIf { chromed }) },
             panel = if (state == FromPhoneState.Starting) null else ({ BoardPanel(state) }),
             panelHeight = 336.dp.takeIf { state !is FromPhoneState.Waiting },
         )
@@ -154,9 +160,12 @@ private fun ColumnScope.BoardMessage(
     state: FromPhoneState,
     first: FocusRequester,
     fromPhone: FromPhone,
+    // Setup's, which shows throughout, while [setup] is only while the code waits for a phone.
+    eyebrow: String?,
+    setup: SetupChrome?,
 ) {
     val colors = NeoTheme.colors
-    Text(stringResource(R.string.from_phone_eyebrow).uppercase(), style = Eyebrow, color = colors.pink)
+    Text((eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.pink)
     val (title, body) =
         when (state) {
             is FromPhoneState.CheckCode -> R.string.sign_in_check_title to R.string.from_phone_check_body
@@ -167,7 +176,7 @@ private fun ColumnScope.BoardMessage(
             FromPhoneState.NoNetwork -> R.string.from_phone_no_network_title to R.string.sign_in_no_network_body
             else -> R.string.from_phone_title to null
         }
-    Text(stringResource(title), style = Title, color = colors.paper)
+    Text(setup?.title ?: stringResource(title), style = Title, color = colors.paper)
     body?.let { Text(stringResource(it), style = BoardBody, color = colors.textMuted) }
     if (body == null) Steps()
     // As on Sign in: each board's buttons are new, so focus is let go and taken by the first a frame later.
@@ -176,41 +185,7 @@ private fun ColumnScope.BoardMessage(
         NeoButtonRow(Modifier.padding(top = 14.dp)) {
             val focused = Modifier.focusRequester(first)
             val cancel = stringResource(R.string.sign_in_cancel)
-            when (state) {
-                is FromPhoneState.CheckCode -> {
-                    if (state.confirmed) {
-                        NeoButton(cancel, onClick = fromPhone.onClose, modifier = focused)
-                    } else {
-                        NeoButton(
-                            stringResource(R.string.from_phone_it_matches),
-                            onClick = { fromPhone.onMatch(state.checkCode) },
-                            modifier = focused,
-                        )
-                        // Cancel here means the codes don't match, so the phone hears that someone else may be listening.
-                        NeoButton(
-                            cancel,
-                            onClick = {
-                                fromPhone.onNoMatch()
-                                fromPhone.onClose()
-                            },
-                        )
-                    }
-                }
-
-                FromPhoneState.Connecting, is FromPhoneState.Picking -> {
-                    NeoButton(cancel, onClick = fromPhone.onClose, modifier = focused)
-                }
-
-                FromPhoneState.NoNetwork -> {
-                    NeoButton(stringResource(R.string.sign_in_try_again), onClick = fromPhone.onNewCode, modifier = focused)
-                    NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
-                }
-
-                else -> {
-                    NeoButton(stringResource(R.string.sign_in_new_code), onClick = fromPhone.onNewCode, modifier = focused)
-                    NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
-                }
-            }
+            if (setup != null) setup.buttons(focused) else Buttons(state, cancel, fromPhone, focused)
         }
         LaunchedEffect(Unit) {
             focusManager.clearFocus()
@@ -220,12 +195,57 @@ private fun ColumnScope.BoardMessage(
     }
 }
 
+@Composable
+private fun Buttons(
+    state: FromPhoneState,
+    cancel: String,
+    fromPhone: FromPhone,
+    // On the button that takes focus first.
+    modifier: Modifier,
+) {
+    when (state) {
+        is FromPhoneState.CheckCode -> {
+            if (state.confirmed) {
+                NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
+            } else {
+                NeoButton(
+                    stringResource(R.string.from_phone_it_matches),
+                    onClick = { fromPhone.onMatch(state.checkCode) },
+                    modifier = modifier,
+                )
+                // Cancel here means the codes don't match, so the phone hears that someone else may be listening.
+                NeoButton(
+                    cancel,
+                    onClick = {
+                        fromPhone.onNoMatch()
+                        fromPhone.onClose()
+                    },
+                )
+            }
+        }
+
+        FromPhoneState.Connecting, is FromPhoneState.Picking -> {
+            NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
+        }
+
+        FromPhoneState.NoNetwork -> {
+            NeoButton(stringResource(R.string.sign_in_try_again), onClick = fromPhone.onNewCode, modifier = modifier)
+            NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
+        }
+
+        else -> {
+            NeoButton(stringResource(R.string.sign_in_new_code), onClick = fromPhone.onNewCode, modifier = modifier)
+            NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
+        }
+    }
+}
+
 /** The three steps, with the phone's button named in bold. */
 @Composable
 private fun Steps() {
     val colors = NeoTheme.colors
     val button = stringResource(R.string.from_phone_send_a_source)
-    val step2 = stringResource(R.string.sign_in_step_2, button)
+    val step2 = stringResource(R.string.from_phone_step_2, button)
     val steps =
         listOf(
             AnnotatedString(stringResource(R.string.sign_in_step_1)),

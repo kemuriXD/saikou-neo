@@ -11,6 +11,7 @@ import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.sources.InstalledSource
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,8 @@ internal const val PLAYER_LOG_TAG = "Player"
  *
  * From Details' main button (#499), [findServer] says the one server listed is the show's last, standing in until its
  * source names the server of the same name and edition for this episode. [resume] says Resume was already pressed, so
- * the player carries on from [progress] without asking.
+ * the player carries on from [progress] without asking. [triesNext] says a server that fails before the video starts
+ * moves on to the next one listed. From Details' main button or Up next, only the show's last server plays (#760).
  */
 public data class PlayRequest(
     val show: AnimeDetails,
@@ -90,6 +92,7 @@ public data class PlayRequest(
     val audio: String? = null,
     val findServer: Boolean = false,
     val resume: Boolean = false,
+    val triesNext: Boolean = true,
 ) {
     /** The artwork behind the player while it starts: the one Details showed, or else the show's banner or cover. */
     val art: String? get() = backdrop ?: show.card.art
@@ -157,8 +160,14 @@ public sealed interface PlayerPhase<out S> {
 public data class PlayerState<out S>(
     val server: PlayServer,
     val phase: PlayerPhase<S>,
+    /** Every server listed for the episode, which the side panel offers, in the order of the servers page (#760). */
+    val servers: List<PlayServer> = listOf(server),
+    /** The servers that failed in this player, which the lists mark but still offer (#760). */
+    val failed: Set<PlayServer> = emptySet(),
     /** Where the player starts each stream it's given. */
     val startAtMs: Long = 0,
+    /** Where the episode stopped, which the screens show. A resume that rewinds starts a little before it (#768). */
+    val stoppedAtMs: Long = startAtMs,
     /** Goes up each time there's a new stream for the player to load. */
     val load: Int = 0,
     /** Whether the next server is tried if this one fails before the video starts. */
@@ -190,6 +199,9 @@ public data class PlayerState<out S>(
 ) {
     /** The height playing out of [answered]. */
     public fun height(answered: FoundStream<*>): Int = pickedHeight ?: answered.height
+
+    /** Whether the player starts a little before [stoppedAtMs], so the screen says so. */
+    public val rewound: Boolean get() = ResumePoint(stoppedAtMs, startAtMs).rewound
 }
 
 /**
@@ -222,7 +234,9 @@ public class PlayerViewModel<S>(
     private var listed = request.servers
 
     private var index = request.picked
-    private var triedNext = false
+
+    // Set once the next server has been tried, or from the start when only the picked one plays.
+    private var triedNext = !request.triesNext
     private var refreshed = false
     private var asking: Job? = null
     private var counted = false
@@ -273,6 +287,7 @@ public class PlayerViewModel<S>(
             PlayerState<S>(
                 request.servers[index],
                 resumeAt?.takeIf { !request.resume }?.let { PlayerPhase.Resume(it) } ?: PlayerPhase.Starting(null),
+                servers = request.servers,
                 next = request.nextEpisode(),
             ),
         )
@@ -282,7 +297,7 @@ public class PlayerViewModel<S>(
         CrashContext.playing(this, request.show.card.id, request.episode, request.servers[index].source)
         when {
             request.findServer -> findServer()
-            resumeAt == null || request.resume -> open(index, startAtMs = resumeAt?.let(::rewound) ?: 0)
+            resumeAt == null || request.resume -> open(index, resumeAt?.let(::rewound) ?: ResumePoint(0))
         }
     }
 
@@ -303,10 +318,12 @@ public class PlayerViewModel<S>(
                         null
                     }
                 }
-            val same = found?.firstOrNull { it.name == wanted.server.name && it.edition == wanted.server.edition }
+            val all = groupServers(found.orEmpty(), SubOrDub.BOTH).all
+            val same = all.firstOrNull { it.name == wanted.server.name && it.edition == wanted.server.edition }
             if (same == null) return@launch mutableState.update { it.copy(going = NextPlay.Choose(request.episode)) }
-            listed = listOf(PlayServer(wanted.source, same, found.size))
-            open(0, startAtMs = resumeAt?.let(::rewound) ?: 0)
+            // All of them, for the side panel to offer, though only this one plays (#760).
+            listed = all.map { PlayServer(wanted.source, it, all.size) }
+            open(all.indexOf(same), resumeAt?.let(::rewound) ?: ResumePoint(0))
         }
     }
 
@@ -321,11 +338,11 @@ public class PlayerViewModel<S>(
     }
 
     // A few seconds before [atMs], as the viewer chose, to pick the story up again.
-    private fun rewound(atMs: Long) = (atMs - settings().rewind.seconds * 1000L).coerceAtLeast(0)
+    private fun rewound(atMs: Long) = ResumePoint.resuming(atMs, settings().rewind)
 
     /** Plays the episode from the beginning. */
     public fun startOver() {
-        if (state.value.phase is PlayerPhase.Resume) open(index, startAtMs = 0)
+        if (state.value.phase is PlayerPhase.Resume) open(index, ResumePoint(0))
     }
 
     /** The video is at [positionMs] of [durationMs], which is saved while it plays. A duration of 0 isn't known yet. */
@@ -577,7 +594,8 @@ public class PlayerViewModel<S>(
     /** The video started playing. */
     public fun started() {
         val answered = (state.value.phase as? PlayerPhase.Starting)?.answered ?: return
-        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered)) }
+        // A server that failed before is no longer marked once it plays.
+        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered), failed = it.failed - it.server) }
         val server = state.value.server
         val audio = answered.audio.getOrNull(state.value.pickedAudio)
         AppLog.i(PLAYER_LOG_TAG, "Playing show ${request.show.card.id} episode ${request.episode} on ${server.server.name}")
@@ -596,7 +614,10 @@ public class PlayerViewModel<S>(
                 is PlayerPhase.Starting -> phase.answered
                 is PlayerPhase.Stopped, is PlayerPhase.Resume -> null
             } ?: return
-        val at = if (current.phase is PlayerPhase.Playing) positionMs else current.startAtMs
+        // Where it stopped, which the screens show, and where it starts again: a little before that on a rewound resume.
+        val playing = current.phase is PlayerPhase.Playing
+        val at = if (playing) positionMs else current.stoppedAtMs
+        val startAt = if (playing) positionMs else current.startAtMs
         when {
             error is PlayerError.Failed -> {
                 stop(error.reason, error.httpCode, at)
@@ -611,7 +632,7 @@ public class PlayerViewModel<S>(
                 val server = current.server
                 // Once the video has played, nothing shows over it while the link is fetched again.
                 val quiet = current.phase is PlayerPhase.Playing
-                mutableState.update { it.copy(phase = PlayerPhase.Starting(null, quiet), startAtMs = at) }
+                mutableState.update { it.copy(phase = PlayerPhase.Starting(null, quiet), startAtMs = startAt, stoppedAtMs = at) }
                 ask(quiet) { finder.refresh(server.source, server.server, answered.stream) }
             }
         }
@@ -620,13 +641,13 @@ public class PlayerViewModel<S>(
     /** Plays the next server listed from where this one stopped. */
     public fun tryNext() {
         val stopped = state.value.phase as? PlayerPhase.Stopped ?: return
-        if (stopped.next != null) open(index + 1, stopped.atMs ?: state.value.startAtMs)
+        if (stopped.next != null) open(index + 1, state.value.resumePoint())
     }
 
     /** Asks the same server again, from where it stopped. */
     public fun tryAgain() {
-        val stopped = state.value.phase as? PlayerPhase.Stopped ?: return
-        open(index, stopped.atMs ?: state.value.startAtMs)
+        if (state.value.phase !is PlayerPhase.Stopped) return
+        open(index, state.value.resumePoint())
     }
 
     /** Plays [height] of the same stream from [positionMs], with nothing shown over the video. */
@@ -656,7 +677,7 @@ public class PlayerViewModel<S>(
     ) {
         if (state.value.phase !is PlayerPhase.Playing || server == state.value.server) return
         val at = listed.indexOf(server)
-        if (at >= 0) open(at, positionMs)
+        if (at >= 0) open(at, ResumePoint(positionMs))
     }
 
     private fun reload(
@@ -665,13 +686,18 @@ public class PlayerViewModel<S>(
         pick: (PlayerState<S>) -> PlayerState<S>,
     ) {
         mutableState.update {
-            pick(it).copy(phase = PlayerPhase.Starting(answered, quiet = true), startAtMs = positionMs, load = it.load + 1)
+            pick(it).copy(
+                phase = PlayerPhase.Starting(answered, quiet = true),
+                startAtMs = positionMs,
+                stoppedAtMs = positionMs,
+                load = it.load + 1,
+            )
         }
     }
 
     private fun open(
         at: Int,
-        startAtMs: Long,
+        point: ResumePoint,
     ) {
         index = at
         refreshed = false
@@ -683,8 +709,10 @@ public class PlayerViewModel<S>(
         mutableState.update {
             it.copy(
                 server = server,
+                servers = listed,
                 phase = PlayerPhase.Starting(null),
-                startAtMs = startAtMs,
+                startAtMs = point.startsAtMs,
+                stoppedAtMs = point.stoppedAtMs,
                 willTryNext = willTryNext,
                 pickedHeight = null,
                 pickedAudio = 0,
@@ -742,25 +770,35 @@ public class PlayerViewModel<S>(
             }
     }
 
+    // Where the player was to start, and where the episode stopped.
+    private fun PlayerState<S>.resumePoint() = ResumePoint(stoppedAtMs, startAtMs)
+
     /** Tries the next server if the video hadn't started and that hasn't been done yet, or else stops. */
     private fun stop(
         reason: FailReason,
         httpCode: Int? = null,
-        atMs: Long? = state.value.startAtMs.takeIf { it > 0 },
+        atMs: Long? = state.value.stoppedAtMs.takeIf { it > 0 },
     ) {
         val detail = "$reason${httpCode?.let { ", HTTP $it" }.orEmpty()}"
         val current = state.value
-        val next = listed.getOrNull(index + 1)
+        // From Play or Up next the stop screen offers no next server, as before they listed them all (#760).
+        val next = listed.getOrNull(index + 1).takeIf { request.triesNext }
         val starting = (current.phase as? PlayerPhase.Starting<*>)?.quiet == false
+        mutableState.update { it.copy(failed = it.failed + current.server) }
         if (starting && current.willTryNext) {
             AppLog.w(PLAYER_LOG_TAG, "Server failed: $detail. Trying the next one")
             triedNext = true
-            open(index + 1, current.startAtMs)
+            open(index + 1, current.resumePoint())
             return
         }
         AppLog.w(PLAYER_LOG_TAG, "Playback stopped: $detail")
         CrashContext.recovered(PLAYER_LOG_TAG, "Playback stopped: $detail", lastError)
-        if (current.phase is PlayerPhase.Playing && atMs != null) save(atMs)
-        mutableState.update { it.copy(phase = PlayerPhase.Stopped(reason, httpCode, atMs, next)) }
+        // Trying again carries on from where the video got to, or else from where this server was to start.
+        val gotTo = atMs.takeIf { current.phase is PlayerPhase.Playing }
+        if (gotTo != null) save(gotTo)
+        mutableState.update {
+            val stopped = it.copy(phase = PlayerPhase.Stopped(reason, httpCode, atMs, next))
+            if (gotTo != null) stopped.copy(startAtMs = gotTo, stoppedAtMs = gotTo) else stopped
+        }
     }
 }

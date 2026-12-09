@@ -2,7 +2,9 @@ package ani.saikou.neo.shared.details
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SynopsisTest {
     @Test
@@ -91,5 +93,41 @@ class SynopsisTest {
         assertEquals("9.0", scoreOutOfTen(90))
         assertEquals("10.0", scoreOutOfTen(100))
         assertNull(scoreOutOfTen(null))
+    }
+
+    @Test
+    fun textThatStopsOnAnEllipsisNeedsNoOther() {
+        assertTrue(endsInEllipsis("He stepped into oncoming traffic..."))
+        assertTrue(endsInEllipsis("He stepped into oncoming traffic…"))
+        // The cut can fall on a paragraph break, after the ellipsis.
+        assertTrue(endsInEllipsis("He stepped into oncoming traffic...\n\n"))
+    }
+
+    @Test
+    fun textCutMidSentenceStillGetsAnEllipsis() {
+        assertFalse(endsInEllipsis("He stepped into oncoming"))
+        assertFalse(endsInEllipsis("He stepped into oncoming traffic.\n\n"))
+        assertFalse(endsInEllipsis(""))
+    }
+
+    @Test
+    fun aPreviewCutBeforeAWordJoinedToAnEllipsisEndsInOneEllipsis() {
+        // AniList's "traffic...he" is one word, so the clipped line stops before it.
+        assertEquals(
+            "When he dies after saving a kid from oncoming…",
+            previewText("When he dies after saving a kid from oncoming "),
+        )
+    }
+
+    @Test
+    fun aPreviewThatStopsOnAnEllipsisIsLeftAsItIs() {
+        assertEquals("Into oncoming traffic...", previewText("Into oncoming traffic...\n\n"))
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic…"))
+    }
+
+    @Test
+    fun aPreviewCutAfterAFullStopEndsInOneEllipsis() {
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic.\n\n"))
+        assertEquals("Into oncoming traffic…", previewText("Into oncoming traffic, "))
     }
 }

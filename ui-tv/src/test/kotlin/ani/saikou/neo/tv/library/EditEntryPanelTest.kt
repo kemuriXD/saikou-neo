@@ -19,6 +19,7 @@ import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.LibraryChoice
 import ani.saikou.neo.shared.library.LibraryContent
 import ani.saikou.neo.shared.library.LibraryList
 import ani.saikou.neo.shared.library.LibraryProfile
@@ -52,10 +53,11 @@ class EditEntryPanelTest {
     private fun screen(
         canEdit: Boolean = true,
         mal: Boolean = false,
+        list: LibraryList = LibraryList.WATCHING,
     ) = compose.setContent {
         NeoTheme {
             LibraryScreen(
-                LibraryState(content = LibraryContent.Ready(profile, counts, listOf(show), 1_000)),
+                LibraryState(LibraryChoice(list = list), LibraryContent.Ready(profile, counts, listOf(show), 1_000)),
                 account,
                 LibraryActions(
                     {},
@@ -107,11 +109,11 @@ class EditEntryPanelTest {
     private fun key(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
     @Test
-    fun holdingAPosterOpensThePanelOnSave() {
+    fun holdingAPosterOpensThePanelOnStatus() {
         screen()
         openPanel()
         compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
-        compose.onNodeWithTag(EDIT_SAVE_TAG).assertIsFocused()
+        compose.onNodeWithTag(EDIT_STATUS_TAG).assertIsFocused()
         compose.onNodeWithText("8 / 10").assertExists()
         compose.onNodeWithText("3 / 12 episodes").assertExists()
     }
@@ -179,6 +181,27 @@ class EditEntryPanelTest {
         compose.waitForIdle()
         compose.onNodeWithTag(EDIT_PANEL_TAG).assertDoesNotExist()
         assertEquals(0, saved.size)
+    }
+
+    @Test
+    fun backPutsFocusOnTheEditedPosterOnAnyList() {
+        screen(list = LibraryList.COMPLETED)
+        openPanel()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(libraryPosterTag(0)).assertIsFocused()
+    }
+
+    @Test
+    fun profileSaysHoldingOkEdits() {
+        screen()
+        compose.onNodeWithText("to edit", substring = true).assertExists()
+    }
+
+    @Test
+    fun privateModeHasNoEditHint() {
+        screen(canEdit = false)
+        compose.onNodeWithText("to edit", substring = true).assertDoesNotExist()
     }
 
     @Test

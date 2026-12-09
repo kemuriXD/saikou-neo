@@ -2,11 +2,15 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,29 +29,33 @@ class MalMirrorTest {
         val removed = mutableListOf<Int>()
         val tokens = mutableListOf<String>()
         var refuse: String? = null
-        var throwOnce = false
+        var throwOnce: Exception? = null
+        val failFor = mutableMapOf<Int, AniListError>()
 
-        private fun failure(token: String): AniListResult.Failure? {
+        private fun failure(
+            token: String,
+            malId: Int,
+        ): AniListResult.Failure? {
             tokens += token
-            if (throwOnce) {
-                throwOnce = false
-                throw IOException("Broken")
+            throwOnce?.let {
+                throwOnce = null
+                throw it
             }
             if (token == refuse) return AniListResult.Failure(AniListError.SignedOut)
-            return failWith?.let { AniListResult.Failure(it) }
+            return (failFor[malId] ?: failWith)?.let { AniListResult.Failure(it) }
         }
 
         override suspend fun show(
             token: String,
             malId: Int,
-        ): AniListResult<ShowEntry> = failure(token) ?: AniListResult.Success(entry)
+        ): AniListResult<ShowEntry> = failure(token, malId) ?: AniListResult.Success(entry)
 
         override suspend fun save(
             token: String,
             malId: Int,
             update: ProgressUpdate,
         ): AniListResult<Unit> {
-            failure(token)?.let { return it }
+            failure(token, malId)?.let { return it }
             saved += malId to update
             return AniListResult.Success(Unit)
         }
@@ -56,7 +64,7 @@ class MalMirrorTest {
             token: String,
             malId: Int,
         ): AniListResult<Unit> {
-            failure(token)?.let { return it }
+            failure(token, malId)?.let { return it }
             removed += malId
             return AniListResult.Success(Unit)
         }
@@ -68,7 +76,7 @@ class MalMirrorTest {
             malId: Int,
             entry: ListEntry,
         ): AniListResult<Unit> {
-            failure(token)?.let { return it }
+            failure(token, malId)?.let { return it }
             restored += malId to entry
             this.entry = this.entry.copy(entry = entry)
             return AniListResult.Success(Unit)
@@ -109,7 +117,47 @@ class MalMirrorTest {
         queue: MalQueue = MemoryQueue(),
         ids: MalIds = MemoryIds(101 to 21),
         access: MalAccess = MalAccess { me },
-    ) = MalMirror(backgroundScope, access, client, queue, ids) { today }
+    ) = MalMirror(backgroundScope, access, client, queue, ids, today = { today }, now = { 0 }, nowMillis = { testScheduler.currentTime })
+
+    // Runs the coroutines it's given last first, as a busy thread pool may.
+    private class LastFirst : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            waiting.addLast(block)
+        }
+
+        fun runAll() {
+            while (waiting.isNotEmpty()) waiting.removeLast().run()
+        }
+    }
+
+    // Queued changes merge, so they must apply in the order they were made.
+    @Test
+    fun changesApplyInTheOrderTheyWereMade() {
+        val threads = LastFirst()
+        val scope = CoroutineScope(threads)
+        val queue = MemoryQueue()
+        val mirror =
+            MalMirror(
+                scope,
+                MalAccess { me },
+                FakeMal(failWith = AniListError.Network("offline")),
+                queue,
+                MemoryIds(101 to 21),
+                today = { today },
+            )
+
+        mirror.changed(101, MalChange.Removed)
+        mirror.changed(101, MalChange.Watched(5))
+        threads.runAll()
+        scope.cancel()
+
+        assertEquals(listOf(MalChange.Removed, MalChange.Watched(5)), queue.items[101]?.changes)
+    }
 
     @Test
     fun aWatchedEpisodeMovesMyAnimeListOn() =
@@ -135,19 +183,6 @@ class MalMirrorTest {
             runCurrent()
 
             assertTrue(client.saved.isEmpty())
-            assertTrue(queue.items.isEmpty())
-        }
-
-    @Test
-    fun aShowWithNoMyAnimeListIdIsSkipped() =
-        runTest {
-            val client = FakeMal()
-            val queue = MemoryQueue()
-
-            mirror(client, queue, MemoryIds()).changed(101, MalChange.Watched(4))
-            runCurrent()
-
-            assertTrue(client.tokens.isEmpty())
             assertTrue(queue.items.isEmpty())
         }
 
@@ -212,7 +247,7 @@ class MalMirrorTest {
             mirror.changed(101, MalChange.Watched(3))
             runCurrent()
 
-            assertEquals(MalChange.Watched(5), queue.items.getValue(101).change)
+            assertEquals(listOf(MalChange.Watched(5)), queue.items.getValue(101).changes)
         }
 
     @Test
@@ -226,7 +261,7 @@ class MalMirrorTest {
             mirror.changed(101, MalChange.Removed)
             runCurrent()
 
-            assertEquals(MalChange.Removed, queue.items.getValue(101).change)
+            assertEquals(listOf(MalChange.Removed), queue.items.getValue(101).changes)
         }
 
     @Test
@@ -283,7 +318,7 @@ class MalMirrorTest {
     @Test
     fun anErrorDoesNotCrashAndTheChangeWaits() =
         runTest {
-            val client = FakeMal().apply { throwOnce = true }
+            val client = FakeMal().apply { throwOnce = IOException("Broken") }
             val queue = MemoryQueue()
             val mirror = mirror(client, queue)
 
@@ -504,7 +539,7 @@ class MalMirrorTest {
         }
 
     @Test
-    fun undoThatCantReachMyAnimeListIsDroppedQuietly() =
+    fun undoThatCantReachMyAnimeListWaitsAndGoesOnceItIsBack() =
         runTest {
             val client = FakeMal(ShowEntry(12, watching3))
             val queue = MemoryQueue()
@@ -515,13 +550,233 @@ class MalMirrorTest {
             client.failWith = AniListError.Network("offline")
             mirror.undo(101)
             runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+            assertTrue(
+                queue.items.values
+                    .single()
+                    .changes
+                    .single() is MalChange.Restored,
+            )
+
             client.failWith = null
             client.entry = ShowEntry(12, watching3.copy(progress = 4))
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to watching3), client.restored)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    // MyAnimeList may answer throttling with 403, and maintenance with a redirect or a page that isn't JSON (#714).
+    @Test
+    fun aChangeWaitsThroughAnswersThatMeanMyAnimeListIsDownOrThrottled() =
+        runTest {
+            val errors =
+                listOf(
+                    AniListError.Http(403),
+                    AniListError.Http(302),
+                    AniListError.Http(404),
+                    AniListError.Http(503),
+                    AniListError.Unexpected("Not an anime"),
+                    AniListError.RateLimited(kotlin.time.Duration.ZERO),
+                )
+            for (error in errors) {
+                val queue = MemoryQueue()
+
+                mirror(FakeMal(failWith = error), queue).changed(101, MalChange.Watched(4))
+                runCurrent()
+
+                assertEquals(listOf(MalPending(101, 21, 7, MalChange.Watched(4))), queue.items.values.toList(), "$error")
+            }
+        }
+
+    @Test
+    fun aShowMyAnimeListCantFindWaitsWithoutHoldingUpTheRest() =
+        runTest {
+            val client = FakeMal().apply { failFor[21] = AniListError.Http(404) }
+            val queue =
+                MemoryQueue().apply {
+                    items[101] = MalPending(101, 21, 7, MalChange.Watched(4))
+                    items[102] = MalPending(102, 22, 7, MalChange.Watched(5))
+                }
+
+            mirror(client, queue).flush()
+            runCurrent()
+
+            assertEquals(listOf(22 to ProgressUpdate(5, null, null)), client.saved)
+            assertEquals(listOf(101), queue.items.keys.toList())
+        }
+
+    @Test
+    fun aStatusPickedWhileAnEpisodeWaitsKeepsTheEpisode() =
+        runTest {
+            val client = FakeMal(failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(5))
+            mirror.changed(101, MalChange.Status(ListStatus.PAUSED))
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(5, ListStatus.PAUSED, null)), client.saved)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aStatusPickedAfterAMarkKeepsTheMark() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, ListEntry(ListStatus.WATCHING, 5, hasStartDate = true)), AniListError.Network("offline"))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.MarkedUnwatched(3))
+            mirror.changed(101, MalChange.Status(ListStatus.DROPPED))
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(2, ListStatus.DROPPED, null)), client.saved)
+        }
+
+    @Test
+    fun aShowAddedBackAfterARemoveStartsAgain() =
+        runTest {
+            val client = FakeMal(ShowEntry(12, watching3), AniListError.Network("offline"))
+            val mirror = mirror(client)
+
+            mirror.changed(101, MalChange.Status(ListStatus.PAUSED))
+            mirror.changed(101, MalChange.Removed)
+            mirror.changed(101, MalChange.Watched(1))
+            runCurrent()
+            client.failWith = null
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21), client.removed)
+            assertEquals(listOf(21 to ProgressUpdate(1, ListStatus.WATCHING, today)), client.saved)
+        }
+
+    @Test
+    fun aChangeForAShowWithNoKnownIdWaitsUntilAniListGivesIt() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue, MemoryIds())
+
+            mirror.changed(101, MalChange.Watched(4))
+            runCurrent()
+
+            assertEquals(listOf(MalPending(101, null, 7, MalChange.Watched(4))), queue.items.values.toList())
+            assertTrue(client.tokens.isEmpty())
+
+            mirror.learned(101, 21)
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(4, null, null)), client.saved)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aShowAniListSaysIsntOnMyAnimeListIsNotKept() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue, MemoryIds())
+
+            mirror.changed(101, MalChange.Watched(4))
+            mirror.learned(101, null)
+            mirror.changed(101, MalChange.Watched(5))
+            runCurrent()
+
+            assertTrue(queue.items.isEmpty())
+            assertTrue(client.tokens.isEmpty())
+        }
+
+    @Test
+    fun aChangeWaitsWhileTheTokenCantBeRefreshed() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            var now = 1_000_000L
+            var refresh: MalResult<MalToken> = MalResult.Failure(MalError.Http(503))
+            val store =
+                object : MalAccountStore {
+                    var account: MalAccount? = MalAccount(MalProfile(7, "kemuri"), MalToken("old", "refresh", now - 10), 1)
+
+                    override fun readMalAccount() = account
+
+                    override fun saveMalAccount(account: MalAccount): Boolean {
+                        this.account = account
+                        return true
+                    }
+
+                    override fun clearMalAccount() {
+                        account = null
+                    }
+                }
+            val mirror = mirror(client, queue, access = MalTvAccess(store, { 1 }, { refresh }) { now })
+
+            mirror.changed(101, MalChange.Watched(4))
+            runCurrent()
+
+            assertEquals(listOf(MalPending(101, 21, 7, MalChange.Watched(4))), queue.items.values.toList())
+            assertTrue(client.tokens.isEmpty())
+
+            refresh = MalResult.Success(MalToken("new", "refresh-2", now + 2_592_000))
+            now += 600
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(4, null, null)), client.saved)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun undoTakesOutAChangeWaitingWhileTheTokenCantBeRefreshed() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            val access =
+                object : MalAccess {
+                    override suspend fun signedIn(refresh: Boolean): MalSignedIn? = null
+
+                    override suspend fun userId(): Long = 7
+                }
+            val mirror = mirror(client, queue, access = access)
+
+            mirror.changed(101, MalChange.Watched(4))
+            mirror.changed(101, MalChange.Status(ListStatus.PAUSED), noticed = true)
+            runCurrent()
+
+            assertEquals(listOf(MalChange.Watched(4), MalChange.Status(ListStatus.PAUSED)), queue.items.getValue(101).changes)
+
             mirror.undo(101)
             runCurrent()
 
-            assertTrue(client.restored.isEmpty())
-            assertTrue(queue.items.isEmpty())
+            assertEquals(listOf(MalPending(101, 21, 7, MalChange.Watched(4))), queue.items.values.toList())
+            assertTrue(client.tokens.isEmpty())
+        }
+
+    @Test
+    fun anyErrorIsLoggedRatherThanCrashingAndTheChangeWaits() =
+        runTest {
+            val client = FakeMal().apply { throwOnce = SecurityException("Keystore") }
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, MalChange.Watched(4))
+            runCurrent()
+
+            assertEquals(1, queue.items.size)
+
+            mirror.flush()
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(4, null, null)), client.saved)
         }
 
     @Test

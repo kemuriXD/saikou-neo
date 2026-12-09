@@ -8,6 +8,7 @@ import ani.saikou.neo.shared.account.AniListToken
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListDate
+import ani.saikou.neo.shared.account.ListNotice
 import ani.saikou.neo.shared.account.ListNotices
 import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalIdStore
@@ -15,6 +16,8 @@ import ani.saikou.neo.shared.account.MalMirror
 import ani.saikou.neo.shared.account.MalQueueStore
 import ani.saikou.neo.shared.account.MalTvAccess
 import ani.saikou.neo.shared.account.MyAnimeListClient
+import ani.saikou.neo.shared.account.RequestBudget
+import ani.saikou.neo.shared.account.ServiceHealth
 import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
@@ -30,12 +33,15 @@ import ani.saikou.neo.shared.crash.CrashReports
 import ani.saikou.neo.shared.crash.NoCrashReporter
 import ani.saikou.neo.shared.crash.deviceFacts
 import ani.saikou.neo.shared.crash.networkTypes
+import ani.saikou.neo.shared.discord.status.DiscordNowPlaying
+import ani.saikou.neo.shared.discord.status.DiscordStatusText
 import ani.saikou.neo.shared.home.AniListYourList
 import ani.saikou.neo.shared.home.SyncedSides
 import ani.saikou.neo.shared.home.WatchHistoryStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogSession
 import ani.saikou.neo.shared.log.installAppLog
+import ani.saikou.neo.shared.pairing.tvDiscordStatus
 import ani.saikou.neo.shared.playback.AniSkipClient
 import ani.saikou.neo.shared.playback.WatchingRun
 import ani.saikou.neo.shared.report.BugReportSender
@@ -73,6 +79,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -254,15 +261,52 @@ open class NeoApp :
     /** Opening and ending times for the player (#76). */
     val skipTimes by lazy { AniSkipClient() }
 
+    /** What's playing, as the Discord status of a TV connected to Discord (#436). Nothing goes out without one. */
+    val discordNowPlaying by lazy {
+        val discord = tvDiscordStatus(this)
+        DiscordNowPlaying(
+            show = discord::show,
+            clear = discord::clear,
+            settings = discord::settings,
+            text =
+                DiscordStatusText(
+                    appName = getString(R.string.app_name),
+                    logoImage = getString(R.string.discord_logo),
+                    watchingAnime = getString(R.string.discord_status_watching_anime),
+                    episode = { number, total ->
+                        if (total == null) {
+                            getString(R.string.discord_status_episode, number)
+                        } else {
+                            getString(R.string.discord_status_episode_of, number, total)
+                        }
+                    },
+                    viewOnAniList = getString(R.string.discord_status_view_on_anilist),
+                    watchOnSaikouNeo = getString(R.string.discord_status_watch_on_saikou_neo),
+                ),
+            nowMillis = System::currentTimeMillis,
+        )
+    }
+
     /** How many episodes Up next has played on with no button pressed, which decides when it asks (ADR 0055). */
     val watchingRun by lazy { WatchingRun { settingsStore.settings.first().stillWatching } }
+
+    /** Whether AniList and MyAnimeList can be reached, which decides how list changes are kept and sent (ADR 0090). */
+    val serviceHealth by lazy { ServiceHealth { System.currentTimeMillis() } }
+
+    // AniList allows 30 requests a minute while it's under strain (ADR 0090). The catalogue and changes share this.
+    val aniListBudget by lazy { RequestBudget(limit = ANILIST_REQUESTS_A_MINUTE) }
+
+    // MyAnimeList says nothing about its limit, so changes go out slowly.
+    private val malBudget by lazy { RequestBudget(limit = MAL_REQUESTS_A_MINUTE) }
 
     /** Moves the signed-in user's AniList progress as episodes are watched, and sends what's waiting (ADR 0047). */
     val sync by lazy {
         AniListSync(
             scope,
             account = { KeystoreAccountStore(this).readAccount() },
-            client = AniListAccountClient(),
+            client = AniListAccountClient(serviceHealth, aniListBudget),
+            health = serviceHealth,
+            budget = aniListBudget,
             queue = SyncQueueStore.at(File(filesDir, "anilist_queue.preferences_pb").absolutePath, scope),
             today = ::today,
             // Update AniList and private mode gate it (ADR 0053).
@@ -287,6 +331,8 @@ open class NeoApp :
                     renew = { MalAccountClient().refresh(BuildConfig.MAL_CLIENT_ID, it, System.currentTimeMillis() / 1_000) },
                 ) { System.currentTimeMillis() / 1_000 },
             client = MyAnimeListClient(),
+            health = serviceHealth,
+            budget = malBudget,
             queue = MalQueueStore.at(File(filesDir, "mal_queue.preferences_pb").absolutePath, scope),
             ids = MalIdStore.at(File(filesDir, "mal_ids.preferences_pb").absolutePath, scope),
             today = ::today,
@@ -300,7 +346,11 @@ open class NeoApp :
         }
 
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
-    val notices by lazy { ListNotices(scope, sync.notices) { sync.undo(it) } }
+    val notices by lazy {
+        // MyAnimeList's catch-up says the same as AniList's, so one notice shows for either.
+        val catchUps = malMirror.catchUps.map { ListNotice(0, 0, null, it, null) }
+        ListNotices(scope, merge(sync.notices, catchUps)) { pickUpSides.undo(it) }
+    }
 
     /**
      * The signed-in user's AniList token, for the catalogue's requests, or null signed out or once it has run out. AniList
@@ -353,6 +403,10 @@ open class NeoApp :
 
     private companion object {
         const val TAG = "App"
+
+        // Below AniList's 30 a minute, as its own replies can't be relied on to say when it's close.
+        const val ANILIST_REQUESTS_A_MINUTE = 25
+        const val MAL_REQUESTS_A_MINUTE = 12
         const val RUN_KEY = "run"
     }
 }

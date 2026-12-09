@@ -22,13 +22,16 @@ import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.shared.log.AppLog
 import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.api.Error
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.exception.ApolloException
 import com.apollographql.apollo.exception.ApolloHttpException
+import com.apollographql.apollo.exception.JsonEncodingException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import ani.saikou.neo.shared.catalogue.anilist.type.ScoreFormat as AniListScoreFormat
 
@@ -80,12 +83,18 @@ public class AniListAccountClient internal constructor(
     ContinueListClient,
     LibraryClient {
     // AniList's error body tells a refused token apart from a bad query, as both are 400s.
-    public constructor() : this(
+    public constructor(
+        health: ServiceHealth? = null,
+        budget: RequestBudget? = null,
+    ) : this(
         ApolloClient
             .Builder()
             .serverUrl(ANILIST_URL)
             .httpExposeErrorBody(true)
-            .build(),
+            .apply {
+                health?.let { addInterceptor(ServiceHealthInterceptor(it)) }
+                budget?.let { addHttpInterceptor(BudgetInterceptor(it)) }
+            }.build(),
     )
 
     /**
@@ -207,6 +216,12 @@ public class AniListAccountClient internal constructor(
         return AniListResult.Success(Library(profile, shows))
     }
 
+    override suspend fun ping(token: AniListToken): AniListResult<Unit> =
+        when (val answer = viewer(token)) {
+            is AniListResult.Success -> AniListResult.Success(Unit)
+            is AniListResult.Failure -> answer
+        }
+
     override suspend fun showEntry(
         token: AniListToken,
         mediaId: Int,
@@ -216,10 +231,10 @@ public class AniListAccountClient internal constructor(
                 .query(ListEntryQuery(mediaId))
                 .addHttpHeader("Authorization", "Bearer ${token.accessToken}")
                 .execute()
-        response.exception?.let { return AniListResult.Failure(it.toAccountError("showEntry")) }
+        response.exception?.let { return AniListResult.Failure(it.toUpdateError("showEntry")) }
         val media =
             response.data?.Media
-                ?: return AniListResult.Failure(unexpected("showEntry", response.errors?.firstOrNull()?.message))
+                ?: return AniListResult.Failure(refused("showEntry", response.errors))
         val entry =
             media.mediaListEntry?.let { entry ->
                 // An entry in a status the app doesn't know is on the list all the same, so it isn't read as missing.
@@ -265,11 +280,11 @@ public class AniListAccountClient internal constructor(
                 .mutation(mutation)
                 .addHttpHeader("Authorization", "Bearer ${token.accessToken}")
                 .execute()
-        response.exception?.let { return AniListResult.Failure(it.toAccountError("saveProgress")) }
+        response.exception?.let { return AniListResult.Failure(it.toUpdateError("saveProgress")) }
         return if (response.data?.SaveMediaListEntry != null) {
             AniListResult.Success(Unit)
         } else {
-            AniListResult.Failure(unexpected("saveProgress", response.errors?.firstOrNull()?.message))
+            AniListResult.Failure(refused("saveProgress", response.errors))
         }
     }
 
@@ -282,11 +297,11 @@ public class AniListAccountClient internal constructor(
                 .mutation(DeleteEntryMutation(entryId))
                 .addHttpHeader("Authorization", "Bearer ${token.accessToken}")
                 .execute()
-        response.exception?.let { return AniListResult.Failure(it.toAccountError("removeEntry")) }
+        response.exception?.let { return AniListResult.Failure(it.toUpdateError("removeEntry")) }
         return if (response.data?.DeleteMediaListEntry?.deleted == true) {
             AniListResult.Success(Unit)
         } else {
-            AniListResult.Failure(unexpected("removeEntry", response.errors?.firstOrNull()?.message))
+            AniListResult.Failure(refused("removeEntry", response.errors))
         }
     }
 
@@ -313,11 +328,11 @@ public class AniListAccountClient internal constructor(
                 .mutation(mutation)
                 .addHttpHeader("Authorization", "Bearer ${token.accessToken}")
                 .execute()
-        response.exception?.let { return AniListResult.Failure(it.toAccountError("restoreEntry")) }
+        response.exception?.let { return AniListResult.Failure(it.toUpdateError("restoreEntry")) }
         return if (response.data?.SaveMediaListEntry != null) {
             AniListResult.Success(Unit)
         } else {
-            AniListResult.Failure(unexpected("restoreEntry", response.errors?.firstOrNull()?.message))
+            AniListResult.Failure(refused("restoreEntry", response.errors))
         }
     }
 
@@ -347,6 +362,46 @@ private fun ApolloException.toAccountError(call: String): AniListError {
     AppLog.w(TAG, "$call: $result", this)
     return result
 }
+
+/**
+ * The error for a failed read or write of an entry, whose kind decides whether a change waiting for AniList is kept
+ * (#714). A page that isn't JSON at all, such as a maintenance or proxy page, means AniList itself wasn't reached.
+ * Other calls keep [toAccountError], so the screens say what they did before.
+ */
+private fun ApolloException.toUpdateError(call: String): AniListError {
+    if (!notJson()) return toAccountError(call)
+    return AniListError.Network("Not an answer from AniList").also { AppLog.w(TAG, "$call: $it", this) }
+}
+
+private fun Throwable.notJson(): Boolean = generateSequence(this) { it.cause }.take(MAX_CAUSES).any { it is JsonEncodingException }
+
+/**
+ * The error for an answer without what an entry call asked for. AniList can answer 200 with its error inside, and the
+ * status it puts there is read as if it had answered with it, so an outage isn't taken for a refusal (#714).
+ */
+private fun refused(
+    call: String,
+    errors: List<Error>?,
+): AniListError {
+    val first = errors?.firstOrNull()
+    val status = first?.nonStandardFields?.get("status").let { (it as? Number)?.toInt() ?: it?.toString()?.toIntOrNull() }
+    val error =
+        when {
+            first == null || status == null -> AniListError.Unexpected(first?.message)
+            status in REFUSED || (status == 400 && first.message.contains(INVALID_TOKEN)) -> AniListError.SignedOut
+            status == TOO_MANY_REQUESTS -> AniListError.RateLimited(1.minutes)
+            status in ERROR_STATUSES -> AniListError.Http(status)
+            else -> AniListError.Unexpected(first.message)
+        }
+    AppLog.w(TAG, "$call: $error")
+    return error
+}
+
+private const val TOO_MANY_REQUESTS = 429
+private val ERROR_STATUSES = 400..599
+
+// A cause chain is short. This only guards against one that loops.
+private const val MAX_CAUSES = 10
 
 private fun unexpected(
     call: String,

@@ -114,6 +114,7 @@ class DetailsViewModelTest {
         chiaki: List<ChiakiEntry>? = null,
         chiakiAsked: () -> Unit = {},
         malCovers: MutableList<Int> = mutableListOf(),
+        sendsWatching: Flow<Boolean> = flowOf(true),
     ) = DetailsViewModel(
         clientFor(engine, main, isOnline = isOnline, saved = saved),
         library,
@@ -135,6 +136,7 @@ class DetailsViewModelTest {
             chiakiAsked()
             chiaki
         },
+        sendsWatching = { sendsWatching },
         malCover = {
             malCovers += it
             "mal-$it"
@@ -215,6 +217,48 @@ class DetailsViewModelTest {
             viewModel.showWatchOrder()
             advanceUntilIdle()
 
+            assertEquals(1, asked)
+        }
+
+    // Without AniList's cards, entries AniList has would show Chiaki's title next to AniList's (#733).
+    @Test
+    fun chiakisOrderWaitsForAniListsCardsSoEveryEntryAniListHasUsesItsTitle() =
+        runTest(main) {
+            var cardsDown = true
+            val recorded = QueryEngine("details", mapOf("query AnimeCards" to "cards"))
+            val engine =
+                object : HttpEngine {
+                    override suspend fun execute(request: HttpRequest): HttpResponse {
+                        val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                        if (cardsDown && "query AnimeCards" in body) throw ApolloNetworkException("Too many requests")
+                        return recorded.execute(request)
+                    }
+
+                    override fun close() {}
+                }
+            var asked = 0
+            val viewModel =
+                detailsViewModel(
+                    engine,
+                    chiaki = listOf(chiakiEntry(1000, 1000), chiakiEntry(61987, 195516), chiakiEntry(1002, 1002)),
+                    chiakiAsked = { asked++ },
+                )
+            advanceUntilIdle()
+
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            // AniList's order stands in until AniList gives the cards.
+            assertNull(assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki)
+
+            cardsDown = false
+            viewModel.showWatchOrder()
+            advanceUntilIdle()
+
+            val steps = assertIs<DetailsState.Loaded>(viewModel.state.value).chiaki!!
+            assertEquals("The Apothecary Diaries Season 3", steps[0].card.title.english)
+            assertTrue(steps.all { it.openable || it.here })
+            // Chiaki's answer is kept, so trying again asks only AniList.
             assertEquals(1, asked)
         }
 
@@ -318,7 +362,9 @@ class DetailsViewModelTest {
             assertEquals(null, assertIs<DetailsState.Loaded>(viewModel.settled()).upNext)
         }
 
-    private class RecordedSides : PickUpSides {
+    private class RecordedSides(
+        private val calls: MutableList<String> = mutableListOf(),
+    ) : PickUpSides {
         val saved = mutableListOf<Pair<Int, WatchProgress>>()
         val moved = mutableListOf<Triple<Int, Int, Int>>()
 
@@ -335,6 +381,35 @@ class DetailsViewModelTest {
             listed: ListedProgress,
         ) {
             moved += Triple(animeId, watched, listed.progress)
+        }
+
+        val marked = mutableListOf<List<Any?>>()
+
+        override fun marking(
+            animeId: Int,
+            userId: Int,
+            progress: Int,
+        ) {
+            calls += "marking $progress for $userId"
+        }
+
+        override fun markFailed(
+            animeId: Int,
+            userId: Int,
+            progress: Int,
+        ) {
+            calls += "failed $progress for $userId"
+        }
+
+        override fun markedHere(
+            animeId: Int,
+            userId: Int,
+            progress: Int,
+            before: WatchProgress?,
+            place: WatchProgress?,
+        ) {
+            marked += listOf(animeId, userId, progress, before, place)
+            super.markedHere(animeId, userId, progress, before, place)
         }
     }
 
@@ -414,6 +489,7 @@ class DetailsViewModelTest {
             audio = "English",
             findServer = true,
             resume = true,
+            triesNext = false,
         ),
     )
 
@@ -624,6 +700,112 @@ class DetailsViewModelTest {
             assertEquals(listOf("watched 8 for 1"), marks.calls)
             assertEquals(8, assertIs<DetailsState.Loaded>(viewModel.state.value).aniList?.progress)
             assertEquals(listOf(195516 to WatchProgress(8, 24.minutes, 24.minutes, null)), sides.saved)
+        }
+
+    // #722: the notice can show, and Undo be pressed, before AniList's answer comes back, so the mark is told first.
+    @Test
+    fun aMarkIsToldBeforeAniListIs() =
+        runTest(main) {
+            val marks = FakeMarks()
+            val viewModel = detailsViewModel(sides = RecordedSides(marks.calls), marks = marks)
+            loaded(viewModel)
+
+            viewModel.markWatched(8)
+            advanceUntilIdle()
+
+            assertEquals(listOf("marking 8 for 1", "watched 8 for 1"), marks.calls)
+        }
+
+    // A mark AniList doesn't take has nothing to undo, so it's let go.
+    @Test
+    fun aMarkAniListDoesntTakeIsLetGo() =
+        runTest(main) {
+            val marks = FakeMarks(works = false)
+            val viewModel = detailsViewModel(sides = RecordedSides(marks.calls), marks = marks)
+            loaded(viewModel)
+
+            viewModel.markWatched(8)
+            advanceUntilIdle()
+
+            assertEquals(listOf("marking 8 for 1", "watched 8 for 1", "failed 8 for 1"), marks.calls)
+        }
+
+    // #722: the place before the mark is kept, so Undo can put it back.
+    @Test
+    fun aMarkTellsWhereThisTvWasBefore() =
+        runTest(main) {
+            val sides = RecordedSides()
+            val here = WatchProgress(2, 24.minutes, 24.minutes, null)
+            val viewModel = detailsViewModel(progress = flowOf(here), sides = sides, marks = FakeMarks())
+            loaded(viewModel)
+
+            viewModel.markWatched(8)
+            advanceUntilIdle()
+
+            assertEquals(listOf(listOf<Any?>(195516, 1, 8, here, WatchProgress(8, 24.minutes, 24.minutes, null))), sides.marked)
+        }
+
+    // #722: with AniList not updated for the show, episodes finished here show as watched.
+    @Test
+    fun withAniListNotUpdatedThisTvsFinishedEpisodesShowAsWatched() =
+        runTest(main) {
+            val here = WatchProgress(3, 12.minutes, 24.minutes, null)
+            val sends = MutableStateFlow(true)
+            val viewModel = detailsViewModel(progress = flowOf(here), marks = FakeMarks(progress = null), sendsWatching = sends)
+
+            assertNull(loaded(viewModel).markFor(1))
+
+            sends.value = false
+            advanceUntilIdle()
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.state.value)
+            assertEquals(EpisodeMark.Watched, loaded.markFor(1))
+            assertEquals(EpisodeMark.Watched, loaded.markFor(2))
+            assertEquals(EpisodeMark.InProgress(here), loaded.markFor(3))
+            assertNull(loaded.markFor(4))
+        }
+
+    // AniList is already behind, so Mark unwatched on an episode only finished here moves this TV alone.
+    @Test
+    fun markingUnwatchedAnEpisodeOnlyFinishedHereMovesThisTv() =
+        runTest(main) {
+            val marks = FakeMarks(progress = 1)
+            val sides = RecordedSides()
+            val here = WatchProgress(4, 24.minutes, 24.minutes, null)
+            val viewModel = detailsViewModel(progress = flowOf(here), sides = sides, marks = marks, sendsWatching = flowOf(false))
+            loaded(viewModel)
+
+            viewModel.markUnwatched(3)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), marks.calls)
+            assertEquals(listOf(195516 to WatchProgress(3, Duration.ZERO, 24.minutes, null)), sides.saved)
+            assertEquals(1, assertIs<DetailsState.Loaded>(viewModel.state.value).aniList?.progress)
+        }
+
+    // #761: once a mark finishes the episode this TV was on, the main button names the next one it plays.
+    @Test
+    fun afterAMarkTheMainButtonNamesTheEpisodeItPlays() =
+        runTest(main) {
+            val sides = RecordedSides()
+            val history = MutableStateFlow<WatchProgress?>(WatchProgress(2, 24.minutes, 24.minutes, null))
+            val viewModel = detailsViewModel(progress = history, sides = sides, marks = FakeMarks(progress = 2))
+            assertEquals(3, loaded(viewModel).playsEpisode)
+
+            viewModel.markWatched(3)
+            advanceUntilIdle()
+            history.value = sides.saved.last().second
+            advanceUntilIdle()
+
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.state.value)
+            assertNull(loaded.resume)
+            assertEquals(4, loaded.playsEpisode)
+        }
+
+    // With nothing watched anywhere, it plays the first episode.
+    @Test
+    fun withNothingWatchedTheMainButtonPlaysTheFirstEpisode() =
+        runTest(main) {
+            assertEquals(1, loaded(detailsViewModel(marks = FakeMarks(signedIn = false))).playsEpisode)
         }
 
     // This TV further on keeps its place.

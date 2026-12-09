@@ -203,7 +203,7 @@ class SourceUpdatesSettingsTest {
         )
 
         text("Updated to 1.5.0").assertIsDisplayed()
-        text("Didn't update. Still on 0.9.0").assertIsDisplayed()
+        text("Didn’t update. Still on 0.9.0").assertIsDisplayed()
         compose.onNodeWithTag(updateTag(demo.id)).assertIsDisplayed()
     }
 

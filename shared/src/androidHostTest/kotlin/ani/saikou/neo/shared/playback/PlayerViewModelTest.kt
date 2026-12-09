@@ -35,6 +35,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -116,6 +117,8 @@ private class FakeHistory : WatchHistory {
     ) {
         saved += animeId to progress
     }
+
+    override fun forget(animeId: Int) = Unit
 }
 
 /** A source's own error. Its one constructor keeps coroutines' tests from copying it, as release builds never do. */
@@ -266,6 +269,35 @@ class PlayerViewModelTest {
 
             assertEquals(false, player.state.value.willTryNext)
             assertEquals(false, player(FakeStreams(), picked = 2).state.value.willTryNext)
+        }
+
+    // #760: a server that failed is marked, so it isn't picked again by mistake.
+    @Test
+    fun theServersListedAndThoseThatFailedAreKept() =
+        test {
+            val finder = FakeStreams()
+            finder.fail(one, SourceFailure(FailReason.SourceDown))
+            finder.fail(two, SourceFailure(FailReason.NotFound))
+            val player = player(finder)
+
+            assertEquals(servers, player.state.value.servers)
+            assertEquals(setOf(PlayServer(demo, one, 2), PlayServer(demo, two, 2)), player.state.value.failed)
+            assertIs<PlayerPhase.Stopped>(player.phase)
+        }
+
+    @Test
+    fun aServerThatFailedIsNoLongerMarkedOnceItPlays() =
+        test {
+            val finder = FakeStreams()
+            finder.fail(one, SourceFailure(FailReason.SourceDown))
+            val player = player(finder)
+            player.started()
+
+            player.changeServer(PlayServer(demo, one, 2), 0)
+            player.started()
+
+            assertEquals(PlayServer(demo, one, 2), player.state.value.server)
+            assertEquals(emptySet(), player.state.value.failed)
         }
 
     @Test

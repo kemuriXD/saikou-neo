@@ -19,7 +19,13 @@ public data class ShownNotice(
     val failed: Boolean = false,
 ) {
     /** Undo shows, unless it has failed or there's nothing to put back. */
-    val canUndo: Boolean get() = !failed && notice.change !is NoticeChange.NotSaved
+    val canUndo: Boolean
+        get() =
+            !failed &&
+                when (notice.change) {
+                    is NoticeChange.NotSaved, NoticeChange.Refused, is NoticeChange.CatchingUp -> false
+                    else -> true
+                }
 }
 
 /**

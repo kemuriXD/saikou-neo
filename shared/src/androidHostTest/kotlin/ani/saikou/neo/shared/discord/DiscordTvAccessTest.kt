@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -109,6 +110,30 @@ class DiscordTvAccessTest {
             assertEquals(DiscordToken.Ready("new-access"), first.await())
             assertEquals(DiscordToken.Ready("new-access"), second.await())
             assertEquals(1, most)
+        }
+
+    @Test
+    fun refreshesTakeTurnsAcrossTheStatusAndSettings() =
+        runTest {
+            store.account = DiscordTvAccount(profile, grant("old", expiresIn = 60), CLIENT)
+            val gate = CompletableDeferred<Unit>()
+            // The status's refresh is on its way when Settings asks too. Discord has retired the old refresh token by then.
+            val status =
+                access {
+                    gate.await()
+                    DiscordAuthResult.Success(grant("new"))
+                }
+            val settings = access { DiscordAuthResult.Failure(DiscordAuthError.InvalidGrant) }
+
+            val first = async { status.token() }
+            yield()
+            val second = async { settings.token() }
+            yield()
+            gate.complete(Unit)
+
+            assertEquals(DiscordToken.Ready("new-access"), first.await())
+            assertEquals(DiscordToken.Ready("new-access"), second.await())
+            assertFalse(store.endedByDiscord)
         }
 
     @Test

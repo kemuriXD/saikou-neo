@@ -352,6 +352,33 @@ class PairTvViewModelTest {
         }
 
     @Test
+    fun aTypedCodeNoTvIsShowingSaysSoAndOffersTypingAgain() =
+        runTest(main) {
+            val model = viewModel { throw WrongTvCodeException() }
+
+            model.start(PairingRequest.Typed("K74Q9M"))
+            advanceUntilIdle()
+
+            assertEquals(PairTvState.WrongCode, model.state.value)
+            assertTrue(model.typed)
+        }
+
+    @Test
+    fun aTypedCodeThatCannotReachTheTvGoesBackToTyping() =
+        runTest(main) {
+            val model = viewModel { throw PairingException("No TV answered on this network") }
+
+            model.start(PairingRequest.Typed("K74Q9M"))
+            advanceUntilIdle()
+            assertEquals(PairTvState.Unreachable, model.state.value)
+            assertTrue(model.typed)
+
+            model.start(scanned)
+            advanceUntilIdle()
+            assertFalse(model.typed)
+        }
+
+    @Test
     fun aTvThatDropsTheAccountEndsOnCouldNotReach() =
         runTest(main) {
             val store = MemoryTvStore()

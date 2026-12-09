@@ -16,6 +16,9 @@ private const val SEPARATOR = ";"
 /**
  * Keeps the [MalQueue] in a file, so changes still wait after the app restarts. It holds AniList and MyAnimeList show
  * and user IDs, never the token. Only one store may have a file open at a time, so the app makes one and shares it.
+ *
+ * Each show is `user;malId;kind;value`, with `;kind;value` again for each later change, and an empty `malId` until it's
+ * known. Earlier versions kept one change with an ID, which reads the same way.
  */
 public class MalQueueStore private constructor(
     private val dataStore: DataStore<Preferences>,
@@ -25,14 +28,17 @@ public class MalQueueStore private constructor(
             val animeId = key.name.removePrefix(PREFIX).toIntOrNull() ?: return@mapNotNull null
             val fields = (value as? String)?.split(SEPARATOR) ?: return@mapNotNull null
             val userId = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            val malId = fields.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
-            val change = change(fields.getOrNull(2), fields.getOrNull(3)) ?: return@mapNotNull null
-            MalPending(animeId, malId, userId, change)
+            val malText = fields.getOrNull(1) ?: return@mapNotNull null
+            val malId = if (malText.isEmpty()) null else malText.toIntOrNull() ?: return@mapNotNull null
+            // A change this version doesn't know leaves the show's changes unread, rather than sent in part.
+            val (madeAt, changes) = decodeChanges(fields.drop(2)) ?: return@mapNotNull null
+            MalPending(animeId, malId, userId, changes, madeAt)
         }
 
     override suspend fun put(pending: MalPending) {
-        val (kind, value) = pending.change.fields()
-        dataStore.edit { it[key(pending.animeId)] = listOf(pending.userId, pending.malId, kind, value).joinToString(SEPARATOR) }
+        val changes = encodeChanges(pending.changes, pending.madeAt)
+        val value = (listOf(pending.userId.toString(), pending.malId?.toString().orEmpty()) + changes).joinToString(SEPARATOR)
+        dataStore.edit { it[key(pending.animeId)] = value }
     }
 
     override suspend fun remove(animeId: Int) {
@@ -69,32 +75,5 @@ public class MalIdStore private constructor(
             path: String,
             scope: CoroutineScope,
         ): MalIdStore = MalIdStore(PreferenceDataStoreFactory.createWithPath(scope = scope) { path.toPath() })
-    }
-}
-
-private fun MalChange.fields(): Pair<String, String> =
-    when (this) {
-        is MalChange.Watched -> "watched" to "$episode"
-        is MalChange.Status -> "status" to to.name
-        MalChange.Removed -> "removed" to ""
-        is MalChange.MarkedWatched -> "marked" to "$upTo"
-        is MalChange.MarkedUnwatched -> "unmarked" to "$episode"
-        is MalChange.MovedBack -> "moved" to "$progress"
-    }
-
-// A change this version doesn't know, such as one a newer version left, is skipped.
-private fun change(
-    kind: String?,
-    value: String?,
-): MalChange? {
-    val number = value?.toIntOrNull()
-    return when (kind) {
-        "watched" -> number?.let(MalChange::Watched)
-        "status" -> ListStatus.entries.firstOrNull { it.name == value }?.let(MalChange::Status)
-        "removed" -> MalChange.Removed
-        "marked" -> number?.let(MalChange::MarkedWatched)
-        "unmarked" -> number?.let(MalChange::MarkedUnwatched)
-        "moved" -> number?.let(MalChange::MovedBack)
-        else -> null
     }
 }

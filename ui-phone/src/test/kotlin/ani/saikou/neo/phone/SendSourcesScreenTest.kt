@@ -61,7 +61,10 @@ class SendSourcesScreenTest {
             Choice(source("test", "Test source", "3.0.0"), ChoiceStatus.CantUse(SourceProblem.BUILT_FOR_NEWER_APP)),
         )
 
-    private fun show(state: SendSourcesState) = compose.setContent { PhoneTheme { SendSourcesScreen(state, "Living room TV", actions) } }
+    private fun show(
+        state: SendSourcesState,
+        tvName: String = "Living room TV",
+    ) = compose.setContent { PhoneTheme { SendSourcesScreen(state, tvName, actions) } }
 
     @Test
     fun theCheckCodeAsksForItMatchesOnTheTvToo() {
@@ -176,6 +179,14 @@ class SendSourcesScreenTest {
         compose.onNodeWithText("From example.org/sources.json.").assertIsDisplayed()
         compose.onNodeWithText("Nothing in this list can be added", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Send to TV").assertIsNotEnabled()
+    }
+
+    // Sent from Home before any TV is paired, the TV has no name, so a sentence that starts with it still reads (#753).
+    @Test
+    fun sentToATvWithNoNameStartsWithACapital() {
+        show(SendSourcesState.Sent, tvName = "your TV")
+
+        compose.onNodeWithText("Your TV has the list").assertIsDisplayed()
     }
 
     @Test

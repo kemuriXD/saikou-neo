@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -97,6 +98,66 @@ class PastReportsViewModelTest {
 
             assertEquals(listOf(old), past.kept.value)
             assertEquals(listOf(PastReportRow(old, PastReportStatus.EXPIRED)), model.state.value.rows)
+        }
+
+    @Test
+    fun deletingOneOffersUndo() =
+        runTest(main) {
+            val past = Past(listOf(recent, old))
+            val model = viewModel(past)
+
+            model.delete("SN-AAAA")
+            advanceTimeBy(1_000)
+
+            assertEquals(recent, model.state.value.deleted)
+        }
+
+    @Test
+    fun undoPutsItBack() =
+        runTest(main) {
+            val past = Past(listOf(recent, old))
+            val model = viewModel(past)
+            model.delete("SN-AAAA")
+            advanceTimeBy(1_000)
+
+            model.undo()
+            advanceUntilIdle()
+
+            assertEquals(setOf(recent, old), past.kept.value.toSet())
+            assertEquals(
+                listOf(recent, old),
+                model.state.value.rows
+                    ?.map { it.report },
+            )
+            assertNull(model.state.value.deleted)
+        }
+
+    @Test
+    fun undoGoesAfterAWhile() =
+        runTest(main) {
+            val past = Past(listOf(recent, old))
+            val model = viewModel(past)
+            model.delete("SN-AAAA")
+
+            advanceUntilIdle()
+            assertNull(model.state.value.deleted)
+            model.undo()
+            advanceUntilIdle()
+
+            assertEquals(listOf(old), past.kept.value)
+        }
+
+    @Test
+    fun closingEndsUndo() =
+        runTest(main) {
+            val model = viewModel(Past(listOf(recent)))
+            model.open()
+            model.delete("SN-AAAA")
+            advanceTimeBy(1_000)
+
+            model.close()
+
+            assertNull(model.state.value.deleted)
         }
 
     @Test

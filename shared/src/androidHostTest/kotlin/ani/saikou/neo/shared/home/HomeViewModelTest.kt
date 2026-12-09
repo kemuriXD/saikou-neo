@@ -20,6 +20,7 @@ import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -141,6 +142,31 @@ class HomeViewModelTest {
                     .getValue(1002)
                     .episode,
             )
+        }
+
+    // #761: until your list is read, Home has no place for a show to resume, so the spotlight says Play, not an old
+    // episode from this TV. Once it's read, the spotlight and Continue watching both take the place that changed last.
+    @Test
+    fun theSpotlightWaitsForYourListBeforeNamingAnEpisode() =
+        runTest(main) {
+            val read = CompletableDeferred<List<ListedProgress>>()
+            val history = FakeHistory(mapOf(1002 to progress(2, savedAt = 100)))
+            val viewModel = homeViewModel(history = history, yourList = YourList { read.await() })
+
+            viewModel.settledSpotlight()
+            assertEquals(emptyMap(), viewModel.state.value.progress)
+            assertEquals(RowState.Loading, viewModel.state.value.rows[HomeRow.CONTINUE_WATCHING])
+
+            read.complete(listOf(ListedProgress(1002, progress = 9, updatedAt = 200, episodeMinutes = 24)))
+            advanceUntilIdle()
+
+            assertEquals(
+                10,
+                viewModel.state.value.progress
+                    .getValue(1002)
+                    .episode,
+            )
+            assertEquals(listOf(1002), assertIs<RowState.Loaded>(viewModel.state.value.rows[HomeRow.CONTINUE_WATCHING]).items.map { it.id })
         }
 
     @Test
@@ -805,6 +831,10 @@ internal class FakeHistory(
         progress: WatchProgress,
     ) {
         shows.update { it + (animeId to progress) }
+    }
+
+    override fun forget(animeId: Int) {
+        shows.update { it - animeId }
     }
 }
 

@@ -34,6 +34,9 @@ public interface WatchHistory {
         animeId: Int,
         progress: WatchProgress,
     )
+
+    /** Forgets [animeId], as if it was never watched here. */
+    public fun forget(animeId: Int)
 }
 
 /**
@@ -45,13 +48,13 @@ public class WatchHistoryStore private constructor(
     scope: CoroutineScope,
 ) : WatchHistory,
     LastServers {
-    // Written in the order they're made, a progress or a server.
-    private val saves = Channel<Pair<String, String>>(Channel.UNLIMITED)
+    // Written in the order they're made, a progress or a server. A null value forgets the key.
+    private val saves = Channel<Pair<String, String?>>(Channel.UNLIMITED)
 
     init {
         scope.launch {
             for ((key, value) in saves) {
-                dataStore.edit { it[stringPreferencesKey(key)] = value }
+                dataStore.edit { if (value == null) it.remove(stringPreferencesKey(key)) else it[stringPreferencesKey(key)] = value }
             }
         }
     }
@@ -85,6 +88,10 @@ public class WatchHistoryStore private constructor(
         progress: WatchProgress,
     ) {
         saves.trySend("$PREFIX$animeId" to progress.encode())
+    }
+
+    override fun forget(animeId: Int) {
+        saves.trySend("$PREFIX$animeId" to null)
     }
 
     override fun saveServer(

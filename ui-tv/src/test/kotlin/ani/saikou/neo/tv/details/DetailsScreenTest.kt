@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -70,6 +72,7 @@ import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.SAVED_SIGN_TAG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,6 +138,52 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         assertTrue(caption.bottom + 6.dp <= synopsis.top)
         // Still on screen under the facts.
         assertTrue(synopsis.bottom <= 540.dp)
+    }
+
+    // #765: a preview cut where AniList's own "..." ends a line gets no second ellipsis. One cut mid-text still does.
+    @Test
+    fun aPreviewThatStopsOnAnEllipsisGetsNoOther() {
+        show(DetailsState.Loaded(details.copy(description = "One...<br>Into traffic...<br>Three.")))
+        assertFalse(previewLayout("Into traffic...").isLineEllipsized(1))
+    }
+
+    @Test
+    fun aPreviewCutMidTextEndsInAnEllipsis() {
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Into traffic.<br>Three.")))
+        assertEquals("One.\nInto traffic…", previewLayout("Into traffic").layoutInput.text.text)
+    }
+
+    @Test
+    fun aLongSynopsisIsCutWhereItsSecondLineEnds() {
+        val words = (1..120).joinToString(" ") { "word$it" }
+        show(DetailsState.Loaded(details.copy(description = "One.<br>$words")))
+        val shown = previewLayout("word1 ").layoutInput.text.text
+        // Only what fits on the two lines, not the whole synopsis with an ellipsis on the end.
+        assertFalse(shown, "word120" in shown)
+        assertTrue(shown, shown.endsWith("…"))
+    }
+
+    @Test
+    fun aPreviewCutBeforeAWordJoinedToAnEllipsisGetsOneEllipsis() {
+        // AniList's "traffic...he" is one word, and too long to fit on the second line.
+        val joined = "traffic...he" + "x".repeat(200)
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Into oncoming $joined")))
+        val shown = previewLayout("Into oncoming").layoutInput.text.text
+        assertFalse(shown, "...…" in shown)
+        assertTrue(shown, shown.endsWith("…"))
+    }
+
+    private fun previewLayout(text: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val laidOut =
+            compose
+                .onNode(hasText(text, substring = true) and hasAnyAncestor(hasTestTag(DETAILS_SYNOPSIS_TAG)), useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action!!
+                .invoke(layouts)
+        assertTrue(laidOut)
+        return layouts.single()
     }
 
     @Test
@@ -292,10 +341,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theMeanRatingSitsAboveTheMainButtonWithAStar() {
+    fun aniListsRatingSitsAboveTheMainButtonWithAStar() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 84, mal = 86, imdb = 89)))
 
-        val rating = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.6 out of 10")
+        val rating = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.4 out of 10")
         compose.onNodeWithText("/10", useUnmergedTree = true).assertExists()
         val button = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).getUnclippedBoundsInRoot()
         assertTrue(rating.getUnclippedBoundsInRoot().bottom <= button.top)
@@ -315,7 +364,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun aFilmShowsRottenTomatoesBesideTheStar() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 86, mal = 88, imdb = 86, rottenTomatoes = 96)))
 
-        val star = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.9 out of 10")
+        val star = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.6 out of 10")
         val tomatoes =
             compose
                 .onNodeWithTag(ratingTag("Rotten Tomatoes"), useUnmergedTree = true)
@@ -361,11 +410,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onNodeWithText("Overview", useUnmergedTree = true).assertLeftPositionInRootIsEqualTo(58.dp)
     }
 
+    // #761: the main button always names the episode it plays.
     @Test
     fun detailsOpensOnPlayWithoutProgress() {
         show(DetailsState.Loaded(details))
 
-        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E1")
         compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertTextEquals("Episodes")
     }
 
@@ -374,7 +424,15 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun detailsOpensOnPlayForAnEpisodeNeverStarted() {
         show(DetailsState.Loaded(details, listed = ListedProgress(details.card.id, 3, 500, 24)))
 
-        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play")
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E4")
+    }
+
+    // #761: an episode watched to the end here, as after a mark, plays the next one from its start.
+    @Test
+    fun detailsNamesTheNextEpisodeAfterOneWatchedToTheEnd() {
+        show(DetailsState.Loaded(details, progress = WatchProgress(6, 24.minutes, 24.minutes, null)))
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E7")
     }
 
     @Test

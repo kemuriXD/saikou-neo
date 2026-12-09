@@ -2,6 +2,7 @@ package ani.saikou.neo.tv.details
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
@@ -30,13 +31,18 @@ import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.FoundServer
+import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.ServersState
 import ani.saikou.neo.shared.playback.SourceAnswer
 import ani.saikou.neo.shared.playback.SourceServers
+import ani.saikou.neo.shared.playback.StreamsOutcome
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.LocalReportThis
+import ani.saikou.neo.tv.ui.REPORT_THIS_TAG
+import ani.saikou.neo.tv.ui.ReportThis
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +101,7 @@ class StreamsPageTest {
     private var opens = 0
     private var addedSource = false
     private val fromMain = mutableStateOf<Int?>(null)
+    private val failed = mutableStateOf(emptySet<PlayServer>())
 
     private fun show(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
         setContent {
@@ -118,6 +125,7 @@ class StreamsPageTest {
                                     onOpen = { opens++ },
                                 ),
                             modifier = modifier,
+                            failed = failed.value,
                         )
                     },
                     openStreams = fromMain.value,
@@ -138,6 +146,22 @@ class StreamsPageTest {
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
         press(Key.DirectionCenter)
         compose.waitForIdle()
+    }
+
+    // #760: a server that stopped answering in the player is marked, and can still be picked.
+    @Test
+    fun aServerThatFailedIsMarkedAndCanStillBePicked() {
+        failed.value = setOf(PlayServer(demo, dub, 2))
+        openEpisodeTwo()
+
+        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(hasText("Didn’t play", substring = true))
+        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("Didn’t play", substring = true).not())
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(demo.id to dub.name), picked)
     }
 
     @Test
@@ -191,7 +215,7 @@ class StreamsPageTest {
 
         compose.onNodeWithText("SUB · 2").assertDoesNotExist()
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertDoesNotExist()
-        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard Sub"))
+        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard sub"))
         press(Key.DirectionRight)
         compose.onNodeWithTag(serverTag(demo.id, sub.id)).assertIsFocused()
         press(Key.DirectionDown)
@@ -451,6 +475,21 @@ class StreamsPageTest {
 
         compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertDoesNotExist()
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
+    }
+
+    @Test
+    fun anEpisodeNotOutYetSaysWhenItAirsWithNoReport() {
+        state.value = ServersState(emptyList(), ready = true, notOutYet = StreamsOutcome.NotOutYet(AirDate(2026, 12, 13)))
+        openEpisodeTwo { content ->
+            compose.setContent { CompositionLocalProvider(LocalReportThis provides ReportThis { _, _ -> }) { content() } }
+        }
+
+        compose.onNodeWithText("Episode 2 isn’t out yet").assertExists()
+        compose.onNodeWithText("It airs 13 Dec 2026.", substring = true).assertExists()
+        compose.onNodeWithText("No source could play this episode").assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_TRY_AGAIN_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(REPORT_THIS_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_BACK_TAG).assertIsFocused()
     }
 
     @Test

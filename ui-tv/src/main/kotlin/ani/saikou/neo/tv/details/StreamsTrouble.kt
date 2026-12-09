@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.playback.ANSWER_WITHIN
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.ServerEdition
@@ -171,6 +172,38 @@ internal fun MissingEdition(
             NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(back).testTag(STREAMS_BACK_TAG))
             // The sources may have the episode after all, under another title.
             ReportThisButton(ReportCategory.MATCHING)
+        }
+    }
+}
+
+/**
+ * [episode] isn't out yet, so no source was asked: when it airs, if [airsOn] is known, and Back. Nothing went wrong, so
+ * there's nothing to try again or report (#721).
+ */
+@Composable
+internal fun NotOutYet(
+    episode: Int,
+    airsOn: AirDate?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NeoTheme.colors
+    val back = remember { FocusRequester() }
+    LaunchedEffect(Unit) { back.requestFocus() }
+    Column(modifier.width(FailedWidth), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(
+            stringResource(R.string.streams_not_out_title, episode),
+            style = NeoTheme.typography.titleLarge,
+            color = colors.paper,
+        )
+        Text(
+            airsOn?.let { stringResource(R.string.streams_not_out_body, it.format()) }
+                ?: stringResource(R.string.streams_not_out_body_undated),
+            style = NeoTheme.typography.bodyLarge,
+            color = colors.paper.copy(alpha = 0.8f),
+        )
+        NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
+            NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(back).testTag(STREAMS_BACK_TAG))
         }
     }
 }

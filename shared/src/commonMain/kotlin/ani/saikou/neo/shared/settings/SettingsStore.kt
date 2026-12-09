@@ -17,6 +17,7 @@ import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.shared.update.UpdateChannelChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okio.Path.Companion.toPath
@@ -49,6 +50,7 @@ private val QualityKey = stringPreferencesKey("default_quality")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
 private val LibrarySortKey = stringPreferencesKey("library_sort")
+private val SetupDoneKey = booleanPreferencesKey("setup_done")
 
 // Each "user:show=yes" or "user:show=no", one per show and user.
 private val ShowAnswersKey = stringSetPreferencesKey("anilist_show_answers")
@@ -95,14 +97,24 @@ public class SettingsStore private constructor(
         }
     }
 
+    /** Whether first-run setup was finished or skipped. A new install, or one updated from before setup, reads false. */
+    public val setupDone: Flow<Boolean> =
+        dataStore.data.map { it[SetupDoneKey] ?: false }
+
+    public suspend fun setSetupDone(done: Boolean) {
+        dataStore.edit { it[SetupDoneKey] = done }
+    }
+
     override suspend fun answer(
         userId: Int,
         animeId: Int,
-    ): Boolean? {
-        val key = "$userId:$animeId="
-        val kept = dataStore.data.first()[ShowAnswersKey]?.firstOrNull { it.startsWith(key) } ?: return null
-        return kept.removePrefix(key) == YES
-    }
+    ): Boolean? = dataStore.data.first().answer(userId, animeId)
+
+    /** Whether finishing an episode of [animeId] here goes to [userId]'s AniList list, and again each time that changes. */
+    public fun sendsWatching(
+        userId: Int,
+        animeId: Int,
+    ): Flow<Boolean> = dataStore.data.map { it.toSettings().updateAniList.sends(it.answer(userId, animeId)) }.distinctUntilChanged()
 
     override suspend fun save(
         userId: Int,
@@ -164,6 +176,15 @@ public class SettingsStore private constructor(
             scope: CoroutineScope,
         ): SettingsStore = SettingsStore(PreferenceDataStoreFactory.createWithPath(scope = scope) { path.toPath() })
     }
+}
+
+private fun Preferences.answer(
+    userId: Int,
+    animeId: Int,
+): Boolean? {
+    val key = "$userId:$animeId="
+    val kept = this[ShowAnswersKey]?.firstOrNull { it.startsWith(key) } ?: return null
+    return kept.removePrefix(key) == YES
 }
 
 private fun Preferences.toSettings(): Settings {

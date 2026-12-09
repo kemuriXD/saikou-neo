@@ -197,6 +197,8 @@ internal fun BoxScope.PlayerControls(
     var onBar by remember { mutableStateOf(false) }
     val hold = remember { HeldKey() }
     var backDown by remember { mutableStateOf(false) }
+    // A Back press the controls acted on, which the Back handler may still be given too.
+    var backTaken by remember { mutableStateOf(false) }
     val pills = remember { PanelTab.entries.associateWith { FocusRequester() } }
     val episodesPill = remember { FocusRequester() }
     var panelFrom by remember { mutableStateOf<PanelTab?>(null) }
@@ -242,6 +244,7 @@ internal fun BoxScope.PlayerControls(
 
     fun back() {
         when {
+            shown.looks -> controls.closeLooks()
             shown.panel != null -> controls.closePanel(playback.playing)
             shown.episodes -> controls.closeEpisodes(playback.playing)
             shown.scrub != null -> controls.stay()
@@ -250,6 +253,8 @@ internal fun BoxScope.PlayerControls(
     }
 
     fun onKey(event: KeyEvent): Boolean {
+        // A new press: the last one the controls took has had its turn at the Back handler.
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) backTaken = false
         if (resting) {
             if (event.type == KeyEventType.KeyDown) {
                 wokeBy = event.key
@@ -261,11 +266,15 @@ internal fun BoxScope.PlayerControls(
             wokeBy = null
             return true
         }
-        // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar
-        // or a button that took the first Back before the Back handler saw it (#498), so the controls take it here.
+        // Compose turns an unclaimed Back into a focus move out to the nearest focusable parent, this box. From the bar,
+        // a button, or a row of the panel, that took the first Back before the Back handler saw it (#498, #720), so the
+        // controls take it here. From Android 13 the same press can reach the Back handler as well, which then skips it.
         if (event.key == Key.Back || event.key == Key.Escape) {
-            if (event.type == KeyEventType.KeyDown && shown.shown && !covered) {
-                if (event.nativeKeyEvent.repeatCount == 0) back()
+            if (event.type == KeyEventType.KeyDown && ((shown.shown && !covered) || shown.panel != null)) {
+                if (event.nativeKeyEvent.repeatCount == 0) {
+                    backTaken = true
+                    back()
+                }
                 backDown = true
                 return true
             }
@@ -371,7 +380,10 @@ internal fun BoxScope.PlayerControls(
         }
     }
 
-    BackHandler(enabled = shown.shown || covered, onBack = ::back)
+    // Kept on for a press the controls took, so it can't fall through to leaving the player once they've gone.
+    BackHandler(enabled = shown.shown || covered || backTaken) {
+        if (backTaken) backTaken = false else back()
+    }
     BackHandler(enabled = resting, onBack = ::carryOn)
 
     Box(
@@ -400,7 +412,7 @@ internal fun BoxScope.PlayerControls(
             }
 
             panel != null -> {
-                PlayerPanel(panel, state, answered, request, actions, playback, controls, looks, shown.looks)
+                PlayerPanel(panel, state, answered, actions, playback, controls, looks, shown.looks)
             }
 
             shown.episodes && episodes != null -> {

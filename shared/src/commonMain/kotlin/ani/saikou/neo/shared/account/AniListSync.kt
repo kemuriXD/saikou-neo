@@ -9,24 +9,37 @@ import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.settings.UpdateAniList
+import ani.saikou.neo.shared.settings.sends
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 import kotlin.time.Clock
 
-/** An episode of [animeId] watched while signed in as [userId], waiting to reach AniList. */
-public data class PendingProgress(
+/**
+ * The [changes] to [animeId] made on this TV while signed in as [userId], oldest first, waiting to reach AniList as one
+ * write (ADR 0090). [madeAt], in seconds since 1970, is when the first was made, so the oldest show goes first.
+ */
+public data class AniListPending(
     val animeId: Int,
-    val episode: Int,
     val userId: Int,
-)
+    val changes: List<MalChange>,
+    val madeAt: Long = 0,
+) {
+    /** The latest episode watched among the changes, for the notice. */
+    val episode: Int? get() = changes.filterIsInstance<MalChange.Watched>().lastOrNull()?.episode
+}
 
 /** [show] as read from the list of the AniList user [userId]. */
 public data class OnYourList(
@@ -60,13 +73,25 @@ public sealed interface NoticeChange {
 
     public data object Removed : NoticeChange
 
-    /** AniList couldn't be reached, so [pending] waits in the queue, in place of the update it [replaced]. */
+    /** AniList couldn't be reached, so [pending] waits in the queue, in place of the changes it [replaced]. */
     public data class SavedForLater(
-        val pending: PendingProgress,
-        val replaced: PendingProgress?,
+        val pending: AniListPending,
+        val replaced: AniListPending?,
     ) : NoticeChange
 
-    /** Marking [episode] [watched] or unwatched from Details wasn't saved, so the marks went back. There's no Undo. */
+    /** AniList refused a change for what it said, so it's gone. There's no Undo. */
+    public data object Refused : NoticeChange
+
+    /** [service] is back with [count] changes waiting, which now go out quietly (#786). There's no Undo. */
+    public data class CatchingUp(
+        val service: Service,
+        val count: Int,
+    ) : NoticeChange
+
+    /**
+     * Marking [episode] [watched] or unwatched from Details wasn't saved, so the marks went back, or AniList refused
+     * [episode] watched in the player. There's no Undo.
+     */
     public data class NotSaved(
         val episode: Int,
         val watched: Boolean,
@@ -159,6 +184,15 @@ public interface ListMirror {
         noticed: Boolean = false,
     )
 
+    /** The TV made [changes] to [animeId] as one, so they're kept as one too. */
+    public fun changed(
+        animeId: Int,
+        changes: List<MalChange>,
+        noticed: Boolean,
+    ) {
+        changes.forEach { changed(animeId, it, noticed) }
+    }
+
     /** Sends what's waiting. */
     public fun flush()
 
@@ -166,23 +200,25 @@ public interface ListMirror {
     public fun undo(animeId: Int)
 }
 
-/** Updates waiting to reach AniList, one per show. */
+/** Changes waiting to reach AniList, one entry per show. */
 public interface SyncQueue {
-    public suspend fun all(): List<PendingProgress>
+    public suspend fun all(): List<AniListPending>
 
-    /** Keeps [pending] in place of any update waiting for the same show. */
-    public suspend fun put(pending: PendingProgress)
+    /** Keeps [pending] in place of any changes waiting for the same show. */
+    public suspend fun put(pending: AniListPending)
 
     public suspend fun remove(animeId: Int)
 }
 
 /**
- * Moves the signed-in user's AniList progress as episodes are watched, following ADR 0047. Each update waits in
- * [queue] until AniList takes it, so one that fails is sent later, and only while the same user is signed in. Work runs
- * in [scope], one update at a time, so it carries on once the player has gone. The [settings] gate it (ADR 0053):
- * Update AniList decides what watching sends, with [answers] for Ask for each show, and private mode stops every write.
- * Each change it makes drops the [yourList] kept for Home and Details, so they read it again. Each one the TV made is
- * handed to [mirror] once AniList takes it, or once watching is saved for later.
+ * Sends the signed-in user's list changes to AniList, following ADRs 0047, 0048, 0051, 0052, 0087 and 0090. Every change
+ * is written to [queue] first, merged with what waits for the show, and that is the commit: the call returns at once and
+ * the screen never waits on the network. One sender then writes each show's changes as one save, judged against AniList's
+ * entry at that time, oldest first, in [scope]. While AniList is down it backs off and asks one cheap question instead of
+ * the whole queue ([schedule]), and sending stays inside [budget]. Changes only go while the same user is signed in. The
+ * [settings] gate it (ADR 0053): Update AniList decides what watching sends, with [answers] for Ask for each show, and
+ * private mode stops every write. Each change it makes drops the [yourList] kept for Home and Details. Each one is
+ * handed to [mirror] as it's made, whether or not AniList is up.
  */
 public class AniListSync(
     private val scope: CoroutineScope,
@@ -196,22 +232,52 @@ public class AniListSync(
     private val answers: ShowAnswers? = null,
     private val yourList: YourList? = null,
     private val mirror: ListMirror? = null,
+    private val health: ServiceHealth? = null,
+    private val budget: RequestBudget? = null,
+    /** The time now, in milliseconds, for backing off. */
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    random: () -> Double = { Random.nextDouble() },
 ) : WatchedEpisodes,
     WatchingUpdates,
     EntryEdits {
-    private val lock = Mutex()
+    // Reading and changing the queue. Short, and never held across a request, so a change is never kept waiting by a send.
+    private val queueLock = Mutex()
+
+    // One sender at a time.
+    private val sendLock = Mutex()
     private val changed = MutableSharedFlow<ListChange>(extraBufferCapacity = CHANGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     override val changes: SharedFlow<ListChange> = changed.asSharedFlow()
 
     private val noticed = MutableSharedFlow<ListNotice>(extraBufferCapacity = CHANGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    // How many notices have gone out, so watching can tell the mirror whether its change has one. Only read and written
-    // under the lock.
-    private var noticesSent = 0L
-
-    /** Each change the TV makes to the list, for the notice with Undo (ADR 0056). Updates sent later from the queue say nothing. */
+    /** Each change the TV makes to the list, for the notice with Undo (ADR 0056). Changes sent later from the queue say nothing. */
     public val notices: SharedFlow<ListNotice> = noticed.asSharedFlow()
+
+    // The last entry read for each show, for the list button and marks while AniList can't be reached.
+    private val known = MutableStateFlow<Map<Int, ShowEntry>>(emptyMap())
+
+    // Changes made since the last try, which the try says something about. Changed with the queue, under [queueLock].
+    private val told = MutableStateFlow<List<Told>>(emptyList())
+
+    // The changes being sent right now, which Undo can no longer take out of the queue.
+    @Volatile
+    private var inFlight: AniListPending? = null
+
+    // How many times each show's changes failed for a reason about the show alone. Only the sender uses it.
+    private val showFailures = mutableMapOf<Int, Int>()
+
+    private val schedule =
+        SendSchedule(
+            scope,
+            nowMillis,
+            waiting = { waiting() },
+            attempt = { attempt() },
+            probe = { probe() },
+            cameBack = { cameBack() },
+            failed = { recovered(it) },
+            random = random,
+        )
 
     /**
      * [episode] of [animeId] was watched. With no account on the TV, or one other than [forUser] where that's given,
@@ -225,201 +291,152 @@ public class AniListSync(
         title: AnimeTitle? = null,
         inPlayer: Boolean = false,
     ) {
-        locked {
-            val signedIn = account() ?: return@locked
-            if (forUser != null && signedIn.profile.id != forUser) return@locked
-            if (settings().privateMode) return@locked
-            val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == signedIn.profile.id }
-            val pending = PendingProgress(animeId, episode, signedIn.profile.id)
-            // Watching an earlier episode again doesn't replace a later one still waiting.
-            val replaces = waiting == null || waiting.episode < episode
-            if (replaces) queue.put(pending)
-            // The same episode already waiting, from an earlier try, is still this update saved for later (#504). Undo
-            // leaves it waiting, as it was.
-            val again = waiting == pending
-            val sentBefore = noticesSent
-            send(signedIn, Told(pending, waiting, title).takeIf { (replaces || again) && inPlayer })
-            // Whether or not AniList took it: MyAnimeList still gets it while AniList is down.
-            mirror?.changed(animeId, MalChange.Watched(episode), noticed = noticesSent != sentBefore)
+        scope.launch {
+            val spec = ToldSpec(title, byEpisode = true, fromWatching = true, NoticeChange.NotSaved(episode, watched = true))
+            guarded { submit(forUser, animeId, MalChange.Watched(episode), spec.takeIf { inPlayer }, noticed = inPlayer) }
         }
     }
 
     /**
      * Puts back what [notice] changed, while AniList still shows what the TV set and the same user is signed in. Saved for
-     * later, it takes the update out of the queue instead. False if nothing was put back.
+     * later, it takes the change out of the queue instead. With AniList out of reach, putting it back waits for it too
+     * (ADR 0090). False if nothing was put back.
      */
     public suspend fun undo(notice: ListNotice): Boolean {
         val change = notice.change
-        if (change is NoticeChange.NotSaved) return false
+        if (change is NoticeChange.NotSaved || change is NoticeChange.Refused || change is NoticeChange.CatchingUp) return false
         // The mirror is put back whether or not AniList is, and what the notice says is AniList's alone (ADR 0082).
-        failsSafely {
+        guarded {
             if (account()?.profile?.id == notice.userId && !settings().privateMode) mirror?.undo(notice.animeId)
             true
         }
         if (change is NoticeChange.SavedForLater) {
-            return failsSafely {
-                if (account()?.profile?.id != notice.userId || settings().privateMode) return@failsSafely false
-                // Sent since, it's on AniList and no longer here to take back.
-                if (change.pending !in queue.all()) return@failsSafely false
-                change.replaced?.let { queue.put(it) } ?: queue.remove(notice.animeId)
-                true
+            return guarded {
+                queueLock.withLock {
+                    if (account()?.profile?.id != notice.userId || settings().privateMode) return@withLock false
+                    // Sent since, it's on AniList and no longer here to take back.
+                    val waiting = queue.all().firstOrNull { it.animeId == notice.animeId && it.userId == notice.userId }
+                    if (waiting != change.pending || inFlight == waiting) return@withLock false
+                    told.update { list -> list.filterNot { it.pending == waiting } }
+                    change.replaced?.let { queue.put(it) } ?: queue.remove(notice.animeId)
+                    true
+                }
             }
         }
-        return once(notice.userId) { token ->
-            val read = client.showEntry(token, notice.animeId) as? AniListResult.Success ?: return@once false
-            val now = read.value.entry
-            val unchanged =
-                when (change) {
-                    // What the TV never changes must be as it was too, or Undo would put back an old score or note.
-                    is NoticeChange.Updated -> {
-                        val before = notice.before
-                        now?.status == change.status &&
-                            now.progress == change.progress &&
-                            now.score == (change.score ?: before?.score ?: now.score) &&
-                            (before == null || (now.notes == before.notes && now.private == before.private))
-                    }
-
-                    else -> {
-                        now == null
-                    }
-                }
-            if (!unchanged) return@once false
+        return guarded {
+            val signedIn = account()
+            if (signedIn?.profile?.id != notice.userId || settings().privateMode) return@guarded false
             val before = notice.before
-            val putBack =
-                if (before == null) {
-                    now?.id?.let { client.removeEntry(token, it) is AniListResult.Success } ?: true
-                } else {
-                    restore(token, notice.animeId, now, before)
+            val after =
+                (change as? NoticeChange.Updated)?.let {
+                    AppliedEntry(it.status, it.progress, before?.repeat ?: 0, it.score ?: before?.score)
                 }
-            if (!putBack) return@once false
-            // One still waiting would change it again.
-            if (queue.all().any { it.animeId == notice.animeId && it.userId == notice.userId }) queue.remove(notice.animeId)
-            listChanged(ListChange(notice.animeId, before?.status, notice.userId, before?.progress))
-            true
+            val restore = MalChange.Restored(before, after)
+            val unreachable = health?.state(Service.ANILIST) is ServiceState.Down
+            // With AniList up, it's put back now and says whether it could be. Down or failing, it waits.
+            // While the sender is busy, a restore sent now could cross a change it's sending, so it joins the queue instead.
+            val sentNow =
+                if (unreachable || !sendLock.tryLock()) {
+                    null
+                } else {
+                    try {
+                        sendRestore(signedIn, notice, restore)
+                    } finally {
+                        sendLock.unlock()
+                    }
+                }
+            if (sentNow != null) return@guarded sentNow
+            (enqueue(notice.animeId, signedIn.profile.id, listOf(restore), spec = null) != null).also { if (it) schedule.poke() }
         }
     }
 
+    // True once it's put back, false if AniList changed since, null if AniList couldn't be reached.
+    private suspend fun sendRestore(
+        signedIn: SignedInAccount,
+        notice: ListNotice,
+        restore: MalChange.Restored,
+    ): Boolean? {
+        if (signedIn.token.expiresAtEpochSeconds <= now()) return null
+        val read = reported(client.showEntry(signedIn.token, notice.animeId))
+        if (read is AniListResult.Failure) return if (read.error.retry == Retry.Later) null else false
+        val show = (read as AniListResult.Success).value
+        if (!matches(show.entry, restore)) return false
+        val failure = putBack(signedIn.token, notice.animeId, show.entry, restore)
+        if (failure != null) return if (failure.retry == Retry.Later) null else false
+        // One still waiting would change it again.
+        queueLock.withLock {
+            if (queue.all().any { it.animeId == notice.animeId && it.userId == notice.userId }) queue.remove(notice.animeId)
+        }
+        listChanged(ListChange(notice.animeId, restore.before?.status, notice.userId, restore.before?.progress))
+        return true
+    }
+
     /**
-     * Sets [animeId]'s progress back to [progress], as asked for where AniList is further on than this TV (ADR 0050).
-     * It's sent once, progress only, and only while [forUser], whose list was read, is signed in. Once AniList takes it,
-     * an update waiting for the show is dropped so it can't undo this. False if it wasn't saved, so Details asks again.
+     * Sets [animeId]'s progress back to [progress], as asked for where AniList is further on than this TV (ADR 0050). It's
+     * kept and sent like any change, and only while [forUser], whose list was read, is signed in. What waited for the show
+     * comes first, so this one wins. False if it wasn't kept, so Details asks again.
      */
     public suspend fun movedBack(
         animeId: Int,
         progress: Int,
         forUser: Int?,
-    ): Boolean =
-        failsSafely {
-            val signedIn = account()
-            if (signedIn == null || signedIn.profile.id != forUser || signedIn.token.expiresAtEpochSeconds <= now()) {
-                return@failsSafely false
-            }
-            if (settings().privateMode) return@failsSafely false
-            val saved = client.saveProgress(signedIn.token, animeId, ProgressUpdate(progress, null, null))
-            if (saved !is AniListResult.Success) return@failsSafely false
-            if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirror?.changed(animeId, MalChange.MovedBack(progress))
-            true
-        }
+    ): Boolean = guarded { submit(forUser ?: return@guarded false, animeId, MalChange.MovedBack(progress), spec = null, noticed = false) }
 
     /**
-     * [animeId] and the signed-in user's entry for it, for the list button. Null when signed out, with an expired token,
-     * or when AniList can't be reached.
+     * [animeId] and the signed-in user's entry for it, for the list button. The changes still waiting for it are applied,
+     * so it shows what the TV has done. Null when signed out, with an expired token, or when AniList can't be reached and
+     * the show hasn't been read yet.
      */
     override suspend fun entry(animeId: Int): OnYourList? {
         // In private mode the list button and marks hide, as when AniList can't be reached.
         if (settings().privateMode) return null
         val signedIn = liveAccount() ?: return null
-        val read = client.showEntry(signedIn.token, animeId) as? AniListResult.Success ?: return null
-        mirror?.learned(animeId, read.value.malId)
-        return OnYourList(signedIn.profile.id, read.value)
+        val show =
+            when (val read = reported(client.showEntry(signedIn.token, animeId))) {
+                is AniListResult.Success -> read.value.also { remember(animeId, it) }
+                is AniListResult.Failure -> if (read.error.retry == Retry.Later) known.value[animeId] else null
+            } ?: return null
+        mirror?.learned(animeId, show.malId)
+        return OnYourList(signedIn.profile.id, withWaiting(show, animeId, signedIn.profile.id))
     }
 
-    /**
-     * Sets [animeId]'s status on the list of [forUser], whose entry the button showed, from AniList's entry now (ADR
-     * 0051). False if it wasn't saved, or someone else is signed in.
-     */
     override suspend fun changeStatus(
         animeId: Int,
         to: ListStatus,
         forUser: Int,
-    ): Boolean =
-        once(forUser) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
-            val update = statusUpdate(read.value, to, today())
-            if (client.saveProgress(token, animeId, update) !is AniListResult.Success) return@once false
-            mirrored(animeId, read.value, MalChange.Status(to), noticed = true)
-            listChanged(ListChange(animeId, to, forUser, update.progress))
-            tell(read.value, animeId, forUser, NoticeChange.Updated(to, update.progress, byEpisode = false))
-            true
-        }
+    ): Boolean = guarded { submit(forUser, animeId, MalChange.Status(to), ToldSpec(), noticed = true) }
 
-    /**
-     * Sets [animeId]'s progress to [to] on the list of [forUser], up or down, from AniList's entry now (ADR 0087). The
-     * progress and nothing else changes. [to] stays within 0 and the episode count where AniList knows it. False if it
-     * wasn't saved, the show isn't on the list, or someone else is signed in.
-     */
+    /** The progress and nothing else changes. [to] stays within 0 and the episode count where AniList knows it (ADR 0087). */
     override suspend fun changeProgress(
         animeId: Int,
         to: Int,
         forUser: Int,
-    ): Boolean =
-        once(forUser) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
-            val entry = read.value.entry ?: return@once false
-            val progress = to.coerceIn(0, read.value.episodes?.coerceAtLeast(0) ?: Int.MAX_VALUE)
-            if (progress == entry.progress) return@once true
-            if (client.saveProgress(token, animeId, ProgressUpdate(progress, null, null)) !is AniListResult.Success) return@once false
-            // One still waiting would move it again.
-            if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.MovedBack(progress), noticed = true)
-            listChanged(ListChange(animeId, entry.status, forUser, progress))
-            tell(read.value, animeId, forUser, NoticeChange.Updated(entry.status, progress, byEpisode = false))
-            true
-        }
+    ): Boolean = guarded { submit(forUser, animeId, MalChange.MovedBack(to), ToldSpec(), noticed = true) }
 
-    /**
-     * Sets [animeId]'s score to [score], out of 100, on the list of [forUser] (ADR 0087). Only the score changes, and
-     * MyAnimeList never gets it (ADR 0082). False if it wasn't saved, the show isn't on the list, or someone else is
-     * signed in.
-     */
+    /** Only the score changes, and MyAnimeList never gets it (ADR 0082). */
     override suspend fun changeScore(
         animeId: Int,
         score: Int,
         forUser: Int,
-    ): Boolean =
-        once(forUser) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
-            val entry = read.value.entry ?: return@once false
-            val raw = score.coerceIn(0, MAX_SCORE)
-            if (raw == entry.score) return@once true
-            if (client.saveProgress(token, animeId, ProgressUpdate(entry.progress, null, null, score = raw)) !is AniListResult.Success) {
-                return@once false
-            }
-            mirror?.learned(animeId, read.value.malId)
-            listChanged(ListChange(animeId, entry.status, forUser, entry.progress))
-            tell(read.value, animeId, forUser, NoticeChange.Updated(entry.status, entry.progress, byEpisode = false, score = raw))
-            true
-        }
+    ): Boolean = guarded { submit(forUser, animeId, MalChange.Scored(score), ToldSpec(), noticed = true) }
 
-    /**
-     * Takes [animeId] off the list of [forUser], and drops an update waiting for it, which would add it back. True once
-     * it's off, including when it wasn't on.
-     */
+    override suspend fun changeEntry(
+        animeId: Int,
+        status: ListStatus?,
+        progress: Int?,
+        score: Int?,
+        forUser: Int,
+    ): Boolean {
+        val changes = listOfNotNull(status?.let(MalChange::Status), progress?.let(MalChange::MovedBack), score?.let(MalChange::Scored))
+        if (changes.isEmpty()) return true
+        return guarded { submit(forUser, animeId, changes, ToldSpec(), noticed = true) }
+    }
+
+    /** Takes [animeId] off the list of [forUser], and drops what waited for it, which would add it back. */
     override suspend fun remove(
         animeId: Int,
         forUser: Int,
-    ): Boolean =
-        once(forUser) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@once false
-            val id = read.value.entry?.id
-            if (id != null && client.removeEntry(token, id) !is AniListResult.Success) return@once false
-            if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.Removed, noticed = id != null)
-            listChanged(ListChange(animeId, null, forUser))
-            if (id != null) tell(read.value, animeId, forUser, NoticeChange.Removed)
-            true
-        }
+    ): Boolean = guarded { submit(forUser, animeId, MalChange.Removed, ToldSpec(), noticed = true) }
 
     override suspend fun markWatched(
         animeId: Int,
@@ -427,21 +444,9 @@ public class AniListSync(
         forUser: Int,
         title: AnimeTitle?,
     ): Boolean =
-        marked(animeId, forUser, title, NoticeChange.NotSaved(upTo, watched = true)) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@marked false
-            val update = markedUpdate(read.value, upTo, today())
-            if (update != null && client.saveProgress(token, animeId, update) !is AniListResult.Success) return@marked false
-            // One waiting for an episode the mark covers would change nothing.
-            if (queue.all().any { it.animeId == animeId && it.userId == forUser && it.episode <= upTo }) queue.remove(animeId)
-            val status = update?.status ?: read.value.entry?.status
-            mirrored(animeId, read.value, MalChange.MarkedWatched(upTo), noticed = update != null && status != null)
-            listChanged(ListChange(animeId, status, forUser, update?.progress ?: read.value.entry?.progress))
-            if (update != null &&
-                status != null
-            ) {
-                tell(read.value, animeId, forUser, NoticeChange.Updated(status, update.progress, byEpisode = true))
-            }
-            true
+        guarded {
+            val spec = ToldSpec(title, byEpisode = true, notSaved = NoticeChange.NotSaved(upTo, watched = true))
+            submit(forUser, animeId, MalChange.MarkedWatched(upTo), spec, noticed = true)
         }
 
     override suspend fun markUnwatched(
@@ -450,37 +455,31 @@ public class AniListSync(
         forUser: Int,
         title: AnimeTitle?,
     ): Boolean =
-        marked(animeId, forUser, title, NoticeChange.NotSaved(episode, watched = false)) { token ->
-            val read = client.showEntry(token, animeId) as? AniListResult.Success ?: return@marked false
-            // Taken off the list since Details read it, a save would add it back. Moved below the episode since, it would
-            // move the progress up.
-            if (read.value.entry == null || read.value.entry.progress < episode) return@marked false
-            val progress = episode - 1
-            if (client.saveProgress(token, animeId, ProgressUpdate(progress, null, null)) !is AniListResult.Success) return@marked false
-            // One still waiting would move it forward again.
-            if (queue.all().any { it.animeId == animeId && it.userId == forUser }) queue.remove(animeId)
-            mirrored(animeId, read.value, MalChange.MarkedUnwatched(episode), noticed = true)
-            listChanged(ListChange(animeId, read.value.entry.status, forUser, progress))
-            tell(read.value, animeId, forUser, NoticeChange.Updated(read.value.entry.status, progress, byEpisode = true))
-            true
+        guarded {
+            val spec = ToldSpec(title, byEpisode = true, notSaved = NoticeChange.NotSaved(episode, watched = false))
+            submit(forUser, animeId, MalChange.MarkedUnwatched(episode), spec, noticed = true)
         }
 
-    /** Off sends nothing, and Ask only sends once the show is answered yes. Updates already queued go either way. */
+    /** Off sends nothing, and Ask only sends once the show is answered yes. Changes already queued go either way. */
     override fun watching(
         animeId: Int,
         episode: Int,
         title: AnimeTitle?,
     ) {
-        // Queued behind any update ahead of it, and a settings file that can't be read sends nothing.
-        locked {
-            val signedIn = account() ?: return@locked
-            val send =
-                when (settings().updateAniList) {
-                    UpdateAniList.ALWAYS -> true
-                    UpdateAniList.ASK -> answers?.answer(signedIn.profile.id, animeId) == true
-                    UpdateAniList.OFF -> false
+        // A settings file that can't be read sends nothing.
+        scope.launch {
+            guarded {
+                val signedIn = account() ?: return@guarded false
+                val updateAniList = settings().updateAniList
+                // Only Ask needs the show's answer.
+                val answer = if (updateAniList == UpdateAniList.ASK) answers?.answer(signedIn.profile.id, animeId) else null
+                if (updateAniList.sends(answer)) {
+                    watched(animeId, episode, signedIn.profile.id, title, inPlayer = true)
+                } else {
+                    schedule.poke()
                 }
-            if (send) watched(animeId, episode, signedIn.profile.id, title, inPlayer = true) else send(signedIn)
+                true
+            }
         }
     }
 
@@ -498,75 +497,459 @@ public class AniListSync(
         episode: Int,
         title: AnimeTitle?,
     ) {
-        locked {
-            // Only the user who was asked can answer for their list.
-            if (account()?.profile?.id != forUser || settings().privateMode) return@locked
-            answers?.save(forUser, animeId, update)
-            if (update) watched(animeId, episode, forUser, title, inPlayer = true)
+        scope.launch {
+            guarded {
+                // Only the user who was asked can answer for their list.
+                if (account()?.profile?.id != forUser || settings().privateMode) return@guarded false
+                answers?.save(forUser, animeId, update)
+                if (update) watched(animeId, episode, forUser, title, inPlayer = true)
+                true
+            }
         }
     }
 
-    // Puts [animeId]'s entry back from [now] to [before]. AniList adds a rewatch itself when a Rewatching entry becomes
-    // Completed, whatever count the save sends, so then the count is saved again once it's Completed.
-    private suspend fun restore(
+    /** Tries the waiting changes now, such as when the app starts, comes to the front or the network changes. */
+    public fun flush() {
+        schedule.poke(urgent = true)
+        mirror?.flush()
+    }
+
+    // ---- Writing to the queue ----
+
+    // Keeps [change] with what waits for [animeId] and sends it. The call returns once it's kept. False if nobody is signed
+    // in as [forUser], or private mode is on. [spec] is how the try says what happened to it, if it does.
+    private suspend fun submit(
+        forUser: Int?,
+        animeId: Int,
+        change: MalChange,
+        spec: ToldSpec?,
+        noticed: Boolean,
+    ): Boolean = submit(forUser, animeId, listOf(change), spec, noticed)
+
+    // [changes] are kept as one, in one write, so none is kept without the rest.
+    private suspend fun submit(
+        forUser: Int?,
+        animeId: Int,
+        changes: List<MalChange>,
+        spec: ToldSpec?,
+        noticed: Boolean,
+    ): Boolean {
+        val signedIn = account() ?: return false
+        if (forUser != null && signedIn.profile.id != forUser) return false
+        if (settings().privateMode) return false
+        val kept = enqueue(animeId, signedIn.profile.id, changes, spec) ?: return false
+        // MyAnimeList gets it whether or not AniList does, except the score, which it never gets (ADR 0082).
+        val mirrored = changes.filter { it !is MalChange.Scored && it !is MalChange.Restored }
+        if (mirrored.isNotEmpty()) mirror?.changed(animeId, mirrored, noticed)
+        kept.sayNow?.let {
+            AppLog.i(TAG, "A list change is kept for later while AniList can't be reached")
+            savedForLater(it)
+        }
+        // The screen shows it now, without waiting for AniList (#782).
+        if (health != null && health.state(Service.ANILIST) !is ServiceState.Up) showNow(kept.pending)
+        schedule.poke()
+        return true
+    }
+
+    private data class Kept(
+        val pending: AniListPending,
+        // Said saved for later at once, since nothing will try it soon.
+        val sayNow: Told?,
+    )
+
+    // Merges [change] into the changes waiting for [animeId] and keeps them, or null when [userId] changed meanwhile. With
+    // a [spec], the next try says what happened to it, or the notice goes now while AniList is down.
+    private suspend fun enqueue(
+        animeId: Int,
+        userId: Int,
+        added: List<MalChange>,
+        spec: ToldSpec?,
+    ): Kept? =
+        queueLock.withLock {
+            if (account()?.profile?.id != userId) return@withLock null
+            val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId }
+            val changes = added.fold(waiting?.changes.orEmpty()) { list, change -> list.then(change) }
+            val pending = AniListPending(animeId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
+            // Watching an earlier episode again adds nothing to a later one still waiting.
+            if (changes != waiting?.changes) queue.put(pending)
+            // The same episode again, from an earlier try, is still this change saved for later (#504).
+            val fresh = waiting?.changes != changes || changes.lastOrNull() == added.last()
+            val said = Told(pending, waiting, spec ?: return@withLock Kept(pending, null)).takeIf { fresh }
+            when {
+                said == null -> Kept(pending, null)
+                schedule.holding -> Kept(pending, said)
+                else -> Kept(pending, null).also { told.update { it + said } }
+            }
+        }
+
+    // The show as the list shows it with [pending] done, from the last entry read, if there is one.
+    private suspend fun showNow(pending: AniListPending) {
+        val show = known.value[pending.animeId] ?: return
+        val entry = withWaiting(show, pending.animeId, pending.userId).entry
+        yourList?.forget()
+        changed.tryEmit(ListChange(pending.animeId, entry?.status, pending.userId, entry?.progress))
+    }
+
+    private fun remember(
+        animeId: Int,
+        show: ShowEntry,
+    ) {
+        known.update { it + (animeId to show) }
+    }
+
+    // [show] with the changes waiting for it done.
+    private suspend fun withWaiting(
+        show: ShowEntry,
+        animeId: Int,
+        userId: Int,
+    ): ShowEntry {
+        val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId } ?: return show
+        val changes = waiting.changes
+        val reset = changes.indexOfLast { it == MalChange.Removed || it is MalChange.Restored }
+        val base = if (reset >= 0) show.copy(entry = (changes[reset] as? MalChange.Restored)?.before) else show
+        val final = merged(base, changes.drop(reset + 1), today())?.second ?: base.entry
+        return show.copy(entry = final)
+    }
+
+    // ---- Sending ----
+
+    // Whether anything waits. A queue that can't be read is recorded, and tried again at the next start or change.
+    private suspend fun waiting(): Boolean =
+        try {
+            queue.all().isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Sending waiting changes failed", e)
+            CrashContext.recovered(TAG, "Sending waiting changes failed", e)
+            false
+        }
+
+    // The scheduler's try.
+    private suspend fun attempt(): Attempt =
+        try {
+            sendLock.withLock { sendAll() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Such as a queue file that can't be read or written. What's waiting is tried next time, rather than
+            // crashing the app.
+            recovered(e)
+            Attempt.Stalled
+        }
+
+    private fun recovered(e: Exception) {
+        AppLog.w(TAG, "Sending waiting changes failed", e)
+        CrashContext.recovered(TAG, "Sending waiting changes failed", e)
+    }
+
+    // One cheap question, for while AniList is down.
+    private suspend fun probe(): Boolean =
+        try {
+            val signedIn = liveAccount()
+            signedIn != null &&
+                run {
+                    budget?.await()
+                    val answer = reported(client.ping(signedIn.token))
+                    AppLog.i(TAG, if (answer is AniListResult.Success) "AniList answered again" else "AniList still isn't answering")
+                    answer is AniListResult.Success
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Such as an account that can't be read. Still down, as far as sending goes.
+            recovered(e)
+            false
+        }
+
+    // AniList answered after being down, with changes waiting: one notice says so, then they go quietly (#786).
+    private suspend fun cameBack() {
+        val signedIn = account() ?: return
+        val count = queue.all().count { it.userId == signedIn.profile.id }
+        AppLog.i(TAG, "AniList is back with $count shows' changes waiting")
+        if (count > 0) noticed.tryEmit(ListNotice(0, signedIn.profile.id, null, NoticeChange.CatchingUp(Service.ANILIST, count), null))
+    }
+
+    private suspend fun sendAll(): Attempt {
+        val first = account() ?: return Attempt.Stalled
+        // AniList would refuse an expired token. What's waiting stays, for when this user signs in again.
+        if (first.token.expiresAtEpochSeconds <= now()) {
+            sayKept()
+            return Attempt.Stalled
+        }
+        // Oldest first (ADR 0090).
+        val order = queue.all().sortedWith(compareBy<AniListPending> { it.madeAt })
+        for (queued in order) {
+            // Changes made before private mode, or left when it's turned on part way through, wait until it's off.
+            if (settings().privateMode) return Attempt.Stalled
+            // Signed out or someone else signed in meanwhile: nothing more goes with this token, and the next try
+            // starts over for whoever is signed in now.
+            // Compared by user: each read of the account is a new copy.
+            if (account()?.profile?.id != first.profile.id) return Attempt.More
+            if (queued.userId != first.profile.id) {
+                dropOf(queued)
+                continue
+            }
+            // As it is now, undone or with a newer change since the queue was read.
+            val (pending, told) = takeNext(queued) ?: continue
+            val failure =
+                try {
+                    sendOne(first.token, pending, told)
+                } finally {
+                    inFlight = null
+                }
+            if (failure == null) {
+                showFailures.remove(pending.animeId)
+                if (told == null) AppLog.i(TAG, "Sent a waiting list change")
+                continue
+            }
+            // Something about this show only, tried a few times, is as good as refused, so it doesn't wait forever.
+            val tries = if (failure.retry == Retry.Next) (showFailures[pending.animeId] ?: 0) + 1 else 0
+            if (tries > 0) showFailures[pending.animeId] = tries
+            val retry = if (tries >= SHOW_TRIES) Retry.Never else failure.retry
+            AppLog.w(TAG, "List change not sent: $failure, ${if (retry == Retry.Never) "dropped" else "kept for later"}")
+            if (retry == Retry.Never) {
+                showFailures.remove(pending.animeId)
+                // One kept for later is AniList being out of reach, which isn't for the app to fix.
+                CrashContext.recovered(TAG, "List change not sent: ${failure.kind}, dropped")
+                refused(pending, told)
+                continue
+            }
+            told?.let { savedForLater(it) }
+            // Something about this show only, so the rest still go.
+            if (retry == Retry.Next) continue
+            // AniList can't be reached, or won't take more now, so the rest would only wait to fail too.
+            sayKept()
+            return when {
+                failure is AniListError.RateLimited -> Attempt.Limited(nowMillis() + failure.retryAfter.inWholeMilliseconds)
+                failure == AniListError.SignedOut -> Attempt.Stalled
+                else -> Attempt.Down
+            }
+        }
+        // A notice about a change that's no longer waiting, such as one undone, has nothing left to say.
+        queueLock.withLock {
+            val left = queue.all()
+            told.update { list -> list.filter { t -> left.any { it.animeId == t.pending.animeId && it.userId == t.pending.userId } } }
+        }
+        return Attempt.Sent
+    }
+
+    // [queued]'s show as it waits now, with the notice the try owes for it, marked as being sent. Null if nothing waits.
+    private suspend fun takeNext(queued: AniListPending): Pair<AniListPending, Told?>? =
+        queueLock.withLock {
+            val current = queue.all().firstOrNull { it.animeId == queued.animeId && it.userId == queued.userId }
+            val same: (Told) -> Boolean = { it.pending.animeId == queued.animeId && it.pending.userId == queued.userId }
+            val mine = told.getAndUpdate { list -> list.filterNot(same) }.lastOrNull(same)
+            inFlight = current
+            current?.let { it to mine }
+        }
+
+    // Every notice still owed says the change is kept for later.
+    private suspend fun sayKept() {
+        queueLock.withLock { told.getAndUpdate { emptyList() } }.forEach(::savedForLater)
+    }
+
+    private suspend fun dropOf(pending: AniListPending) {
+        queueLock.withLock {
+            if (queue.all().any { it.animeId == pending.animeId && it.userId == pending.userId }) queue.remove(pending.animeId)
+        }
+    }
+
+    // AniList refused [pending] for what it said, so it's gone. A change that replaced earlier ones waiting puts them back.
+    private suspend fun refused(
+        pending: AniListPending,
+        told: Told?,
+    ) {
+        queueLock.withLock {
+            val current = queue.all().firstOrNull { it.animeId == pending.animeId && it.userId == pending.userId }
+            if (current == pending) {
+                told
+                    ?.takeIf { it.pending == pending }
+                    ?.waiting
+                    ?.takeIf { it != pending }
+                    ?.let { queue.put(it) }
+                    ?: queue.remove(pending.animeId)
+            }
+        }
+        val spec = told?.spec
+        // It has nothing to undo, so it isn't counted as a notice for the mirror.
+        val notice =
+            ListNotice(
+                pending.animeId,
+                pending.userId,
+                spec?.title,
+                spec?.notSaved ?: NoticeChange.Refused,
+                null,
+                spec?.fromWatching ?: false,
+            )
+        noticed.tryEmit(notice)
+    }
+
+    // Takes [pending] off the queue once it's sent. If a newer change joined it while it was in flight, that stays, and goes
+    // next, judged against what was saved.
+    private suspend fun sent(pending: AniListPending) {
+        queueLock.withLock {
+            val current = queue.all().firstOrNull { it.animeId == pending.animeId && it.userId == pending.userId }
+            val sentCount = pending.changes.size
+            when {
+                current == pending -> {
+                    queue.remove(pending.animeId)
+                }
+
+                // Only the newer changes are left to send. Sending the rest again could undo them, as a removal would.
+                current != null && current.changes.size > sentCount && current.changes.take(sentCount) == pending.changes -> {
+                    queue.put(current.copy(changes = current.changes.drop(sentCount)))
+                }
+            }
+        }
+    }
+
+    private fun savedForLater(told: Told) {
+        notify(
+            ListNotice(
+                told.pending.animeId,
+                told.pending.userId,
+                // From the list button there's no title with the change, but the show was read to put the button up.
+                told.spec.title ?: known.value[told.pending.animeId]?.title,
+                NoticeChange.SavedForLater(told.pending, told.waiting),
+                null,
+                fromWatching = told.spec.fromWatching,
+            ),
+        )
+    }
+
+    // Null once the changes need nothing more: they were saved, or AniList is already there. Otherwise why it failed.
+    private suspend fun sendOne(
+        token: AniListToken,
+        pending: AniListPending,
+        told: Told?,
+    ): AniListError? {
+        budget?.await()
+        val show =
+            when (val read = reported(client.showEntry(token, pending.animeId))) {
+                is AniListResult.Success -> read.value
+                is AniListResult.Failure -> return read.error
+            }
+        remember(pending.animeId, show)
+        mirror?.learned(pending.animeId, show.malId)
+        val changes = pending.changes
+        // A removal or an Undo takes the entry back to a known place first, and what came after starts from there.
+        val reset = changes.indexOfLast { it == MalChange.Removed || it is MalChange.Restored }
+        var base = show
+        var wrote = false
+        if (reset >= 0) {
+            when (val at = changes[reset]) {
+                MalChange.Removed -> {
+                    if (show.entry != null) {
+                        removeEntry(token, show.entry)?.let { return it }
+                        wrote = true
+                    }
+                    base = show.copy(entry = null)
+                }
+
+                is MalChange.Restored -> {
+                    // Put back only while AniList still shows what the change set. Otherwise it was changed since, and Undo is moot.
+                    if (matches(show.entry, at)) {
+                        putBack(token, pending.animeId, show.entry, at)?.let { return it }
+                        wrote = true
+                        base = show.copy(entry = at.before)
+                    }
+                }
+
+                else -> {}
+            }
+        }
+        val rest = changes.drop(reset + 1)
+        val result = merged(base, rest, today())
+        if (result != null) {
+            budget?.await()
+            val saved = reported(client.saveProgress(token, pending.animeId, result.first))
+            if (saved is AniListResult.Failure) return saved.error
+            wrote = true
+        }
+        sent(pending)
+        // Nothing needed changing, such as marks AniList was already at.
+        if (!wrote) return null
+        val after = result?.second ?: base.entry
+        listChanged(ListChange(pending.animeId, after?.status, pending.userId, after?.progress))
+        if (told != null && changes.none { it is MalChange.Restored }) say(told, show, rest, after)
+        return null
+    }
+
+    // The notice for what [told] did, from AniList's entry before it ([show]) and after it ([after]).
+    private fun say(
+        told: Told,
+        show: ShowEntry,
+        rest: List<MalChange>,
+        after: ListEntry?,
+    ) {
+        val title = told.spec.title ?: show.title
+        val change =
+            if (after == null) {
+                // A removal of a show that wasn't there has nothing to undo.
+                if (show.entry == null) return
+                NoticeChange.Removed
+            } else {
+                val score = rest.filterIsInstance<MalChange.Scored>().lastOrNull()?.raw
+                NoticeChange.Updated(after.status, after.progress, told.spec.byEpisode, score)
+            }
+        notify(ListNotice(told.pending.animeId, told.pending.userId, title, change, show.entry, told.spec.fromWatching))
+    }
+
+    private suspend fun removeEntry(
+        token: AniListToken,
+        entry: ListEntry,
+    ): AniListError? {
+        val id = entry.id ?: return null
+        budget?.await()
+        return (reported(client.removeEntry(token, id)) as? AniListResult.Failure)?.error
+    }
+
+    // Puts the entry back as [restore] says. AniList adds a rewatch itself when a Rewatching entry becomes Completed,
+    // whatever count the save sends, so then the count is saved again once it's Completed.
+    private suspend fun putBack(
         token: AniListToken,
         animeId: Int,
         now: ListEntry?,
-        before: ListEntry,
-    ): Boolean {
-        if (client.restoreEntry(token, animeId, before) !is AniListResult.Success) return false
-        if (now?.status != ListStatus.REWATCHING || before.status != ListStatus.COMPLETED) return true
+        restore: MalChange.Restored,
+    ): AniListError? {
+        val before = restore.before
+        if (before == null) return now?.let { removeEntry(token, it) }
+        budget?.await()
+        (reported(client.restoreEntry(token, animeId, before)) as? AniListResult.Failure)?.let { return it.error }
+        if (now?.status != ListStatus.REWATCHING || before.status != ListStatus.COMPLETED) return null
+        budget?.await()
         val rewatches = ProgressUpdate(before.progress, null, null, repeat = before.repeat)
-        return client.saveProgress(token, animeId, rewatches) is AniListResult.Success
+        return (reported(client.saveProgress(token, animeId, rewatches)) as? AniListResult.Failure)?.error
     }
 
-    // A mark goes back on Details when it isn't saved (ADR 0052), so the notice says why (#512).
-    private suspend fun marked(
-        animeId: Int,
-        forUser: Int,
-        title: AnimeTitle?,
-        notSaved: NoticeChange.NotSaved,
-        work: suspend (AniListToken) -> Boolean,
-    ): Boolean =
-        once(forUser, work).also { saved ->
-            if (!saved) noticed.tryEmit(ListNotice(animeId, forUser, title, notSaved, before = null))
+    // What the TV never changes must be as it was too, or Undo would put back an old score or note.
+    private fun matches(
+        now: ListEntry?,
+        restore: MalChange.Restored,
+    ): Boolean {
+        val after = restore.after ?: return now == null
+        val before = restore.before
+        return now != null &&
+            now.status == after.status &&
+            now.progress == after.progress &&
+            now.score == (after.score ?: now.score) &&
+            (before == null || (now.notes == before.notes && now.private == before.private))
+    }
+
+    // Reports the answer to the one place that decides whether AniList is down (#787).
+    private fun <T> reported(result: AniListResult<T>): AniListResult<T> {
+        when (result) {
+            is AniListResult.Success -> {
+                health?.succeeded(Service.ANILIST)
+            }
+
+            is AniListResult.Failure -> {
+                health?.failed(Service.ANILIST, result.error)
+                (result.error as? AniListError.RateLimited)?.let { budget?.blockFor(it.retryAfter) }
+            }
         }
-
-    // Runs in [scope], so it finishes once the screen has gone, after any update ahead of it, while [forUser] is signed in.
-    private suspend fun once(
-        forUser: Int,
-        work: suspend (AniListToken) -> Boolean,
-    ): Boolean =
-        failsSafely {
-            val signedIn = liveAccount()
-            if (signedIn == null || signedIn.profile.id != forUser || settings().privateMode) false else work(signedIn.token)
-        }
-
-    // One at a time, in [scope]. An error such as a queue file that can't be read fails the change, as AniList refusing
-    // it would, rather than crashing the screen that asked for it.
-    private suspend fun failsSafely(work: suspend () -> Boolean): Boolean =
-        scope
-            .async {
-                try {
-                    lock.withLock { work() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    AppLog.w(TAG, "A list change failed", e)
-                    CrashContext.recovered(TAG, "A list change failed", e)
-                    false
-                }
-            }.await()
-
-    // The ID goes first, so a mirror that hadn't met the show can send this change.
-    private fun mirrored(
-        animeId: Int,
-        show: ShowEntry,
-        change: MalChange,
-        noticed: Boolean,
-    ) {
-        mirror?.learned(animeId, show.malId)
-        mirror?.changed(animeId, change, noticed)
+        return result
     }
 
     private suspend fun liveAccount(): SignedInAccount? = account()?.takeIf { it.token.expiresAtEpochSeconds > now() }
@@ -577,152 +960,89 @@ public class AniListSync(
         changed.tryEmit(change)
     }
 
-    private fun tell(
-        show: ShowEntry,
-        animeId: Int,
-        userId: Int,
-        change: NoticeChange,
-    ) {
-        notify(ListNotice(animeId, userId, show.title, change, show.entry))
-    }
-
     private fun notify(notice: ListNotice) {
-        noticesSent++
         noticed.tryEmit(notice)
     }
 
-    /** Sends the updates still waiting, such as when the app starts. */
-    public fun flush() {
-        locked { account()?.let { send(it) } }
-        mirror?.flush()
-    }
-
-    // One at a time.
-    private fun locked(work: suspend () -> Unit) {
-        scope.launch {
-            try {
-                lock.withLock { work() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Such as a queue file that can't be read or written. What's waiting is tried next time, rather than
-                // crashing the app.
-                AppLog.w(TAG, "Sending waiting changes failed", e)
-                CrashContext.recovered(TAG, "Sending waiting changes failed", e)
-            }
-        }
-    }
-
-    // [told] is the update just watched in the player, which says what happened to it.
-    private suspend fun send(
-        signedIn: SignedInAccount,
-        told: Told? = null,
-    ) {
-        // AniList would refuse an expired token. What's waiting stays, for when this user signs in again.
-        if (signedIn.token.expiresAtEpochSeconds <= now()) {
-            told?.let { savedForLater(it) }
-            return
-        }
-        // The update just watched goes first, so it says what happened to it whatever happens to the rest.
-        for (pending in queue.all().sortedByDescending { it == told?.pending }) {
-            // Updates made before private mode, or left when it's turned on part way through, wait until it's off.
-            if (settings().privateMode) return
-            if (pending.userId != signedIn.profile.id) {
-                queue.remove(pending.animeId)
-                continue
-            }
-            val failure = sendOne(signedIn.token, pending, told?.takeIf { it.pending == pending })
-            if (failure == null) {
-                if (pending != told?.pending) AppLog.i(TAG, "Sent a waiting list change")
-                continue
-            }
-            AppLog.w(TAG, "List change not sent: $failure, ${if (failure.worthRetrying) "kept for later" else "dropped"}")
-            if (!failure.worthRetrying) {
-                // One kept for later is AniList being out of reach, which isn't for the app to fix.
-                CrashContext.recovered(TAG, "List change not sent: ${failure.kind}, dropped")
-                queue.remove(pending.animeId)
-                continue
-            }
-            if (told?.pending == pending) savedForLater(told)
-            // AniList can't be reached, or won't take more now, so the rest would only wait to fail too.
-            return
-        }
-    }
-
-    private fun savedForLater(told: Told) {
-        val pending = told.pending
-        notify(
-            ListNotice(
-                pending.animeId,
-                pending.userId,
-                told.title,
-                NoticeChange.SavedForLater(pending, told.replaced),
-                null,
-                fromWatching = true,
-            ),
-        )
-    }
-
-    // Null once the update needs nothing more: it was saved, or AniList is already there. Otherwise why it failed.
-    private suspend fun sendOne(
-        token: AniListToken,
-        pending: PendingProgress,
-        told: Told?,
-    ): AniListError? {
-        val show =
-            when (val read = client.showEntry(token, pending.animeId)) {
-                is AniListResult.Success -> read.value
-                is AniListResult.Failure -> return read.error
-            }
-        mirror?.learned(pending.animeId, show.malId)
-        val update = progressUpdate(show, pending.episode, today())
-        if (update != null) {
-            val saved = client.saveProgress(token, pending.animeId, update)
-            if (saved is AniListResult.Failure) return saved.error
-            val status = update.status ?: show.entry?.status ?: ListStatus.WATCHING
-            listChanged(ListChange(pending.animeId, status, pending.userId, update.progress))
-            if (told != null) {
-                val notice =
-                    ListNotice(
-                        pending.animeId,
-                        pending.userId,
-                        told.title ?: show.title,
-                        NoticeChange.Updated(status, update.progress, true),
-                        show.entry,
-                        true,
-                    )
-                notify(notice)
-            }
-        }
-        queue.remove(pending.animeId)
-        return null
-    }
+    // An error such as a queue file that can't be read fails the change, as AniList refusing it would, rather than crashing
+    // the screen that asked for it.
+    private suspend fun guarded(work: suspend () -> Boolean): Boolean =
+        scope
+            .async {
+                try {
+                    work()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "A list change failed", e)
+                    CrashContext.recovered(TAG, "A list change failed", e)
+                    false
+                }
+            }.await()
 }
 
-// An update watched in the player: what it [replaced] in the queue, and the show's [title] in case AniList can't be read.
+// How a try says what happened to a change: the show's [title] in case AniList can't be read, whether an episode watched
+// or marked made it ([byEpisode]), whether the player did ([fromWatching]), and what a refusal says.
+private data class ToldSpec(
+    val title: AnimeTitle? = null,
+    val byEpisode: Boolean = false,
+    val fromWatching: Boolean = false,
+    val notSaved: NoticeChange.NotSaved? = null,
+)
+
+// A change made to the list, which the next try says something about: the [pending] changes it made, the [waiting]
+// ones it was merged into.
 private data class Told(
-    val pending: PendingProgress,
-    val replaced: PendingProgress?,
-    val title: AnimeTitle?,
+    val pending: AniListPending,
+    val waiting: AniListPending?,
+    val spec: ToldSpec,
 )
 
 private const val TAG = "AniList"
-
-private const val MAX_SCORE = 100
 
 // Changes are never waited on, so a screen that's slow to collect can't hold up sync. Screens that miss one read the
 // entry when they open.
 private const val CHANGES_KEPT = 8
 
+// Tries at a show's changes that fail for that show alone before they're dropped.
+private const val SHOW_TRIES = 5
+
 // What went wrong without AniList's own words, which can quote the show, for crash reports.
 private val AniListError.kind: String
     get() = if (this is AniListError.Http) "HTTP $statusCode" else this::class.simpleName ?: "Error"
 
-// A refused token is kept too: signing in again as the same user sends it.
-private val AniListError.worthRetrying: Boolean
+// What to do with a change AniList didn't take (#714). Keeping it is safer than dropping it.
+private enum class Retry {
+    // AniList can't be reached, is down, is throttling or refused the token: this and the rest wait for the next try.
+    Later,
+
+    // Something about this show only, such as one AniList can't find now, or an answer the app can't read: it waits, and
+    // the rest go on.
+    Next,
+
+    // AniList refused the change itself, saying what's wrong with it, so it never will take it.
+    Never,
+}
+
+// A refused token is kept too: signing in again as the same user sends it. A page that isn't AniList's answer, such as
+// a maintenance page, comes as a network error.
+private val AniListError.retry: Retry
     get() =
         when (this) {
-            is AniListError.Network, is AniListError.RateLimited, AniListError.SignedOut -> true
-            is AniListError.Http -> statusCode >= 500 || statusCode == 408
-            is AniListError.Unexpected -> false
+            is AniListError.Network, is AniListError.RateLimited, AniListError.SignedOut -> {
+                Retry.Later
+            }
+
+            is AniListError.Unexpected -> {
+                Retry.Next
+            }
+
+            is AniListError.Http -> {
+                when (statusCode) {
+                    400, 422 -> Retry.Never
+                    408, 429 -> Retry.Later
+                    in 400..499 -> Retry.Next
+                    else -> Retry.Later
+                }
+            }
         }

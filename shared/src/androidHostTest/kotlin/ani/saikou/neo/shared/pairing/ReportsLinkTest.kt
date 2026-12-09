@@ -347,7 +347,7 @@ class ReportsLinkTest {
         }
     }
 
-    private class MemoryInbox : ReportsFromTvsStore {
+    internal class MemoryInbox : ReportsFromTvsStore {
         private var reports: List<ReportFromTv> = emptyList()
 
         override fun read() = reports

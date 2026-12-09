@@ -1,6 +1,5 @@
 package ani.saikou.neo.tv.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,7 +62,6 @@ import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.FoundStream
 import ani.saikou.neo.shared.playback.PLAYBACK_SPEEDS
 import ani.saikou.neo.shared.playback.PanelTab
-import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.playback.PlayerState
 import ani.saikou.neo.shared.playback.formatSpeed
 import ani.saikou.neo.shared.playback.formatSubtitleDelay
@@ -117,14 +115,13 @@ private class Choice(
 /**
  * The side panel, over the video as it keeps playing. Focus starts on what's picked in [tab]. Left and Right move between
  * a tab's lists and then between tabs, and Up from the top of a list goes to the tabs. The subtitle [looks] open over
- * the Audio and subtitles tab while [looksOpen], and Back goes from them to their row.
+ * the Audio and subtitles tab while [looksOpen], and Back, which the controls handle, goes from them to their row.
  */
 @Composable
 internal fun BoxScope.PlayerPanel(
     tab: PanelTab,
     state: PlayerState<Stream>,
     answered: FoundStream<Stream>,
-    request: PlayRequest,
     actions: PlayerActions,
     playback: Playback,
     controls: ControlsViewModel,
@@ -138,20 +135,18 @@ internal fun BoxScope.PlayerPanel(
     val lookRow = remember { FocusRequester() }
     // Set when focus should land on the next tab's list, not stay on the tabs.
     var enter by remember { mutableStateOf(true) }
-    // Set when Back leaves the looks, so focus goes back to their row.
-    var fromLooks by remember { mutableStateOf(false) }
+    // Whether the looks were open last time, so leaving them puts focus back on their row.
+    var looksWere by remember { mutableStateOf(looksOpen) }
     var lookFocus by remember { mutableStateOf<LookFocus?>(null) }
     LaunchedEffect(tab, looksOpen) {
         when {
             looksOpen || enter -> picked.requestFocus()
-            fromLooks -> lookRow.requestFocus()
+
+            // Not when a tab took focus from the looks and moved to another tab, where the row isn't.
+            looksWere && tab == PanelTab.Tracks -> lookRow.requestFocus()
         }
         enter = false
-        fromLooks = false
-    }
-    BackHandler(enabled = looksOpen) {
-        fromLooks = true
-        controls.closeLooks()
+        looksWere = looksOpen
     }
 
     fun move(by: Int) {
@@ -233,9 +228,10 @@ internal fun BoxScope.PlayerPanel(
             }
 
             tab == PanelTab.Server -> {
+                // Every server listed, not just those the request held, so the one playing is there to tick (#760).
                 OneList(
-                    request.servers.map { each ->
-                        val name =
+                    state.servers.map { each ->
+                        val named =
                             stringResource(
                                 R.string.player_panel_server,
                                 each.source.name,
@@ -243,6 +239,7 @@ internal fun BoxScope.PlayerPanel(
                                     ?: stringResource(R.string.server_default),
                                 editionName(each.server.edition),
                             )
+                        val name = if (each in state.failed) stringResource(R.string.player_panel_server_failed, named) else named
                         Choice(name, each == state.server) { actions.onServer(each, playback.positionMs) }
                     },
                     picked,
@@ -297,7 +294,20 @@ private fun Tracks(
     move: (Int) -> Unit,
 ) {
     // Audio served apart from the video is the source's to list. The player only knows the one playing.
-    val audio = apartAudio.ifEmpty { playback.audio.mapIndexed { index, track -> track.choice(index) { playback.selectTrack(track) } } }
+    val audio =
+        apartAudio.ifEmpty {
+            val tracks = playback.audio
+            tracks.mapIndexed { index, track ->
+                // A stream's only audio is its own, so it says that rather than a number (#720).
+                val unnamed =
+                    if (tracks.size == 1) {
+                        stringResource(R.string.player_panel_original_audio)
+                    } else {
+                        stringResource(R.string.player_panel_audio_track, index + 1)
+                    }
+                Choice(track.label ?: unnamed, track.selected) { playback.selectTrack(track) }
+            }
+        }
     val subtitles = playback.subtitles
     Row(horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
         // With no audio track to pick, an empty Audio column only adds noise, so subtitles take the whole width.

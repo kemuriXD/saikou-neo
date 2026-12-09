@@ -39,11 +39,12 @@ public class PrefsTvDiscordSettingsStore(
 
     override fun read(): DiscordStatusSettings {
         val saved = preferences.getString(TV, null) ?: return DiscordStatusSettings()
+        // Settings that can't be read may have hidden the show, so nothing that names it goes out.
         return try {
             readSettingsJson(JSONObject(saved))
         } catch (_: JSONException) {
             null
-        } ?: DiscordStatusSettings()
+        } ?: DiscordStatusSettings(title = false, cover = false, aniListButton = false)
     }
 
     override fun save(settings: DiscordStatusSettings): Boolean =

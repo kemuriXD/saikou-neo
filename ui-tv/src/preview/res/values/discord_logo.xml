@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alpha and beta go out as the preview Discord app, so the logo is their icon. -->
+    <string name="discord_logo" translatable="false">https://raw.githubusercontent.com/kemuriXD/saikou-neo/main/app/src/preview/res/mipmap-xxxhdpi/saikou_neo_icon.png</string>
+</resources>

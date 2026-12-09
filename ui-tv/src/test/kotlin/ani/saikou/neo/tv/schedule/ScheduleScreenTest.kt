@@ -266,9 +266,38 @@ class ScheduleScreenTest {
         compose.onNodeWithText("Out now").assertExists()
         compose.onNodeWithText("Episode 10 · Sub out now, dub Friday").assertExists()
         compose.onNodeWithText("Episode 4 · Sub · in 2h 14m").assertExists()
-        compose.onNodeWithText("Wed 28 Oct · 17:30").assertExists()
         compose.onNodeWithText("Episode 8 · Dub · in 7h 44m").assertExists()
         compose.onNodeWithText("Delayed").assertExists()
+    }
+
+    @Test
+    fun rowsDontRepeatTheDayAndTime() {
+        show()
+
+        compose.onNodeWithText("Wed 28 Oct · 17:30").assertDoesNotExist()
+        compose.onNodeWithText("17:30").assertExists()
+    }
+
+    @Test
+    fun aSubAndDubTodaySayTodayAndTomorrowSaysTomorrow() {
+        val today = row("today", "Today Show", monday + 2.days + 18.hours, episode = 5, dubAt = monday + 2.days + 21.hours)
+        val tomorrow = row("tomorrow", "Tomorrow Show", monday + 2.days + 19.hours, episode = 6, dubAt = monday + 3.days + 10.hours)
+        val later = row("later", "Later Show", monday + 2.days + 20.hours, episode = 7, dubAt = monday + 4.days + 10.hours)
+        show(week(today = listOf(today, tomorrow, later)))
+
+        compose.onNodeWithText("Episode 5 · Sub and dub today · in 2h 44m").assertExists()
+        compose.onNodeWithText("Episode 6 · Sub today, dub tomorrow · in 3h 44m").assertExists()
+        compose.onNodeWithText("Episode 7 · Sub today, dub Friday · in 4h 44m").assertExists()
+    }
+
+    @Test
+    fun aDelayedEpisodePastItsOldTimeIsNotOutNow() {
+        val late = row("late", "Late Show", monday + 2.days + 9.hours, episode = 2, delayed = true)
+        show(week(today = listOf(late)))
+
+        compose.onNodeWithText("Delayed").assertExists()
+        compose.onNodeWithText("Out now").assertDoesNotExist()
+        compose.onNodeWithText("Episode 2 · Sub · Delayed").assertExists()
     }
 
     @Test
@@ -339,8 +368,8 @@ class ScheduleScreenTest {
     fun whenItFailsTryAgainLoadsItAgain() {
         show(ScheduleState.Failed(LoadProblem.NO_NETWORK))
 
-        compose.onNodeWithText("Schedule couldn't load").assertExists()
-        compose.onNodeWithText("Check the TV's connection, then try again.").assertExists()
+        compose.onNodeWithText("Schedule couldn’t load").assertExists()
+        compose.onNodeWithText("Check the TV’s connection, then try again.").assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1, retried) }
 
@@ -355,7 +384,7 @@ class ScheduleScreenTest {
     fun withoutATokenScheduleSaysItIsntAvailable() {
         show(ScheduleState.NoToken)
 
-        compose.onNodeWithText("Schedule isn't available").assertExists()
+        compose.onNodeWithText("Schedule isn’t available").assertExists()
     }
 
     @Test
@@ -369,6 +398,6 @@ class ScheduleScreenTest {
     fun aShowWithNoAniListMatchSaysItCantBeOpened() {
         show(cantOpen = ScheduleEvent.CantOpen(tryAgain = false))
 
-        compose.onNodeWithText("This show isn't on AniList yet, so it can't be opened.").assertExists()
+        compose.onNodeWithText("This show isn’t on AniList yet, so it can’t be opened.").assertExists()
     }
 }

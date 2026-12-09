@@ -170,7 +170,7 @@ class AniListNoticeTest {
         compose.onNodeWithTag(NOTICE_TAG).assertExists()
 
         gate.complete(false)
-        compose.waitUntil(WAIT) { compose.onAllNodesWithText("Couldn't undo English").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT) { compose.onAllNodesWithText("Couldn’t undo English").fetchSemanticsNodes().isNotEmpty() }
         waitUntilGone()
     }
 
@@ -217,7 +217,7 @@ class AniListNoticeTest {
         shown.value = shown.value?.copy(failed = true)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Couldn\'t undo English").assertExists()
+        compose.onNodeWithText("Couldn’t undo English").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
         press(Key.DirectionRight)
         compose.onNodeWithTag("second").assertIsFocused()
@@ -231,7 +231,7 @@ class AniListNoticeTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("English · episode 5 not marked watched").assertExists()
-        compose.onNodeWithText("Not saved. AniList changed since, or can\'t be reached").assertExists()
+        compose.onNodeWithText("Not saved. AniList changed since, or can’t be reached").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
         press(Key.DirectionRight)
         compose.onNodeWithTag("second").assertIsFocused()
@@ -275,7 +275,7 @@ class AniListNoticeTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("English · Watching, episode 1 on AniList").assertExists()
-        compose.onNodeWithText("It wasn\'t on your list").assertExists()
+        compose.onNodeWithText("It wasn’t on your list").assertExists()
     }
 
     // #482: watching episode 1 of a completed show starts a rewatch, and the notice says so.

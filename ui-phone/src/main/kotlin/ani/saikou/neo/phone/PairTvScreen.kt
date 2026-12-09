@@ -68,11 +68,15 @@ internal class PairTvActions(
     val typeAgain: () -> Unit,
 )
 
-/** 3.4 to 3.8: connecting, checking the codes match, and how pairing ended. */
+/**
+ * 3.4 to 3.8: connecting, checking the codes match, and how pairing ended. When the code was [typed], Couldn't reach
+ * offers to type it again rather than scan (#747).
+ */
 @Composable
 internal fun PairTvScreen(
     state: PairTvState,
     actions: PairTvActions,
+    typed: Boolean = false,
 ) {
     when (state) {
         PairTvState.Idle, PairTvState.Connecting -> {
@@ -110,7 +114,11 @@ internal fun PairTvScreen(
                 }
                 Actions {
                     Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
-                    SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
+                    if (typed) {
+                        SmallButton(R.string.pair_type_again, R.drawable.icon_keyboard, actions.typeAgain)
+                    } else {
+                        SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
+                    }
                 }
             }
         }

@@ -110,6 +110,8 @@ private object NoHistory : WatchHistory {
         animeId: Int,
         progress: WatchProgress,
     ) = Unit
+
+    override fun forget(animeId: Int) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -160,8 +162,11 @@ class PlayerUpNextTest {
             assertEquals(listOf(demo.id to 8), servers.asked)
             val play = player.going as NextPlay.Play
             assertEquals(8, play.request.episode)
-            assertEquals(listOf(PlayServer(demo, nextSub, 1)), play.request.servers)
-            assertEquals(0, play.request.picked)
+            // Every server found, for the player's Server tab, with the same one picked (#760).
+            assertEquals(listOf(other, nextSub, nextDub).map { PlayServer(demo, it, 3) }, play.request.servers)
+            assertEquals(1, play.request.picked)
+            // Only that server plays: the player never moves to another on its own.
+            assertFalse(play.request.triesNext)
         }
 
     @Test
@@ -169,7 +174,7 @@ class PlayerUpNextTest {
         test {
             val play = player(server = dub).also { it.playNext() }.going as NextPlay.Play
 
-            assertEquals(listOf(PlayServer(demo, nextDub, 1)), play.request.servers)
+            assertEquals(PlayServer(demo, nextDub, 3), play.request.servers[play.request.picked])
         }
 
     @Test
@@ -403,6 +408,8 @@ class PlayerUpNextTest {
                     ) {
                         saved += progress
                     }
+
+                    override fun forget(animeId: Int) = Unit
                 }
             val updates = Updates(asks = null)
             val player =
