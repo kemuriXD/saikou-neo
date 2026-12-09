@@ -196,16 +196,18 @@ internal fun HomeScreen(
     }
 }
 
-/** "Saikou Neo", with Neo in pink, as on the splash. */
+/** "Saikou Neo", with Neo in pink, as on the splash, and the channel after it in test builds, as the TV says it (#741). */
 @Composable
 private fun Wordmark() {
     val saikou = stringResource(R.string.home_title_saikou)
     val neo = stringResource(R.string.home_title_neo)
+    val channel = stringResource(R.string.home_title_channel)
     Text(
         buildAnnotatedString {
             append(saikou)
             append(' ')
             withStyle(SpanStyle(color = PhoneColors.pink)) { append(neo) }
+            if (channel.isNotEmpty()) append(" $channel")
         },
         style = MaterialTheme.typography.titleLarge,
     )

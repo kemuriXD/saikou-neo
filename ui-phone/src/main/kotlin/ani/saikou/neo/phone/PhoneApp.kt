@@ -1,6 +1,7 @@
 package ani.saikou.neo.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -89,6 +90,34 @@ internal fun reportName(
         is AccountState.SignedOut -> if (state.problem == null) "welcome" else "sign_in_problem"
         is AccountState.SignedIn if state.justSignedIn -> "signed_in"
         is AccountState.SignedIn -> top.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()
+    }
+
+/**
+ * The title a bug report shows for the screen [reportName] called [name], or null for a name it doesn't know, such as
+ * one from an older version (#741).
+ */
+@StringRes
+internal fun reportTitle(name: String): Int? =
+    when (name) {
+        "loading" -> R.string.report_screen_loading
+        "checking" -> R.string.report_screen_checking
+        "welcome" -> R.string.report_screen_welcome
+        "sign_in_problem" -> R.string.report_screen_sign_in_problem
+        "signed_in" -> R.string.report_screen_signed_in
+        "home" -> R.string.report_screen_home
+        "account" -> R.string.account_title
+        "scan", "type" -> R.string.pair_title
+        "pair" -> R.string.report_screen_pair
+        "send_scan", "send_type", "send" -> R.string.send_title
+        "report" -> R.string.report_title
+        "finish" -> R.string.report_finish_title
+        "updates" -> R.string.phone_updates_title
+        "my_anime_list" -> R.string.mal_title
+        "mal_picker" -> R.string.report_screen_mal_picker
+        "discord" -> R.string.discord_title
+        "discord_picker" -> R.string.report_screen_discord_picker
+        "discord_status" -> R.string.discord_status_title
+        else -> null
     }
 
 /**

@@ -42,6 +42,8 @@
     <!-- 2.1 Home: no TVs yet -->
     <string name="home_title_saikou">Saikou</string>
     <string name="home_title_neo">Neo</string>
+    <!-- #741 The build channel after the name, as the TV names it: empty on stable, Alpha or Beta in test builds. -->
+    <string name="home_title_channel" translatable="false"></string>
     <string name="home_account">Account</string>
     <string name="home_pair_first">Pair your first TV</string>
     <string name="home_step_one">On your TV, open Saikou Neo and choose Sign in.</string>
@@ -273,6 +275,16 @@
     <string name="report_included_app_body">%1$s · Saikou Neo on the phone</string>
     <string name="report_included_device">Device</string>
     <string name="report_included_screen">Screen</string>
+    <!-- #741 The screen a report was opened from, by title, for screens whose own title doesn't name them. -->
+    <string name="report_screen_loading">Starting up</string>
+    <string name="report_screen_checking">Checking with AniList</string>
+    <string name="report_screen_welcome">Welcome</string>
+    <string name="report_screen_sign_in_problem">Sign-in didn’t work</string>
+    <string name="report_screen_signed_in">Signed in</string>
+    <string name="report_screen_home">Home</string>
+    <string name="report_screen_pair">Pair a TV · Connecting</string>
+    <string name="report_screen_mal_picker">MyAnimeList · Connect to a TV</string>
+    <string name="report_screen_discord_picker">Discord · Connect to a TV</string>
     <string name="report_included_anilist">AniList</string>
     <string name="report_included_no_anilist">No AniList account</string>
     <string name="report_included_log">App log</string>

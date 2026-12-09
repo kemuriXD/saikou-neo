@@ -311,7 +311,9 @@ private fun Included(
                 val parts = listOfNotNull(device["model"], device["android"]?.let { "Android $it" }, device["network"])
                 IncludedRow(stringResource(R.string.report_included_device), parts.joinToString(" · "))
             }
-            screen?.let { IncludedRow(stringResource(R.string.report_included_screen), it) }
+            screen?.let { name ->
+                IncludedRow(stringResource(R.string.report_included_screen), reportTitle(name)?.let { stringResource(it) } ?: name)
+            }
             if (preview != null) {
                 IncludedRow(
                     stringResource(R.string.report_included_anilist),
