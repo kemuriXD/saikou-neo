@@ -31,8 +31,8 @@ class ExtensionApiTest {
     }
 
     @Test
-    fun theApiIsAtVersionFourAndNothingHasBrokenYet() {
-        assertEquals(4, ExtensionApi.VERSION)
+    fun theApiIsAtVersionFiveAndNothingHasBrokenYet() {
+        assertEquals(5, ExtensionApi.VERSION)
         assertEquals(1, ExtensionApi.MIN_VERSION)
         assertTrue(ExtensionApi.MIN_VERSION <= ExtensionApi.VERSION)
     }

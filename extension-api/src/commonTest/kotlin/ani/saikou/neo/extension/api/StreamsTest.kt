@@ -96,6 +96,18 @@ class StreamsTest {
         assertEquals(MediaResponse.END, response.read(buffer, 0, buffer.size))
     }
 
+    @Test
+    fun aSourceCanLeaveARequestToTheApp() {
+        val loader = MediaLoader { request -> if (request.url.endsWith(".m3u8")) MemoryResponse(ByteArray(1)) else MediaResponse.PASS_ON }
+
+        val passed = loader.open(MediaRequest(url = "https://example.com/1.ts", headers = emptyMap(), position = 0, length = null))
+
+        assertTrue(MediaResponse.PASS_ON === passed)
+        assertNull(passed.length)
+        assertFailsWith<IllegalStateException> { passed.read(ByteArray(4), 0, 4) }
+        passed.close()
+    }
+
     private class MemoryResponse(
         private val bytes: ByteArray,
     ) : MediaResponse {
