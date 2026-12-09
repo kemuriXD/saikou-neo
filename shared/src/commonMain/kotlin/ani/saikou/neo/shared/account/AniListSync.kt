@@ -495,7 +495,12 @@ public class AniListSync(
         if (spec != null && fresh) {
             val change = Told(kept.pending, kept.waiting, spec)
             // While AniList is down or asked for a wait, nothing tries now, so the notice says it's kept for later at once.
-            if (schedule.holding) savedForLater(change) else told.update { it + change }
+            if (schedule.holding) {
+                AppLog.i(TAG, "A list change is kept for later while AniList can't be reached")
+                savedForLater(change)
+            } else {
+                told.update { it + change }
+            }
         }
         // The screen shows it now, without waiting for AniList (#782).
         if (health != null && health.state(Service.ANILIST) !is ServiceState.Up) showNow(kept.pending)
@@ -588,6 +593,7 @@ public class AniListSync(
         val signedIn = liveAccount() ?: return false
         budget?.await()
         val answer = reported(client.ping(signedIn.token))
+        AppLog.i(TAG, if (answer is AniListResult.Success) "AniList answered again" else "AniList still isn't answering")
         return answer is AniListResult.Success
     }
 
@@ -595,6 +601,7 @@ public class AniListSync(
     private suspend fun cameBack() {
         val signedIn = account() ?: return
         val count = queue.all().count { it.userId == signedIn.profile.id }
+        AppLog.i(TAG, "AniList is back with $count shows' changes waiting")
         if (count > 0) noticed.tryEmit(ListNotice(0, signedIn.profile.id, null, NoticeChange.CatchingUp(Service.ANILIST, count), null))
     }
 
@@ -686,7 +693,8 @@ public class AniListSync(
             ListNotice(
                 told.pending.animeId,
                 told.pending.userId,
-                told.spec.title,
+                // From the list button there's no title with the change, but the show was read to put the button up.
+                told.spec.title ?: known.value[told.pending.animeId]?.title,
                 NoticeChange.SavedForLater(told.pending, told.waiting),
                 null,
                 fromWatching = told.spec.fromWatching,

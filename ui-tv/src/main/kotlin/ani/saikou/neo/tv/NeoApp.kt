@@ -293,7 +293,7 @@ open class NeoApp :
     /** Whether AniList and MyAnimeList can be reached, which decides how list changes are kept and sent (ADR 0090). */
     val serviceHealth by lazy { ServiceHealth { System.currentTimeMillis() } }
 
-    // AniList allows 30 requests a minute while it's under strain; changes and the catalogue share this, so keep under it.
+    // AniList allows 30 requests a minute while it's under strain (ADR 0090). The catalogue and changes share this.
     val aniListBudget by lazy { RequestBudget(limit = ANILIST_REQUESTS_A_MINUTE) }
 
     // MyAnimeList says nothing about its limit, so changes go out slowly.
@@ -403,7 +403,7 @@ open class NeoApp :
 
     private companion object {
         const val TAG = "App"
-        const val ANILIST_REQUESTS_A_MINUTE = 20
+        const val ANILIST_REQUESTS_A_MINUTE = 30
         const val MAL_REQUESTS_A_MINUTE = 12
         const val RUN_KEY = "run"
     }

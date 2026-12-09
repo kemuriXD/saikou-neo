@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
+import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.ScoreFormat
@@ -424,6 +425,25 @@ class ListOutageTest {
             runCurrent()
 
             assertEquals(1, client.saved.size)
+        }
+
+    @Test
+    fun theNoticeForAStatusPickedWhileDownNamesTheShowTheButtonRead() =
+        runTest {
+            val named = ShowEntry(12, watching3, title = AnimeTitle("Death Note", null, null))
+            val client = Client(named)
+            val sync = sync(client, Queue())
+            val notices = collectNotices(sync)
+            // The list button read the show while AniList answered, then AniList went away.
+            sync.entry(101)
+            client.down = true
+
+            sync.changeStatus(101, ListStatus.PAUSED, 1)
+            advanceTimeBy(1.minutes)
+            runCurrent()
+
+            val kept = notices.single { it.change is NoticeChange.SavedForLater }
+            assertEquals("Death Note", kept.title?.romaji)
         }
 
     @Test
