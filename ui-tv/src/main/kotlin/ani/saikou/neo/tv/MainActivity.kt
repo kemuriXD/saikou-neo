@@ -83,6 +83,7 @@ import ani.saikou.neo.shared.pairing.thisTv
 import ani.saikou.neo.shared.playback.ControlsViewModel
 import ani.saikou.neo.shared.playback.NextPlay
 import ani.saikou.neo.shared.playback.PlayServer
+import ani.saikou.neo.shared.playback.PlayerPhase
 import ani.saikou.neo.shared.playback.PlayerViewModel
 import ani.saikou.neo.shared.playback.ServersViewModel
 import ani.saikou.neo.shared.playback.playRequest
@@ -712,6 +713,16 @@ class MainActivity :
                                     if (state.failed.isEmpty()) return@LaunchedEffect
                                     val key = request.show.card.id to request.episode
                                     failedServers = failedServers + (key to failedServers[key].orEmpty() + state.failed)
+                                }
+                                // A server that plays is no longer marked, whichever player marked it.
+                                val playing = state.phase is PlayerPhase.Playing
+                                LaunchedEffect(playing, state.server) {
+                                    val key = request.show.card.id to request.episode
+                                    val marked = failedServers[key] ?: return@LaunchedEffect
+                                    if (!playing) return@LaunchedEffect
+                                    val now = state.server
+                                    val left = marked.filterNot { it.source.id == now.source.id && it.server.id == now.server.id }.toSet()
+                                    failedServers = failedServers + (key to left)
                                 }
                                 // A notice from watching waits while the video is full screen, for Up next or the way out.
                                 OnScreen(players, fullScreen = state.upNext == null)

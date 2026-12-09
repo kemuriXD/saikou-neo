@@ -286,6 +286,21 @@ class PlayerViewModelTest {
         }
 
     @Test
+    fun aServerThatFailedIsNoLongerMarkedOnceItPlays() =
+        test {
+            val finder = FakeStreams()
+            finder.fail(one, SourceFailure(FailReason.SourceDown))
+            val player = player(finder)
+            player.started()
+
+            player.changeServer(PlayServer(demo, one, 2), 0)
+            player.started()
+
+            assertEquals(PlayServer(demo, one, 2), player.state.value.server)
+            assertEquals(emptySet(), player.state.value.failed)
+        }
+
+    @Test
     fun startedPlays() =
         test {
             val player = player(FakeStreams())

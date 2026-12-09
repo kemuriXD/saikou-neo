@@ -128,6 +128,7 @@ class PlayerResumeTest {
             audio = wantsAudio,
             findServer = true,
             resume = true,
+            triesNext = false,
         ),
         answerWithin = 10.seconds,
         servers = servers,
@@ -168,11 +169,20 @@ class PlayerResumeTest {
     @Test
     fun theSavedServerFailingDoesNotMoveToAnotherOnItsOwn() =
         test {
-            val player = resuming(ResumeServers(), failing = setOf(dub.id))
+            val later = FoundServer("e5-later", "Server 3", ServerEdition.DUB, 24)
+            val player = resuming(ResumeServers(listOf(other, sub, dub, later)), failing = setOf(dub.id))
 
-            assertEquals(PlayServer(resumeSource, dub, 3), player.state.value.server)
-            assertIs<PlayerPhase.Stopped>(player.state.value.phase)
-            assertEquals(setOf(PlayServer(resumeSource, dub, 3)), player.state.value.failed)
+            val failed = PlayServer(resumeSource, dub, 4)
+            assertEquals(failed, player.state.value.server)
+            assertTrue(
+                player.state.value.servers
+                    .last() != failed,
+                "a server is listed after the one that failed",
+            )
+            val stopped = assertIs<PlayerPhase.Stopped>(player.state.value.phase)
+            // Nor does the stop screen offer one, as it did before every server was listed.
+            assertNull(stopped.next)
+            assertEquals(setOf(failed), player.state.value.failed)
         }
 
     @Test

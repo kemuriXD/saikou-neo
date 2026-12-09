@@ -253,6 +253,8 @@ internal fun BoxScope.PlayerControls(
     }
 
     fun onKey(event: KeyEvent): Boolean {
+        // A new press: the last one the controls took has had its turn at the Back handler.
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) backTaken = false
         if (resting) {
             if (event.type == KeyEventType.KeyDown) {
                 wokeBy = event.key
@@ -279,7 +281,6 @@ internal fun BoxScope.PlayerControls(
             // The release of a Back taken here, so nothing after sees half a press.
             if (event.type == KeyEventType.KeyUp && backDown) {
                 backDown = false
-                backTaken = false
                 return true
             }
             return false

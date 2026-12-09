@@ -594,7 +594,8 @@ public class PlayerViewModel<S>(
     /** The video started playing. */
     public fun started() {
         val answered = (state.value.phase as? PlayerPhase.Starting)?.answered ?: return
-        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered)) }
+        // A server that failed before is no longer marked once it plays.
+        mutableState.update { it.copy(phase = PlayerPhase.Playing(answered), failed = it.failed - it.server) }
         val server = state.value.server
         val audio = answered.audio.getOrNull(state.value.pickedAudio)
         AppLog.i(PLAYER_LOG_TAG, "Playing show ${request.show.card.id} episode ${request.episode} on ${server.server.name}")
@@ -780,7 +781,8 @@ public class PlayerViewModel<S>(
     ) {
         val detail = "$reason${httpCode?.let { ", HTTP $it" }.orEmpty()}"
         val current = state.value
-        val next = listed.getOrNull(index + 1)
+        // From Play or Up next the stop screen offers no next server, as before they listed them all (#760).
+        val next = listed.getOrNull(index + 1).takeIf { request.triesNext }
         val starting = (current.phase as? PlayerPhase.Starting<*>)?.quiet == false
         mutableState.update { it.copy(failed = it.failed + current.server) }
         if (starting && current.willTryNext) {

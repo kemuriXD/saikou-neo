@@ -822,6 +822,29 @@ class PlayerControlsTest {
         assertFalse(controlsShown())
     }
 
+    // The release can reach the views before the same press reaches the back handler.
+    @Test
+    fun oneBackWhoseReleaseComesBeforeTheBackHandlerClosesThePanelOnly() {
+        show()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(PanelTab.Quality, controls.state.value.panel)
+
+        remoteBack()
+        back()
+
+        assertFalse(panelOpen())
+        assertTrue(controlsShown())
+        compose.onNodeWithText("1080p").assertIsFocused()
+
+        // The next press is a press of its own.
+        remoteBack()
+        assertFalse(controlsShown())
+    }
+
     /** Back as Android 13 and later send it: the press through the window's views, the release to the back handler. */
     private fun backWithReleaseToHandler() {
         compose.runOnUiThread {

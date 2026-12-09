@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,6 +46,8 @@ class BugReportsTest {
             log = { "2026-11-24T10:00:00Z I App: Started" },
         )
 
+    // Another test class's player can leave what it was playing behind.
+    @BeforeTest
     @AfterTest
     fun reset() = CrashContext.reset()
 
