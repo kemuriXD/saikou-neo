@@ -182,6 +182,9 @@ public interface ProgressClient {
         entryId: Int,
     ): AniListResult<Unit>
 
+    /** One cheap request to ask whether AniList answers, for while it's down (ADR 0090). Success means it did. */
+    public suspend fun ping(token: AniListToken): AniListResult<Unit> = AniListResult.Success(Unit)
+
     /** Puts the user's entry for [mediaId] back as [entry], adding it if it's gone. A missing date is cleared. */
     public suspend fun restoreEntry(
         token: AniListToken,

@@ -61,13 +61,13 @@ class AniListSyncAnswersTest {
     }
 
     private class MemoryQueue(
-        vararg waiting: PendingProgress,
+        vararg waiting: AniListPending,
     ) : SyncQueue {
-        val items = linkedMapOf<Int, PendingProgress>().apply { waiting.forEach { put(it.animeId, it) } }
+        val items = linkedMapOf<Int, AniListPending>().apply { waiting.forEach { put(it.animeId, it) } }
 
         override suspend fun all() = items.values.toList()
 
-        override suspend fun put(pending: PendingProgress) {
+        override suspend fun put(pending: AniListPending) {
             items[pending.animeId] = pending
         }
 

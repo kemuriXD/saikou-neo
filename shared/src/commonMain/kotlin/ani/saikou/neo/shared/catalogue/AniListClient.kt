@@ -1,5 +1,9 @@
 package ani.saikou.neo.shared.catalogue
 
+import ani.saikou.neo.shared.account.BudgetInterceptor
+import ani.saikou.neo.shared.account.RequestBudget
+import ani.saikou.neo.shared.account.ServiceHealth
+import ani.saikou.neo.shared.account.ServiceHealthInterceptor
 import ani.saikou.neo.shared.catalogue.anilist.AiringWeekQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardsQuery
@@ -62,13 +66,18 @@ public class AniListClient internal constructor(
         token: suspend () -> String? = { null },
         saved: SavedResponses? = null,
         backup: BackupCatalogue? = null,
+        health: ServiceHealth? = null,
+        budget: RequestBudget? = null,
     ) : this(
         // AniList's error body tells a refused token apart from a bad query, as both can be 400s.
         ApolloClient
             .Builder()
             .serverUrl(ANILIST_URL)
             .httpExposeErrorBody(true)
-            .build(),
+            .apply {
+                health?.let { addInterceptor(ServiceHealthInterceptor(it)) }
+                budget?.let { addHttpInterceptor(BudgetInterceptor(it)) }
+            }.build(),
         showUnreleased,
         isOnline,
         token,

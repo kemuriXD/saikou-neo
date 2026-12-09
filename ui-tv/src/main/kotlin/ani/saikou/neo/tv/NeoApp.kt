@@ -8,6 +8,7 @@ import ani.saikou.neo.shared.account.AniListToken
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListDate
+import ani.saikou.neo.shared.account.ListNotice
 import ani.saikou.neo.shared.account.ListNotices
 import ani.saikou.neo.shared.account.MalAccountClient
 import ani.saikou.neo.shared.account.MalIdStore
@@ -15,6 +16,8 @@ import ani.saikou.neo.shared.account.MalMirror
 import ani.saikou.neo.shared.account.MalQueueStore
 import ani.saikou.neo.shared.account.MalTvAccess
 import ani.saikou.neo.shared.account.MyAnimeListClient
+import ani.saikou.neo.shared.account.RequestBudget
+import ani.saikou.neo.shared.account.ServiceHealth
 import ani.saikou.neo.shared.account.SyncQueueStore
 import ani.saikou.neo.shared.account.accountChanges
 import ani.saikou.neo.shared.catalogue.AniListClient
@@ -76,6 +79,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -286,12 +290,23 @@ open class NeoApp :
     /** How many episodes Up next has played on with no button pressed, which decides when it asks (ADR 0055). */
     val watchingRun by lazy { WatchingRun { settingsStore.settings.first().stillWatching } }
 
+    /** Whether AniList and MyAnimeList can be reached, which decides how list changes are kept and sent (ADR 0090). */
+    val serviceHealth by lazy { ServiceHealth { System.currentTimeMillis() } }
+
+    // AniList allows 30 requests a minute while it's under strain (ADR 0090). The catalogue and changes share this.
+    val aniListBudget by lazy { RequestBudget(limit = ANILIST_REQUESTS_A_MINUTE) }
+
+    // MyAnimeList says nothing about its limit, so changes go out slowly.
+    private val malBudget by lazy { RequestBudget(limit = MAL_REQUESTS_A_MINUTE) }
+
     /** Moves the signed-in user's AniList progress as episodes are watched, and sends what's waiting (ADR 0047). */
     val sync by lazy {
         AniListSync(
             scope,
             account = { KeystoreAccountStore(this).readAccount() },
-            client = AniListAccountClient(),
+            client = AniListAccountClient(serviceHealth, aniListBudget),
+            health = serviceHealth,
+            budget = aniListBudget,
             queue = SyncQueueStore.at(File(filesDir, "anilist_queue.preferences_pb").absolutePath, scope),
             today = ::today,
             // Update AniList and private mode gate it (ADR 0053).
@@ -316,6 +331,8 @@ open class NeoApp :
                     renew = { MalAccountClient().refresh(BuildConfig.MAL_CLIENT_ID, it, System.currentTimeMillis() / 1_000) },
                 ) { System.currentTimeMillis() / 1_000 },
             client = MyAnimeListClient(),
+            health = serviceHealth,
+            budget = malBudget,
             queue = MalQueueStore.at(File(filesDir, "mal_queue.preferences_pb").absolutePath, scope),
             ids = MalIdStore.at(File(filesDir, "mal_ids.preferences_pb").absolutePath, scope),
             today = ::today,
@@ -329,7 +346,11 @@ open class NeoApp :
         }
 
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
-    val notices by lazy { ListNotices(scope, sync.notices) { pickUpSides.undo(it) } }
+    val notices by lazy {
+        // MyAnimeList's catch-up says the same as AniList's, so one notice shows for either.
+        val catchUps = malMirror.catchUps.map { ListNotice(0, 0, null, it, null) }
+        ListNotices(scope, merge(sync.notices, catchUps)) { pickUpSides.undo(it) }
+    }
 
     /**
      * The signed-in user's AniList token, for the catalogue's requests, or null signed out or once it has run out. AniList
@@ -382,6 +403,10 @@ open class NeoApp :
 
     private companion object {
         const val TAG = "App"
+
+        // Below AniList's 30 a minute, as its own replies can't be relied on to say when it's close.
+        const val ANILIST_REQUESTS_A_MINUTE = 25
+        const val MAL_REQUESTS_A_MINUTE = 12
         const val RUN_KEY = "run"
     }
 }
