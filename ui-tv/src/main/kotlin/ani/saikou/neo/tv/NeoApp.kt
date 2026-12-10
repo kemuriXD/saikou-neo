@@ -112,6 +112,15 @@ open class NeoApp :
     /** The build's channel, which the app module knows. */
     protected open val channel: String = "unknown"
 
+    /** The build's channel, as its flavour names it, for About to show (#724). */
+    val buildChannel: String get() = channel
+
+    /** The version this build shows, such as 0.9.1. */
+    val versionName: String get() = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+
+    /** One of the repo's legal files, which the APK carries under legal/ at [path]. */
+    fun legalText(path: String): String = assets.open("legal/$path").bufferedReader().use { it.readText() }
+
     /** Where in-app updates look for releases (#78), which the app module knows. Null in builds that don't check. */
     protected open val updatesUrl: String? = null
 

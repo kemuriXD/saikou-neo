@@ -310,7 +310,7 @@ private class Action(
 )
 
 @Composable
-private fun UpdateCard(
+internal fun UpdateCard(
     color: Color,
     content: @Composable () -> Unit,
 ) {
@@ -325,7 +325,7 @@ private fun UpdateCard(
 
 /** An overline, a title and a caption on the left, with [button] on the right. */
 @Composable
-private fun CardHead(
+internal fun CardHead(
     overline: Int?,
     title: String,
     caption: String?,

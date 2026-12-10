@@ -63,8 +63,8 @@ android {
     }
 }
 
-// The APK carries the licence, the disclaimer, the privacy policy and the
-// third-party notices as assets under legal/.
+// The APK carries the licence, the disclaimer, the privacy policy, the credits
+// and the third-party notices as assets under legal/, which Settings > About shows.
 abstract class CollectLegalFiles : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -89,7 +89,7 @@ val collectLegalFiles =
     tasks.register<CollectLegalFiles>("collectLegalFiles") {
         legalFiles.from(
             rootProject.fileTree(rootDir) {
-                include("LICENSE", "DISCLAIMER.md", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "licenses/**")
+                include("LICENSE", "DISCLAIMER.md", "PRIVACY.md", "CREDITS.md", "THIRD_PARTY_NOTICES.md", "licenses/**")
             },
         )
         outputDir.set(layout.buildDirectory.dir("generated/legal"))

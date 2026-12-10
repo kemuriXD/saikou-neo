@@ -1035,6 +1035,28 @@
     <!-- Settings > Report a bug (#99) -->
     <string name="settings_report">Report a bug</string>
 
+    <!-- Settings > About (#724). Each document opens as a page from the app's own files. -->
+    <string name="settings_about">About</string>
+    <string name="settings_about_intro">The version of Saikou Neo on this TV, and the documents that come with it.</string>
+    <string name="about_version">Version</string>
+    <string name="about_channel_alpha">Alpha build channel</string>
+    <string name="about_channel_beta">Beta build channel</string>
+    <string name="about_channel_stable">Stable build channel</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy_help">What leaves this TV, including crash reports</string>
+    <string name="about_disclaimer">Disclaimer</string>
+    <string name="about_disclaimer_help">Terms of use, and what the app doesn’t host</string>
+    <string name="about_licences">Open-source licences</string>
+    <string name="about_licences_help">The libraries and fonts the app uses</string>
+    <string name="about_app_licence">Saikou Neo licence</string>
+    <string name="about_app_licence_help">GPL-3.0, for the app’s own code</string>
+    <string name="about_credits">Credits</string>
+    <string name="about_credits_help">Where information, artwork and ratings come from</string>
+    <string name="about_crumb">Settings · About</string>
+    <string name="about_failed">This document couldn’t be opened.</string>
+    <!-- Under Send crash reports in Account. Opens the privacy policy. -->
+    <string name="settings_crash_reports_privacy_help">What crash reports send, and where they go</string>
+
     <!-- Settings > Updates (#78). %1$s is a version such as 0.2.0 Alpha. -->
     <string name="settings_updates">Updates</string>
     <string name="settings_updates_intro">Saikou Neo looks for a new build each time it opens, and again every 6 hours. Updates come from the app’s GitHub releases.</string>
