@@ -45,6 +45,7 @@
     <ID>ViewModelForwarding:PlayerControls.kt:Buttons( state.height(answered), request, state.next, actions.onNext, playback, controls, playPause, pills, ::openPanel, // With no other episode to go to, there's nothing for it to open. (::openEpisodes).takeIf { episodes != null }, episodesPill, Modifier.align(Alignment.BottomStart), )</ID>
     <ID>ViewModelForwarding:PlayerControls.kt:PlayerPanel(panel, state, answered, actions, playback, controls, looks, shown.looks)</ID>
     <ID>ViewModelForwarding:PlayerScreen.kt:PlayerControls(state, phase.answered, request, actions, playback, controls, looks) { subtitlesAbove = it }</ID>
+    <ID>ViewModelInjection:MainActivity.kt:MainActivity$val aboutScreen = viewModel { AboutViewModel(app.versionName, app.buildChannel, app::legalText) }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val checksScreen = viewModel { SourceChecksViewModel( SourceChecker( app.sources::extension, app.sourceHost.services, sourceThreads, siteChecking = app.sourceHost.siteChecking, ), ) }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val fromPhoneHost = viewModel { FromPhoneHost() }</ID>
     <ID>ViewModelInjection:MainActivity.kt:MainActivity$val phonesScreen = viewModel { PairedPhonesViewModel(pairedPhoneStore) }</ID>
