@@ -5,15 +5,21 @@ import ani.saikou.neo.shared.catalogue.AniZipEngine
 import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.ArtSources
+import ani.saikou.neo.shared.catalogue.BackupCatalogue
 import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.FanartTvEngine
+import ani.saikou.neo.shared.catalogue.GenreFilter
+import ani.saikou.neo.shared.catalogue.GenreOrder
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.QueryEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.catalogue.TmdbClient
+import ani.saikou.neo.shared.catalogue.backupEngine
 import ani.saikou.neo.shared.catalogue.card
 import ani.saikou.neo.shared.catalogue.clientFor
+import ani.saikou.neo.shared.search.SearchGenre
 import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.network.http.HttpEngine
@@ -25,6 +31,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okio.Buffer
@@ -86,6 +93,102 @@ class SeeMoreViewModelTest {
                     ?.english,
             )
             assertEquals(More.Ready, viewModel.state.value.more)
+        }
+
+    private fun romance(
+        engine: HttpEngine,
+        order: GenreOrder = GenreOrder.POPULAR,
+    ): SeeMoreViewModel {
+        val client = clientFor(engine, main)
+        val sources =
+            ArtSources(
+                client,
+                AniZipClient(AniZipEngine("mappings"), main),
+                FanartTvClient(null, OfflineEngine, main),
+                TmdbClient(null, OfflineEngine, main),
+            )
+        return SeeMoreViewModel.genre(client, ArtLibrary(sources, CoroutineScope(main)), SearchGenre.ROMANCE, order)
+    }
+
+    private val fall2024 = GenreFilter(AnimeSeason.FALL, 2024, ShowFormat.TV)
+
+    @Test
+    fun aGenreKeepsTheOrderItWasOpenedIn() =
+        runTest(main) {
+            val engine = pagedEngine()
+            val viewModel = romance(engine, GenreOrder.TRENDING)
+            advanceUntilIdle()
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            assertEquals(2, engine.requestBodies.count { "TRENDING_DESC" in it && "\"genre\":\"Romance\"" in it })
+        }
+
+    @Test
+    fun filteringAGenreStartsAgainFromItsFirstPage() =
+        runTest(main) {
+            val engine = pagedEngine()
+            val viewModel = romance(engine)
+            advanceUntilIdle()
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            viewModel.filter(fall2024)
+            assertEquals(SeeMoreState(filter = fall2024), viewModel.state.value)
+            advanceUntilIdle()
+
+            assertEquals(listOf(195516, 195539), viewModel.ids())
+            val filtered = engine.requestBodies.last()
+            assertTrue("\"page\":1" in filtered && "\"season\":\"FALL\"" in filtered && "\"seasonYear\":2024" in filtered)
+            // Later pages stay filtered.
+            viewModel.loadMore()
+            advanceUntilIdle()
+            assertTrue(engine.requestBodies.last().let { "\"page\":2" in it && "\"season\":\"FALL\"" in it })
+        }
+
+    // An answer for the old filter that comes in late would show the wrong shows.
+    @Test
+    fun aPageOnItsWayIsDroppedWhenTheFilterChanges() =
+        runTest(main) {
+            val viewModel = romance(QueryEngine("browse-trending", mapOf("\"season\":\"FALL\"" to "browse-last")))
+
+            runCurrent()
+            viewModel.filter(fall2024)
+            advanceUntilIdle()
+
+            assertEquals(listOf(3285, 8899, 12807), viewModel.ids())
+        }
+
+    @Test
+    fun choosingTheSameFilterAsksNothing() =
+        runTest(main) {
+            val engine = pagedEngine()
+            val viewModel = romance(engine)
+            advanceUntilIdle()
+
+            viewModel.filter(GenreFilter.NONE)
+            advanceUntilIdle()
+
+            assertEquals(1, engine.requestBodies.size)
+        }
+
+    @Test
+    fun aGenreFromTheBackupCopySaysSo() =
+        runTest(main) {
+            val backup = BackupCatalogue(backupEngine(), main) { 0L }
+            val client = clientFor(OfflineEngine, main, backup = backup)
+            val sources =
+                ArtSources(
+                    client,
+                    AniZipClient(AniZipEngine("mappings"), main),
+                    FanartTvClient(null, OfflineEngine, main),
+                    TmdbClient(null, OfflineEngine, main),
+                )
+            val viewModel = SeeMoreViewModel.genre(client, ArtLibrary(sources, CoroutineScope(main)), SearchGenre.COMEDY)
+            advanceUntilIdle()
+
+            assertEquals(listOf(171018), viewModel.ids())
+            assertTrue(viewModel.state.value.saved)
         }
 
     @Test

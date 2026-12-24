@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -121,7 +126,9 @@ fun SeeMoreScreen(
 /**
  * A whole list as a grid of posters under its [title], with the show it's for as an [eyebrow] above, if any. When
  * [wide], shows are on Continue watching's cards, with how far each got. Selecting a show calls [onOpen]. Focus nearing
- * the end calls [onLoadMore]; Try again after a failed page calls [onRetry].
+ * the end calls [onLoadMore]; Try again after a failed page calls [onRetry]. [filters] sit across from the title, and call
+ * their keepFocus once used, so shows that load after that leave focus where it is. When nothing fits them, a button calls
+ * [onClearFilters].
  */
 @Composable
 fun SeeMoreScreen(
@@ -134,6 +141,8 @@ fun SeeMoreScreen(
     onRest: (card: AnimeCard?) -> Unit = {},
     eyebrow: String? = null,
     wide: Boolean = false,
+    filters: (@Composable (keepFocus: () -> Unit) -> Unit)? = null,
+    onClearFilters: () -> Unit = {},
 ) {
     val dimensions = NeoTheme.dimensions
     val gridWidth = if (wide) WideGridWidth else GridWidth
@@ -144,12 +153,42 @@ fun SeeMoreScreen(
     var hasFocus by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val items = state.items
-    val target = if (hasFocus) null else focusedId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
+    // A new filter starts at the top and its first show, not at the old scroll.
+    var shownFilter by remember { mutableStateOf(state.filter) }
+    LaunchedEffect(state.filter) {
+        if (state.filter == shownFilter) return@LaunchedEffect
+        shownFilter = state.filter
+        focusedId = null
+        gridState.scrollToItem(0)
+    }
+
+    // Once you've moved along the filters, focus stays there whatever loads.
+    var onFilters by remember(state.filter) { mutableStateOf(false) }
+
+    // The button with focus goes as the list loads again, so focus moves to its first show.
+    fun startOver(load: () -> Unit) {
+        focusedId = null
+        hasFocus = false
+        onFilters = false
+        load()
+    }
+    val target = if (hasFocus || onFilters) null else focusedId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
 
     Box(modifier.fillMaxSize().drawBehind { drawBackdrop(ink) }) {
         PreloadLogo(state.restingLogo)
         if (items.isEmpty() && state.more == More.Failed) {
-            LoadFailed(state.problem, onRetry, Modifier.align(Alignment.TopCenter).padding(top = GridTop).width(gridWidth))
+            LoadFailed(
+                state.problem,
+                !onFilters,
+                { startOver(onRetry) },
+                Modifier.align(Alignment.TopCenter).padding(top = GridTop).width(gridWidth),
+            )
+        } else if (items.isEmpty() && state.more == More.Done && !state.filter.isEmpty) {
+            NothingMatches(
+                !onFilters,
+                { startOver(onClearFilters) },
+                Modifier.align(Alignment.TopCenter).padding(top = GridTop).width(gridWidth),
+            )
         } else {
             KeylineScrolling(keyline = GridTop) {
                 LazyVerticalGrid(
@@ -242,6 +281,39 @@ fun SeeMoreScreen(
             }
             Text(text = title, style = Title, color = NeoTheme.colors.paper)
         }
+        filters?.let {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = dimensions.safeY)
+                    .width(gridWidth)
+                    .height(HeadingHeight)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionLeft, Key.DirectionRight -> {
+                                onFilters = true
+                                false
+                            }
+
+                            // The grid runs up behind the filters, so focus doesn't find the shows below them by itself.
+                            Key.DirectionDown -> {
+                                val toShows = items.isNotEmpty() || state.more == More.Loading
+                                if (toShows) {
+                                    hasFocus = false
+                                    onFilters = false
+                                }
+                                toShows
+                            }
+
+                            else -> {
+                                false
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.BottomEnd,
+            ) { it { hasFocus = true } }
+        }
     }
 }
 
@@ -272,11 +344,12 @@ private fun DrawScope.drawBackdrop(ink: Color) {
 @Composable
 private fun LoadFailed(
     problem: LoadProblem?,
+    takeFocus: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val retry = remember { FocusRequester() }
-    LaunchedEffect(Unit) { retry.requestFocus() }
+    LaunchedEffect(Unit) { if (takeFocus) retry.requestFocus() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.see_more_failed), style = NeoTheme.typography.titleLarge, color = NeoTheme.colors.paper)
         val hint =
@@ -290,6 +363,26 @@ private fun LoadFailed(
             NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
             ReportThisButton(ReportCategory.OTHER)
         }
+    }
+}
+
+/** No shows fit the filters: says so, with a button that clears them. */
+@Composable
+private fun NothingMatches(
+    takeFocus: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier,
+) {
+    val clear = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (takeFocus) clear.requestFocus() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(stringResource(R.string.genre_nothing_matches), style = NeoTheme.typography.titleLarge, color = NeoTheme.colors.paper)
+        Text(stringResource(R.string.genre_nothing_matches_body), style = NeoTheme.typography.bodyLarge, color = NeoTheme.colors.textMuted)
+        NeoButton(
+            stringResource(R.string.genre_clear_filters),
+            onClick = onClear,
+            modifier = Modifier.padding(top = 10.dp).focusRequester(clear),
+        )
     }
 }
 

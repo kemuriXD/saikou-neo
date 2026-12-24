@@ -34,6 +34,29 @@ class AniListBackupTest {
             assertEquals(listOf(21, 171018, 20, 40), page.value.items.map { it.id })
         }
 
+    // DAN DA DAN is a 2026 TV show in the backup.
+    @Test
+    fun theBackupNarrowsAGenreByYearAndFormat() =
+        runTest {
+            val client = clientFor(OfflineEngine, backup = backup())
+
+            suspend fun ids(filter: GenreFilter) =
+                assertIs<AniListResult.Success<AnimePage>>(client.genre("Comedy", filter = filter)).value.items.map { it.id }
+
+            assertEquals(listOf(171018), ids(GenreFilter(year = 2026, format = ShowFormat.TV)))
+            assertEquals(emptyList(), ids(GenreFilter(year = 2025)))
+            assertEquals(emptyList(), ids(GenreFilter(format = ShowFormat.MOVIE)))
+        }
+
+    // The backup has no seasons, and a whole year in a season's place would be wrong.
+    @Test
+    fun theBackupCannotNarrowAGenreToASeason() =
+        runTest {
+            val client = clientFor(OfflineEngine, backup = backup())
+
+            assertIs<AniListResult.Failure>(client.genre("Comedy", filter = GenreFilter(AnimeSeason.FALL, 2026)))
+        }
+
     @Test
     fun theSavedCopyComesFirst() =
         runTest {

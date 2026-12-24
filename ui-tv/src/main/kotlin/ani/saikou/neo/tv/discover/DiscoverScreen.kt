@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -16,8 +18,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.discover.DiscoverRow
@@ -40,6 +45,7 @@ internal const val DISCOVER_SKELETON_TAG = "discover-skeleton"
 // From the design, less the top bar: the title sits on the safe area as on Settings, and the rows start 80 dp down.
 // Each is its heading, then its posters, which pad themselves 16 dp above and below for focus to grow into.
 private val RowsTop = 80.dp
+private val TitleBand = 72.dp
 private val HeadingGap = 10.dp
 private val PosterRoom = 16.dp
 
@@ -47,15 +53,17 @@ private val PosterRoom = 16.dp
 private val PosterLines = 44.dp
 
 /**
- * Discover: rows of posters by theme, this season and then a few genres. Selecting a poster calls [onOpen]. A row
- * pulses while it loads and is left out if it fails. When the TV is offline, Discover says so as Home does: Try again
- * calls [onRetry], Network settings calls [onNetworkSettings], and [onOfflineInView] says whether that's showing.
+ * Discover: rows of posters by theme, this season and then a few genres. Selecting a poster calls [onOpen], and the button
+ * at the end of a row calls [onSeeMore]. A row pulses while it loads and is left out if it fails or has no shows of its own.
+ * When the TV is offline, Discover says so as Home does: Try again calls [onRetry], Network settings calls
+ * [onNetworkSettings], and [onOfflineInView] says whether that's showing.
  */
 @Composable
 fun DiscoverScreen(
     state: DiscoverState,
     modifier: Modifier = Modifier,
     onOpen: (animeId: Int) -> Unit = {},
+    onSeeMore: (row: DiscoverRow) -> Unit = {},
     onRetry: () -> Unit = {},
     onNetworkSettings: () -> Unit = {},
     onOfflineInView: (inView: Boolean) -> Unit = {},
@@ -66,7 +74,7 @@ fun DiscoverScreen(
     }
     val dimensions = NeoTheme.dimensions
     val colors = NeoTheme.colors
-    val shownRows = state.rows.filterValues { it != RowState.Failed }
+    val shownRows = state.rows.filterValues { it is RowState.Loading || (it is RowState.Loaded && it.items.isNotEmpty()) }
     val entries = remember(state.rows.keys) { state.rows.keys.associateWith { FocusRequester() } }
     // Focus starts on the first row that loads, or comes back to the poster it left for Details.
     val firstLoaded = shownRows.entries.firstOrNull { it.value is RowState.Loaded }?.key
@@ -82,36 +90,52 @@ fun DiscoverScreen(
     }
 
     Box(modifier.fillMaxSize().background(colors.ink)) {
+        // Every row comes to rest where the first one starts. The button at the end is level with the middle of the posters.
+        val headings = rememberTextMeasurer()
+        val headingStyle = NeoTheme.typography.rowTitle
+        // Measured, as the style trims its line height.
+        val headingHeight = remember(headings, headingStyle) { headings.measure("A", headingStyle).size.height }
+        val posters = RowsTop + with(LocalDensity.current) { headingHeight.toDp() } + HeadingGap
+        KeylineScrolling(keyline = posters, itemSize = PosterSize.Regular.height) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = dimensions.gridMargin, top = RowsTop, bottom = dimensions.safeY),
+            ) {
+                shownRows.forEach { (row, rowState) ->
+                    item(key = row.toString()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(HeadingGap - PosterRoom)) {
+                            Text(rowTitle(row), style = NeoTheme.typography.rowTitle, color = colors.paper)
+                            if (rowState is RowState.Loaded) {
+                                KeylineScrolling {
+                                    PosterRowSection(
+                                        cards = rowState.items,
+                                        onOpen = onOpen,
+                                        seeMore = { onSeeMore(row) },
+                                        focusKey = row.toString(),
+                                        modifier = Modifier.focusRequester(entries.getValue(row)),
+                                    )
+                                }
+                            } else {
+                                SkeletonPosters()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Rows go out of sight under the title.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(RowsTop)
+                .background(Brush.verticalGradient(TitleBand / RowsTop to colors.ink, 1f to colors.ink.copy(alpha = 0f))),
+        )
         Text(
             stringResource(R.string.section_discover),
             style = ScreenTitle,
             color = colors.paper,
             modifier = Modifier.padding(start = dimensions.gridMargin, top = dimensions.safeY),
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = dimensions.gridMargin, top = RowsTop, bottom = dimensions.safeY),
-        ) {
-            shownRows.forEach { (row, rowState) ->
-                item(key = row.toString()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(HeadingGap - PosterRoom)) {
-                        Text(rowTitle(row), style = NeoTheme.typography.rowTitle, color = colors.paper)
-                        if (rowState is RowState.Loaded) {
-                            KeylineScrolling {
-                                PosterRowSection(
-                                    cards = rowState.items,
-                                    onOpen = onOpen,
-                                    focusKey = row.toString(),
-                                    modifier = Modifier.focusRequester(entries.getValue(row)),
-                                )
-                            }
-                        } else {
-                            SkeletonPosters()
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

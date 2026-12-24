@@ -10,12 +10,14 @@ import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -38,8 +40,7 @@ class DiscoverViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
-    private fun discoverViewModel(engine: HttpEngine = RecordedEngine("browse-trending")) =
-        DiscoverViewModel(clientFor(engine, main), AnimeSeason.FALL, 2026)
+    private fun discoverViewModel(engine: HttpEngine = GenresEngine()) = DiscoverViewModel(clientFor(engine, main), AnimeSeason.FALL, 2026)
 
     private val rows =
         listOf(
@@ -65,21 +66,98 @@ class DiscoverViewModelTest {
     @Test
     fun loadsEachRowFromAniList() =
         runTest(main) {
-            val engine = RecordedEngine("browse-trending")
+            val engine = GenresEngine()
             val viewModel = discoverViewModel(engine)
 
             val loaded = viewModel.settledRows()
 
             rows.forEach { assertTrue(assertIs<RowState.Loaded>(loaded[it]).items.isNotEmpty()) }
-            val bodies = engine.requestBodies
+            val bodies = engine.asked.values
             assertTrue(bodies.any { "\"FALL\"" in it && "2026" in it })
-            listOf("Action", "Romance", "Comedy", "Fantasy").forEach { genre -> assertTrue(bodies.any { "\"$genre\"" in it }, genre) }
+            listOf("Action", "Romance", "Comedy", "Fantasy").forEach { genre ->
+                assertTrue("\"sort\":[\"TRENDING_DESC\"]" in engine.asked.getValue(genre), genre)
+            }
+        }
+
+    @Test
+    fun genreRowsLeaveOutShowsAlreadyHigherUp() =
+        runTest(main) {
+            val engine =
+                GenresEngine(
+                    mapOf(
+                        "season" to listOf(1, 2),
+                        "Action" to listOf(1, 10, 11, 12),
+                        "Romance" to listOf(10, 11, 20),
+                        "Comedy" to listOf(20, 2, 10, 30),
+                        "Fantasy" to listOf(11, 30, 40),
+                    ),
+                )
+            val viewModel = discoverViewModel(engine)
+            viewModel.settledRows()
+
+            assertEquals(listOf(listOf(1, 2), listOf(10, 11, 12), listOf(20), listOf(30), listOf(40)), rows.map(viewModel::ids))
+        }
+
+    // The check from #731: with the same hits leading every genre, no two rows open with the same shows.
+    @Test
+    fun noTwoGenreRowsLeadWithTheSameShows() =
+        runTest(main) {
+            val hits = (100..149).toList()
+            val viewModel = discoverViewModel(GenresEngine(rows.associate { it.key() to hits }))
+            viewModel.settledRows()
+
+            val shown = rows.flatMap(viewModel::ids)
+            assertEquals(shown.distinct(), shown)
+        }
+
+    @Test
+    fun aGenreRowHasAtMostTwentyShows() =
+        runTest(main) {
+            val viewModel = discoverViewModel(GenresEngine(mapOf("Action" to (1..50).toList())))
+            viewModel.settledRows()
+
+            assertEquals((1..20).toList(), viewModel.ids(rows[1]))
+        }
+
+    // So no card moves or goes once it's on screen, whichever row AniList answers first.
+    @Test
+    fun aRowWaitsForTheOnesAboveIt() =
+        runTest(main) {
+            val action = CompletableDeferred<Unit>()
+            val engine = GenresEngine(mapOf("Action" to listOf(1, 2), "Romance" to listOf(2, 3)), holding = mapOf("Action" to action))
+            val viewModel = discoverViewModel(engine)
+            advanceUntilIdle()
+
+            assertIs<RowState.Loaded>(viewModel.state.value.rows[rows[0]])
+            rows.drop(1).forEach { assertEquals(RowState.Loading, viewModel.state.value.rows[it]) }
+
+            action.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(1, 2), viewModel.ids(rows[1]))
+            assertEquals(listOf(3), viewModel.ids(rows[2]))
+        }
+
+    // Its shows may already be further down, where they stay.
+    @Test
+    fun aRowThatLoadsLateLeavesOutShowsOnScreen() =
+        runTest(main) {
+            val engine = GenresEngine(mapOf("Action" to listOf(1, 2), "Romance" to listOf(2, 3)), failing = mutableSetOf("Action"))
+            val viewModel = discoverViewModel(engine)
+            viewModel.settledRows()
+            assertEquals(listOf(2, 3), viewModel.ids(rows[2]))
+
+            engine.failing.clear()
+            viewModel.retry()
+            viewModel.settledRows()
+
+            assertEquals(listOf(1), viewModel.ids(rows[1]))
+            assertEquals(listOf(2, 3), viewModel.ids(rows[2]))
         }
 
     @Test
     fun aRowThatFailsLeavesTheOthers() =
         runTest(main) {
-            val viewModel = discoverViewModel(SeasonOfflineEngine())
+            val viewModel = discoverViewModel(GenresEngine(failing = mutableSetOf("season")))
 
             val loaded = viewModel.settledRows()
 
@@ -155,14 +233,34 @@ private class SwitchableEngine : HttpEngine {
     override fun close() {}
 }
 
-/** Fails the season request as if the connection dropped, and answers the rest. */
-private class SeasonOfflineEngine : HttpEngine {
-    private val recorded = RecordedEngine("browse-trending")
+private fun DiscoverRow.key() = if (this is DiscoverRow.Genre) genre.aniListName else "season"
+
+private fun DiscoverViewModel.ids(row: DiscoverRow) = assertIs<RowState.Loaded>(state.value.rows[row]).items.map { it.id }
+
+/**
+ * Answers each genre, or "season", with the shows [showing] lists for it, by default one of its own. A request in
+ * [holding] waits for that first, and one in [failing] fails as if the connection dropped.
+ */
+private class GenresEngine(
+    private val showing: Map<String, List<Int>> = emptyMap(),
+    private val holding: Map<String, CompletableDeferred<Unit>> = emptyMap(),
+    val failing: MutableSet<String> = mutableSetOf(),
+) : HttpEngine {
+    private val keys = listOf("Action", "Romance", "Comedy", "Fantasy", "season")
+
+    /** The last request for each. */
+    val asked = mutableMapOf<String, String>()
 
     override suspend fun execute(request: HttpRequest): HttpResponse {
         val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-        if ("\"season\"" in body) throw ApolloNetworkException("Unable to resolve host")
-        return recorded.execute(request)
+        val key = keys.first { "\"genre\":\"$it\"" in body || (it == "season" && "\"season\":\"" in body) }
+        asked[key] = body
+        holding[key]?.await()
+        if (key in failing) throw ApolloNetworkException("Unable to resolve host")
+        val shows = showing[key] ?: listOf(1_000 + keys.indexOf(key))
+        val media = shows.joinToString { """{"__typename":"Media","id":$it,"title":{"romaji":"Show $it"}}""" }
+        val answer = """{"data":{"Page":{"pageInfo":{"hasNextPage":true},"media":[$media]}}}"""
+        return HttpResponse.Builder(200).body(Buffer().writeUtf8(answer)).build()
     }
 
     override fun close() {}

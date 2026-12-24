@@ -122,6 +122,8 @@ import ani.saikou.neo.tv.details.DetailsScreen
 import ani.saikou.neo.tv.details.StreamsActions
 import ani.saikou.neo.tv.details.StreamsPage
 import ani.saikou.neo.tv.discover.DiscoverScreen
+import ani.saikou.neo.tv.discover.GenreScreen
+import ani.saikou.neo.tv.discover.genreYears
 import ani.saikou.neo.tv.home.HomeScreen
 import ani.saikou.neo.tv.home.SeeMoreScreen
 import ani.saikou.neo.tv.home.displayTitle
@@ -555,24 +557,27 @@ class MainActivity :
                                     onRecent = search::searchAgain,
                                 )
                             },
-                            genre = { genre, openDetails ->
-                                val popular = viewModel { SeeMoreViewModel.genre(client, library, genre) }
-                                val state by popular.state.collectAsStateWithLifecycle()
-                                SeeMoreScreen(
-                                    title = stringResource(genreLabels.getValue(genre)),
-                                    state = state,
+                            genre = { genre, order, openDetails ->
+                                val shows = viewModel { SeeMoreViewModel.genre(client, library, genre, order) }
+                                val state by shows.state.collectAsStateWithLifecycle()
+                                GenreScreen(
+                                    genre,
+                                    state,
+                                    years = genreYears(year(), settings.showUnairedAnime),
                                     onOpen = openDetails,
-                                    onLoadMore = popular::loadMore,
-                                    onRetry = popular::retry,
-                                    onRest = popular::rest,
+                                    onLoadMore = shows::loadMore,
+                                    onRetry = shows::retry,
+                                    onFilter = shows::filter,
+                                    onRest = shows::rest,
                                 )
                             },
-                            discover = { openDetails ->
+                            discover = { openDetails, openSeeMore ->
                                 val discover = viewModel { DiscoverViewModel(client, season(), year()) }
                                 val state by discover.state.collectAsStateWithLifecycle()
                                 DiscoverScreen(
                                     state,
                                     onOpen = openDetails,
+                                    onSeeMore = openSeeMore,
                                     onRetry = discover::retry,
                                     onNetworkSettings = ::openNetworkSettings,
                                     onOfflineInView = discover::watchOffline,

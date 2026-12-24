@@ -27,7 +27,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.catalogue.GenreOrder
 import ani.saikou.neo.shared.crash.CrashContext
+import ani.saikou.neo.shared.discover.DiscoverRow
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.search.SearchGenre
@@ -59,9 +61,10 @@ sealed interface Screen {
     /** Settings, on Updates, opened from Home's Update available (#78). */
     data object Updates : Screen
 
-    /** The most popular anime of one genre, opened from Search. */
+    /** The anime of one genre: the most popular first from Search, or trending first from Discover. */
     data class Genre(
         val genre: SearchGenre,
+        val order: GenreOrder = GenreOrder.POPULAR,
     ) : Screen
 
     data class Details(
@@ -117,7 +120,8 @@ internal fun Screen.reportName(): String =
 private fun nextVisit(stack: List<Screen>) = (stack.filterIsInstance<Screen.Visited>().maxOfOrNull { it.visit } ?: 0) + 1
 
 // Home is implied, so only the screens above it are saved, each as a letter and numbers: See more as "s" and its row's
-// position, a section as "t" and its position, a genre as "g" and its position, Details as "d" and its anime id and visit, and recommendations as "r" and theirs.
+// position, a section as "t" and its position, a genre as "g" and the positions of it
+// and its order, Details as "d" and its anime id and visit, and recommendations as "r" and theirs.
 // Settings opened on Sources is "o", and on Updates "u". The player isn't saved, so the app comes back on Details.
 private val BackStackSaver =
     listSaver<SnapshotStateList<Screen>, String>(
@@ -129,7 +133,7 @@ private val BackStackSaver =
                     is Screen.Section -> "t${screen.section.ordinal}"
                     Screen.Sources -> "o"
                     Screen.Updates -> "u"
-                    is Screen.Genre -> "g${screen.genre.ordinal}"
+                    is Screen.Genre -> "g${screen.genre.ordinal}.${screen.order.ordinal}"
                     is Screen.Details -> "d${screen.animeId}.${screen.visit}"
                     is Screen.Recommendations -> "r${screen.animeId}.${screen.visit}"
                 }
@@ -145,7 +149,7 @@ private val BackStackSaver =
                         when (it.first()) {
                             's' -> Screen.SeeMore(HomeRow.entries[number])
                             't' -> Screen.Section(Section.entries[number])
-                            'g' -> Screen.Genre(SearchGenre.entries[number])
+                            'g' -> Screen.Genre(SearchGenre.entries[number], GenreOrder.entries[visit])
                             'r' -> Screen.Recommendations(number, visit)
                             else -> Screen.Details(number, visit)
                         }
@@ -172,7 +176,7 @@ class NavigationActions {
  * [recommendations], your [library] lists, Settings on [sources], or the [player] for an episode. Home opens Settings on [updates] through [actions]. Settings opens [signIn], which leaves to where it was opened
  * from or goes Home. The rail down the left of Home opens each [section]; Back from a section goes to
  * Home. [search]
- * opens Details or a [genre]'s page, and [discover] and [schedule] open Details. Schedule can also go Home. Each screen
+ * opens Details or a [genre]'s page, [discover] opens Details, a genre's page or this season's, and [schedule] opens Details. Schedule can also go Home. Each screen
  * keeps its saved state and ViewModels while it's on the back stack, so Back finds Home as it was left. Back on Home
  * leaves the app.
  */
@@ -190,8 +194,10 @@ fun NeoNavigation(
     recommendations: @Composable (animeId: Int, openDetails: (animeId: Int) -> Unit) -> Unit = { _, _ -> },
     section: @Composable (section: Section, openSignIn: () -> Unit) -> Unit = { it, _ -> SectionPlaceholder(it) },
     search: @Composable (openDetails: (animeId: Int) -> Unit, openGenre: (genre: SearchGenre) -> Unit) -> Unit = { _, _ -> },
-    genre: @Composable (genre: SearchGenre, openDetails: (animeId: Int) -> Unit) -> Unit = { _, _ -> },
-    discover: @Composable (openDetails: (animeId: Int) -> Unit) -> Unit = { SectionPlaceholder(Section.DISCOVER) },
+    genre: @Composable (genre: SearchGenre, order: GenreOrder, openDetails: (animeId: Int) -> Unit) -> Unit = { _, _, _ -> },
+    discover: @Composable (openDetails: (animeId: Int) -> Unit, openSeeMore: (row: DiscoverRow) -> Unit) -> Unit = { _, _ ->
+        SectionPlaceholder(Section.DISCOVER)
+    },
     schedule: @Composable (openDetails: (animeId: Int) -> Unit, goHome: () -> Unit) -> Unit = { _, _ ->
         SectionPlaceholder(Section.SCHEDULE)
     },
@@ -301,7 +307,14 @@ fun NeoNavigation(
                             }
 
                             Section.DISCOVER -> {
-                                discover(openDetails)
+                                discover(openDetails) { row ->
+                                    backStack.add(
+                                        when (row) {
+                                            is DiscoverRow.Season -> Screen.SeeMore(HomeRow.THIS_SEASON)
+                                            is DiscoverRow.Genre -> Screen.Genre(row.genre, GenreOrder.TRENDING)
+                                        },
+                                    )
+                                }
                             }
 
                             Section.SCHEDULE -> {
@@ -323,7 +336,7 @@ fun NeoNavigation(
                         }
                     }
                 }
-                entry<Screen.Genre> { it.TakesKeysOnTop { genre(it.genre, openDetails) } }
+                entry<Screen.Genre> { it.TakesKeysOnTop { genre(it.genre, it.order, openDetails) } }
                 entry<Screen.SeeMore> { it.TakesKeysOnTop { seeMore(it.row, openDetails) } }
                 entry<Screen.Details> {
                     it.TakesKeysOnTop {

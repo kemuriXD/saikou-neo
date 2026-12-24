@@ -113,6 +113,22 @@ class AniListClientTest {
         }
 
     @Test
+    fun aGenreCanBeTrendingAndNarrowedToASeasonYearAndFormat() =
+        runTest {
+            val engine = RecordedEngine("browse-trending")
+
+            clientFor(engine)
+                .genre("Romance", order = GenreOrder.TRENDING, filter = GenreFilter(AnimeSeason.FALL, 2024, ShowFormat.TV))
+                .success()
+
+            val body = engine.requestBodies.single()
+            assertTrue("\"sort\":[\"TRENDING_DESC\"]" in body)
+            assertTrue("\"season\":\"FALL\"" in body)
+            assertTrue("\"seasonYear\":2024" in body)
+            assertTrue("\"formatIn\":[\"TV\",\"TV_SHORT\"]" in body)
+        }
+
+    @Test
     fun cardAsksForOneShowAndLeavesOutAnimeNotYetReleased() =
         runTest {
             val engine = RecordedEngine("search")

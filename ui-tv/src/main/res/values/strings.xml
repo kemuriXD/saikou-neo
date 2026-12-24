@@ -592,6 +592,20 @@
     <string name="genre_romance">Romance</string>
     <string name="genre_sci_fi">Sci-Fi</string>
     <string name="genre_slice_of_life">Slice of Life</string>
+    <string name="genre_eyebrow">Genre</string>
+    <string name="genre_season">Season</string>
+    <string name="genre_any_season">Any season</string>
+    <string name="genre_winter">Winter</string>
+    <string name="genre_spring">Spring</string>
+    <string name="genre_summer">Summer</string>
+    <string name="genre_fall">Fall</string>
+    <string name="genre_year">Year</string>
+    <string name="genre_any_year">Any year</string>
+    <string name="genre_format">Format</string>
+    <string name="genre_any_format">Any format</string>
+    <string name="genre_nothing_matches">Nothing matches</string>
+    <string name="genre_nothing_matches_body">No shows in this genre fit your filters.</string>
+    <string name="genre_clear_filters">Clear filters</string>
     <!-- The streams for an episode, from the installed sources. -->
     <string name="streams_episode">E%1$d</string>
     <string name="streams_episode_titled">E%1$d · %2$s</string>
