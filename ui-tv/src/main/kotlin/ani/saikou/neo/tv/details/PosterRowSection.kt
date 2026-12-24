@@ -91,7 +91,7 @@ internal fun PosterRowSection(
                         text = stringResource(R.string.home_see_more),
                         onClick = seeMore,
                         trailingIcon = NeoIcons.Arrow,
-                        modifier = Modifier.remembersFocus("see-more").testTag(DETAILS_SEE_MORE_TAG),
+                        modifier = Modifier.remembersFocus("$focusKey-see-more").testTag(DETAILS_SEE_MORE_TAG),
                     )
                 }
             }

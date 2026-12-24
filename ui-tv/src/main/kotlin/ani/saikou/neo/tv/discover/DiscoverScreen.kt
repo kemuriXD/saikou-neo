@@ -47,15 +47,17 @@ private val PosterRoom = 16.dp
 private val PosterLines = 44.dp
 
 /**
- * Discover: rows of posters by theme, this season and then a few genres. Selecting a poster calls [onOpen]. A row
- * pulses while it loads and is left out if it fails. When the TV is offline, Discover says so as Home does: Try again
- * calls [onRetry], Network settings calls [onNetworkSettings], and [onOfflineInView] says whether that's showing.
+ * Discover: rows of posters by theme, this season and then a few genres. Selecting a poster calls [onOpen], and the button
+ * at the end of a row calls [onSeeMore]. A row pulses while it loads and is left out if it fails or has no shows of its own.
+ * When the TV is offline, Discover says so as Home does: Try again calls [onRetry], Network settings calls
+ * [onNetworkSettings], and [onOfflineInView] says whether that's showing.
  */
 @Composable
 fun DiscoverScreen(
     state: DiscoverState,
     modifier: Modifier = Modifier,
     onOpen: (animeId: Int) -> Unit = {},
+    onSeeMore: (row: DiscoverRow) -> Unit = {},
     onRetry: () -> Unit = {},
     onNetworkSettings: () -> Unit = {},
     onOfflineInView: (inView: Boolean) -> Unit = {},
@@ -66,7 +68,7 @@ fun DiscoverScreen(
     }
     val dimensions = NeoTheme.dimensions
     val colors = NeoTheme.colors
-    val shownRows = state.rows.filterValues { it != RowState.Failed }
+    val shownRows = state.rows.filterValues { it is RowState.Loading || (it is RowState.Loaded && it.items.isNotEmpty()) }
     val entries = remember(state.rows.keys) { state.rows.keys.associateWith { FocusRequester() } }
     // Focus starts on the first row that loads, or comes back to the poster it left for Details.
     val firstLoaded = shownRows.entries.firstOrNull { it.value is RowState.Loaded }?.key
@@ -101,6 +103,7 @@ fun DiscoverScreen(
                                 PosterRowSection(
                                     cards = rowState.items,
                                     onOpen = onOpen,
+                                    seeMore = { onSeeMore(row) },
                                     focusKey = row.toString(),
                                     modifier = Modifier.focusRequester(entries.getValue(row)),
                                 )

@@ -218,9 +218,9 @@ private val FocusGlowColor = Color.White.copy(alpha = 0.3f)
 
 // The choices panel is 360 dp wide on the right, over a dimmed screen, with a shadow off its left edge. Its choices
 // are 64 dp tall with a 16 dp radio.
-private val PanelWidth = 360.dp
+internal val ChoicePanelWidth = 360.dp
 private val PanelPaddingX = 24.dp
-private val PanelGap = 10.dp
+internal val ChoicePanelGap = 10.dp
 private val PanelShadow = 40.dp
 private const val PANEL_SHADOW_ALPHA = 0.5f
 private val ChoiceHeight = 64.dp
@@ -766,7 +766,7 @@ internal fun BoxScope.SidePanel(
     onClose: () -> Unit,
     modifier: Modifier,
     tag: String = SETTINGS_PANEL_TAG,
-    gap: Dp = PanelGap,
+    gap: Dp = ChoicePanelGap,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Ahead of the navigation's own, so Back closes the panel and stays on Settings.
@@ -956,7 +956,7 @@ private fun BoxScope.ChoicesPanel(
     val choices = remember { setting.choices.associateWith { FocusRequester() } }
     val text = setting.text()
     LaunchedEffect(Unit) { choices.getValue(value).requestFocus() }
-    SidePanel(stringResource(text.title), PanelWidth, active, onClose, modifier) {
+    SidePanel(stringResource(text.title), ChoicePanelWidth, active, onClose, modifier) {
         Text(stringResource(text.title), style = PaneTitle, color = colors.paper)
         Text(
             text.panelHelp?.let { stringResource(it) } ?: text.helpText(),
@@ -967,7 +967,7 @@ private fun BoxScope.ChoicesPanel(
         // Longer lists, such as subtitle languages, scroll to the focused choice.
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(PanelGap),
+            verticalArrangement = Arrangement.spacedBy(ChoicePanelGap),
         ) {
             setting.choices.forEach { choice ->
                 Choice(

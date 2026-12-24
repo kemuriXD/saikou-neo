@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
+import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeSeason
+import ani.saikou.neo.shared.catalogue.GenreOrder
+import ani.saikou.neo.shared.catalogue.map
 import ani.saikou.neo.shared.home.RETRY_EVERY
 import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.search.SearchGenre
@@ -20,6 +23,10 @@ import kotlinx.coroutines.launch
 // The genres Discover has a row for, after this season.
 private val genres = listOf(SearchGenre.ACTION, SearchGenre.ROMANCE, SearchGenre.COMEDY, SearchGenre.FANTASY)
 
+// Trending genres share many shows, so each row asks for more than it shows, to fill up from after those are left out.
+private const val GENRE_FETCH = 50
+private const val ROW_SHOWS = 20
+
 /** One theme on Discover. */
 public sealed interface DiscoverRow {
     /** What's airing in [season] of [year], most popular first. */
@@ -28,7 +35,7 @@ public sealed interface DiscoverRow {
         val year: Int,
     ) : DiscoverRow
 
-    /** The most popular anime of [genre]. */
+    /** What's trending in [genre], less the shows in other rows. */
     public data class Genre(
         val genre: SearchGenre,
     ) : DiscoverRow
@@ -42,8 +49,10 @@ public data class DiscoverState(
 )
 
 /**
- * Loads Discover's rows from AniList: [season] of [year], then a few genres. As on Home, a row that fails is left out,
- * and when they all fail for the network Discover is offline and tries again every 30 seconds while that's on screen.
+ * Loads Discover's rows from AniList: [season] of [year], then a few genres. No show is in two rows: each leaves out the
+ * ones already shown, so a row waits for those above it, and cards on screen stay where they are. As on Home, a row that
+ * fails is left out, and when they all fail for the network Discover is offline and tries again every 30 seconds while
+ * that's on screen.
  */
 public class DiscoverViewModel(
     private val client: AniListClient,
@@ -53,6 +62,9 @@ public class DiscoverViewModel(
     private val rows = listOf(DiscoverRow.Season(season, year)) + genres.map { DiscoverRow.Genre(it) }
     private val mutableState = MutableStateFlow(DiscoverState(rows.associateWith { RowState.Loading }))
     public val state: StateFlow<DiscoverState> = mutableState.asStateFlow()
+
+    // Rows AniList has answered, or not, that wait for one above them.
+    private val answers = mutableMapOf<DiscoverRow, AniListResult<List<AnimeCard>>>()
     private var offlineInView = false
     private var retrying: Job? = null
 
@@ -79,21 +91,34 @@ public class DiscoverViewModel(
             val result =
                 when (row) {
                     is DiscoverRow.Season -> client.season(row.season, row.year)
-                    is DiscoverRow.Genre -> client.genre(row.genre.aniListName)
+                    is DiscoverRow.Genre -> client.genre(row.genre.aniListName, perPage = GENRE_FETCH, order = GenreOrder.TRENDING)
                 }
-            val rowState = if (result is AniListResult.Success) RowState.Loaded(result.value.items) else RowState.Failed
-            val network = (result as? AniListResult.Failure)?.error is AniListError.Network
-            mutableState.update { state ->
-                val next = state.rows + (row to rowState)
-                DiscoverState(
-                    rows = next,
-                    offline =
-                        rowState !is RowState.Loaded &&
-                            (state.offline || (network && next.values.all { it == RowState.Failed })),
-                )
-            }
+            answers[row] = result.map { it.items }
+            showAnswered()
             retryLater()
         }
+    }
+
+    /** Shows the rows that have an answer, from the top down to the first one still on its way. */
+    private fun showAnswered() {
+        for (row in rows) {
+            if (state.value.rows[row] != RowState.Loading) continue
+            val answer = answers.remove(row) ?: return
+            mutableState.update { it.with(row, answer) }
+        }
+    }
+
+    private fun DiscoverState.with(
+        row: DiscoverRow,
+        answer: AniListResult<List<AnimeCard>>,
+    ): DiscoverState {
+        if (answer is AniListResult.Success) {
+            val shown = rows.values.filterIsInstance<RowState.Loaded>().flatMapTo(HashSet()) { it.items.map(AnimeCard::id) }
+            return DiscoverState(rows + (row to RowState.Loaded(answer.value.filter { it.id !in shown }.take(ROW_SHOWS))))
+        }
+        val next = rows + (row to RowState.Failed)
+        val network = (answer as AniListResult.Failure).error is AniListError.Network
+        return DiscoverState(next, offline = offline || (network && next.values.all { it == RowState.Failed }))
     }
 
     /** Starts the 30 second timer over, if Discover is offline and that's on screen. */

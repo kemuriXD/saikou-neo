@@ -18,6 +18,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -32,12 +34,16 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.AnimeDetails
+import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.crash.CrashLogScrubber
 import ani.saikou.neo.shared.crash.CrashReporter
 import ani.saikou.neo.shared.crash.NoCrashReporter
+import ani.saikou.neo.shared.discover.DiscoverRow
+import ani.saikou.neo.shared.discover.DiscoverState
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.More
+import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.home.SeeMoreState
 import ani.saikou.neo.shared.playback.FoundServer
 import ani.saikou.neo.shared.playback.PlayRequest
@@ -48,6 +54,7 @@ import ani.saikou.neo.shared.search.SearchResults
 import ani.saikou.neo.shared.search.SearchState
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.sources.InstalledSource
+import ani.saikou.neo.tv.discover.DiscoverScreen
 import ani.saikou.neo.tv.home.HomeScreen
 import ani.saikou.neo.tv.home.SPOTLIGHT_PLAY_TAG
 import ani.saikou.neo.tv.home.SeeMoreScreen
@@ -153,7 +160,19 @@ class NeoNavigationTest {
                         onRecent = {},
                     )
                 },
-                genre = { genre, _ -> Text("Most popular ${genre.aniListName}") },
+                genre = { genre, order, _ -> Text("${order.name} ${genre.aniListName}") },
+                discover = { openDetails, openSeeMore ->
+                    DiscoverScreen(
+                        DiscoverState(
+                            mapOf(
+                                DiscoverRow.Season(AnimeSeason.FALL, 2026) to RowState.Loaded(listOf(card(500))),
+                                DiscoverRow.Genre(SearchGenre.ROMANCE) to RowState.Loaded(listOf(card(501))),
+                            ),
+                        ),
+                        onOpen = openDetails,
+                        onSeeMore = openSeeMore,
+                    )
+                },
                 schedule = { openDetails, goHome ->
                     val open = remember { FocusRequester() }
                     LaunchedEffect(Unit) { open.requestFocus() }
@@ -670,9 +689,41 @@ class NeoNavigationTest {
         press(Key.DirectionUp)
         press(Key.DirectionCenter)
 
-        compose.onNodeWithText("Most popular Action").assertExists()
+        compose.onNodeWithText("POPULAR Action").assertExists()
         back()
         compose.onNodeWithTag(genreTag(SearchGenre.ACTION)).assertIsFocused()
+    }
+
+    @Test
+    fun seeMoreOnDiscoversSeasonOpensHomesPageForIt() {
+        show()
+        openSection(Section.DISCOVER)
+
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithText("This season").assertExists()
+        back()
+        compose.onNode(hasText("See more") and isFocused()).assertExists()
+    }
+
+    // The page keeps the row's order, also once the app is recreated.
+    @Test
+    fun seeMoreOnAGenreOpensItTrending() {
+        show()
+        openSection(Section.DISCOVER)
+
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithText("TRENDING Romance").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("TRENDING Romance").assertExists()
+
+        back()
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("TRENDING Romance").assertExists()
     }
 
     @Test

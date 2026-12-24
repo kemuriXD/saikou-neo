@@ -107,12 +107,23 @@ public class AniListClient internal constructor(
         perPage: Int = DEFAULT_PER_PAGE,
     ): AniListResult<AnimePage> = browse(page, perPage, MediaSort.POPULARITY_DESC, MediaSeason.safeValueOf(season.name), year)
 
-    /** The most popular anime of one genre, named as AniList names it, such as "Slice of Life". */
+    /** The anime of one genre, named as AniList names it, such as "Slice of Life", that fit [filter]. */
     public suspend fun genre(
         genre: String,
         page: Int = 1,
         perPage: Int = DEFAULT_PER_PAGE,
-    ): AniListResult<AnimePage> = browse(page, perPage, MediaSort.POPULARITY_DESC, genre = genre)
+        order: GenreOrder = GenreOrder.POPULAR,
+        filter: GenreFilter = GenreFilter.NONE,
+    ): AniListResult<AnimePage> =
+        browse(
+            page,
+            perPage,
+            if (order == GenreOrder.TRENDING) MediaSort.TRENDING_DESC else MediaSort.POPULARITY_DESC,
+            filter.season?.let { MediaSeason.safeValueOf(it.name) },
+            filter.year,
+            genre,
+            filter,
+        )
 
     public suspend fun search(
         text: String,
@@ -357,6 +368,7 @@ public class AniListClient internal constructor(
         season: MediaSeason? = null,
         seasonYear: Int? = null,
         genre: String? = null,
+        filter: GenreFilter = GenreFilter.NONE,
     ): AniListResult<AnimePage> {
         val query =
             BrowseAnimeQuery(
@@ -366,19 +378,20 @@ public class AniListClient internal constructor(
                 season = Optional.presentIfNotNull(season),
                 seasonYear = Optional.presentIfNotNull(seasonYear),
                 genre = Optional.presentIfNotNull(genre),
+                formatIn = Optional.presentIfNotNull(filter.formats?.map { MediaFormat.safeValueOf(it.name) }),
                 statusNot = statusNot(),
             )
         val fallback: suspend () -> AnimePage? = {
             val unreleased = showUnreleased()
             when {
-                genre != null -> backup?.genre(genre, page, perPage, unreleased)
+                genre != null -> backup?.genre(genre, page, perPage, unreleased, filter)
                 seasonYear != null -> backup?.season(seasonYear, page, perPage, unreleased)
                 sort == MediaSort.TRENDING_DESC -> backup?.trending(page, perPage, unreleased)
                 else -> backup?.popular(page, perPage, unreleased)
             }
         }
-        // Home shows each list's first page.
-        return fetch(query, keep = page == 1, fallback = fallback) { data ->
+        // Home and Discover show each list's first page. There are too many filters to keep a page for each.
+        return fetch(query, keep = page == 1 && filter.isEmpty, fallback = fallback) { data ->
             data.Page?.let { result ->
                 AnimePage(
                     items = result.media.orEmpty().mapNotNull { it?.animeCardFields?.toCard() },

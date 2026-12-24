@@ -65,6 +65,8 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoPill
+import ani.saikou.neo.tv.ui.PillText
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
@@ -468,9 +470,9 @@ private fun FilterChip(
     on: Boolean,
     onClick: () -> Unit,
 ) {
-    Pill(onClick, selected = on) { contentColor ->
+    NeoPill(onClick, selected = on) { contentColor ->
         if (on) Icon(NeoIcons.Tick, contentDescription = null, tint = contentColor, modifier = Modifier.size(12.dp))
-        Text(text, style = ChipText.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+        Text(text, style = PillText.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -479,46 +481,8 @@ private fun SortButton(
     sort: LibrarySort,
     onClick: () -> Unit,
 ) {
-    Pill(onClick, selected = true) {
-        Text(stringResource(R.string.library_sort, stringResource(sort.nameRes)), style = ChipText, maxLines = 1)
-    }
-}
-
-/** A chip or the sort button: a tonal pill when [selected], an outline when not, paper on focus. */
-@Composable
-private fun Pill(
-    onClick: () -> Unit,
-    selected: Boolean,
-    content: @Composable androidx.compose.foundation.layout.RowScope.(Color) -> Unit,
-) {
-    val colors = NeoTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.height(32.dp),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        border =
-            ClickableSurfaceDefaults.border(
-                border =
-                    androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(if (selected) 0.dp else 1.5.dp, colors.line),
-                    ),
-            ),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) colors.fillTonal else Color.Transparent,
-                contentColor = if (selected) colors.paper else colors.textMuted,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-    ) {
-        Row(
-            Modifier.fillMaxHeight().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { content(if (selected) colors.paper else colors.textMuted) }
+    NeoPill(onClick, selected = true) {
+        Text(stringResource(R.string.library_sort, stringResource(sort.nameRes)), style = PillText, maxLines = 1)
     }
 }
 
@@ -556,7 +520,7 @@ private fun Loading(list: LibraryList) {
     val pulse = rememberPulse()
     Row(Modifier.width(572.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(list.nameRes), style = Heading, color = colors.paper)
-        Text(stringResource(R.string.library_loading), style = ChipText, color = colors.textMuted)
+        Text(stringResource(R.string.library_loading), style = PillText, color = colors.textMuted)
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(COLUMNS),
@@ -606,9 +570,6 @@ private fun syncedText(
 
 private val Heading
     @Composable get() = NeoTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
-
-private val ChipText
-    @Composable get() = NeoTheme.typography.label.copy(fontSize = 13.sp, lineHeight = 16.sp)
 
 private val LibraryList.nameRes: Int
     get() =

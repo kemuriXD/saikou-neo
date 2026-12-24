@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -49,9 +51,10 @@ class DiscoverScreenTest {
         )
 
     private val opened = mutableListOf<Int>()
+    private val seenMore = mutableListOf<DiscoverRow>()
 
     private fun show(state: DiscoverState = loaded) {
-        compose.setContent { NeoTheme { DiscoverScreen(state, onOpen = { opened += it }) } }
+        compose.setContent { NeoTheme { DiscoverScreen(state, onOpen = { opened += it }, onSeeMore = { seenMore += it }) } }
     }
 
     @Test
@@ -81,6 +84,41 @@ class DiscoverScreenTest {
         }
 
         compose.onNodeWithTag(detailsPosterTag(100)).assertIsFocused()
+    }
+
+    @Test
+    fun aRowWithNoShowsOfItsOwnIsLeftOut() {
+        show(DiscoverState(loaded.rows + (action to RowState.Loaded(emptyList()))))
+
+        compose.onNodeWithText("Romance").assertExists()
+        compose.onNodeWithText("Action").assertDoesNotExist()
+    }
+
+    @Test
+    fun eachRowEndsInSeeMoreForThatRow() {
+        show()
+
+        listOf(season, action, romance).forEach { row ->
+            repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) } }
+            compose.onNode(hasText("See more") and isFocused()).assertExists()
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.runOnIdle { assertEquals(row, seenMore.last()) }
+            compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        }
+    }
+
+    // Every row has a See more, so focus has to know which one it left from.
+    @Test
+    fun focusReturnsToTheSeeMoreItLeftFrom() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NeoTheme { DiscoverScreen(loaded, onSeeMore = { seenMore += it }) } }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) } }
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(listOf<DiscoverRow>(action), seenMore) }
     }
 
     // As after Back from Details: the screen is made again from what it saved.

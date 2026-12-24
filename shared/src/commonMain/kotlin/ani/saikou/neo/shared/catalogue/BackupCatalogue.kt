@@ -61,12 +61,23 @@ public class BackupCatalogue internal constructor(
         showUnreleased: Boolean,
     ): AnimePage? = list(page, perPage, showUnreleased) { it.year == year }
 
+    /**
+     * The shows of [genre] that fit [filter], most popular first. Null with a season set: the catalogue has none, and the
+     * whole year in its place would be wrong.
+     */
     public suspend fun genre(
         genre: String,
         page: Int,
         perPage: Int,
         showUnreleased: Boolean,
-    ): AnimePage? = list(page, perPage, showUnreleased) { genre in it.genres }
+        filter: GenreFilter = GenreFilter.NONE,
+    ): AnimePage? {
+        if (filter.season != null) return null
+        val formats = filter.formats?.map { it.name }
+        return list(page, perPage, showUnreleased) {
+            genre in it.genres && (filter.year == null || it.year == filter.year) && (formats == null || it.format in formats)
+        }
+    }
 
     /** Shows whose title has [text] in it, whatever the case, most popular first. */
     public suspend fun search(
