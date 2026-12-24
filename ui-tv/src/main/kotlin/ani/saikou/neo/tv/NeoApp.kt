@@ -298,6 +298,7 @@ open class NeoApp :
                     },
                     viewOnAniList = getString(R.string.discord_status_view_on_anilist),
                     watchOnSaikouNeo = getString(R.string.discord_status_watch_on_saikou_neo),
+                    episodeTitled = { episode, title -> getString(R.string.discord_status_episode_titled, episode, title) },
                 ),
             nowMillis = System::currentTimeMillis,
         )

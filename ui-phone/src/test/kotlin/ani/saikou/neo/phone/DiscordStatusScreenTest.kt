@@ -1,5 +1,9 @@
 package ani.saikou.neo.phone
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,6 +17,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextDecoration
 import ani.saikou.neo.phone.theme.PhoneTheme
 import ani.saikou.neo.shared.discord.DiscordProfile
 import ani.saikou.neo.shared.discord.status.DiscordStatusOption
@@ -48,6 +55,7 @@ class DiscordStatusScreenTest {
             154587,
             SAMPLE_POSITION_MILLIS,
             SAMPLE_DURATION_MILLIS,
+            "Phantoms of the Dead",
         )
     private val text =
         DiscordStatusText(
@@ -57,6 +65,7 @@ class DiscordStatusScreenTest {
             { n, t -> "Episode $n of $t" },
             "View on AniList",
             "Watch on Saikou Neo",
+            { episode, title -> "$episode · $title" },
         )
     private val tvs =
         listOf(
@@ -78,7 +87,8 @@ class DiscordStatusScreenTest {
 
         compose.onNodeWithText("Kemuri").assertIsDisplayed()
         compose.onNodeWithText("kemuri").assertIsDisplayed()
-        compose.onNodeWithText("Watching Saikou Neo").assertIsDisplayed()
+        compose.onAllNodesWithText("Watching Saikou Neo").assertCountEquals(2)
+        compose.onNodeWithText("In the member list").assertIsDisplayed()
         compose.onNodeWithText("Frieren: Beyond Journey’s End").assertIsDisplayed()
         compose.onNodeWithText("12:04").assertIsDisplayed()
         compose.onNodeWithText("24:10").assertIsDisplayed()
@@ -136,9 +146,9 @@ class DiscordStatusScreenTest {
         compose.onNodeWithText("Watching anime").assertIsDisplayed()
         compose.onNodeWithText("View on AniList").assertDoesNotExist()
         compose.onNodeWithText("Show an AniList button").performScrollTo()
-        // The name switch says the same, for the same reason.
-        compose.onAllNodesWithText("Off while the title is hidden").assertCountEquals(2)
-        compose.onAllNodesWithText("Off while the title is hidden")[1].assertIsDisplayed()
+        // The other switches that would name the show say the same, for the same reason.
+        compose.onAllNodesWithText("Off while the title is hidden").assertCountEquals(5)
+        compose.onAllNodesWithText("Off while the title is hidden")[3].assertIsDisplayed()
         compose.onNodeWithText("Show an AniList button").assertIsNotEnabled()
     }
 
@@ -150,16 +160,26 @@ class DiscordStatusScreenTest {
         listOf(
             "Show the title",
             "Name your status after the show",
+            "Show the title in the member list",
             "Show the cover",
             "Show the episode",
+            "Show the episode’s title",
             "Show progress",
             "Show an AniList button",
+            "Link the title and cover",
         ).forEach {
             compose.onNodeWithText(it).performScrollTo().performClick()
         }
 
-        // Everything starts on except the name, which starts on the app's.
-        assertEquals(DiscordStatusOption.entries.map { it to (it == DiscordStatusOption.ShowAsName) }, chosen)
+        // These start off, so the first press turns them on. The rest start on.
+        val startOff =
+            setOf(
+                DiscordStatusOption.ShowAsName,
+                DiscordStatusOption.TitleInMemberList,
+                DiscordStatusOption.EpisodeTitle,
+                DiscordStatusOption.Links,
+            )
+        assertEquals(DiscordStatusOption.entries.map { it to (it in startOff) }, chosen)
     }
 
     @Test
@@ -175,8 +195,14 @@ class DiscordStatusScreenTest {
     fun namedAfterTheShowThePreviewSaysWatchingTheShow() {
         show(page(DiscordStatusSettings(showAsName = true)))
 
-        compose.onNodeWithText("Watching Frieren: Beyond Journey’s End").assertIsDisplayed()
+        // In the card's heading and in the member list.
+        compose.onAllNodesWithText("Watching Frieren: Beyond Journey’s End").assertCountEquals(2)
         compose.onNodeWithText("Watching Saikou Neo").assertDoesNotExist()
+        compose
+            .onNodeWithText("Show the title in the member list")
+            .performScrollTo()
+            .assertIsOn()
+            .assertIsNotEnabled()
         compose.onNodeWithText("Name your status after the show").performScrollTo().assertIsOn()
         compose.onNodeWithText("Watching Frieren: Beyond Journey’s End, in place of Watching Saikou Neo").assertIsDisplayed()
     }
@@ -185,12 +211,63 @@ class DiscordStatusScreenTest {
     fun withTheTitleHiddenTheNameSwitchIsOffAndTheAppNameStays() {
         show(page(DiscordStatusSettings(title = false, showAsName = true)))
 
-        compose.onNodeWithText("Watching Saikou Neo").assertIsDisplayed()
+        compose.onAllNodesWithText("Watching Saikou Neo").assertCountEquals(2)
         compose
             .onNodeWithText("Name your status after the show")
             .performScrollTo()
             .assertIsOff()
             .assertIsNotEnabled()
+    }
+
+    // #778
+    @Test
+    fun theMemberListNamesTheShowWhileTheCardKeepsTheAppName() {
+        show(page(DiscordStatusSettings(titleInMemberList = true)))
+
+        compose.onNodeWithText("Watching Saikou Neo").assertIsDisplayed()
+        compose.onNodeWithText("Watching Frieren: Beyond Journey’s End").assertIsDisplayed()
+        compose.onNodeWithText("Show the title in the member list").performScrollTo().assertIsOn()
+    }
+
+    @Test
+    fun thePreviewShowsTheEpisodesTitleWhenItsOn() {
+        show(page(DiscordStatusSettings(episodeTitle = true)))
+
+        compose.onNodeWithText("Episode 5 of 28 · Phantoms of the Dead").assertIsDisplayed()
+        compose.onNodeWithText("Show the episode’s title").performScrollTo().assertIsOn()
+    }
+
+    @Test
+    fun withTheEpisodeHiddenItsTitleSwitchIsOffAndSaysWhy() {
+        show(page(DiscordStatusSettings(episode = false, episodeTitle = true)))
+
+        compose
+            .onNodeWithText("Show the episode’s title")
+            .performScrollTo()
+            .assertIsOff()
+            .assertIsNotEnabled()
+        compose.onNodeWithText("Off while the episode is hidden").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTitleIsUnderlinedInThePreviewOnlyWhileItsALink() {
+        var page by mutableStateOf(page())
+        compose.setContent { PhoneTheme { DiscordStatusScreen(page, kemuri, onBack = {}, onChoose = { _, _ -> }) } }
+        assertEquals(TextDecoration.None, titleDecoration())
+
+        page = page(DiscordStatusSettings(links = true))
+
+        assertEquals(TextDecoration.Underline, titleDecoration())
+    }
+
+    private fun titleDecoration(): TextDecoration {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Frieren: Beyond Journey’s End").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read ->
+            assertTrue(read(layouts))
+        }
+        return layouts
+            .single()
+            .layoutInput.style.textDecoration ?: TextDecoration.None
     }
 
     @Test

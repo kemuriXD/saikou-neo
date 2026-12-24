@@ -52,6 +52,7 @@ class DiscordStatusViewModelTest {
             episode = { number, total -> "Episode $number of $total" },
             viewOnAniList = "View on AniList",
             watchOnSaikouNeo = "Watch on Saikou Neo",
+            episodeTitled = { episode, title -> "$episode · $title" },
         )
 
     private val names = mapOf(LIVING_ROOM to "Living room TV", DEN to "Den Fire TV", BEDROOM to "Bedroom TV")
@@ -175,6 +176,24 @@ class DiscordStatusViewModelTest {
             val latest = DiscordStatusSettings(title = false, cover = false, episode = false)
             assertEquals(latest, store.saved.settings)
             assertEquals(latest, sent[LIVING_ROOM])
+        }
+
+    // #778
+    @Test
+    fun theMemberListEpisodeTitleAndLinksEachTurnOnInThePreviewAndReachTheTv() =
+        runTest(main) {
+            val model = model()
+            advanceUntilIdle()
+
+            model.choose(DiscordStatusOption.TitleInMemberList, true)
+            model.choose(DiscordStatusOption.EpisodeTitle, true)
+            model.choose(DiscordStatusOption.Links, true)
+            advanceUntilIdle()
+
+            val chosen = DiscordStatusSettings(titleInMemberList = true, episodeTitle = true, links = true)
+            assertEquals(chosen, model.state.value.settings)
+            assertEquals("Sample Show", model.state.value.preview.memberListName)
+            assertEquals(chosen, sent[LIVING_ROOM])
         }
 
     @Test

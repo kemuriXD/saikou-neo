@@ -403,25 +403,37 @@
     <string name="discord_status_watching_anime">Watching anime</string>
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
+    <!-- The episode, as "Episode 5 of 28", and its title. -->
+    <string name="discord_status_episode_titled">%1$s · %2$s</string>
     <string name="discord_status_view_on_anilist">View on AniList</string>
     <!-- #777 The button every Discord status has, which opens saikou.tv. -->
     <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
     <!-- #777 Marks the preview’s drawn poster, so it can’t pass for a real show’s cover. -->
     <string name="discord_status_sample">Sample</string>
     <string name="discord_status_sample_title" translatable="false">Frieren: Beyond Journey’s End</string>
+    <string name="discord_status_sample_episode_title" translatable="false">Phantoms of the Dead</string>
+    <string name="discord_status_in_member_list">In the member list</string>
     <string name="discord_status_what">What it shows</string>
     <string name="discord_status_show_title">Show the title</string>
     <string name="discord_status_show_title_body">The show’s name, like %1$s</string>
     <string name="discord_status_show_as_name">Name your status after the show</string>
     <string name="discord_status_show_as_name_body">%1$s, in place of %2$s</string>
+    <string name="discord_status_show_in_member_list">Show the title in the member list</string>
+    <string name="discord_status_show_in_member_list_body">%1$s under your name</string>
+    <string name="discord_status_show_in_member_list_named">On while your status is named after the show</string>
     <string name="discord_status_show_cover">Show the cover</string>
     <string name="discord_status_show_cover_body">The show’s poster. Off shows the Saikou Neo logo</string>
     <string name="discord_status_show_episode">Show the episode</string>
+    <string name="discord_status_show_episode_title">Show the episode’s title</string>
+    <string name="discord_status_show_episode_title_body">Like %1$s. It can give the story away</string>
+    <string name="discord_status_show_episode_title_off">Off while the episode is hidden</string>
     <string name="discord_status_show_progress">Show progress</string>
     <string name="discord_status_show_progress_body">How far into the episode you are</string>
     <string name="discord_status_show_anilist">Show an AniList button</string>
     <string name="discord_status_show_anilist_body">Friends can open the show on AniList</string>
     <string name="discord_status_show_anilist_off">Off while the title is hidden</string>
+    <string name="discord_status_link">Link the title and cover</string>
+    <string name="discord_status_link_body">Clicking either one opens the show on AniList</string>
     <string name="discord_status_your_tvs">Your TVs</string>
     <string name="discord_status_tv_up_to_date">Up to date</string>
     <string name="discord_status_tv_sending">Updating…</string>

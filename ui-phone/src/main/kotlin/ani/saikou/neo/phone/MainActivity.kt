@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                                 aniListId = SAMPLE_ANILIST_ID,
                                 positionMillis = SAMPLE_POSITION_MILLIS,
                                 durationMillis = SAMPLE_DURATION_MILLIS,
+                                episodeTitle = getString(R.string.discord_status_sample_episode_title),
                             ),
                         text =
                             DiscordStatusText(
@@ -291,6 +292,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 viewOnAniList = getString(R.string.discord_status_view_on_anilist),
                                 watchOnSaikouNeo = getString(R.string.discord_status_watch_on_saikou_neo),
+                                episodeTitled = { episode, title -> getString(R.string.discord_status_episode_titled, episode, title) },
                             ),
                         tvNames = { withContext(Dispatchers.IO) { yourTvNames(applicationContext) } },
                     )

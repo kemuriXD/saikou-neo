@@ -18,10 +18,15 @@ public enum class DiscordStatusOption {
 
     /** The status named after the show rather than the app. */
     ShowAsName,
+    TitleInMemberList,
     Cover,
     Episode,
+    EpisodeTitle,
     Progress,
     AniListButton,
+
+    /** The title and cover open the show on AniList. */
+    Links,
 }
 
 /** Whether a TV has the phone's latest status settings. */
@@ -107,6 +112,9 @@ public class DiscordStatusViewModel(
             when (option) {
                 DiscordStatusOption.Title -> now.copy(title = on)
                 DiscordStatusOption.ShowAsName -> now.copy(showAsName = on)
+                DiscordStatusOption.TitleInMemberList -> now.copy(titleInMemberList = on)
+                DiscordStatusOption.EpisodeTitle -> now.copy(episodeTitle = on)
+                DiscordStatusOption.Links -> now.copy(links = on)
                 DiscordStatusOption.Cover -> now.copy(cover = on)
                 DiscordStatusOption.Episode -> now.copy(episode = on)
                 DiscordStatusOption.Progress -> now.copy(progress = on)

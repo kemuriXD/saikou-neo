@@ -112,6 +112,32 @@ class DiscordSettingsSyncTest {
             assertFalse(later.state.value.upToDate(DEN))
         }
 
+    // #778: a TV on an older version says it kept settings it doesn't know, and can only use them once it's updated.
+    @Test
+    fun aTvThatSeemsUpToDateGetsTheSettingsOnceMoreEachTimeTheAppRuns() =
+        runTest {
+            sync().change(hidden)
+            tvs.sends.clear()
+
+            val later = sync()
+            later.catchUp()
+            later.catchUp()
+
+            assertEquals(listOf(LIVING_ROOM, DEN), tvs.sends)
+        }
+
+    @Test
+    fun aTvThatSeemsUpToDateStaysSoWhileItIsOutOfReach() =
+        runTest {
+            sync().change(hidden)
+            tvs.outOfReach += DEN
+
+            val later = sync()
+            later.catchUp()
+
+            assertTrue(later.state.value.upToDate(DEN))
+        }
+
     @Test
     fun aChangeWhileATvIsStillTakingTheLastOneEndsWithTheNewest() =
         runTest {

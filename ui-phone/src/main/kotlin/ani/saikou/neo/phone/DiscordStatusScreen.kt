@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
@@ -123,7 +124,10 @@ internal fun DiscordStatusScreen(
 ) {
     ConnectionPage(stringResource(R.string.discord_status_title), onBack) {
         Muted(stringResource(R.string.discord_status_body))
-        DiscordPreview(profile, page.preview, page.previewNowMillis)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DiscordPreview(profile, page.preview, page.previewNowMillis)
+            MemberListPreview(profile, page.preview.memberListName)
+        }
         StatusOptions(page.settings, onChoose)
         if (page.tvs.isNotEmpty()) StatusTvs(page.tvs)
     }
@@ -165,6 +169,28 @@ private fun StatusOptions(
                 settings.namesTheShow,
                 enabled = settings.title,
             ) { onChoose(DiscordStatusOption.ShowAsName, it) }
+            // Naming the status after the show names it here too, so then it's on and can't be changed.
+            SwitchRow(
+                stringResource(R.string.discord_status_show_in_member_list),
+                when {
+                    !settings.title -> {
+                        stringResource(R.string.discord_status_show_anilist_off)
+                    }
+
+                    settings.namesTheShow -> {
+                        stringResource(R.string.discord_status_show_in_member_list_named)
+                    }
+
+                    else -> {
+                        stringResource(
+                            R.string.discord_status_show_in_member_list_body,
+                            stringResource(R.string.discord_status_watching, sample),
+                        )
+                    }
+                },
+                settings.showsTitleInMemberList,
+                enabled = settings.title && !settings.namesTheShow,
+            ) { onChoose(DiscordStatusOption.TitleInMemberList, it) }
             SwitchRow(
                 stringResource(R.string.discord_status_show_cover),
                 stringResource(R.string.discord_status_show_cover_body),
@@ -175,6 +201,27 @@ private fun StatusOptions(
                 stringResource(R.string.discord_status_episode_of, SAMPLE_EPISODE, SAMPLE_EPISODES),
                 settings.episode,
             ) { onChoose(DiscordStatusOption.Episode, it) }
+            SwitchRow(
+                stringResource(R.string.discord_status_show_episode_title),
+                when {
+                    !settings.title -> {
+                        stringResource(R.string.discord_status_show_anilist_off)
+                    }
+
+                    !settings.episode -> {
+                        stringResource(R.string.discord_status_show_episode_title_off)
+                    }
+
+                    else -> {
+                        stringResource(
+                            R.string.discord_status_show_episode_title_body,
+                            stringResource(R.string.discord_status_sample_episode_title),
+                        )
+                    }
+                },
+                settings.showsEpisodeTitle,
+                enabled = settings.title && settings.episode,
+            ) { onChoose(DiscordStatusOption.EpisodeTitle, it) }
             SwitchRow(
                 stringResource(R.string.discord_status_show_progress),
                 stringResource(R.string.discord_status_show_progress_body),
@@ -187,6 +234,12 @@ private fun StatusOptions(
                 settings.showsAniListButton,
                 enabled = settings.title,
             ) { onChoose(DiscordStatusOption.AniListButton, it) }
+            SwitchRow(
+                stringResource(R.string.discord_status_link),
+                stringResource(if (settings.title) R.string.discord_status_link_body else R.string.discord_status_show_anilist_off),
+                settings.linksToAniList,
+                enabled = settings.title,
+            ) { onChoose(DiscordStatusOption.Links, it) }
         }
     }
 }
@@ -298,6 +351,57 @@ private fun DiscordPreview(
     }
 }
 
+/** You in a server's member list, where Discord shows one line of the status, [watching], under your name (#778). */
+@Composable
+private fun MemberListPreview(
+    profile: DiscordProfile,
+    watching: String,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(DiscordLook.card, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.discord_status_in_member_list),
+            style = MaterialTheme.typography.titleSmall,
+            color = DiscordLook.muted,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp)) {
+                Avatar(profile.displayName, profile.avatarUrl, size = 36.dp, style = MaterialTheme.typography.titleSmall)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(14.dp)
+                        .background(DiscordLook.card, CircleShape)
+                        .padding(2.dp)
+                        .background(DiscordLook.online, CircleShape),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                // The card above already names you.
+                Text(
+                    profile.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+                Text(
+                    stringResource(R.string.discord_status_watching, watching),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DiscordLook.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun PreviewActivity(
     activity: DiscordActivity,
@@ -317,7 +421,11 @@ private fun PreviewActivity(
                 smallText = activity.smallText,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                activity.details?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                activity.details?.let {
+                    // Discord underlines a link only while it's hovered. The preview always does, so the option shows.
+                    val underline = TextDecoration.Underline.takeIf { activity.detailsUrl != null }
+                    Text(it, style = MaterialTheme.typography.titleSmall, textDecoration = underline)
+                }
                 activity.state?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DiscordLook.muted) }
                 val start = activity.startMillis
                 val end = activity.endMillis

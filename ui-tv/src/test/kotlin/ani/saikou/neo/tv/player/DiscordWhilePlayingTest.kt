@@ -63,12 +63,13 @@ class DiscordWhilePlayingTest {
     private val answered = FoundStream(Stream(listOf(Quality(1080, "https://example.com/1080.m3u8", StreamFormat.Hls))), 1080)
     private val playingState = PlayerState(server, PlayerPhase.Playing(answered))
 
+    private var settings = DiscordStatusSettings()
     private val sent = mutableListOf<String>()
     private val nowPlaying =
         DiscordNowPlaying(
             show = { sent += "${it.details} ${it.state} from ${it.startMillis}" },
             clear = { sent += "clear" },
-            settings = { DiscordStatusSettings() },
+            settings = { settings },
             text =
                 DiscordStatusText(
                     "Saikou Neo",
@@ -77,6 +78,7 @@ class DiscordWhilePlayingTest {
                     { n, t -> "Episode $n of $t" },
                     "View on AniList",
                     "Watch on Saikou Neo",
+                    { episode, title -> "$episode · $title" },
                 ),
             nowMillis = { 2_000_000L },
         )
@@ -92,6 +94,14 @@ class DiscordWhilePlayingTest {
         watch(playingState)
 
         assertEquals(listOf("Death Note Episode 7 of 37 from ${2_000_000L - 724_000}"), sent)
+    }
+
+    @Test
+    fun theEpisodesTitleShowsWhenThePhoneTurnedItOn() {
+        settings = DiscordStatusSettings(episodeTitle = true)
+        watch(playingState)
+
+        assertEquals(listOf("Death Note Episode 7 of 37 · Rebirth from ${2_000_000L - 724_000}"), sent)
     }
 
     @Test

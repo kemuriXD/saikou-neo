@@ -18,6 +18,7 @@ class DiscordStatusSettingsTest {
             episode = { number, total -> if (total == null) "Episode $number" else "Episode $number of $total" },
             viewOnAniList = "View on AniList",
             watchOnSaikouNeo = "Watch on Saikou Neo",
+            episodeTitled = { episode, title -> "$episode · $title" },
         )
 
     private val site = DiscordButton("Watch on Saikou Neo", "https://saikou.tv")
@@ -31,6 +32,7 @@ class DiscordStatusSettingsTest {
             aniListId = 154587,
             positionMillis = 724_000,
             durationMillis = 1_450_000,
+            episodeTitle = "The Lighthouse",
         )
 
     private val now = 10_000_000L
@@ -50,7 +52,17 @@ class DiscordStatusSettingsTest {
     @Test
     fun settingsSurviveTheirMap() {
         val changed =
-            DiscordStatusSettings(title = false, showAsName = true, cover = true, episode = false, progress = true, aniListButton = false)
+            DiscordStatusSettings(
+                title = false,
+                showAsName = true,
+                titleInMemberList = true,
+                cover = true,
+                episode = false,
+                episodeTitle = true,
+                progress = true,
+                aniListButton = false,
+                links = true,
+            )
 
         assertEquals(changed, DiscordStatusSettings.fromMap(changed.toMap()))
     }
@@ -181,5 +193,96 @@ class DiscordStatusSettingsTest {
 
         assertEquals(now - 724_000, activity.startMillis)
         assertNull(activity.endMillis)
+    }
+
+    // #778: an app from before these options never sends them, so its status stays as it was.
+    @Test
+    fun settingsFromAnAppWithoutTheNewOptionsLeaveThemOff() {
+        val older =
+            mapOf("title" to true, "showName" to false, "cover" to true, "episode" to true, "progress" to true, "aniList" to true)
+
+        val read = DiscordStatusSettings.fromMap(older)
+
+        assertEquals(DiscordStatusSettings(), read)
+        assertFalse(read.titleInMemberList || read.episodeTitle || read.links)
+        val activity = discordActivity(watching, read, text, now)
+        assertFalse(activity.detailsInMemberList)
+        assertEquals("Saikou Neo", activity.memberListName)
+        assertEquals("Episode 5 of 28", activity.state)
+        assertNull(activity.detailsUrl)
+        assertNull(activity.largeUrl)
+    }
+
+    @Test
+    fun theMemberListCanNameTheShowWhileTheCardKeepsTheAppName() {
+        val settings = DiscordStatusSettings(titleInMemberList = true)
+
+        val activity = discordActivity(watching, settings, text, now)
+
+        assertTrue(settings.showsTitleInMemberList)
+        assertTrue(activity.detailsInMemberList)
+        assertEquals("Saikou Neo", activity.name)
+        assertEquals("A Long Show Name", activity.memberListName)
+    }
+
+    @Test
+    fun namingTheStatusAfterTheShowNamesItInTheMemberListToo() {
+        val settings = DiscordStatusSettings(showAsName = true)
+
+        assertTrue(settings.showsTitleInMemberList)
+        assertEquals("A Long Show Name", discordActivity(watching, settings, text, now).memberListName)
+    }
+
+    @Test
+    fun theEpisodesTitleFollowsItsNumber() {
+        val activity = discordActivity(watching, DiscordStatusSettings(episodeTitle = true), text, now)
+
+        assertEquals("Episode 5 of 28 · The Lighthouse", activity.state)
+    }
+
+    @Test
+    fun anEpisodeWithoutATitleOfItsOwnShowsOnlyItsNumber() {
+        val settings = DiscordStatusSettings(episodeTitle = true)
+
+        listOf(null, " ", "Episode 5", "episode 5 ").forEach {
+            assertEquals("Episode 5 of 28", discordActivity(watching.copy(episodeTitle = it), settings, text, now).state)
+        }
+    }
+
+    @Test
+    fun hidingTheEpisodeHidesItsTitle() {
+        val settings = DiscordStatusSettings(episode = false, episodeTitle = true)
+
+        assertFalse(settings.showsEpisodeTitle)
+        assertNull(discordActivity(watching, settings, text, now).state)
+    }
+
+    @Test
+    fun theTitleAndCoverCanOpenTheShowOnAniList() {
+        val activity = discordActivity(watching, DiscordStatusSettings(links = true), text, now)
+
+        assertEquals("https://anilist.co/anime/154587", activity.detailsUrl)
+        assertEquals("https://anilist.co/anime/154587", activity.largeUrl)
+    }
+
+    @Test
+    fun theLogoInPlaceOfTheCoverIsNotALink() {
+        val activity = discordActivity(watching, DiscordStatusSettings(cover = false, links = true), text, now)
+
+        assertEquals("https://anilist.co/anime/154587", activity.detailsUrl)
+        assertNull(activity.largeUrl)
+    }
+
+    @Test
+    fun hidingTheTitleTurnsOffEveryOptionThatWouldGiveTheShowAway() {
+        val settings = DiscordStatusSettings(title = false, titleInMemberList = true, episodeTitle = true, links = true)
+
+        val activity = discordActivity(watching, settings, text, now)
+
+        assertFalse(settings.showsTitleInMemberList || settings.showsEpisodeTitle || settings.linksToAniList)
+        assertEquals("Saikou Neo", activity.memberListName)
+        assertEquals("Episode 5 of 28", activity.state)
+        assertNull(activity.detailsUrl)
+        assertNull(activity.largeUrl)
     }
 }
