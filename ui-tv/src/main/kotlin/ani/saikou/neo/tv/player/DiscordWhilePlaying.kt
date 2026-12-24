@@ -39,7 +39,7 @@ internal fun DiscordWhilePlaying(
     val watching = lifecycle.isAtLeast(Lifecycle.State.STARTED) && (starting || (phase is PlayerPhase.Playing && playback.playing))
     val card = request.show.card
     val title = card.displayTitle()
-    LaunchedEffect(watching, starting, request.episode, title) {
+    LaunchedEffect(watching, starting, request.episode, request.episodeTitle, title) {
         if (!watching) return@LaunchedEffect nowPlaying.watching(player, null)
         while (true) {
             // Where it is isn't known until it plays.
@@ -53,6 +53,7 @@ internal fun DiscordWhilePlaying(
                     aniListId = card.id,
                     positionMillis = playback.positionMs.takeIf { known },
                     durationMillis = playback.durationMs.takeIf { known && it > 0 },
+                    episodeTitle = request.episodeTitle,
                 )
             nowPlaying.watching(player, watched)
             delay(CHECK_EVERY)

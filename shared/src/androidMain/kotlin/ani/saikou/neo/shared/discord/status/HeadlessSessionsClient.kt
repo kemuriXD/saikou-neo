@@ -71,11 +71,13 @@ public class HeadlessSessionsClient internal constructor(
         val json =
             JSONObject()
                 .put("application_id", applicationId)
-                .put("name", activity.name)
+                .put("name", fitted(activity.name))
                 .put("type", WATCHING)
                 .put("platform", "android")
-                .putOpt("details", activity.details)
-                .putOpt("state", activity.state)
+                .putOpt("details", fitted(activity.details))
+                .putOpt("details_url", activity.detailsUrl)
+                .putOpt("state", fitted(activity.state))
+        if (activity.detailsInMemberList) json.put("status_display_type", DISPLAY_DETAILS)
         if (activity.startMillis != null || activity.endMillis != null) {
             json.put("timestamps", JSONObject().putOpt("start", activity.startMillis).putOpt("end", activity.endMillis))
         }
@@ -83,9 +85,10 @@ public class HeadlessSessionsClient internal constructor(
             "assets",
             JSONObject()
                 .putOpt("large_image", activity.largeImage)
-                .putOpt("large_text", activity.largeText)
+                .putOpt("large_text", fitted(activity.largeText))
+                .putOpt("large_url", activity.largeUrl)
                 .putOpt("small_image", activity.smallImage)
-                .putOpt("small_text", activity.smallText),
+                .putOpt("small_text", fitted(activity.smallText)),
         )
         val buttons = activity.buttons.take(MAX_BUTTONS)
         if (buttons.isNotEmpty()) {
@@ -93,6 +96,18 @@ public class HeadlessSessionsClient internal constructor(
         }
         return json
     }
+
+    /**
+     * [text] in the 2 to 128 characters Discord takes. A long one is cut, never through an emoji, and a one-letter title
+     * gets a zero-width space, so neither costs the whole status.
+     */
+    private fun fitted(text: String?): String? =
+        when {
+            text == null -> null
+            text.length > MAX_TEXT -> text.take(MAX_TEXT - 1).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it } + "…"
+            text.length == 1 -> text + ZERO_WIDTH_SPACE
+            else -> text
+        }
 
     private suspend fun post(
         accessToken: String,
@@ -144,6 +159,11 @@ public class HeadlessSessionsClient internal constructor(
         private const val UNAUTHORIZED = 401
         private const val WATCHING = 3
         private const val MAX_BUTTONS = 2
+
+        // The member list shows the details line, by Discord's status display types.
+        private const val DISPLAY_DETAILS = 2
+        private const val MAX_TEXT = 128
+        private const val ZERO_WIDTH_SPACE = '\u200B'
         private const val DEFAULT_RETRY_AFTER = 4_000L
         private const val MAX_BODY_BYTES = 64L * 1024
         private val JSON = "application/json".toMediaType()

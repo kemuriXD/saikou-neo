@@ -97,6 +97,63 @@ class HeadlessSessionsClientTest {
             assertFalse(sent.activity().has("details"))
         }
 
+    private suspend fun sent(activity: DiscordActivity): JSONObject {
+        answer(200, """{"token":"session-1"}""")
+        client().show("access", activity, session = null)
+        return server.takeRequest().json().activity()
+    }
+
+    @Test
+    fun theMemberListLineAndLinksGoOutWhenSet() =
+        runTest {
+            val url = "https://anilist.co/anime/1"
+
+            val activity = sent(episode.copy(detailsInMemberList = true, detailsUrl = url, largeUrl = url))
+
+            // 2 is Details in Discord's status display types.
+            assertEquals(2, activity.getInt("status_display_type"))
+            assertEquals(url, activity.getString("details_url"))
+            assertEquals(url, activity.getJSONObject("assets").getString("large_url"))
+        }
+
+    @Test
+    fun theMemberListLineAndLinksAreLeftOutWhenNotSet() =
+        runTest {
+            val activity = sent(episode)
+
+            assertFalse(activity.has("status_display_type"))
+            assertFalse(activity.has("details_url"))
+            assertFalse(activity.getJSONObject("assets").has("large_url"))
+        }
+
+    @Test
+    fun textLongerThanDiscordTakesIsCutShort() =
+        runTest {
+            val long = "a".repeat(200)
+
+            val activity = sent(DiscordActivity(long, details = long, state = long, largeText = long, smallText = long))
+
+            val cut = "a".repeat(127) + "…"
+            val assets = activity.getJSONObject("assets")
+            val texts =
+                listOf("name", "details", "state").map(activity::getString) + listOf("large_text", "small_text").map(assets::getString)
+            assertEquals(List(5) { cut }, texts)
+        }
+
+    @Test
+    fun aCutNeverSplitsAnEmoji() =
+        runTest {
+            val activity = sent(DiscordActivity("App", details = "a".repeat(126) + "😀😀"))
+
+            assertEquals("a".repeat(126) + "…", activity.getString("details"))
+        }
+
+    @Test
+    fun aOneLetterTitleIsPaddedToTheTwoCharactersDiscordNeeds() =
+        runTest {
+            assertEquals("K\u200B", sent(DiscordActivity("App", details = "K")).getString("details"))
+        }
+
     @Test
     fun aLaterAnswerReadsRetryAfter() =
         runTest {

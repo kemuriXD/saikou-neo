@@ -270,6 +270,8 @@
     <string name="discord_status_watching_anime">Watching anime</string>
     <string name="discord_status_episode_of">Episode %1$d of %2$d</string>
     <string name="discord_status_episode">Episode %1$d</string>
+    <!-- The episode, as "Episode 5 of 28", and its title. -->
+    <string name="discord_status_episode_titled">%1$s · %2$s</string>
     <string name="discord_status_view_on_anilist">View on AniList</string>
     <!-- #777 The button every Discord status has, which opens saikou.tv. -->
     <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>

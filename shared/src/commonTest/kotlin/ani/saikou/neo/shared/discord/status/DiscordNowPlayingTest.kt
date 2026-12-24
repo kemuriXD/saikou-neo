@@ -5,7 +5,15 @@ import kotlin.test.assertEquals
 
 class DiscordNowPlayingTest {
     private val text =
-        DiscordStatusText("Saikou Neo", "logo", "Watching anime", { n, t -> "Episode $n of $t" }, "View on AniList", "Watch on Saikou Neo")
+        DiscordStatusText(
+            "Saikou Neo",
+            "logo",
+            "Watching anime",
+            { n, t -> "Episode $n of $t" },
+            "View on AniList",
+            "Watch on Saikou Neo",
+            { episode, title -> "$episode · $title" },
+        )
     private val episode5 = DiscordWatching("Frieren", 5, 28, "cover", 154587, positionMillis = 0, durationMillis = 1_440_000)
 
     private class Setup {
