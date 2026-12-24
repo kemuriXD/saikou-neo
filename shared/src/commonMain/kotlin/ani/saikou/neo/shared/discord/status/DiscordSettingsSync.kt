@@ -41,6 +41,9 @@ public interface TvDiscordSettingsStore {
  * out of reach stays behind until [catchUp] reaches it. Each TV gets one send at a time, always of the newest settings,
  * so a change made while a TV is still taking the last one follows straight after.
  *
+ * A TV on an older version says it kept settings it doesn't know, so the first [catchUp] each time the app runs sends to
+ * every TV, even one that has the latest. Once that TV is updated, it gets the rest (#778).
+ *
  * [send] gives a TV, by ID, the settings, and says whether it kept them. It may throw when the TV can't be reached.
  * Reads [store] once, now.
  */
@@ -53,6 +56,9 @@ public class DiscordSettingsSync(
 
     // One per TV, made under [lock].
     private val sending = mutableMapOf<String, Mutex>()
+
+    // The TVs that took the settings since the app started. Read and changed under [lock].
+    private val sentThisRun = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(store.read())
 
     public val state: StateFlow<PhoneDiscordSettings> = mutableState
@@ -63,7 +69,7 @@ public class DiscordSettingsSync(
         catchUp()
     }
 
-    /** Sends the latest settings to each connected TV that doesn't have them. */
+    /** Sends the latest settings to each connected TV that doesn't have them, or hasn't had any since the app started. */
     public suspend fun catchUp(): Unit =
         coroutineScope {
             state.value.tvs.keys
@@ -80,7 +86,8 @@ public class DiscordSettingsSync(
         val tvLock = lock.withLock { sending.getOrPut(tvId) { Mutex() } }
         tvLock.withLock {
             val now = state.value
-            if (tvId !in now.tvs || now.upToDate(tvId)) return
+            val sentBefore = lock.withLock { tvId in sentThisRun }
+            if (tvId !in now.tvs || (now.upToDate(tvId) && sentBefore)) return
             val settings = now.settings
             val kept =
                 try {
@@ -92,8 +99,10 @@ public class DiscordSettingsSync(
                     AppLog.i(TAG, "Couldn't send status settings to a TV")
                     false
                 }
+            if (!kept) return
+            lock.withLock { sentThisRun += tvId }
             // Disconnected meanwhile: it stays forgotten.
-            if (kept) update { if (tvId in it.tvs) it.copy(tvs = it.tvs + (tvId to settings)) else it }
+            update { if (tvId in it.tvs) it.copy(tvs = it.tvs + (tvId to settings)) else it }
         }
     }
 
