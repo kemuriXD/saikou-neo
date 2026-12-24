@@ -1,9 +1,13 @@
 package ani.saikou.neo.tv.discover
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.discover.DiscoverRow
 import ani.saikou.neo.shared.discover.DiscoverState
@@ -29,10 +34,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DiscoverScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -92,6 +99,39 @@ class DiscoverScreenTest {
 
         compose.onNodeWithText("Romance").assertExists()
         compose.onNodeWithText("Action").assertDoesNotExist()
+    }
+
+    // The first row's heading starts 80 dp down, and the others come up to the same place.
+    @Test
+    fun aRowMovedToRestsWhereTheFirstOneStarted() {
+        show()
+        compose.onNodeWithText("Fall 2026").assertTopPositionInRootIsEqualTo(80.dp)
+
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Action").assertTopPositionInRootIsEqualTo(80.dp)
+
+        repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Action").assertTopPositionInRootIsEqualTo(80.dp)
+    }
+
+    @Test
+    fun rowsScrolledAwayDoNotShowBehindTheTitle() {
+        show()
+        val before = titleBand()
+
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
+
+        assertEquals(before, titleBand())
+    }
+
+    /** What's drawn across the screen from the top to just under the title. */
+    private fun titleBand(): List<Color> {
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val bottom = with(compose.density) { 70.dp.roundToPx() }
+        return (0 until bottom step 2).flatMap { y -> (0 until pixels.width step 2).map { x -> pixels[x, y] } }
     }
 
     @Test
