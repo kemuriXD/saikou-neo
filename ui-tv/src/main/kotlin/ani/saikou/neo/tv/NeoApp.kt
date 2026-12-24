@@ -2,6 +2,9 @@ package ani.saikou.neo.tv
 
 import android.app.Application
 import android.os.Build
+import ani.saikou.neo.shared.about.AboutBuild
+import ani.saikou.neo.shared.about.AboutViewModel
+import ani.saikou.neo.shared.about.deviceName
 import ani.saikou.neo.shared.account.AniListAccountClient
 import ani.saikou.neo.shared.account.AniListSync
 import ani.saikou.neo.shared.account.AniListToken
@@ -111,6 +114,19 @@ open class NeoApp :
 
     /** The build's channel, which the app module knows. */
     protected open val channel: String = "unknown"
+
+    /** The day of the commit this build was made from, as an ISO 8601 date, or null when the build didn't know. */
+    protected open val builtOn: String? = null
+
+    /** The app's release list, which What's new reads in every build, even one that doesn't check for updates. */
+    protected open val releasesUrl: String = ""
+
+    /** Settings > About, for this build on this device (#724). */
+    fun newAbout(): AboutViewModel {
+        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+        val build = AboutBuild(version, channel, builtOn, deviceName(Build.MANUFACTURER, Build.MODEL), Build.VERSION.RELEASE)
+        return AboutViewModel(build, AppReleases(releasesUrl))
+    }
 
     /** Where in-app updates look for releases (#78), which the app module knows. Null in builds that don't check. */
     protected open val updatesUrl: String? = null

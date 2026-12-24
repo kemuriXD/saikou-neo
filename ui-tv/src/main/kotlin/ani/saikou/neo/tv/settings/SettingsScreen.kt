@@ -75,6 +75,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.about.AboutLink
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.pairing.TvDiscord
@@ -190,6 +191,9 @@ enum class SettingsCategory(
 
     // In-app updates (#78). Hidden in builds that don't check.
     UPDATES(R.string.settings_updates, R.string.settings_updates_intro, emptyList()),
+
+    // The version, what's new in it, and where to find more (#724).
+    ABOUT(R.string.settings_about, R.string.settings_about_intro, emptyList()),
 }
 
 // Playback lists these under "When an episode starts", after its other settings.
@@ -245,7 +249,8 @@ private const val PANEL_SLIDE_PART = 4
  * selecting one calls [onTick] to tick or untick it. Sources lists the installed [sources], and adds and
  * removes them through [sourceActions], which also check them, with each source's check in [checks]. Subtitles opens
  * a page of its own for [subtitles], changed through [subtitleActions]. It opens on [start]. Sources shows how many
- * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78).
+ * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78). About shows [about], with
+ * What's new and Credits as pages of their own (#724).
  */
 @Composable
 fun SettingsScreen(
@@ -264,13 +269,26 @@ fun SettingsScreen(
     report: ReportBug = ReportBug(),
     appUpdates: AppUpdates = AppUpdates(),
     phones: PairedPhones = PairedPhones(),
+    about: AboutSettings = AboutSettings(),
     // Account's Run setup again, and the row, for focus to come back to once setup is done.
     onRunSetup: () -> Unit = {},
     runSetup: FocusRequester = remember { FocusRequester() },
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
-    if (subtitlesOpen) {
+    var creditsOpen by rememberSaveable { mutableStateOf(false) }
+    val whatsNew = about.state?.whatsNew
+    if (whatsNew != null) {
+        WhatsNewScreen(about.state.build.version, whatsNew) {
+            focus.restoring = ABOUT_WHATS_NEW_TAG
+            about.onCloseWhatsNew()
+        }
+    } else if (creditsOpen) {
+        CreditsScreen {
+            focus.restoring = ABOUT_CREDITS_TAG
+            creditsOpen = false
+        }
+    } else if (subtitlesOpen) {
         SubtitlesPage(subtitles, subtitleActions) {
             // Back on Settings, focus goes back to the row that opened the page.
             focus.restoring = SUBTITLES_ENTRY_TAG
@@ -293,6 +311,8 @@ fun SettingsScreen(
             report,
             appUpdates,
             phones,
+            about,
+            { creditsOpen = true },
             onRunSetup,
             runSetup,
         ) {
@@ -318,6 +338,8 @@ private fun SettingsPage(
     report: ReportBug,
     appUpdates: AppUpdates,
     phones: PairedPhones,
+    about: AboutSettings,
+    openCredits: () -> Unit,
     onRunSetup: () -> Unit,
     runSetup: FocusRequester,
     openSubtitles: () -> Unit,
@@ -340,6 +362,7 @@ private fun SettingsPage(
     val reportUi = remember { ReportUi() }
     val updatesUi = remember { UpdatesUi() }
     val phonesUi = remember { PhonesUi() }
+    val aboutUi = remember { AboutUi() }
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -376,6 +399,7 @@ private fun SettingsPage(
                         appUpdates.state ==
                             null
                     },
+                    SettingsCategory.ABOUT.takeIf { about.state == null },
                 )
             (SettingsCategory.entries - hidden).forEach { category ->
                 Category(
@@ -413,6 +437,10 @@ private fun SettingsPage(
 
                                         SettingsCategory.UPDATES -> {
                                             updatesUi.entry(appUpdates)
+                                        }
+
+                                        SettingsCategory.ABOUT -> {
+                                            aboutUi.entry
                                         }
 
                                         else -> {
@@ -456,6 +484,10 @@ private fun SettingsPage(
                 UpdatesPane(appUpdates, updatesUi, categories.getValue(category))
                 return@AnimatedContent
             }
+            if (category == SettingsCategory.ABOUT) {
+                AboutPane(about, aboutUi, categories.getValue(category), openCredits)
+                return@AnimatedContent
+            }
             if (category == SettingsCategory.SOURCES) {
                 SourcesPane(sources, sourcesUi, categories.getValue(category), checks, sourceActions, updates)
                 return@AnimatedContent
@@ -490,6 +522,10 @@ private fun SettingsPage(
                     // signed out too.
                     SettingsOverline(R.string.settings_account_this_app)
                     settingRows(listOf(Setting.CRASH_REPORTS))
+                    // What crash reports send is in the privacy policy, a row away (#724).
+                    if (about.state != null) {
+                        LinkRow(AboutLink.PRIVACY, aboutUi, Modifier.focusProperties { left = categories.getValue(category) })
+                    }
                     // Setup is about the whole app, so it sits with the other app-wide settings, signed in or not.
                     NavRow(
                         stringResource(R.string.settings_run_setup),
@@ -594,6 +630,7 @@ private fun SettingsPage(
                 modifier = motion,
             )
         }
+        AboutLinkDialog(aboutUi)
         SourcesPanels(sources, sourcesUi, sourceActions, checks)
         FromPhonePanel(fromPhone)
         if (fromPhone.state?.onBoard == true) FromPhoneBoard(fromPhone)

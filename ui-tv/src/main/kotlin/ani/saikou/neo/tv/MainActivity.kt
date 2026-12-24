@@ -141,6 +141,7 @@ import ani.saikou.neo.tv.schedule.ScheduleActions
 import ani.saikou.neo.tv.schedule.ScheduleScreen
 import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreLabels
+import ani.saikou.neo.tv.settings.AboutSettings
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.AppUpdates
 import ani.saikou.neo.tv.settings.FromPhone
@@ -993,6 +994,8 @@ class MainActivity :
         val past = pastScreen?.state?.collectAsStateWithLifecycle()?.value
         // Paired phones (ADR 0044), the phones that can reach this TV.
         val phonesScreen = viewModel { PairedPhonesViewModel(pairedPhoneStore) }
+        val aboutScreen = viewModel { app.newAbout() }
+        val aboutState by aboutScreen.state.collectAsStateWithLifecycle()
         val pairedPhones by phonesScreen.state.collectAsStateWithLifecycle()
         val closeFromPhone = {
             fromPhoneBoard?.cancel()
@@ -1086,6 +1089,7 @@ class MainActivity :
                         onOpenPermission = { appUpdates?.openPermission() },
                         onFollow = { channel -> appUpdates?.followChannel(channel) },
                     ),
+                about = AboutSettings(aboutState, aboutScreen::openWhatsNew, aboutScreen::closeWhatsNew),
                 onRunSetup = onRunSetup,
                 runSetup = runSetup,
             )

@@ -30,11 +30,20 @@ android {
         val stableAppId = checkNotNull(applicationId)
         buildConfigField("String", "STABLE_APP_ID", "\"$stableAppId\"")
         manifestPlaceholders["stableAppId"] = stableAppId
-        buildConfigField(
-            "String",
-            "UPDATES_URL",
-            "\"${updatesUrl ?: "https://api.github.com/repos/kemuriXD/saikou-neo/releases?per_page=50"}\"",
-        )
+        // What's new in About reads the same list, in debug builds too (#724).
+        val releasesUrl = updatesUrl ?: "https://api.github.com/repos/kemuriXD/saikou-neo/releases?per_page=50"
+        buildConfigField("String", "UPDATES_URL", "\"$releasesUrl\"")
+        buildConfigField("String", "RELEASES_URL", "\"$releasesUrl\"")
+        // The commit's day rather than today's, so building the same commit again gives the same app. Empty without git.
+        val builtOn =
+            providers
+                .exec {
+                    commandLine("git", "log", "-1", "--format=%cs")
+                    isIgnoreExitValue = true
+                }.standardOutput.asText
+                .get()
+                .trim()
+        buildConfigField("String", "BUILT_ON", "\"$builtOn\"")
     }
     buildTypes.named("debug") { buildConfigField("String", "UPDATES_URL", "\"${updatesUrl.orEmpty()}\"") }
     // Robolectric needs the merged resources and assets.
