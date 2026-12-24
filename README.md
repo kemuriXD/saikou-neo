@@ -35,21 +35,20 @@ separately.
 ## Downloads
 
 [![Download Alpha](https://img.shields.io/badge/Download-Alpha-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
-[![Beta: not out yet](https://img.shields.io/badge/Beta-not%20out%20yet-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
+[![Download Beta](https://img.shields.io/badge/Download-Beta-FF0080?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/releases)
 [![Stable: coming with 1.0.0](https://img.shields.io/badge/Stable-coming%20with%201.0.0-555555?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kemuriXD/saikou-neo/milestone/13)
 
 ![Total downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/total?label=total%20downloads)
 ![Newest build downloads](https://img.shields.io/github/downloads-pre/kemuriXD/saikou-neo/latest/total?label=newest%20build)
 ![Stable downloads](https://img.shields.io/github/downloads/kemuriXD/saikou-neo/latest/total?label=stable)
 
-- **Alpha** is the newest build, out whenever there's something worth testing.
-  Expect rough edges. It's for people who want to try new things first and
-  report what breaks.
-- **Beta** comes once a run of alphas has all its features in, and only gets
-  fixes after that. The first beta is 0.9.0. It's for people who want new
-  features with fewer surprises.
+- **Beta** is the one to get for now. The first, 0.9.0, came out on 9 December
+  2026. More beta updates with new features and a refreshed design follow before
+  1.0.0.
+- **Alpha** is for trying new things early and reporting what breaks, so expect
+  rough edges. The last alpha was 0.7.0, which is older than the beta.
 - **Stable** is for everyone else. The first stable release is 1.0.0, once
-  beta 0.9.0 has nothing left blocking it.
+  the beta has nothing left blocking it.
 
 Alpha and Beta share one preview app, so you can switch between them. A newer
 build of either installs over the one you have and keeps your sign-in and
@@ -84,23 +83,29 @@ If you use ADB, `adb install` with the APK works on either device.
 
 ## Status
 
-Saikou Neo is in alpha. Each release before stable has its own milestone:
-alphas 0.2.0 to 0.8.0 add features, beta 0.9.0 takes only fixes, and stable
-1.0.0 comes after it. Follow the
-work on the [project board](https://github.com/users/kemuriXD/projects/2) or in
-the [milestones](https://github.com/kemuriXD/saikou-neo/milestones).
+Saikou Neo is in beta. Beta 0.9.0 is out, and the updates after it add the
+remaining features, a design refresh and casting from the phone. Stable 1.0.0
+comes after those. Follow the work on the
+[project board](https://github.com/users/kemuriXD/projects/2) or in the
+[milestones](https://github.com/kemuriXD/saikou-neo/milestones).
 
 What it can do today:
 
-- Browse and search: Home rows, Details with episodes and the watch order,
-  Discover, search and the airing schedule.
+- Browse and search: Home rows, Details with episodes and the watch order of
+  the whole series, Discover, search and the airing schedule.
 - Extensions and the player: add a source with a link or a short code, on
   the TV or from your phone. Pick a server and play, with subtitles, a choice
-  of quality and resume.
+  of quality and resume. Skip openings and endings when their times are known.
 - Phone sign-in and pairing: sign in to AniList on your phone and pair it
   with the TV by scanning a QR code.
 - AniList sync: watched episodes update your AniList progress, and Continue
-  watching comes from your list.
+  watching comes from your list. Your lists are on your profile, and list
+  changes made while AniList is down are kept and sent later.
+- MyAnimeList: connect an account from your phone and it gets the same list
+  changes as AniList.
+- Discord: show what you're watching as your Discord status, set up from your
+  phone.
+- First-run setup on the TV, and app updates from inside the app.
 
 | Milestone | What it adds | Progress |
 | --- | --- | --- |
@@ -111,24 +116,27 @@ What it can do today:
 | [v0.0.5 Sign in](https://github.com/kemuriXD/saikou-neo/milestone/10) | The phone companion, AniList sign-in on the phone and pairing with the TV | Done |
 | [v0.1.0 Sync](https://github.com/kemuriXD/saikou-neo/milestone/11) | Progress syncing to AniList and Continue watching from your list. Ended with the first public build, alpha 0.1.0 | Done |
 | [Alpha Issues](https://github.com/kemuriXD/saikou-neo/milestone/15) | Problems found while testing alpha 0.1.0 | Done |
-| [v0.2.0 Skip](https://github.com/kemuriXD/saikou-neo/milestone/17) | Skip openings and endings, playback settings, and updates from inside the app | ![v0.2.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/17?label=) |
-| [v0.3.0 Player and episodes](https://github.com/kemuriXD/saikou-neo/milestone/18) | Episode details after a long pause, tools for long episode lists, and media keys during Up next | ![v0.3.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/18?label=) |
-| [v0.4.0 MyAnimeList](https://github.com/kemuriXD/saikou-neo/milestone/19) | An optional MyAnimeList account that mirrors AniList, and Home and Details that keep working when AniList is down | ![v0.4.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/19?label=) |
-| [v0.5.0 Profile](https://github.com/kemuriXD/saikou-neo/milestone/20) | Your profile with your AniList lists | ![v0.5.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/20?label=) |
-| [v0.6.0 Watch order](https://github.com/kemuriXD/saikou-neo/milestone/21) | The watch order of a whole series on Details | ![v0.6.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/21?label=) |
-| [v0.7.0 Discord](https://github.com/kemuriXD/saikou-neo/milestone/22) | What you're watching as your Discord status, set up from your phone | ![v0.7.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/22?label=) |
-| [v0.8.0 Setup and extensions](https://github.com/kemuriXD/saikou-neo/milestone/25) | Text size, a first-run setup, and a template and docs for building extensions | ![v0.8.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/25?label=) |
-| [v0.9.0 Beta](https://github.com/kemuriXD/saikou-neo/milestone/24) | Fixes only. Ends with the first beta, 0.9.0 | ![v0.9.0 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/24?label=) |
-| [v1.0.0 Watch better](https://github.com/kemuriXD/saikou-neo/milestone/13) | The first stable release, 1.0.0, once the beta has nothing left blocking it | Not yet |
+| [v0.2.0 Skip](https://github.com/kemuriXD/saikou-neo/milestone/17) | Skip openings and endings, playback settings, and updates from inside the app | Done |
+| [v0.3.0 Player and episodes](https://github.com/kemuriXD/saikou-neo/milestone/18) | Episode details after a long pause, tools for long episode lists, and media keys during Up next | Done |
+| [v0.4.0 MyAnimeList](https://github.com/kemuriXD/saikou-neo/milestone/19) | An optional MyAnimeList account that mirrors AniList, and Home and Details that keep working when AniList is down | Done |
+| [v0.5.0 Profile](https://github.com/kemuriXD/saikou-neo/milestone/20) | Your profile with your AniList lists | Done |
+| [v0.6.0 Watch order](https://github.com/kemuriXD/saikou-neo/milestone/21) | The watch order of a whole series on Details | Done |
+| [v0.7.0 Discord](https://github.com/kemuriXD/saikou-neo/milestone/22) | What you're watching as your Discord status, set up from your phone | Done |
+| [v0.8.0 Setup and extensions](https://github.com/kemuriXD/saikou-neo/milestone/25) | A first-run setup, and a template and docs for building extensions | Done |
+| [v0.9.0 Beta](https://github.com/kemuriXD/saikou-neo/milestone/24) | Fixes only. Ended with the first beta, 0.9.0 | Done |
+| [v0.9.1 Features](https://github.com/kemuriXD/saikou-neo/milestone/26) | More ways to set up the Discord status, better genre rows in Discover, renaming TVs from the phone, and About pages | ![v0.9.1 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/26?label=) |
+| [v0.9.2 Design + Build](https://github.com/kemuriXD/saikou-neo/milestone/27) | A design refresh for the TV and the phone | ![v0.9.2 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/27?label=) |
+| [v0.9.3 Cast to TV](https://github.com/kemuriXD/saikou-neo/milestone/28) | Browse on the phone, send a show or episode to the TV, and control playback from the phone | ![v0.9.3 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/28?label=) |
+| [v1.0.0 Stable](https://github.com/kemuriXD/saikou-neo/milestone/13) | The first stable release, 1.0.0, once the beta has nothing left blocking it | Not yet |
 
 ## Coming later
 
-These are the bigger plans with no date yet. Plans can change, and the
-[Later milestone](https://github.com/kemuriXD/saikou-neo/milestone/14) has
-any smaller ideas.
+An iPhone companion that pairs with Android TV and Fire TV is planned, with no
+date yet. Plans can change.
 
-- An iPhone companion that pairs with Android TV, Fire TV and Apple TV.
-- An Apple TV app.
+> [!NOTE]
+> The Apple TV app won't go ahead. If you're after one, look to DartotsuTV
+> instead when it comes out. It isn't out yet.
 
 ## How it's built
 
@@ -150,7 +158,7 @@ loads it in-process and provides the API, so a source depends on it with
 ```kotlin
 // settings.gradle.kts: mavenCentral() in dependencyResolutionManagement
 dependencies {
-    compileOnly("io.github.kemurixd:saikou-neo-extension-api:4")
+    compileOnly("io.github.kemurixd:saikou-neo-extension-api:5")
 }
 ```
 
@@ -161,7 +169,7 @@ The source names its class and API version in its manifest:
 
 ```xml
 <application android:label="My source">
-    <meta-data android:name="ani.saikou.neo.extension.api" android:value="4" />
+    <meta-data android:name="ani.saikou.neo.extension.api" android:value="5" />
     <meta-data android:name="ani.saikou.neo.extension.class" android:value="com.example.MySource" />
 </application>
 ```
@@ -175,7 +183,7 @@ to be compatible with GPL-3.0.
 
 | What | From |
 | --- | --- |
-| Anime information | [AniList](https://anilist.co), [AniZip](https://ani.zip), and filler and recaps from MyAnimeList through Tenrai |
+| Anime information | [AniList](https://anilist.co), [AniZip](https://ani.zip), filler and recaps from MyAnimeList through Tenrai, air times from [AnimeSchedule.net](https://animeschedule.net), and watch orders from [Chiaki](https://chiaki.site) |
 | Artwork | [TMDB](https://www.themoviedb.org), [fanart.tv](https://fanart.tv) and [TheTVDB](https://thetvdb.com) |
 | Ratings | AniList, [MyAnimeList](https://myanimelist.net) through [Tenrai](https://api.tenrai.org), and IMDb and Rotten Tomatoes through [OMDb](https://www.omdbapi.com) |
 
