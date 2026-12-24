@@ -17,6 +17,10 @@ class SaikouNeoApp : NeoApp() {
 
     override val channel: String = BuildConfig.FLAVOR
 
+    override val builtOn: String? = BuildConfig.BUILT_ON.ifEmpty { null }
+
+    override val releasesUrl: String = BuildConfig.RELEASES_URL
+
     override val updatesUrl: String? = BuildConfig.UPDATES_URL.ifEmpty { null }
 
     override val stableAppId: String = BuildConfig.STABLE_APP_ID

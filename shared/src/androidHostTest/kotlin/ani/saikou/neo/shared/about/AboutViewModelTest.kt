@@ -1,13 +1,17 @@
 package ani.saikou.neo.shared.about
 
+import ani.saikou.neo.shared.update.AppReleases
 import ani.saikou.neo.shared.update.ReleaseChannel
+import com.apollographql.apollo.api.http.HttpRequest
+import com.apollographql.apollo.api.http.HttpResponse
+import com.apollographql.apollo.network.http.HttpEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import java.io.IOException
+import okio.Buffer
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +20,7 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class AboutViewModelTest {
     private val main = UnconfinedTestDispatcher()
+    private val gitHub = GitHub()
 
     init {
         Dispatchers.setMain(main)
@@ -24,114 +29,103 @@ class AboutViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
-    private val files = mutableMapOf<String, String>()
-    private val asked = mutableListOf<String>()
-
     private fun model(
-        version: String = "0.9.1",
+        version: String = "0.9.0",
         flavor: String = "beta",
-        read: suspend (String) -> String = { path ->
-            asked += path
-            files[path] ?: throw IOException("No $path")
-        },
-    ) = AboutViewModel(version, flavor, read, main)
+    ) = AboutViewModel(AboutBuild(version, flavor, "2026-12-24", "Amazon AFTKA", "11"), AppReleases(gitHub, "https://x", main))
 
     @Test
-    fun itShowsTheVersionAndTheBuildChannel() {
-        val state = model(version = "0.9.1", flavor = "alpha").state.value
+    fun itShowsTheBuildAndItsChannel() {
+        val state = model(flavor = "alpha").state.value
 
-        assertEquals("0.9.1", state.version)
-        assertEquals(ReleaseChannel.ALPHA, state.channel)
-    }
-
-    @Test
-    fun aBuildThatIsNotReleasedHasNoChannel() {
-        assertNull(model(flavor = "unknown").state.value.channel)
-    }
-
-    @Test
-    fun itListsThePrivacyPolicyFirstThenTheOtherDocuments() {
-        assertEquals(
-            listOf(
-                LegalDocument.PRIVACY,
-                LegalDocument.DISCLAIMER,
-                LegalDocument.LICENCES,
-                LegalDocument.APP_LICENCE,
-                LegalDocument.CREDITS,
-            ),
-            model().state.value.documents,
+        assertEquals("0.9.0", state.build.version)
+        assertEquals(ReleaseChannel.ALPHA, state.build.channel)
+        assertNull(
+            model(flavor = "unknown")
+                .state.value.build.channel,
         )
     }
 
     @Test
-    fun openingADocumentShowsItsText() {
-        files["PRIVACY.md"] = "# Privacy policy\n\nWe keep nothing.\n"
+    fun nothingIsAskedOfGitHubUntilWhatsNewOpens() {
         val model = model()
+        assertEquals(0, gitHub.asked)
 
-        model.open(LegalDocument.PRIVACY)
+        model.openWhatsNew()
 
-        val state = model.state.value
-        assertEquals(LegalDocument.PRIVACY, state.open)
-        assertEquals(DocumentPage.Shown(listOf(TextBlock.Paragraph("We keep nothing."))), state.page)
+        assertEquals(1, gitHub.asked)
+        val shown = WhatsNew.Shown("2026-12-09T19:10:03Z", listOf(TextBlock.Heading("TV"), TextBlock.Bullet("Setup")))
+        assertEquals(shown, model.state.value.whatsNew)
     }
 
     @Test
-    fun aDocumentOfSeveralFilesReadsThemInOrderUnderTheirNames() {
-        LegalDocument.LICENCES.files.forEach { files[it] = "Text of $it" }
-        files["THIRD_PARTY_NOTICES.md"] = "# Third-party notices\n\nEverything here keeps its licence."
+    fun openingItAgainUsesTheListAlreadyRead() {
         val model = model()
+        model.openWhatsNew()
+        model.closeWhatsNew()
+        assertNull(model.state.value.whatsNew)
 
-        model.open(LegalDocument.LICENCES)
+        model.openWhatsNew()
 
-        assertEquals(LegalDocument.LICENCES.files, asked)
-        val blocks = (model.state.value.page as DocumentPage.Shown).blocks
-        assertEquals(TextBlock.Paragraph("Everything here keeps its licence."), blocks[0])
-        assertEquals(TextBlock.Heading("Apache-2.0", 1), blocks[1])
-        assertEquals(TextBlock.Paragraph("Text of licenses/Apache-2.0.txt"), blocks[2])
+        assertEquals(1, gitHub.asked)
+        assertEquals(true, model.state.value.whatsNew is WhatsNew.Shown)
     }
 
     @Test
-    fun aDocumentLoadsBeforeItShows() {
-        val text = CompletableDeferred<String>()
-        val model = model(read = { text.await() })
+    fun aVersionWithoutAReleaseHasNoNotes() {
+        val model = model(version = "0.9.1")
 
-        model.open(LegalDocument.DISCLAIMER)
-        assertEquals(DocumentPage.Loading, model.state.value.page)
+        model.openWhatsNew()
 
-        text.complete("Use it at your own risk.")
-        assertEquals(DocumentPage.Shown(listOf(TextBlock.Paragraph("Use it at your own risk."))), model.state.value.page)
+        assertEquals(WhatsNew.None, model.state.value.whatsNew)
     }
 
     @Test
-    fun aDocumentThatCannotBeReadSaysSo() {
+    fun offlineSaysSoAndOpeningAgainRetries() {
+        gitHub.status = 503
         val model = model()
+        model.openWhatsNew()
+        assertEquals(WhatsNew.Failed, model.state.value.whatsNew)
+        model.closeWhatsNew()
 
-        model.open(LegalDocument.CREDITS)
+        gitHub.status = 200
+        model.openWhatsNew()
 
-        assertEquals(DocumentPage.Failed, model.state.value.page)
+        assertEquals(true, model.state.value.whatsNew is WhatsNew.Shown)
     }
 
     @Test
-    fun closingADocumentGoesBackToTheList() {
-        files["CREDITS.md"] = "Thanks."
+    fun closedWhileLoadingItStaysClosed() {
+        val gate = CompletableDeferred<Unit>()
+        gitHub.gate = gate
         val model = model()
-        model.open(LegalDocument.CREDITS)
+        model.openWhatsNew()
+        assertEquals(WhatsNew.Loading, model.state.value.whatsNew)
 
-        model.close()
+        model.closeWhatsNew()
+        gate.complete(Unit)
 
-        assertNull(model.state.value.open)
-        assertNull(model.state.value.page)
+        assertNull(model.state.value.whatsNew)
     }
 
-    @Test
-    fun aDocumentStillLoadingWhenClosedDoesNotComeBack() {
-        val text = CompletableDeferred<String>()
-        val model = model(read = { text.await() })
-        model.open(LegalDocument.DISCLAIMER)
+    private class GitHub : HttpEngine {
+        var status = 200
+        var asked = 0
+        var gate: CompletableDeferred<Unit>? = null
 
-        model.close()
-        text.complete("Late.")
+        override suspend fun execute(request: HttpRequest): HttpResponse {
+            asked++
+            gate?.await()
+            return HttpResponse.Builder(status).body(Buffer().writeUtf8(LIST)).build()
+        }
 
-        assertNull(model.state.value.page)
+        override fun close() {}
+    }
+
+    private companion object {
+        const val LIST =
+            """[{"tag_name": "v0.9.0-beta", "draft": false, "published_at": "2026-12-09T19:10:03Z",
+                "body": "### TV\n* [09b75e0](https://x/c): Setup ([#712](https://x/712))",
+                "assets": [{"name": "a.apk", "size": 1, "browser_download_url": "https://x/a.apk"}]}]"""
     }
 }

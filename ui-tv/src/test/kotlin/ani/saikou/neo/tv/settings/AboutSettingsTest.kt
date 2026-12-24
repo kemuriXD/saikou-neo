@@ -6,19 +6,19 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import ani.saikou.neo.shared.about.AboutBuild
+import ani.saikou.neo.shared.about.AboutLink
 import ani.saikou.neo.shared.about.AboutState
-import ani.saikou.neo.shared.about.DocumentPage
-import ani.saikou.neo.shared.about.LegalDocument
 import ani.saikou.neo.shared.about.TextBlock
+import ani.saikou.neo.shared.about.WhatsNew
 import ani.saikou.neo.shared.settings.Settings
-import ani.saikou.neo.shared.update.ReleaseChannel
 import ani.saikou.neo.tv.theme.NeoTheme
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,13 +32,14 @@ class AboutSettingsTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val state = mutableStateOf(AboutState("0.9.1", ReleaseChannel.BETA))
-    private val opened = mutableListOf<LegalDocument>()
+    private val build = AboutBuild("0.9.0", "alpha", "2026-12-24", "Amazon AFTKA", "11")
+    private val state = mutableStateOf(AboutState(build))
 
-    // A long document, so there's something to scroll.
-    private val page = DocumentPage.Shown((1..60).map { TextBlock.Paragraph("Paragraph $it of the policy.") })
+    // Long enough that there's something to scroll.
+    private val notes = WhatsNew.Shown("2026-12-09T19:10:03Z", (1..60).map { TextBlock.Bullet("Change $it") })
+    private var found: WhatsNew = notes
 
-    private fun show(start: SettingsCategory) =
+    private fun show(start: SettingsCategory = SettingsCategory.ABOUT) {
         compose.setContent {
             NeoTheme {
                 SettingsScreen(
@@ -48,15 +49,14 @@ class AboutSettingsTest {
                     about =
                         AboutSettings(
                             state.value,
-                            onOpen = {
-                                opened += it
-                                state.value = state.value.copy(open = it, page = page)
-                            },
-                            onClose = { state.value = state.value.copy(open = null, page = null) },
+                            onOpenWhatsNew = { state.value = state.value.copy(whatsNew = found) },
+                            onCloseWhatsNew = { state.value = state.value.copy(whatsNew = null) },
                         ),
                 )
             }
         }
+        compose.waitForIdle()
+    }
 
     private fun press(keys: List<Key>) =
         keys.forEach { key ->
@@ -70,69 +70,107 @@ class AboutSettingsTest {
     }
 
     @Test
-    fun aboutShowsTheVersionAndBuildChannel() {
-        show(SettingsCategory.ABOUT)
+    fun aboutShowsTheBuildAndTheDevice() {
+        show()
 
-        compose.onNodeWithText("0.9.1").assertExists()
-        compose.onNodeWithText("Beta build channel").assertExists()
+        compose.onNodeWithText("Saikou Neo 0.9.0 Alpha").assertExists()
+        compose.onNodeWithText("Built", substring = true).assertExists()
+        compose.onNodeWithText("This TV: Amazon AFTKA, Android 11").assertExists()
     }
 
     @Test
-    fun aDocumentOpensFromItsRowAndBackReturnsToIt() {
-        show(SettingsCategory.ABOUT)
-        compose.waitForIdle()
+    fun aBuildWithNoKnownDateLeavesItOut() {
+        state.value = AboutState(build.copy(built = null))
+        show()
 
-        press(listOf(Key.DirectionRight, Key.DirectionDown))
-        compose.onNodeWithTag(aboutDocumentTag(LegalDocument.DISCLAIMER)).assertIsFocused()
-        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithText("Built", substring = true).assertDoesNotExist()
+    }
 
-        assertEquals(listOf(LegalDocument.DISCLAIMER), opened)
+    @Test
+    fun whatsNewOpensFromItsRowAndBackReturnsToIt() {
+        show()
+
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        compose.onNodeWithText("What’s new in 0.9.0").assertExists()
+        compose.onNodeWithText("Change 1").assertExists()
         compose.onNodeWithTag(ABOUT_PAGE_TAG).assertIsFocused()
-        compose.onNodeWithText("Paragraph 1 of the policy.").assertExists()
 
         back()
-        compose.onNodeWithTag(aboutDocumentTag(LegalDocument.DISCLAIMER)).assertIsFocused()
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_TAG).assertIsFocused()
     }
 
     @Test
-    fun downScrollsTheDocument() {
-        state.value = state.value.copy(open = LegalDocument.PRIVACY, page = page)
-        show(SettingsCategory.ABOUT)
-        compose.waitForIdle()
-        compose.onNodeWithText("Paragraph 1 of the policy.").assertExists()
+    fun downScrollsTheNotes() {
+        state.value = state.value.copy(whatsNew = notes)
+        show()
 
         repeat(30) { press(listOf(Key.DirectionDown)) }
 
-        compose.onNodeWithText("Paragraph 1 of the policy.").assertDoesNotExist()
-        compose.onNodeWithText("Paragraph 60 of the policy.").assertExists()
+        compose.onNodeWithText("Change 1").assertDoesNotExist()
+        compose.onNodeWithText("Change 60").assertExists()
         compose.onNodeWithTag(ABOUT_PAGE_TAG).assertIsFocused()
     }
 
     @Test
-    fun aDocumentThatCannotBeReadSaysSo() {
-        state.value = state.value.copy(open = LegalDocument.CREDITS, page = DocumentPage.Failed)
-        show(SettingsCategory.ABOUT)
+    fun whatsNewSaysWhenThereIsNothingToShow() {
+        state.value = state.value.copy(whatsNew = WhatsNew.None)
+        show()
+        compose.onNodeWithText("This version has no release notes.").assertExists()
 
-        compose.onNodeWithText("This document couldn’t be opened.").assertExists()
+        state.value = state.value.copy(whatsNew = WhatsNew.Failed)
+        compose.onNodeWithText("Couldn’t load the release notes. Check your connection and try again.").assertExists()
+    }
+
+    @Test
+    fun gitHubShowsACodeAndBackReturnsToItsRow() {
+        show()
+
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionCenter))
+        compose.onNodeWithText("github.com/kemuriXD/saikou-neo").assertExists()
+
+        back()
+        compose.onNodeWithText("github.com/kemuriXD/saikou-neo").assertDoesNotExist()
+        compose.onNodeWithTag(aboutLinkTag(AboutLink.GITHUB)).assertIsFocused()
+    }
+
+    @Test
+    fun doneClosesTheCodeAndReturnsToItsRow() {
+        show()
+
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionCenter))
+        compose.onNodeWithTag(ABOUT_CODE_DONE_TAG).assertIsFocused()
+
+        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithText("saikou.tv").assertDoesNotExist()
+        compose.onNodeWithTag(aboutLinkTag(AboutLink.WEBSITE)).assertIsFocused()
+    }
+
+    @Test
+    fun creditsCarryTheTmdbNoticeAndBackReturnsToTheirRow() {
+        show()
+
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionCenter))
+        compose.onNodeWithText("This product uses the TMDB API but is not endorsed or certified by TMDB.").assertExists()
+        compose.onNodeWithContentDescription("TMDB").assertExists()
+
+        back()
+        compose.onNodeWithTag(ABOUT_CREDITS_TAG).assertIsFocused()
     }
 
     @Test
     fun crashReportsLinkToThePrivacyPolicy() {
         show(SettingsCategory.ACCOUNT)
-        compose.waitForIdle()
-        compose.onNodeWithTag(CRASH_PRIVACY_TAG).assertExists()
+        val row = aboutLinkTag(AboutLink.PRIVACY)
 
         // Signed out, Right lands on Sign in, and the crash reports rows are under it.
         press(listOf(Key.DirectionRight))
-        repeat(4) { if (!focused(CRASH_PRIVACY_TAG)) press(listOf(Key.DirectionDown)) }
-        compose.onNodeWithTag(CRASH_PRIVACY_TAG).assertIsFocused()
+        repeat(4) { if (!focused(row)) press(listOf(Key.DirectionDown)) }
+        compose.onNodeWithTag(row).assertIsFocused()
         press(listOf(Key.DirectionCenter))
-
-        assertEquals(listOf(LegalDocument.PRIVACY), opened)
-        compose.onNodeWithText("Privacy policy").assertExists()
+        compose.onNodeWithText("saikou.tv/privacy").assertExists()
 
         back()
-        compose.onNodeWithTag(CRASH_PRIVACY_TAG).assertIsFocused()
+        compose.onNodeWithTag(row).assertIsFocused()
     }
 
     @Test

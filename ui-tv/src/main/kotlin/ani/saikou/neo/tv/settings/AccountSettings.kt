@@ -411,4 +411,4 @@ internal fun BoxScope.ConfirmDialog(
 private val AccountRowHeight = 60.dp
 private val SignedInRowHeight = 68.dp
 private val DialogWidth = 420.dp
-private const val DIALOG_SCRIM_ALPHA = 0.55f
+internal const val DIALOG_SCRIM_ALPHA = 0.55f

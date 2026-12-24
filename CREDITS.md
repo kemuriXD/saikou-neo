@@ -43,7 +43,8 @@ None of them make or endorse the app.
 
 The AniList, MyAnimeList, IMDb and Rotten Tomatoes logos on the Details screen
 are trademarks of their owners. They're shown only to say where each rating
-comes from.
+comes from. The TMDB logo in Settings > About > Credits is TMDB's, shown as its
+terms ask.
 
 Libraries, fonts and the app's own artwork are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

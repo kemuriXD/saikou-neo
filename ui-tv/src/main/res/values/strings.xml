@@ -1035,27 +1035,58 @@
     <!-- Settings > Report a bug (#99) -->
     <string name="settings_report">Report a bug</string>
 
-    <!-- Settings > About (#724). Each document opens as a page from the app's own files. -->
+    <!-- Settings > About (#724). -->
     <string name="settings_about">About</string>
-    <string name="settings_about_intro">The version of Saikou Neo on this TV, and the documents that come with it.</string>
-    <string name="about_version">Version</string>
-    <string name="about_channel_alpha">Alpha build channel</string>
-    <string name="about_channel_beta">Beta build channel</string>
-    <string name="about_channel_stable">Stable build channel</string>
+    <string name="settings_about_intro">Which version of Saikou Neo this is, and where to find more.</string>
+    <!-- %1$s is a version such as 0.9.0 Alpha. -->
+    <string name="about_version">Saikou Neo %1$s</string>
+    <string name="about_built">Built %1$s</string>
+    <!-- The device's maker and model, then its Android version. -->
+    <string name="about_device">This TV: %1$s, Android %2$s</string>
+    <string name="about_whats_new">What’s new</string>
+    <string name="about_whats_new_help">What changed in %1$s</string>
+    <string name="about_whats_new_title">What’s new in %1$s</string>
+    <string name="about_released">Released %1$s</string>
+    <string name="about_whats_new_loading">Loading the release notes…</string>
+    <string name="about_whats_new_none">This version has no release notes.</string>
+    <string name="about_whats_new_failed">Couldn’t load the release notes. Check your connection and try again.</string>
+    <string name="about_website">Website</string>
+    <string name="about_website_help">Features, installing and common questions</string>
+    <string name="about_website_scan">Scan with your phone for features, installing and common questions.</string>
+    <string name="about_github">GitHub</string>
+    <string name="about_github_help">Source code, licences and the disclaimer</string>
+    <string name="about_github_scan">Scan with your phone for the source code, licences and disclaimer.</string>
+    <!-- Under Send crash reports in Account. -->
     <string name="about_privacy">Privacy policy</string>
-    <string name="about_privacy_help">What leaves this TV, including crash reports</string>
-    <string name="about_disclaimer">Disclaimer</string>
-    <string name="about_disclaimer_help">Terms of use, and what the app doesn’t host</string>
-    <string name="about_licences">Open-source licences</string>
-    <string name="about_licences_help">The libraries and fonts the app uses</string>
-    <string name="about_app_licence">Saikou Neo licence</string>
-    <string name="about_app_licence_help">GPL-3.0, for the app’s own code</string>
+    <string name="about_privacy_help">What crash reports send, and where they go</string>
+    <string name="about_privacy_scan">Scan with your phone to read what crash reports send and where they go.</string>
+    <string name="about_code_done">Done</string>
     <string name="about_credits">Credits</string>
     <string name="about_credits_help">Where information, artwork and ratings come from</string>
-    <string name="about_crumb">Settings · About</string>
-    <string name="about_failed">This document couldn’t be opened.</string>
-    <!-- Under Send crash reports in Account. Opens the privacy policy. -->
-    <string name="settings_crash_reports_privacy_help">What crash reports send, and where they go</string>
+    <!-- The full list is in CREDITS.md. TMDB sets the wording of its notice. -->
+    <string name="credits_intro">Saikou Neo gets its information, artwork and ratings from these services. None of them make or endorse the app.</string>
+    <string name="credits_information">Anime information</string>
+    <string-array name="credits_information">
+        <item>AniList: titles, episodes, scores and seasons</item>
+        <item>AniZip: episode titles, dates and stills</item>
+        <item>MyAnimeList, through Tenrai: filler and recaps</item>
+        <item>Powered by AnimeSchedule.net: air times</item>
+        <item>Chiaki: watch order</item>
+    </string-array>
+    <string name="credits_ratings">Ratings</string>
+    <string-array name="credits_ratings">
+        <item>AniList, and MyAnimeList through Tenrai</item>
+        <item>IMDb and Rotten Tomatoes, through OMDb (licensed CC BY-NC 4.0)</item>
+    </string-array>
+    <string name="credits_artwork">Artwork</string>
+    <string name="credits_tmdb" translatable="false">TMDB</string>
+    <string name="credits_tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string-array name="credits_artwork">
+        <item>TMDB and fanart.tv: title logos and backgrounds</item>
+        <item>TheTVDB, through AniZip: fan art and stills</item>
+    </string-array>
+    <string name="credits_code">Code</string>
+    <string name="credits_dartotsu">Dartotsu: Discord sign-in and status, used with permission</string>
 
     <!-- Settings > Updates (#78). %1$s is a version such as 0.2.0 Alpha. -->
     <string name="settings_updates">Updates</string>

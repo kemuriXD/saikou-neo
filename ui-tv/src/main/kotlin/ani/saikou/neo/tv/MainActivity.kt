@@ -42,7 +42,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
 import ani.saikou.neo.extension.api.ExtensionApi
-import ani.saikou.neo.shared.about.AboutViewModel
 import ani.saikou.neo.shared.account.AniListAccountClient
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
@@ -995,8 +994,7 @@ class MainActivity :
         val past = pastScreen?.state?.collectAsStateWithLifecycle()?.value
         // Paired phones (ADR 0044), the phones that can reach this TV.
         val phonesScreen = viewModel { PairedPhonesViewModel(pairedPhoneStore) }
-        // About (#724): the documents are the repo's own files, which the APK carries under legal/.
-        val aboutScreen = viewModel { AboutViewModel(app.versionName, app.buildChannel, app::legalText) }
+        val aboutScreen = viewModel { app.newAbout() }
         val aboutState by aboutScreen.state.collectAsStateWithLifecycle()
         val pairedPhones by phonesScreen.state.collectAsStateWithLifecycle()
         val closeFromPhone = {
@@ -1091,7 +1089,7 @@ class MainActivity :
                         onOpenPermission = { appUpdates?.openPermission() },
                         onFollow = { channel -> appUpdates?.followChannel(channel) },
                     ),
-                about = AboutSettings(aboutState, onOpen = aboutScreen::open, onClose = aboutScreen::close),
+                about = AboutSettings(aboutState, aboutScreen::openWhatsNew, aboutScreen::closeWhatsNew),
                 onRunSetup = onRunSetup,
                 runSetup = runSetup,
             )

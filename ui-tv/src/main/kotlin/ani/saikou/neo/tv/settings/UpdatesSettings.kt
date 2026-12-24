@@ -325,7 +325,7 @@ internal fun UpdateCard(
 
 /** An overline, a title and a caption on the left, with [button] on the right. */
 @Composable
-internal fun CardHead(
+private fun CardHead(
     overline: Int?,
     title: String,
     caption: String?,
@@ -356,7 +356,7 @@ private fun ago(seconds: Long): String {
 }
 
 /** An ISO 8601 time from GitHub as a date in the TV's language, or as it came if it can't be read. */
-private fun date(iso: String): String =
+internal fun date(iso: String): String =
     try {
         val parsed = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(iso)
         parsed?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(it) } ?: iso

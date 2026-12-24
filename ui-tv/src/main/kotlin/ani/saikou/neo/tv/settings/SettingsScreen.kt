@@ -75,8 +75,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import ani.saikou.neo.shared.about.DocumentPage
-import ani.saikou.neo.shared.about.LegalDocument
+import ani.saikou.neo.shared.about.AboutLink
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.pairing.TvDiscord
@@ -193,7 +192,7 @@ enum class SettingsCategory(
     // In-app updates (#78). Hidden in builds that don't check.
     UPDATES(R.string.settings_updates, R.string.settings_updates_intro, emptyList()),
 
-    // The version and the documents that come with the app (#724).
+    // The version, what's new in it, and where to find more (#724).
     ABOUT(R.string.settings_about, R.string.settings_about_intro, emptyList()),
 }
 
@@ -250,8 +249,8 @@ private const val PANEL_SLIDE_PART = 4
  * selecting one calls [onTick] to tick or untick it. Sources lists the installed [sources], and adds and
  * removes them through [sourceActions], which also check them, with each source's check in [checks]. Subtitles opens
  * a page of its own for [subtitles], changed through [subtitleActions]. It opens on [start]. Sources shows how many
- * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78). About shows [about] and opens
- * its documents as a page of their own, as Account's privacy policy row does (#724).
+ * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78). About shows [about], with
+ * What's new and Credits as pages of their own (#724).
  */
 @Composable
 fun SettingsScreen(
@@ -277,13 +276,17 @@ fun SettingsScreen(
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
-    // The row a document was opened from, for focus to go back to.
-    var documentFrom by rememberSaveable { mutableStateOf<String?>(null) }
-    val document = about.state?.open
-    if (document != null) {
-        DocumentScreen(document, about.state.page ?: DocumentPage.Loading) {
-            focus.restoring = documentFrom
-            about.onClose()
+    var creditsOpen by rememberSaveable { mutableStateOf(false) }
+    val whatsNew = about.state?.whatsNew
+    if (whatsNew != null) {
+        WhatsNewScreen(about.state.build.version, whatsNew) {
+            focus.restoring = ABOUT_WHATS_NEW_TAG
+            about.onCloseWhatsNew()
+        }
+    } else if (creditsOpen) {
+        CreditsScreen {
+            focus.restoring = ABOUT_CREDITS_TAG
+            creditsOpen = false
         }
     } else if (subtitlesOpen) {
         SubtitlesPage(subtitles, subtitleActions) {
@@ -309,10 +312,7 @@ fun SettingsScreen(
             appUpdates,
             phones,
             about,
-            { opened, from ->
-                documentFrom = from
-                about.onOpen(opened)
-            },
+            { creditsOpen = true },
             onRunSetup,
             runSetup,
         ) {
@@ -339,7 +339,7 @@ private fun SettingsPage(
     appUpdates: AppUpdates,
     phones: PairedPhones,
     about: AboutSettings,
-    openDocument: (LegalDocument, from: String) -> Unit,
+    openCredits: () -> Unit,
     onRunSetup: () -> Unit,
     runSetup: FocusRequester,
     openSubtitles: () -> Unit,
@@ -362,7 +362,7 @@ private fun SettingsPage(
     val reportUi = remember { ReportUi() }
     val updatesUi = remember { UpdatesUi() }
     val phonesUi = remember { PhonesUi() }
-    val aboutEntry = remember { FocusRequester() }
+    val aboutUi = remember { AboutUi() }
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -440,7 +440,7 @@ private fun SettingsPage(
                                         }
 
                                         SettingsCategory.ABOUT -> {
-                                            aboutEntry
+                                            aboutUi.entry
                                         }
 
                                         else -> {
@@ -485,7 +485,7 @@ private fun SettingsPage(
                 return@AnimatedContent
             }
             if (category == SettingsCategory.ABOUT) {
-                AboutPane(about, aboutEntry, categories.getValue(category)) { openDocument(it, aboutDocumentTag(it)) }
+                AboutPane(about, aboutUi, categories.getValue(category), openCredits)
                 return@AnimatedContent
             }
             if (category == SettingsCategory.SOURCES) {
@@ -524,14 +524,7 @@ private fun SettingsPage(
                     settingRows(listOf(Setting.CRASH_REPORTS))
                     // What crash reports send is in the privacy policy, a row away (#724).
                     if (about.state != null) {
-                        NavRow(
-                            stringResource(R.string.about_privacy),
-                            stringResource(R.string.settings_crash_reports_privacy_help),
-                            "",
-                            CRASH_PRIVACY_TAG,
-                            onClick = { openDocument(LegalDocument.PRIVACY, CRASH_PRIVACY_TAG) },
-                            modifier = Modifier.remembersFocus(CRASH_PRIVACY_TAG).focusProperties { left = categories.getValue(category) },
-                        )
+                        LinkRow(AboutLink.PRIVACY, aboutUi, Modifier.focusProperties { left = categories.getValue(category) })
                     }
                     // Setup is about the whole app, so it sits with the other app-wide settings, signed in or not.
                     NavRow(
@@ -637,6 +630,7 @@ private fun SettingsPage(
                 modifier = motion,
             )
         }
+        AboutLinkDialog(aboutUi)
         SourcesPanels(sources, sourcesUi, sourceActions, checks)
         FromPhonePanel(fromPhone)
         if (fromPhone.state?.onBoard == true) FromPhoneBoard(fromPhone)

@@ -403,19 +403,22 @@ internal fun Note(
     }
 }
 
-/** The QR code the phone scans: dark modules on a paper square. */
+/** The QR code the phone scans: dark modules on a paper square, [size] across. */
 @Composable
-internal fun Qr(text: String) {
+internal fun Qr(
+    text: String,
+    size: Dp = QrSize,
+) {
     val colors = NeoTheme.colors
     val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)) }
     Canvas(
         Modifier
-            .size(QrSize)
+            .size(size)
             .background(colors.paper, RoundedCornerShape(14.dp))
             .padding(QrPadding)
             .clearAndSetSemantics { },
     ) {
-        val cell = size.width / matrix.width
+        val cell = this.size.width / matrix.width
         for (y in 0 until matrix.height) {
             for (x in 0 until matrix.width) {
                 if (matrix[x, y]) drawRect(colors.ink, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
