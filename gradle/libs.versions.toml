@@ -28,7 +28,7 @@ ktlint = "1.8.0"
 detekt = "2.0.0-alpha.7"
 compose-rules = "0.6.10"
 maven-publish = "0.37.0"
-firebase-bom = "35.2.0"
+firebase-bom = "35.3.0"
 google-services = "4.6.0"
 firebase-crashlytics-plugin = "3.0.8"
 
