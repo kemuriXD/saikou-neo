@@ -209,6 +209,16 @@
     <string name="send_refused">%1$s didn’t take the sources</string>
     <string name="send_refused_body">Nothing will install. The TV still shows its code, so you can scan it again and try another link.</string>
     <string name="send_scan_again">Scan again</string>
+    <!-- #773 A paired TV in reach takes sources without a code. %1$s is the TV’s name. -->
+    <string name="send_reaching_body">Keep Saikou Neo open on the TV.</string>
+    <string name="send_unreachable">Couldn’t reach %1$s</string>
+    <string name="send_unreachable_body">Open Saikou Neo on the TV and check it’s on the same Wi-Fi as this phone. If it still can’t be reached, use the code from Add from my phone on the TV.</string>
+    <string name="send_use_code">Use the TV’s code</string>
+    <string name="send_pair_again">Pair %1$s again</string>
+    <string name="send_pair_again_body">The TV removed this phone. Pair the two again, or send this once with the code from Add from my phone on the TV.</string>
+    <string name="send_busy">%1$s is busy</string>
+    <string name="send_busy_body">Something is playing or open on the TV. Close it there, then try again. Your picks are still here.</string>
+    <string name="send_refused_paired_body">Nothing will install. Try another link.</string>
 
     <!-- 6.1 Account -->
     <string name="account_title">Account</string>

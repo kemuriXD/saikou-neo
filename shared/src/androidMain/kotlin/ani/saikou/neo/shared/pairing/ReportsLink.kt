@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.discord.status.TvDiscordSettingsStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.REPORT_CODE
 import ani.saikou.neo.shared.report.REPORT_SECRET
+import ani.saikou.neo.shared.sources.SourcesOnTv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -134,8 +135,9 @@ internal object ReportMessages {
  * The TV's side, for one phone that got through the handshake. Its first message picks what it wants: the reports
  * waiting for it ([ReportMessages]), or to give this TV a MyAnimeList sign-in to keep in [malAccounts]
  * ([MalGrantMessages]), to connect or disconnect Discord with [discord] ([DiscordLinkMessages]), or to give it
- * Discord status settings to keep in [discordSettings] ([DiscordSettingsMessages]). Anything else ends the connection,
- * as does a Discord message on a TV given no [discord], or settings on one given no [discordSettings]. [signedIn] says
+ * Discord status settings to keep in [discordSettings] ([DiscordSettingsMessages]), or to ask what [sources] this TV has
+ * and send it picks ([SourcesLinkMessages]). Anything else ends the connection, as does a message for something this TV
+ * was given nothing for. [signedIn] says
  * whether the TV is signed in to AniList, without reading the account, and [aniListUser] reads who is.
  */
 internal suspend fun servePhone(
@@ -146,6 +148,7 @@ internal suspend fun servePhone(
     malAccounts: MalAccountStore,
     discord: DiscordOnTv? = null,
     discordSettings: TvDiscordSettingsStore? = null,
+    sources: SourcesOnTv? = null,
     now: () -> Long,
 ): Unit =
     withContext(Dispatchers.IO) {
@@ -169,6 +172,14 @@ internal suspend fun servePhone(
 
             discordSettings != null && DiscordSettingsMessages.isSettings(request) -> {
                 serveDiscordSettings(reached.channel, request, discordSettings)
+            }
+
+            sources != null && SourcesLinkMessages.isGetTvSources(request) -> {
+                serveTvSources(reached.channel, sources)
+            }
+
+            sources != null && SourcesMessages.isPicked(request) -> {
+                servePicked(reached, request, sources)
             }
         }
     }

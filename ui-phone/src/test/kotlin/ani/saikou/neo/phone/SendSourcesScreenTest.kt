@@ -67,6 +67,49 @@ class SendSourcesScreenTest {
     ) = compose.setContent { PhoneTheme { SendSourcesScreen(state, tvName, actions) } }
 
     @Test
+    fun aBusyPairedTvKeepsThePicksForTryAgain() {
+        show(SendSourcesState.Ended(SendEnd.Busy, paired = true))
+
+        compose.onNodeWithText("Living room TV is busy").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Back to Home").performClick()
+
+        assertEquals(listOf("retry", "close"), taps)
+    }
+
+    @Test
+    fun aPairedTvOutOfReachCanStillUseItsCode() {
+        show(SendSourcesState.Ended(SendEnd.Unreachable, paired = true))
+
+        compose.onNodeWithText("Couldn’t reach Living room TV").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Use the TV’s code").performClick()
+
+        assertEquals(listOf("retry", "scan"), taps)
+    }
+
+    @Test
+    fun aTvThatRemovedThisPhoneOffersItsCodeAndNoTryAgain() {
+        show(SendSourcesState.Ended(SendEnd.PairAgain, paired = true))
+
+        compose.onNodeWithText("Pair Living room TV again").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        compose.onNodeWithText("Use the TV’s code").performClick()
+
+        assertEquals(listOf("scan"), taps)
+    }
+
+    @Test
+    fun aPairedTvThatRefusesSaysNothingAboutACode() {
+        show(SendSourcesState.Ended(SendEnd.Refused, paired = true))
+
+        compose.onNodeWithText("Nothing will install. Try another link.").assertIsDisplayed()
+        compose.onNodeWithText("Back to Home").performClick()
+
+        assertEquals(listOf("close"), taps)
+    }
+
+    @Test
     fun theCheckCodeAsksForItMatchesOnTheTvToo() {
         show(SendSourcesState.CheckCode("482913"))
 

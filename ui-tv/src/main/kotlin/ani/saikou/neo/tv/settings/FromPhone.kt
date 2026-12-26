@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.sources.ChoiceStatus
@@ -78,6 +80,8 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import kotlinx.coroutines.delay
+import java.net.IDN
 import java.net.URI
 import ani.saikou.neo.tv.signin.Body as BoardBody
 import ani.saikou.neo.tv.signin.Small as BoardSmall
@@ -119,6 +123,22 @@ private class OwnPresses {
         return !ours
     }
 }
+
+/** Keeps every key from a panel nobody asked for until none has been pressed for [SETTLE_MILLIS]. */
+private class Settling(
+    settled: Boolean,
+) {
+    var settled by mutableStateOf(settled)
+    var keys by mutableIntStateOf(0)
+        private set
+
+    fun filter(): Boolean {
+        if (!settled) keys++
+        return !settled
+    }
+}
+
+internal const val SETTLE_MILLIS = 1_000L
 
 /** Whether [this] shows on the board, rather than in the panel over Sources. */
 internal val FromPhoneState.onBoard: Boolean
@@ -336,9 +356,15 @@ private fun BoardPanel(state: FromPhoneState) {
  * What the phone sent, over Sources: each source as the TV sees it, new, an update, already installed or not for this
  * app, and Install for the ones that can be, with Cancel. While they install, each says how it went, one at a time,
  * and once all have been tried, Done.
+ *
+ * From a [pairedPhone], named in the title, it opens over any screen without being asked for (#773). So it starts on
+ * Cancel and ignores the remote until it's been still for a moment, as presses may be on their way to that screen.
  */
 @Composable
-internal fun BoxScope.FromPhonePanel(fromPhone: FromPhone) {
+internal fun BoxScope.FromPhonePanel(
+    fromPhone: FromPhone,
+    pairedPhone: String? = null,
+) {
     val state = fromPhone.state?.takeUnless { it.onBoard }
     SlidingPanel(state) { shown, active, motion ->
         val picked =
@@ -352,17 +378,31 @@ internal fun BoxScope.FromPhonePanel(fromPhone: FromPhone) {
         val outcomes = (shown as? FromPhoneState.Installing)?.outcomes
         val going = outcomes != null && outcomes.any { it == null }
         val presses = remember(outcomes == null, going) { OwnPresses() }
+        // One button always has focus: Install or Cancel, then a resting Installing, then Done.
+        val first = remember { FocusRequester() }
+        val settling = remember { Settling(settled = pairedPhone == null) }
+        LaunchedEffect(settling.keys) {
+            delay(SETTLE_MILLIS)
+            settling.settled = true
+        }
+        val title =
+            if (pairedPhone == null) {
+                stringResource(R.string.from_phone_panel_title)
+            } else {
+                stringResource(R.string.from_phone_panel_from, pairedPhone)
+            }
         SidePanel(
-            stringResource(R.string.from_phone_panel_title),
+            title,
             SourcePanelWidth,
             active,
-            // Back cancels before Install and closes once all are tried. While they install, it waits.
-            onClose = { if (!going) fromPhone.onClose() },
-            modifier = motion.onPreviewKeyEvent(presses::filter),
+            // Back cancels before Install and closes once all are tried. While they install, it waits. It gets here past
+            // the keys' filter when it's pressed before a button has focus.
+            onClose = { if (!going && !settling.filter()) fromPhone.onClose() },
+            modifier = motion.onPreviewKeyEvent { settling.filter() || presses.filter(it) },
             tag = FROM_PHONE_PANEL_TAG,
         ) {
             val colors = NeoTheme.colors
-            Text(stringResource(R.string.from_phone_panel_title), style = PaneTitle, color = colors.paper)
+            Text(title, style = PaneTitle, color = colors.paper, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(panelBody(picked, outcomes, toInstall), style = Body, color = colors.textMuted)
             // The list scrolls under the buttons, and Up goes through each source, so all of them can be read.
             Column(
@@ -372,14 +412,12 @@ internal fun BoxScope.FromPhonePanel(fromPhone: FromPhone) {
                 rows(picked).forEachIndexed { index, (name, version) ->
                     val meta =
                         when {
-                            outcomes == null -> arrivingMeta(version, statuses?.getOrNull(index))
+                            outcomes == null -> arrivingMeta(version, statuses?.getOrNull(index)).from(otherSite(picked, index))
                             else -> outcomeMeta(outcomes[index], outcomes.indexOfFirst { it == null } == index)
                         }
                     PhoneRow(name, meta.first, warn = meta.second)
                 }
             }
-            // One button always has focus: Install, then a resting Installing, then Done.
-            val first = remember { FocusRequester() }
             key(outcomes == null, going) {
                 NeoDialogButtons {
                     val focused = Modifier.focusRequester(first)
@@ -388,9 +426,13 @@ internal fun BoxScope.FromPhonePanel(fromPhone: FromPhone) {
                             NeoDialogButton(
                                 pluralStringResource(R.plurals.from_phone_install, toInstall, toInstall),
                                 onClick = fromPhone.onInstall,
-                                modifier = focused,
+                                modifier = if (pairedPhone == null) focused else Modifier,
                             )
-                            NeoDialogButton(stringResource(R.string.sign_in_cancel), onClick = fromPhone.onClose)
+                            NeoDialogButton(
+                                stringResource(R.string.sign_in_cancel),
+                                onClick = fromPhone.onClose,
+                                modifier = if (pairedPhone == null) Modifier else focused,
+                            )
                         }
 
                         outcomes == null -> {
@@ -422,21 +464,47 @@ private fun rows(picked: PickedSources): List<Pair<String, String?>> =
 
         is PickedSources.OneApk -> {
             val file = pathEnd(picked.apk)
-            val site = host(picked.apk)
+            val site = shortSite(host(picked.apk))
             listOf((if (file.isEmpty()) site else stringResource(R.string.from_phone_apk_from, file, site)) to null)
         }
     }
 
-/** The site [link] is on, so the TV says where the code comes from. */
-private fun host(link: String): String = runCatching { URI(link).host }.getOrNull() ?: link
+/** The site [link] is on, so the TV says where the code comes from. Look-alike letters show in their coded form. */
+private fun host(link: String): String {
+    val host = runCatching { URI(link).host }.getOrNull() ?: link.substringAfter("://").substringBefore('/')
+    return runCatching { IDN.toASCII(host) }.getOrDefault(host)
+}
 
-/** The last part of [link]'s path, decoded, leaving out any query. */
+/** A long site loses its start, since its end says whose it is. */
+private fun shortSite(site: String): String = if (site.length <= MAX_HOST) site else "…" + site.takeLast(MAX_HOST)
+
+/** The site the source at [index] downloads from when it isn't the list's, which the panel names above. */
+private fun otherSite(
+    picked: PickedSources,
+    index: Int,
+): String? =
+    (picked as? PickedSources.FromList)?.let { list ->
+        host(list.sources[index].apk).takeIf { it != host(list.list) }?.let(::shortSite)
+    }
+
+/** [this] with the [site] the source comes from, if there's one to name. */
+@Composable
+private fun Pair<String, Boolean>.from(site: String?): Pair<String, Boolean> =
+    if (site == null || second) this else stringResource(R.string.from_phone_row_site, site, first) to false
+
+/** The last part of [link]'s path, decoded, leaving out any query. Hidden characters and long names are cut out. */
 private fun pathEnd(link: String): String =
     runCatching { URI(link).path }
         .getOrNull()
         .orEmpty()
         .trimEnd('/')
         .substringAfterLast('/')
+        .filterNot { it.isISOControl() || it.category in HIDDEN }
+        .take(MAX_FILE_NAME)
+
+private val HIDDEN = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR)
+private const val MAX_FILE_NAME = 40
+private const val MAX_HOST = 32
 
 @Composable
 private fun panelBody(
@@ -452,7 +520,7 @@ private fun panelBody(
 
         outcomes == null -> {
             val from = (picked as? PickedSources.FromList)?.list ?: (picked as PickedSources.OneApk).apk
-            pluralStringResource(R.plurals.from_phone_sent, total, total, host(from))
+            pluralStringResource(R.plurals.from_phone_sent, total, total, shortSite(host(from)))
         }
 
         outcomes.any { it == null } -> {

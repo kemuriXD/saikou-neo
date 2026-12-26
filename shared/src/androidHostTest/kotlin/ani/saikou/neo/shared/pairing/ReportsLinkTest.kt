@@ -380,7 +380,7 @@ class ReportsLinkTest {
 }
 
 /** A TV with no MyAnimeList account, for the tests that only collect reports. */
-private object NoMalAccount : MalAccountStore {
+internal object NoMalAccount : MalAccountStore {
     override fun readMalAccount(): MalAccount? = null
 
     override fun saveMalAccount(account: MalAccount): Boolean = error("Not expected")

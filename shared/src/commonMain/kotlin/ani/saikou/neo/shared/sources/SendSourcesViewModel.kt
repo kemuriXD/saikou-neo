@@ -3,16 +3,20 @@ package ani.saikou.neo.shared.sources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.pairing.OutdatedSide
+import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairingFormatException
 import ani.saikou.neo.shared.pairing.PairingRequest
 import ani.saikou.neo.shared.pairing.PairingStop
 import ani.saikou.neo.shared.pairing.PairingStoppedException
+import ani.saikou.neo.shared.pairing.TvForgotPhoneException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +29,9 @@ public sealed interface SendSourcesState {
 
     /** 4.2 Connecting, until the handshake ends. */
     public data object Connecting : SendSourcesState
+
+    /** Asking a paired TV what it has, which takes the place of 4.2 and 4.2b (#773). */
+    public data object Reaching : SendSourcesState
 
     /** 4.2b Check the codes match. [waiting] once It matches is tapped, until the TV has said It matches too. */
     public data class CheckCode(
@@ -61,9 +68,13 @@ public sealed interface SendSourcesState {
     /** 4.7 The TV has the picks. */
     public data object Sent : SendSourcesState
 
-    /** 4.10 and the screens beside it: sending ended before the TV had the picks, and [why]. */
+    /**
+     * 4.10 and the screens beside it: sending ended before the TV had the picks, and [why]. [paired] when it was to a
+     * paired TV, which shows no code to scan again.
+     */
     public data class Ended(
         val why: SendEnd,
+        val paired: Boolean = false,
     ) : SendSourcesState
 }
 
@@ -93,6 +104,12 @@ public enum class SendEnd {
     /** The TV couldn't use what was sent. */
     Refused,
 
+    /** The TV was paired, but it removed this phone, so it must be paired again or sent to with its code (#773). */
+    PairAgain,
+
+    /** The paired TV can't show the picks now, such as while an episode plays (#773). */
+    Busy,
+
     /** The connection dropped. */
     Lost,
 }
@@ -102,11 +119,15 @@ public enum class SendEnd {
  * nothing more goes either way until the user confirms it here and on the TV (ADR 0058). The TV then says what it has,
  * a link or code is read with the TV's rules by [read] (on Android, [readLinkForTv]), and only the ticked entries go.
  * From the check code on, the phone listens to the TV, so a TV that stops or goes shows why straight away.
+ *
+ * A TV that's paired and in reach needs no code (#773, ADR 0097): it's asked what it has through [pairedTvs], then sent
+ * the picks, each over a short connection of its own.
  */
 public class SendSourcesViewModel(
     private val connect: suspend (PairingRequest) -> SourcesTv,
     private val read: suspend (text: String, tv: TvSources) -> LinkForTv,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val pairedTvs: PairedTvSources? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<SendSourcesState>(SendSourcesState.Idle)
     public val state: StateFlow<SendSourcesState> = mutableState.asStateFlow()
@@ -118,10 +139,16 @@ public class SendSourcesViewModel(
     private var job: Job? = null
     private var listening: Job? = null
 
+    // The paired TV this is going to, and the picks it hasn't taken yet, for Try again.
+    private var pairedTv: PairedTv? = null
+    private var unsent: SendSourcesState.Pick? = null
+
     /** Connects to the TV in [request], replacing anything in progress. */
     public fun start(request: PairingRequest) {
         stop(SendSourcesState.Connecting, PairingStop.Cancelled)
         this.request = request
+        pairedTv = null
+        unsent = null
         linkText = ""
         job =
             viewModelScope.launch {
@@ -144,9 +171,76 @@ public class SendSourcesViewModel(
             }
     }
 
-    /** Try again after the TV couldn't be reached: connects with the same code. */
+    /** Asks [tv], a paired one, what it has and goes straight to the link, replacing anything in progress. */
+    public fun start(tv: PairedTv) {
+        val tvs = pairedTvs ?: return
+        stop(SendSourcesState.Reaching, PairingStop.Cancelled)
+        request = null
+        pairedTv = tv
+        unsent = null
+        linkText = ""
+        job =
+            viewModelScope.launch {
+                tvSources = reaching { tvs.ask(tv) } ?: return@launch
+                mutableState.value = SendSourcesState.Link()
+            }
+    }
+
+    /**
+     * Try again after the TV couldn't be reached: connects with the same code. A paired TV that couldn't be reached or
+     * was busy is asked again, or sent the same picks again once there are some.
+     */
     public fun retry() {
-        if (state.value == SendSourcesState.Ended(SendEnd.Unreachable)) request?.let(::start)
+        val ended = state.value as? SendSourcesState.Ended ?: return
+        if (ended.why != SendEnd.Unreachable && ended.why != SendEnd.Busy) return
+        val tv = pairedTv
+        val pick = unsent
+        when {
+            tv == null -> request?.let(::start)
+            pick == null -> start(tv)
+            else -> offer(tv, pick)
+        }
+    }
+
+    /** Sends the picks in [shown] to [tv], which is paired. They're kept until it takes them. */
+    private fun offer(
+        tv: PairedTv,
+        shown: SendSourcesState.Pick,
+    ) {
+        val tvs = pairedTvs ?: return
+        val picked = shown.picked ?: return
+        unsent = shown
+        mutableState.value = shown.copy(sending = true)
+        job =
+            viewModelScope.launch {
+                mutableState.value =
+                    when (reaching { tvs.offer(tv, picked) } ?: return@launch) {
+                        OfferResult.Taken -> SendSourcesState.Sent.also { unsent = null }
+                        OfferResult.Busy -> SendSourcesState.Ended(SendEnd.Busy, paired = true)
+                        OfferResult.Refused -> SendSourcesState.Ended(SendEnd.Refused, paired = true)
+                    }
+            }
+    }
+
+    /** Runs [step] with a paired TV. If it fails, the phone shows why and this gives null. */
+    @Suppress("TooGenericExceptionCaught") // Such as the Keystore or service discovery failing: the TV wasn't reached.
+    private suspend fun <T : Any> reaching(step: suspend () -> T): T? {
+        val why =
+            try {
+                return step()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PairingFormatException) {
+                if (e.outdated == OutdatedSide.Phone) SendEnd.PhoneOutdated else SendEnd.TvOutdated
+            } catch (_: TvForgotPhoneException) {
+                SendEnd.PairAgain
+            } catch (_: Exception) {
+                SendEnd.Unreachable
+            }
+        // A cancelled step can fail late, by when the phone may be showing something else.
+        currentCoroutineContext().ensureActive()
+        mutableState.value = SendSourcesState.Ended(why, paired = true)
+        return null
     }
 
     /** It matches: tells the TV, then waits for it to say what it has once It matches is chosen there too. */
@@ -241,8 +335,9 @@ public class SendSourcesViewModel(
     public fun send() {
         val shown = state.value as? SendSourcesState.Pick ?: return
         val picked = shown.picked ?: return
-        val tv = tv ?: return
         if (shown.sending) return
+        pairedTv?.let { return offer(it, shown) }
+        val tv = tv ?: return
         mutableState.value = shown.copy(sending = true)
         job =
             viewModelScope.launch {

@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.sources
 
+import ani.saikou.neo.shared.pairing.PairedPhone
+import ani.saikou.neo.shared.pairing.PairedTv
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,6 +32,33 @@ public sealed interface PickedSources {
         val apk: String,
     ) : PickedSources
 }
+
+/** What a paired TV did with the picks a phone sent it (#773). */
+public enum class OfferResult {
+    /** They're on its screen, waiting for Install. */
+    Taken,
+
+    /** It can't show them now, such as while an episode plays. */
+    Busy,
+
+    /** They failed its checks. */
+    Refused,
+}
+
+/**
+ * This TV's sources for its paired phones (#773): what it [has], and [offer], which puts a phone's picks on screen for
+ * the person at the TV to install or not. False when it can't show them now.
+ */
+public class SourcesOnTv(
+    public val has: suspend () -> TvSources,
+    public val offer: suspend (from: PairedPhone, picked: PickedSources) -> Boolean,
+)
+
+/** How the phone reaches a paired TV to send it sources (#773): [ask] what it has, then [offer] it the picks. */
+public class PairedTvSources(
+    public val ask: suspend (PairedTv) -> TvSources,
+    public val offer: suspend (PairedTv, PickedSources) -> OfferResult,
+)
 
 /** How many sources [this] has. */
 public val PickedSources.size: Int

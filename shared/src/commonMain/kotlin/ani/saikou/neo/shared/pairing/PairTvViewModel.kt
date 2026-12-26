@@ -29,6 +29,9 @@ public open class PairingException(
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
+/** The TV doesn't have this phone in its paired phones any more, and said so with its own key. Pair again to reach it. */
+public class TvForgotPhoneException : PairingException("The TV removed this phone")
+
 /** A connected TV, after the handshake. Nothing goes to it until [sendAccount]. */
 public interface TvLink {
     /** The 6-digit code both screens show. */

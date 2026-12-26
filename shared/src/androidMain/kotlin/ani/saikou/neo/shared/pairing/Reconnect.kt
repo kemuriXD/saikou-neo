@@ -95,9 +95,6 @@ internal object ReconnectProtocol {
     fun validId(id: String): Boolean = id.length in 1..MAX_ID
 }
 
-/** The TV doesn't have this phone in its paired phones any more, and said so with its own key. Pair again to reach it. */
-public class TvForgotPhoneException : PairingException("The TV removed this phone")
-
 /** This device's identity key, able to sign. */
 internal interface IdentitySigner {
     /** The public half. Throws if the key can't be read or made. */
