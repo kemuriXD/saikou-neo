@@ -1,21 +1,25 @@
 package ani.saikou.neo.shared.sources
 
 import ani.saikou.neo.shared.pairing.OutdatedSide
+import ani.saikou.neo.shared.pairing.PairedTv
 import ani.saikou.neo.shared.pairing.PairingException
 import ani.saikou.neo.shared.pairing.PairingFormatException
 import ani.saikou.neo.shared.pairing.PairingInvite
 import ani.saikou.neo.shared.pairing.PairingRequest
 import ani.saikou.neo.shared.pairing.PairingStop
 import ani.saikou.neo.shared.pairing.PairingStoppedException
+import ani.saikou.neo.shared.pairing.TvForgotPhoneException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -132,6 +136,142 @@ class SendSourcesViewModelTest {
             onLinkChange(list)
             check()
             advanceUntilIdle()
+        }
+
+    private val pairedTv = PairedTv("tv-1", "Living room TV", 100)
+
+    /** A phone sending to [pairedTv], which has [tvSources] and answers picks with [offer]. */
+    private fun TestScope.toPairedTv(
+        ask: suspend () -> TvSources = { tvSources },
+        offer: suspend (PickedSources) -> OfferResult = { OfferResult.Taken },
+    ) = SendSourcesViewModel(
+        connect = { error("A paired TV needs no code") },
+        read = { _, _ -> LinkForTv.Listed(list, choices) },
+        io = main,
+        pairedTvs = PairedTvSources({ ask() }, { _, picked -> offer(picked) }),
+    ).also {
+        it.start(pairedTv)
+        advanceUntilIdle()
+    }
+
+    private fun TestScope.pickAndSend(model: SendSourcesViewModel) {
+        model.onLinkChange(list)
+        model.check()
+        advanceUntilIdle()
+        model.toggle("com.example.fresh")
+        model.send()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun aPairedTvGoesStraightToTheLinkAndTakesThePicksWithoutACode() =
+        runTest(main) {
+            val answer = CompletableDeferred<TvSources>()
+            val sent = mutableListOf<PickedSources>()
+            val model = toPairedTv(ask = { answer.await() }) { OfferResult.Taken.also { _ -> sent += it } }
+            assertEquals(SendSourcesState.Reaching, model.state.value)
+
+            answer.complete(tvSources)
+            advanceUntilIdle()
+            assertEquals(SendSourcesState.Link(), model.state.value)
+
+            pickAndSend(model)
+            assertEquals(SendSourcesState.Sent, model.state.value)
+            assertEquals(listOf<PickedSources>(PickedSources.FromList(list, listOf(listed("com.example.fresh")))), sent)
+        }
+
+    @Test
+    fun aBusyPairedTvGetsTheSamePicksOnTryAgain() =
+        runTest(main) {
+            val sent = mutableListOf<PickedSources>()
+            val model = toPairedTv { if (sent.apply { add(it) }.size == 1) OfferResult.Busy else OfferResult.Taken }
+
+            pickAndSend(model)
+            assertEquals(SendSourcesState.Ended(SendEnd.Busy, paired = true), model.state.value)
+
+            model.retry()
+            advanceUntilIdle()
+            assertEquals(SendSourcesState.Sent, model.state.value)
+            assertEquals(2, sent.size)
+            assertEquals(sent[0], sent[1])
+        }
+
+    @Test
+    fun aPairedTvThatCannotBeReachedIsAskedAgainOnTryAgain() =
+        runTest(main) {
+            var asked = 0
+            val model = toPairedTv(ask = { if (++asked == 1) throw PairingException("Not here") else tvSources })
+            assertEquals(SendSourcesState.Ended(SendEnd.Unreachable, paired = true), model.state.value)
+
+            model.retry()
+            advanceUntilIdle()
+            assertEquals(SendSourcesState.Link(), model.state.value)
+        }
+
+    @Test
+    fun aPairedTvThatRefusesThePicksOrNeedsAnUpdateSaysSo() =
+        runTest(main) {
+            val refused = toPairedTv { OfferResult.Refused }
+            pickAndSend(refused)
+            assertEquals(SendSourcesState.Ended(SendEnd.Refused, paired = true), refused.state.value)
+
+            val old = toPairedTv(ask = { throw PairingFormatException(OutdatedSide.Tv) })
+            assertEquals(SendSourcesState.Ended(SendEnd.TvOutdated, paired = true), old.state.value)
+        }
+
+    @Test
+    fun aTvThatRemovedThisPhoneSaysToPairAgain() =
+        runTest(main) {
+            val model = toPairedTv(ask = { throw TvForgotPhoneException() })
+
+            assertEquals(SendSourcesState.Ended(SendEnd.PairAgain, paired = true), model.state.value)
+        }
+
+    @Test
+    fun aCancelledAskThatFailsLateChangesNothing() =
+        runTest(main) {
+            val fails = CompletableDeferred<Unit>()
+            // A read that cancelling doesn't stop.
+            val model =
+                toPairedTv(ask = {
+                    withContext(NonCancellable) { fails.await() }
+                    throw PairingException("Closed")
+                })
+
+            model.cancel()
+            fails.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(SendSourcesState.Idle, model.state.value)
+        }
+
+    @Test
+    fun aCodeAfterAPairedTvUsesTheCode() =
+        runTest(main) {
+            val tv = FakeTv(tvSources)
+            val offered = mutableListOf<PickedSources>()
+            val model =
+                SendSourcesViewModel(
+                    connect = { tv },
+                    read = { _, _ -> LinkForTv.Listed(list, choices) },
+                    io = main,
+                    pairedTvs =
+                        PairedTvSources(
+                            ask = { throw PairingException("Not here") },
+                            offer = { _, picked -> OfferResult.Taken.also { offered += picked } },
+                        ),
+                )
+            model.start(pairedTv)
+            advanceUntilIdle()
+            model.start(scanned)
+            advanceUntilIdle()
+            model.confirm()
+            tv.tvConfirms.complete(Unit)
+            advanceUntilIdle()
+
+            pickAndSend(model)
+            assertEquals(1, tv.sent.size)
+            assertTrue(offered.isEmpty())
         }
 
     @Test

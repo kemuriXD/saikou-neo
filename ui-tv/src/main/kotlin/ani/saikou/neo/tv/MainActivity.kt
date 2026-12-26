@@ -17,6 +17,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,13 +111,16 @@ import ani.saikou.neo.shared.settings.SubtitleSettingsViewModel
 import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.shared.setup.SetupViewModel
 import ani.saikou.neo.shared.sources.FromPhoneState
+import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceChecker
 import ani.saikou.neo.shared.sources.SourceChecksViewModel
 import ani.saikou.neo.shared.sources.SourceDownloads
 import ani.saikou.neo.shared.sources.SourceUpdatesViewModel
 import ani.saikou.neo.shared.sources.SourcesFromPhoneViewModel
+import ani.saikou.neo.shared.sources.SourcesOnTv
 import ani.saikou.neo.shared.sources.SourcesViewModel
+import ani.saikou.neo.shared.sources.toTvSources
 import ani.saikou.neo.shared.update.AppUpdateViewModel
 import ani.saikou.neo.tv.details.DetailsScreen
 import ani.saikou.neo.tv.details.StreamsActions
@@ -147,6 +151,8 @@ import ani.saikou.neo.tv.settings.AboutSettings
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.AppUpdates
 import ani.saikou.neo.tv.settings.FromPhone
+import ani.saikou.neo.tv.settings.OfferedSourcesHost
+import ani.saikou.neo.tv.settings.OfferedSourcesPanel
 import ani.saikou.neo.tv.settings.PairedPhones
 import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
@@ -155,6 +161,7 @@ import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
 import ani.saikou.neo.tv.settings.SubtitleActions
+import ani.saikou.neo.tv.settings.hasPhone
 import ani.saikou.neo.tv.setup.FirstRunSetup
 import ani.saikou.neo.tv.setup.SetupBoards
 import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
@@ -170,6 +177,8 @@ import ani.saikou.neo.tv.ui.ReportThisHost
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -225,7 +234,30 @@ class MainActivity :
     private val absence = LongAbsence()
 
     // Paired phones can reach the TV only while the app is in the foreground (ADR 0044).
-    private val reachability by lazy { TvReachability(applicationContext) }
+    private val reachability by lazy { TvReachability(applicationContext, sourcesForPhones()) }
+
+    // Sources a paired phone sent without a code (#773), over whichever screen is showing.
+    private val offered by viewModels<OfferedSourcesHost> { viewModelFactory { initializer { OfferedSourcesHost() } } }
+
+    private fun sourcesForPhones() =
+        SourcesOnTv(
+            has = {
+                app.sources.installed
+                    .filterNotNull()
+                    .first()
+                    .toTvSources(ExtensionApi.MIN_VERSION..ExtensionApi.VERSION)
+            },
+            offer = { phone, picked ->
+                // What's installed decides how each one shows, so it must be known first.
+                app.sources.installed
+                    .filterNotNull()
+                    .first()
+                // The phone may have been removed since it connected. Phones are answered off the main thread, so this can read.
+                val paired = pairedPhoneStore.readPhones().any { it.id == phone.id && it.key == phone.key }
+                paired && withContext(Dispatchers.Main) { offered.offer(phone, picked) }
+            },
+        )
+
     private val pairedPhoneStore by lazy { PrefsPairedPhoneStore(applicationContext) }
 
     // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
@@ -867,7 +899,7 @@ class MainActivity :
                             boards =
                                 SetupBoards(
                                     newSignIn = ::newSignIn,
-                                    newFromPhone = ::newFromPhone,
+                                    newFromPhone = { newFromPhone() },
                                     newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
                                 ),
                             onSignedIn = account::refresh,
@@ -888,6 +920,9 @@ class MainActivity :
                             }
                         }
                     val prompt by closed.state.collectAsStateWithLifecycle()
+                    // Never over the player, setup or something else asking a question: the phone hears the TV is busy.
+                    val busy = players.inPlayer || setupState?.done != true || fromError.open != null || prompt != ClosedPrompt.Hidden
+                    OfferedSourcesPanel(offered, busy, newModel = { picked -> newFromPhone(picked) })
                     ClosedUnexpectedlyDialog(
                         prompt,
                         onSend = closed::send,
@@ -969,6 +1004,11 @@ class MainActivity :
                 }
             }
         val fromPhoneState = fromPhoneBoard?.state?.collectAsStateWithLifecycle()?.value
+        val boardInUse = fromPhoneState?.hasPhone == true
+        DisposableEffect(boardInUse) {
+            offered.boardInUse = boardInUse
+            onDispose { offered.boardInUse = false }
+        }
         // Report a bug (#99), in builds that can send reports. Each visit to Settings starts a new report.
         val reports = app.bugReports
         val reportScreen =
@@ -1006,6 +1046,9 @@ class MainActivity :
             fromPhoneBoard?.cancel()
             fromPhoneHost.close()
         }
+        // The board's steps lead a paired phone to send without the code, so its sources take the board's place.
+        val offeredId = offered.open?.id
+        LaunchedEffect(offeredId) { if (offeredId != null && !boardInUse) closeFromPhone() }
         // Sources already installing carry on, and the panel still shows how they went when the app comes back.
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
             if ((fromPhoneState as? FromPhoneState.Installing)?.done != false) closeFromPhone()
@@ -1233,13 +1276,14 @@ class MainActivity :
             phones = PrefsPairedPhoneStore(applicationContext),
         )
 
-    /** Add from my phone (ADR 0042), for Sources and setup's Add a source. */
-    private fun newFromPhone() =
+    /** Add from my phone (ADR 0042), for Sources and setup's Add a source, or the picks that [arrived] without it (#773). */
+    private fun newFromPhone(arrived: PickedSources? = null) =
         SourcesFromPhoneViewModel(
             open = { code -> openTvSourcesPairing(applicationContext, code) },
             store = app.sources,
             downloads = SourceDownloads(),
             api = ExtensionApi.MIN_VERSION..ExtensionApi.VERSION,
+            arrived = arrived,
         )
 
     private fun season() = AnimeSeason.forMonth(Calendar.getInstance().get(Calendar.MONTH) + 1)

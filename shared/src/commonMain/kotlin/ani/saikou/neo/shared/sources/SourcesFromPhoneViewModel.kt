@@ -141,6 +141,8 @@ public sealed interface FromPhoneState {
  * ([codesDontMatch]) stop the board. Picks wait on the confirm screen, each with what it is on this TV: nothing
  * installs until [install], which runs the TV's own checks again and installs one at a time, saving the list link with
  * each source (ADR 0046).
+ *
+ * Given [arrived], picks a paired phone sent without a board (#773), it opens no board and starts on the confirm screen.
  */
 public class SourcesFromPhoneViewModel(
     private val open: suspend (code: String) -> TvSourcesSession,
@@ -148,6 +150,7 @@ public class SourcesFromPhoneViewModel(
     private val downloads: SourceDownloads,
     private val api: IntRange,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val arrived: PickedSources? = null,
     private val makeCode: () -> String = { newTvCode() },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<FromPhoneState>(FromPhoneState.Starting)
@@ -159,12 +162,12 @@ public class SourcesFromPhoneViewModel(
     private var tvMatch: CompletableDeferred<Unit>? = null
 
     init {
-        newCode()
+        if (arrived == null) newCode() else mutableState.value = FromPhoneState.Confirm(arrived, statusesOf(arrived))
     }
 
     /** Opens the board with a new code, dropping any phone on the old one. Ignored while sources install. */
     public fun newCode() {
-        if (installing()) return
+        if (installing() || arrived != null) return
         stop()
         mutableState.value = FromPhoneState.Starting
         job = viewModelScope.launch { listen() }

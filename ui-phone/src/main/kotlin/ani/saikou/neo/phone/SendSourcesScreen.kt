@@ -89,6 +89,13 @@ internal fun SendSourcesScreen(
             }
         }
 
+        SendSourcesState.Reaching -> {
+            PairFrame(actions.close, title = R.string.send_title) {
+                Status(Modifier.weight(1f), R.string.send_connecting, R.string.send_reaching_body) { Spinner() }
+                Actions { OutlinedButton(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_cancel) } }
+            }
+        }
+
         is SendSourcesState.CheckCode -> {
             PairFrame(actions.close, title = R.string.send_title) {
                 CheckCode(state.code, stringResource(R.string.send_check_body), state.waiting, actions.confirm, actions.reject)
@@ -117,7 +124,7 @@ internal fun SendSourcesScreen(
         }
 
         is SendSourcesState.Ended -> {
-            Ended(state.why, tvName, actions)
+            if (state.paired && state.why in PAIRED_ENDS) PairedEnded(state.why, tvName, actions) else Ended(state.why, tvName, actions)
         }
     }
 }
@@ -176,7 +183,7 @@ private fun Ended(
                 stringResource(R.string.send_refused, tvName).sentence() to R.string.send_refused_body
             }
 
-            SendEnd.Lost, SendEnd.Unreachable, SendEnd.PhoneOutdated, SendEnd.TvOutdated -> {
+            SendEnd.Lost, SendEnd.Unreachable, SendEnd.PairAgain, SendEnd.Busy, SendEnd.PhoneOutdated, SendEnd.TvOutdated -> {
                 stringResource(R.string.send_lost, tvName) to
                     R.string.send_lost_body
             }
@@ -190,6 +197,51 @@ private fun Ended(
             Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_scan_again, R.drawable.icon_qr_scan) }
             // As pairing's stopped screens: nothing was sent, so Home is a fine place to go instead.
             if (!lost) SmallButton(R.string.pair_back_home, null, actions.close)
+        }
+    }
+}
+
+/** Why sending to a paired TV ended, where the words differ from a TV showing its code (#773). */
+private val PAIRED_ENDS = setOf(SendEnd.Unreachable, SendEnd.PairAgain, SendEnd.Busy, SendEnd.Refused)
+
+/**
+ * A paired TV couldn't be reached, had removed this phone, was busy or didn't take the sources (#773). One that can't be
+ * reached or was busy can be tried again as it is, and the first two can still be sent to with the TV's code.
+ */
+@Composable
+private fun PairedEnded(
+    why: SendEnd,
+    tvName: String,
+    actions: SendSourcesActions,
+) {
+    val (title, body) =
+        when (why) {
+            SendEnd.Busy -> R.string.send_busy to R.string.send_busy_body
+            SendEnd.Refused -> R.string.send_refused to R.string.send_refused_paired_body
+            SendEnd.PairAgain -> R.string.send_pair_again to R.string.send_pair_again_body
+            else -> R.string.send_unreachable to R.string.send_unreachable_body
+        }
+    val unreachable = why == SendEnd.Unreachable
+    PairFrame(actions.close, title = R.string.send_title) {
+        Status(Modifier.weight(1f), stringResource(title, tvName), stringResource(body)) {
+            Badge(if (unreachable) R.drawable.icon_wifi_off else R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+        }
+        Actions {
+            if (why == SendEnd.PairAgain) {
+                Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_use_code, R.drawable.icon_qr_scan) }
+                SmallButton(R.string.pair_back_home, null, actions.close)
+                return@Actions
+            }
+            if (why == SendEnd.Refused) {
+                Button(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_back_home) }
+                return@Actions
+            }
+            Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+            if (unreachable) {
+                SmallButton(R.string.send_use_code, R.drawable.icon_qr_scan, actions.scanAgain)
+            } else {
+                SmallButton(R.string.pair_back_home, null, actions.close)
+            }
         }
     }
 }

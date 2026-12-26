@@ -122,6 +122,30 @@ class SourcesFromPhoneViewModelTest {
         return Triple(viewModel, phone, store)
     }
 
+    // From a paired phone (#773): no board opens, and nothing installs until Install.
+    @Test
+    fun picksThatArrivedWithoutABoardWaitForInstall() =
+        test {
+            val store = FakeStore()
+            val arrived = PickedSources.FromList(LIST, listOf(entry("ani.saikou.neo.starter", "starter.apk")))
+            val viewModel =
+                SourcesFromPhoneViewModel(
+                    { error("No board opens") },
+                    store,
+                    SourceDownloads(PagesEngine(pages), main),
+                    1..1,
+                    main,
+                    arrived,
+                )
+
+            assertEquals(FromPhoneState.Confirm(arrived, listOf(ChoiceStatus.New)), viewModel.state.value)
+            viewModel.newCode()
+            assertEquals(FromPhoneState.Confirm(arrived, listOf(ChoiceStatus.New)), viewModel.state.value)
+
+            viewModel.install()
+            assertTrue((viewModel.state.value as FromPhoneState.Installing).done)
+        }
+
     @Test
     fun noTvStateBeforeBothSayTheCodesMatch() =
         test {

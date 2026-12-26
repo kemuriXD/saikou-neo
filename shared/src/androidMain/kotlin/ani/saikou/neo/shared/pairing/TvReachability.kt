@@ -12,6 +12,10 @@ import ani.saikou.neo.shared.discord.DiscordTvAccess
 import ani.saikou.neo.shared.discord.KeystoreDiscordAccountStore
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.report.PhoneHandOffs
+import ani.saikou.neo.shared.sources.OfferResult
+import ani.saikou.neo.shared.sources.PickedSources
+import ani.saikou.neo.shared.sources.SourcesOnTv
+import ani.saikou.neo.shared.sources.TvSources
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +43,12 @@ private const val DISCORD_WAIT_SECONDS = 5L
  * advertises the port under the TV's ID. Call [start] when the app comes to the foreground and [stop] when it leaves.
  * Each phone that gets through goes to [onPhone], which by default hands it the reports waiting for it (ADR 0063) and
  * tells it whether this TV is signed in (#602), keeps the MyAnimeList sign-in it sent (ADR 0082), connects or
- * disconnects Discord, or keeps the Discord status settings it sent (ADR 0045); its connection closes when [onPhone]
- * returns.
+ * disconnects Discord, keeps the Discord status settings it sent (ADR 0045), or tells it what [sources] this TV has and
+ * shows the ones it sends (#773); its connection closes when [onPhone] returns.
  */
 public class TvReachability(
     context: Context,
+    sources: SourcesOnTv? = null,
     private val onPhone: suspend (ReachedPhone) -> Unit = {
         val app = context.applicationContext
         val aniList = KeystoreAccountStore(app)
@@ -55,6 +60,7 @@ public class TvReachability(
             KeystoreMalAccountStore(app),
             discordOnTv(app),
             discordSettings = tvDiscordStatus(app).settingsStore,
+            sources = sources,
         ) { System.currentTimeMillis() / 1_000 }
     },
 ) {
@@ -189,6 +195,25 @@ public suspend fun disconnectDiscordOnTv(
     context: Context,
     tv: PairedTv,
 ): Unit = TvTurns.take(tv.id) { sendDiscordDisconnect(reachTv(context, tv)) }
+
+/**
+ * Asks [tv] which sources it has, for Send a source without a code (#773). Throws [PairingException] if it can't be
+ * reached or doesn't say, as a TV from before that doesn't.
+ */
+public suspend fun askTvForSources(
+    context: Context,
+    tv: PairedTv,
+): TvSources = TvTurns.take(tv.id) { askTvSources(reachTv(context, tv)) }
+
+/**
+ * Sends [picked] to [tv], which shows them with Install and Cancel (#773). Throws [PairingException] if it can't be
+ * reached or doesn't answer; it may have them then, and sending the same again is safe.
+ */
+public suspend fun offerSourcesToTv(
+    context: Context,
+    tv: PairedTv,
+    picked: PickedSources,
+): OfferResult = TvTurns.take(tv.id) { offerSources(reachTv(context, tv), picked) }
 
 /** Discord on this TV for the link. [clearStatus] takes down the status the TV shows, with the grant being deleted. */
 public fun discordOnTv(

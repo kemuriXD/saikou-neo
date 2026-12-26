@@ -357,7 +357,13 @@ private fun SignedIn(
                 onRenameTv = { tv, name -> pairing.renameTv(tv.id, name) },
                 onSendSource = {
                     sendTo = it.name
-                    open(PhoneScreen.SendScan)
+                    // A paired TV needs no code (#773). One that can't be reached offers its code then.
+                    if (!it.needsPairing) {
+                        sources.start(it)
+                        replace(listOf(PhoneScreen.Home, PhoneScreen.Send))
+                    } else {
+                        open(PhoneScreen.SendScan)
+                    }
                 },
                 onSendSourceToAnyTv = {
                     sendTo = ""

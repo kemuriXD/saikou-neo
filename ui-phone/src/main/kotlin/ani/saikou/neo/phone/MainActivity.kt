@@ -44,12 +44,14 @@ import ani.saikou.neo.shared.pairing.PrefsPairedTvStore
 import ani.saikou.neo.shared.pairing.PrefsReportsFromTvsStore
 import ani.saikou.neo.shared.pairing.ReportFromTv
 import ani.saikou.neo.shared.pairing.ReportsFromTvsViewModel
+import ani.saikou.neo.shared.pairing.askTvForSources
 import ani.saikou.neo.shared.pairing.collectReportsFromTvs
 import ani.saikou.neo.shared.pairing.connectForPairing
 import ani.saikou.neo.shared.pairing.connectPhoneForSources
 import ani.saikou.neo.shared.pairing.connectPhoneToTv
 import ani.saikou.neo.shared.pairing.disconnectDiscordOnTv
 import ani.saikou.neo.shared.pairing.lookupTvByCode
+import ani.saikou.neo.shared.pairing.offerSourcesToTv
 import ani.saikou.neo.shared.pairing.phoneDiscordSettingsSync
 import ani.saikou.neo.shared.pairing.sendDiscordGrantToTv
 import ani.saikou.neo.shared.pairing.sendMalGrantToTv
@@ -67,6 +69,7 @@ import ani.saikou.neo.shared.report.reportJpeg
 import ani.saikou.neo.shared.settings.SettingsStoreOwner
 import ani.saikou.neo.shared.settings.SettingsViewModel
 import ani.saikou.neo.shared.settings.appVersion
+import ani.saikou.neo.shared.sources.PairedTvSources
 import ani.saikou.neo.shared.sources.SendSourcesViewModel
 import ani.saikou.neo.shared.sources.ShortCodes
 import ani.saikou.neo.shared.sources.SourceDownloads
@@ -126,6 +129,11 @@ class MainActivity : ComponentActivity() {
                         }, connect = ::connectPhoneForSources)
                     },
                     read = { text, tv -> readLinkForTv(text, tv, codes, downloads) },
+                    pairedTvs =
+                        PairedTvSources(
+                            ask = { tv -> askTvForSources(applicationContext, tv) },
+                            offer = { tv, picked -> offerSourcesToTv(applicationContext, tv, picked) },
+                        ),
                 )
             }
         }

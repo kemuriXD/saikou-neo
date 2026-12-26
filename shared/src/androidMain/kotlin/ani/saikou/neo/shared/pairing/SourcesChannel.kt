@@ -140,6 +140,9 @@ internal object SourcesMessages {
             null
         }
 
+    /** Whether [bytes] holds picks, usable or not. */
+    fun isPicked(bytes: ByteArray): Boolean = readJson(bytes, "sources") != null
+
     fun codesMatch(): ByteArray = PairingMessages.message("codes-match").toString().encodeToByteArray()
 
     fun isCodesMatch(bytes: ByteArray): Boolean = readJson(bytes, "codes-match") != null
