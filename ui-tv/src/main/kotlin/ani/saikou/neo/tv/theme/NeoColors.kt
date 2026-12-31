@@ -45,8 +45,8 @@ data class NeoColors(
     val warning: Color = Color(0xFFFFC46B),
     val error: Color = Color(0xFFFF8080),
     /** A side panel. The Fire TV can't blur what's behind it, so it's nearly solid. */
-    val panel: Color = Color(0xFF16161F).copy(alpha = 0.94f),
-    val dialog: Color = Color(0xFF16161F).copy(alpha = 0.97f),
+    val panel: Color = Color(0xFF16161F).copy(alpha = 0.98f),
+    val dialog: Color = Color(0xFF16161F).copy(alpha = 0.98f),
     /** A row in a panel, and a group of settings. */
     val row: Color = Color.White.copy(alpha = 0.05f),
     /** Over the screen behind a dialog. */
