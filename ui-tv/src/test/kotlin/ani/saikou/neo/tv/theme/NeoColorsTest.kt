@@ -10,70 +10,63 @@ import org.junit.Test
 class NeoColorsTest {
     private val colors = NeoColors()
 
-    // Stable's pinks and the alpha and beta greens, whichever build runs the tests, so both get the accent checks.
+    // Stable's pink and the alpha and beta green, whichever build runs the tests, so both get the accent checks.
     private val accents =
-        listOf(Accent.Stable, Accent.Preview).map { NeoColors(pink = it.pink, pinkLight = it.pinkLight, pinkDeep = it.pinkDeep) }
+        listOf(Accent.Stable, Accent.Preview).map {
+            NeoColors(accentFill = it.fill, accentText = it.text, accentSoft = it.fill.copy(alpha = 0.2f))
+        }
 
     @Test
-    fun brandColoursMatchTheSaikouLogo() {
-        assertEquals(Color(0xFF11121C), colors.ink)
-        assertEquals(Color(0xFFF6F5F2), colors.paper)
-        assertEquals(Accent(Color(0xFFFF0080), Color(0xFFFF4BA8), Color(0xFFC50053)), Accent.Stable)
+    fun coloursMatchTheDesign() {
+        assertEquals(Color(0xFF0A0A10), colors.bgBase)
+        assertEquals(Color(0xFF14141C), colors.bgRaised)
+        assertEquals(Color(0xFF1F1F2A), colors.bgHigh)
+        assertEquals(Color(0xFFF7F6F3), colors.textPrimary)
+        assertEquals(Color(0xFFF7F6F3), colors.focusFill)
+        assertEquals(Color(0xFF0F0F17), colors.focusText)
+        assertEquals(Accent(Color(0xFFFF0080), Color(0xFFFF6BB5)), Accent.Stable)
+        assertEquals(Accent(Color(0xFF00B45A), Color(0xFF5BF0A0)), Accent.Preview)
     }
 
     @Test
-    fun textOnInkIsReadableFromAcrossTheRoom() {
-        assertReadable(colors.paper, colors.ink)
-        assertReadable(colors.textMuted, colors.ink)
-        assertReadable(colors.textFaint, colors.ink)
-        assertReadable(colors.warning, colors.ink)
-        assertReadable(colors.textMuted, colors.surfaceScrim.compositeOver(colors.ink))
-        assertReadable(colors.paper, colors.fillTonal.compositeOver(colors.ink))
-        accents.forEach { assertReadable(it.pink, it.ink) }
-    }
-
-    @Test
-    fun pinkTextIsReadableOnEachSurfaceItSitsOn() {
-        accents.forEach { colors ->
-            // Overlines on the episode menu and the list panel, and values on the settings rows.
-            assertReadable(colors.pink, colors.surface)
-            // Raised panels and tiles, such as the AniList question and a source's letter tile, take the lighter pink.
-            assertReadable(colors.pinkLight, colors.surfaceRaised)
+    fun textIsReadableOnEverySurfaceItSitsOn() {
+        val panel = colors.panel.compositeOver(colors.bgBase)
+        listOf(
+            colors.bgBase,
+            colors.bgRaised,
+            colors.bgHigh,
+            panel,
+            colors.row.compositeOver(panel),
+            colors.glassLow.compositeOver(colors.bgBase),
+            colors.glassMid.compositeOver(panel),
+            colors.glassHigh.compositeOver(colors.bgBase),
+        ).forEach { surface ->
+            listOf(colors.textPrimary, colors.textSecondary, colors.textTertiary, colors.good, colors.warning, colors.error).forEach {
+                assertReadable(it, surface)
+            }
+            accents.forEach { assertReadable(it.accentText, surface) }
         }
     }
 
     @Test
-    fun thePlayingEpisodeLineKeepsItsContrast() {
+    fun aSettingThatsOnIsReadableInItsBox() {
+        accents.forEach { assertReadable(it.accentText, it.accentSoft.compositeOver(it.row.compositeOver(it.bgBase))) }
+    }
+
+    @Test
+    fun accentShapesStandOut() {
         accents.forEach { colors ->
-            // The player's episode list tints the playing row with paper over the drawer. The old pink read at 4.4:1
-            // there; the logo pink would drop to 3.6:1, so the row takes the lighter pink, which keeps it at 4.4:1.
-            val row = colors.paper.copy(alpha = 0.12f).compositeOver(colors.ink.copy(alpha = 0.94f).compositeOver(Color.Black))
-            val ratio = contrastRatio(colors.pinkLight, row)
-            assertTrue("Contrast $ratio is below 4.4:1", ratio >= 4.4f)
+            assertStandsOut(colors.accentFill, colors.bgBase)
+            assertStandsOut(colors.accentFill, colors.bgHigh)
         }
     }
 
     @Test
-    fun pinkShapesAndIconsStandOut() {
-        accents.forEach { colors ->
-            // Ticks, rings and bars on raised surfaces, and the list button's tick when focused.
-            assertStandsOut(colors.pink, colors.surfaceRaised)
-            assertStandsOut(colors.pink, colors.focus)
-            // A switch's paper knob on its pink track.
-            assertStandsOut(colors.paper, colors.pink)
-        }
-    }
-
-    @Test
-    fun textOnFocusAndPinkIsReadable() {
-        assertReadable(colors.onFocus, colors.focus)
-        assertReadable(colors.onFocusMuted, colors.focus)
-        accents.forEach { colors ->
-            assertReadable(colors.pinkDeep, colors.focus)
-            assertReadable(colors.ink, colors.pink)
-            // A profile's initial on its pink-deep circle.
-            assertReadable(colors.paper, colors.pinkDeep)
-        }
+    fun textOnFocusAndTheAccentIsReadable() {
+        assertReadable(colors.focusText, colors.focusFill)
+        assertReadable(colors.focusTextMuted, colors.focusFill)
+        assertReadable(colors.focusText, colors.focusSoft.compositeOver(colors.focusFill))
+        accents.forEach { assertReadable(it.onAccent, it.accentFill) }
     }
 
     private fun assertReadable(

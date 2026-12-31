@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -69,6 +68,7 @@ import ani.saikou.neo.tv.home.parseColour
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import coil3.compose.AsyncImage
 
@@ -85,11 +85,9 @@ private val ChipHeight = 28.dp
 private val ChipPadding = 12.dp
 private val RowHeight = 72.dp
 private val RowRadius = 12.dp
-private val RowGlow = 20.dp
 private val ThumbWidth = 112.dp
 private val ThumbHeight = 63.dp
 private val ThumbRadius = 8.dp
-private val FocusGlowColor = Color.White.copy(alpha = 0.3f)
 private const val ROW_SCALE = 1.03f
 private const val DRAWER_SCRIM = 0.35f
 private const val DRAWER_FILL = 0.94f
@@ -239,7 +237,7 @@ private fun EpisodeRow(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, RowGlow)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Row(

@@ -199,8 +199,8 @@ class SubtitlesSettingsTest {
         compose.onNodeWithText("Reset Boxed?").assertIsDisplayed()
         assertEquals(emptyList<Any>(), calls)
 
-        // #609: the safe choice is on top, so the risky one is below it.
-        press(Key.DirectionDown)
+        // #609: the safe choice comes first, so the risky one is right of it.
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
         assertEquals(listOf("reset" to BuiltInLook.BOXED), calls)
     }
@@ -213,8 +213,8 @@ class SubtitlesSettingsTest {
         press(Key.DirectionUp)
         press(Key.DirectionCenter)
         compose.onNodeWithText("Delete My look 1?").assertIsDisplayed()
-        // #609: the safe choice is on top, so the risky one is below it.
-        press(Key.DirectionDown)
+        // #609: the safe choice comes first, so the risky one is right of it.
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
         settings = settings.deleteLook(1)
         compose.waitForIdle()
@@ -245,8 +245,8 @@ class SubtitlesSettingsTest {
 
         press(Key.DirectionCenter)
         compose.onNodeWithText("Reset subtitle settings?").assertIsDisplayed()
-        // #609: the safe choice is on top, so the risky one is below it.
-        press(Key.DirectionDown)
+        // #609: the safe choice comes first, so the risky one is right of it.
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(listOf("reset all"), calls)

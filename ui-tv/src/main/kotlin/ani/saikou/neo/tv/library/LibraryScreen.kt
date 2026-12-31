@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -67,6 +66,7 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoPill
 import ani.saikou.neo.tv.ui.PillText
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
@@ -377,7 +377,7 @@ private fun ListRow(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.32f), NeoTheme.dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = 14.dp),

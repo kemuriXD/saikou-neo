@@ -16,15 +16,25 @@ class NeoDimensionsTest {
     }
 
     @Test
-    fun cardsSpanWholeGridColumns() {
+    fun cardsKeepTheirPicturesShape() {
         with(dimensions) {
-            assertEquals(gridColumn * 3 + gridGutter * 2, cardWideWidth)
-            assertEquals(gridColumn * 2 + gridGutter, cardPosterWidth)
+            assertEquals(16f / 9, cardWideWidth / cardWideHeight, 0.01f)
+            assertEquals(2f / 3, cardPosterWidth / cardPosterHeight, 0.01f)
         }
     }
 
     @Test
-    fun focusedButtonsScaleToTheGuidesSize() {
-        assertEquals(1.1f, dimensions.focusScaleButton)
+    fun cornersMatchTheDesign() {
+        with(dimensions) {
+            assertEquals(
+                listOf(8.dp, 12.dp, 14.dp, 16.dp, 20.dp, 28.dp),
+                listOf(radiusSm, radiusMd, radiusCard, radiusLg, radiusXl, radiusPanel),
+            )
+        }
+    }
+
+    @Test
+    fun whateverHasFocusGrowsTheSame() {
+        assertEquals(1.06f, dimensions.focusScale)
     }
 }

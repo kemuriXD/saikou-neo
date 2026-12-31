@@ -128,9 +128,9 @@ internal val rowTitles =
 
 // From the design: the spotlight's dots sit at 344 dp and the rows at 382 dp, so the first row's cards fit whole under
 // it. Once focus is in the rows they move up so the first heading is at 30 dp, and three whole rows fill the screen.
-// The spotlight may reach up to 70 dp, room for the line saying why a show is featured, an 80 dp logo, the meta line,
-// two lines of story and the buttons. The logo box is 10 dp taller than the design's title, so this is 6 dp higher.
-private val SpotlightTop = 70.dp
+// The spotlight may reach up to 62 dp, room for the line saying why a show is featured, an 80 dp logo, the meta line,
+// two lines of story and the buttons. It takes 257 dp at most.
+private val SpotlightTop = 62.dp
 
 // The spotlight's buttons end 24 dp above the dots, with its text stacked on top of them.
 private val SpotlightBottom = 320.dp
@@ -441,7 +441,7 @@ private fun UpdatePill(
                 pressedContainerColor = colors.focus,
                 pressedContentColor = colors.onFocus,
             ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScaleButton),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScale),
     ) {
         Row(
             Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -566,7 +566,7 @@ private fun SkeletonCards() {
         horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
     ) {
         repeat(5) {
-            Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, radius = dimensions.radiusMd)
+            Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, radius = dimensions.radiusCard)
         }
     }
 }

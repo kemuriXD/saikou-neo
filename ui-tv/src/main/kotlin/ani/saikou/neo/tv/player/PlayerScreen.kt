@@ -70,7 +70,6 @@ import ani.saikou.neo.tv.home.parseColour
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.BlurTransformation
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NoticeActions
@@ -468,18 +467,18 @@ private fun BoxScope.Resume(
             )
         }
         NeoDialogButtons(Modifier.padding(top = 4.dp)) {
-            NeoDialogButton(
+            NeoButton(
                 stringResource(R.string.player_resume_from, at),
                 actions.onResume,
                 Modifier.focusRequester(resume).testTag(PLAYER_RESUME_FROM_TAG),
                 icon = NeoIcons.Play,
             )
-            NeoDialogButton(
+            NeoButton(
                 stringResource(R.string.player_start_over),
                 actions.onStartOver,
                 Modifier.testTag(PLAYER_START_OVER_TAG),
             )
-            NeoDialogButton(stringResource(R.string.player_choose_another), actions.onChooseAnother, Modifier.testTag(PLAYER_CHOOSE_TAG))
+            NeoButton(stringResource(R.string.player_choose_another), actions.onChooseAnother, Modifier.testTag(PLAYER_CHOOSE_TAG))
         }
     }
 }
@@ -571,7 +570,7 @@ private fun BoxScope.Stopped(
         // A fresh link from the same server usually works, so an expired one offers that first.
         val again = phase.reason == FailReason.LinkExpired
         val tryAgain: @Composable () -> Unit = {
-            NeoDialogButton(
+            NeoButton(
                 stringResource(R.string.player_try_again, server.server.name),
                 actions.onTryAgain,
                 (if (again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_TRY_AGAIN_TAG),
@@ -580,13 +579,13 @@ private fun BoxScope.Stopped(
         NeoDialogButtons(Modifier.padding(top = 8.dp)) {
             if (again) tryAgain()
             if (next != null) {
-                NeoDialogButton(
+                NeoButton(
                     stringResource(R.string.player_try_server, serverName(next, server)),
                     actions.onTryNext,
                     (if (!again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_TRY_NEXT_TAG),
                 )
             }
-            NeoDialogButton(
+            NeoButton(
                 stringResource(R.string.player_choose_another),
                 actions.onChooseAnother,
                 (if (next == null && !again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_CHOOSE_TAG),

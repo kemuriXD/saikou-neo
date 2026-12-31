@@ -32,13 +32,13 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
@@ -56,7 +56,7 @@ internal fun LibraryPoster(
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusMd)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     var focused by remember { mutableStateOf(false) }
     var loading by remember(show.coverImageUrl) { mutableStateOf(show.coverImageUrl != null) }
     Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -67,7 +67,7 @@ internal fun LibraryPoster(
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
-            glow = CardDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.28f), dimensions.glowFocus)),
+            glow = CardDefaults.glow(focusedGlow = focusLift()),
         ) {
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
@@ -81,15 +81,15 @@ internal fun LibraryPoster(
                 )
                 Badge(
                     progressText(show),
-                    background = colors.ink.copy(alpha = 0.85f),
+                    background = colors.bgBase.copy(alpha = 0.85f),
                     color = colors.paper,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 )
                 if (show.newEpisode) {
                     Badge(
                         stringResource(R.string.library_new),
-                        background = colors.pink,
-                        color = colors.ink,
+                        background = colors.accentFill,
+                        color = colors.onAccent,
                         modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                     )
                 }
@@ -123,10 +123,10 @@ private fun Badge(
 ) {
     Text(
         text,
-        style = NeoTheme.typography.label.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold),
+        style = NeoTheme.typography.label.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
         color = color,
         maxLines = 1,
-        modifier = modifier.background(background, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
+        modifier = modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 

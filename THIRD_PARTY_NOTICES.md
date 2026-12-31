@@ -27,10 +27,14 @@ their APK assets under `legal/`.
 | --- | --- | --- |
 | Atkinson Hyperlegible Next | The Atkinson Hyperlegible Next Project Authors | [SIL OFL 1.1](licenses/fonts/AtkinsonHyperlegibleNext-OFL.txt) |
 | Bricolage Grotesque | The Bricolage Grotesque Project Authors | [SIL OFL 1.1](licenses/fonts/BricolageGrotesque-OFL.txt) |
+| Geist and Geist Mono | The Geist Project Authors | [SIL OFL 1.1](licenses/fonts/Geist-OFL.txt) |
 | Space Grotesk | The Space Grotesk Project Authors | [SIL OFL 1.1](licenses/fonts/SpaceGrotesk-OFL.txt) |
 
-The TV app bundles static Bricolage Grotesque and Atkinson Hyperlegible Next
-files, unchanged. The TV banner draws "Saikou Neo" in Space Grotesk as
+The TV app is set in Geist, with Geist Mono for codes. Each bundled file joins
+the project's own Latin, Vietnamese and Cyrillic subsets into one, with the
+letters unchanged. Atkinson Hyperlegible Next, unchanged, is a font viewers can
+choose for subtitles, and the phone app is set in it and Bricolage Grotesque.
+The TV banner draws "Saikou Neo" in Space Grotesk as
 outlines. No Space Grotesk font file is shipped.
 
 ## Artwork

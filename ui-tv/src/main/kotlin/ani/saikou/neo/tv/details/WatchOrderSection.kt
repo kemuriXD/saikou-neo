@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
@@ -62,6 +61,7 @@ import ani.saikou.neo.tv.home.formatName
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
@@ -313,7 +313,7 @@ private fun StepCard(
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusLg)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     var focused by remember { mutableStateOf(false) }
     // Wide art suits the card, so a banner comes first. The art pulses until its picture is in, or can't come.
     val art = card.bannerImageUrl ?: card.coverImageUrl
@@ -325,7 +325,7 @@ private fun StepCard(
         colors = CardDefaults.colors(containerColor = colors.surface, focusedContainerColor = colors.focus),
         scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
         border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
-        glow = CardDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.32f), dimensions.glowFocus)),
+        glow = CardDefaults.glow(focusedGlow = focusLift()),
     ) {
         Column(
             Modifier.padding(start = dimensions.space2, top = dimensions.space2, end = dimensions.space2, bottom = dimensions.space3),
@@ -363,7 +363,7 @@ private fun StepCard(
                 Text(
                     text = it,
                     style = StepCaption.copy(fontWeight = FontWeight.Bold),
-                    color = if (focused) colors.pinkDeep else colors.pink,
+                    color = if (focused) colors.onFocus else colors.accentText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

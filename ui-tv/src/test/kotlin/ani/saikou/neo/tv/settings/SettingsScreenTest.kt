@@ -412,7 +412,7 @@ class SettingsScreenTest {
         var signOuts = 0
         signedIn { signOuts++ }
 
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, signOuts)
@@ -510,7 +510,7 @@ class SettingsScreenTest {
         }
         toRemoveMal()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
@@ -627,7 +627,7 @@ class SettingsScreenTest {
         }
         toDisconnectDiscord()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
@@ -654,7 +654,7 @@ class SettingsScreenTest {
         press(Key.DirectionDown, times = 2)
         compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, disconnects)
@@ -709,7 +709,7 @@ class SettingsScreenTest {
         press(Key.DirectionDown)
         compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("Not signed in").assertIsDisplayed()
@@ -755,8 +755,8 @@ class SettingsScreenTest {
 
         openFirstSetting()
 
-        panel().assertLeftPositionInRootIsEqualTo(600.dp).assertWidthIsEqualTo(360.dp)
-        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertLeftPositionInRootIsEqualTo(624.dp).assertHeightIsEqualTo(64.dp)
+        panel().assertLeftPositionInRootIsEqualTo(572.dp).assertWidthIsEqualTo(372.dp)
+        choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertLeftPositionInRootIsEqualTo(590.dp).assertHeightIsEqualTo(57.dp)
     }
 
     @Test
@@ -1012,7 +1012,7 @@ class SettingsScreenTest {
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
-        panel().assertIsDisplayed().assertLeftPositionInRootIsEqualTo(584.dp).assertWidthIsEqualTo(376.dp)
+        panel().assertIsDisplayed().assertLeftPositionInRootIsEqualTo(572.dp).assertWidthIsEqualTo(372.dp)
         compose.onNodeWithText("Sub always shows. Tick what else to list.").assertIsDisplayed()
         tickItem(TickList.RELEASES, ScheduleRelease.RAW).assertIsFocused().assertIsOff().assertHeightIsEqualTo(56.dp)
         tickItem(TickList.RELEASES, ScheduleRelease.DUB).assertIsOn()

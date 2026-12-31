@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.extension.api.Stream
@@ -73,6 +72,7 @@ import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.details.editionName
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.focusLift
 import kotlin.math.ceil
 
 internal const val PLAYER_PANEL_TAG = "player-panel"
@@ -92,12 +92,10 @@ private val ChoiceHeight = 44.dp
 private val ChoiceGap = 6.dp
 private val ChoicePadding = 14.dp
 private val ChoiceRadius = 12.dp
-private val ChoiceGlow = 18.dp
 private val Dot = 14.dp
 private val DotPicked = 4.dp
 private val DotPlain = 2.dp
 private val FadeHeight = 48.dp
-private val FocusGlowColor = Color.White.copy(alpha = 0.3f)
 private const val CHOICE_SCALE = 1.03f
 private const val PANEL_SCRIM = 0.35f
 
@@ -370,7 +368,7 @@ private fun SubtitleTiming(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = CHOICE_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, ChoiceGlow)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = ChoicePadding), verticalAlignment = Alignment.CenterVertically) {
@@ -503,7 +501,7 @@ private fun ChoiceRow(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = CHOICE_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, ChoiceGlow)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Row(
@@ -515,7 +513,7 @@ private fun ChoiceRow(
                 when {
                     choice.picked && focused -> colors.onFocus
 
-                    choice.picked -> colors.pink
+                    choice.picked -> colors.accentText
 
                     focused -> colors.onFocusMuted
 

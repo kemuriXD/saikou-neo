@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -75,6 +74,7 @@ import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.SourceLogo
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import ani.saikou.neo.tv.ui.remembersFocus
 import ani.saikou.neo.tv.ui.restoringFocus
@@ -450,7 +450,7 @@ private fun SourceRow(
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusLg)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     val source = entry.source
     val failed = entry.answer is SourceAnswer.Failed
     var focused by remember { mutableStateOf(false) }
@@ -472,7 +472,7 @@ private fun SourceRow(
                 border = if (chosen) Border(BorderStroke(1.5.dp, colors.outline), shape = shape) else Border.None,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.3f), dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp).fillMaxHeight(),
@@ -562,7 +562,7 @@ private fun ServerRow(
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(ServerHeight),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(dimensions.radiusLg)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(dimensions.radiusCard)),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = colors.surfaceScrim,
@@ -573,7 +573,7 @@ private fun ServerRow(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.28f), dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp).fillMaxHeight(),

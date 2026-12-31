@@ -385,7 +385,7 @@ private fun Result(
         Text(
             stringResource(if (sent != null) R.string.report_sent_overline else R.string.report_not_sent_overline).uppercase(),
             style = Overline,
-            color = if (sent != null) colors.pink else colors.warning,
+            color = if (sent != null) colors.accentText else colors.warning,
         )
         val title =
             when {

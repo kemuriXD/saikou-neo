@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.SoftwareKeyboardControllerCompat
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -98,12 +97,14 @@ import ani.saikou.neo.shared.sources.UpdatesState
 import ani.saikou.neo.shared.sources.canPick
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.IconTile
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoConfirmButtons
-import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.SourceLogo
+import ani.saikou.neo.tv.ui.focusLift
 import java.io.File
 
 internal const val ADD_SOURCE_TAG = "add-source"
@@ -198,7 +199,6 @@ private val RowSpacing = 14.dp
 private val Badge = 40.dp
 private val BadgeRadius = 10.dp
 private val RowPillHeight = 36.dp
-internal val SourcePanelWidth = 376.dp
 private val FieldHeight = 52.dp
 private val EmptyIcon = 72.dp
 internal val EmptyHeight = 400.dp
@@ -207,7 +207,6 @@ private val ButtonPadding = 26.dp
 private val EmptyTextWidth = 430.dp
 private val ChoiceHeight = 56.dp
 private val ChoiceBadge = 36.dp
-private val FocusGlowColor = Color.White.copy(alpha = 0.3f)
 
 internal val Overline
     @Composable get() =
@@ -480,7 +479,7 @@ internal fun EmptyHeader(
             .border(1.dp, colors.line, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = colors.pink, modifier = Modifier.size(34.dp))
+        Icon(icon, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(34.dp))
     }
     Text(
         stringResource(title),
@@ -537,8 +536,8 @@ internal fun WideRow(
                 pressedContainerColor = colors.focus,
                 pressedContentColor = colors.onFocus,
             ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (button) NeoTheme.dimensions.focusScaleButton else 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = if (button) NeoTheme.dimensions.focusScale else 1f),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier
@@ -686,7 +685,7 @@ private fun rowStatus(
     val updatedTo = update?.updatedTo
     return when {
         update?.installing == true && out != null -> {
-            stringResource(R.string.sources_update_installing, out) to (NeoIcons.Busy to colors.pink)
+            stringResource(R.string.sources_update_installing, out) to (NeoIcons.Busy to colors.accentText)
         }
 
         update?.waiting == true && out != null -> {
@@ -703,7 +702,7 @@ private fun rowStatus(
 
         // A version out after an update matters more than the update.
         out != null -> {
-            stringResource(R.string.sources_update_out, source.version, out) to (NeoIcons.UpdateOut to colors.pink)
+            stringResource(R.string.sources_update_out, source.version, out) to (NeoIcons.UpdateOut to colors.accentText)
         }
 
         updatedTo != null -> {
@@ -747,8 +746,8 @@ internal fun RowPill(
                 pressedContainerColor = colors.focus,
                 pressedContentColor = colors.onFocus,
             ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScaleButton),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScale),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.height(RowPillHeight).padding(horizontal = 14.dp).clearAndSetSemantics {},
@@ -805,9 +804,8 @@ private fun BoxScope.AddPanel(
         if (adding is Adding.Failed) onReset()
     }
     val title = stringResource(R.string.sources_add)
-    SidePanel(title, SourcePanelWidth, active, onClose, modifier) {
-        Text(title, style = PaneTitle, color = colors.paper)
-        Text(stringResource(R.string.sources_add_body), style = Body, color = colors.textMuted)
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title, stringResource(R.string.sources_add_body))
         Text(
             stringResource(R.string.sources_field_label).uppercase(),
             style = Overline,
@@ -921,9 +919,8 @@ private fun BoxScope.ChoosePanel(
     val ticked = choosing.choices.count { it.ticked }
     val progress = choosing.progress
     val title = stringResource(R.string.sources_choose_title)
-    SidePanel(title, SourcePanelWidth, active, onClose = { if (progress == null) onClose() }, modifier) {
-        Text(title, style = PaneTitle, color = colors.paper)
-        Text(stringResource(R.string.sources_choose_body), style = Body, color = colors.textMuted)
+    SidePanel(title, active, onClose = { if (progress == null) onClose() }, modifier) {
+        PanelHeading(title, stringResource(R.string.sources_choose_body))
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1025,7 +1022,7 @@ private fun ChoiceRow(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = 14.dp).clearAndSetSemantics {},
@@ -1079,8 +1076,8 @@ private fun BoxScope.RemovePanel(
     modifier: Modifier,
 ) {
     val title = stringResource(R.string.sources_remove_title, source.name)
-    SidePanel(title, SourcePanelWidth, active, onKeep, modifier) {
-        Text(title, style = PaneTitle, color = NeoTheme.colors.paper, modifier = Modifier.padding(bottom = 8.dp))
+    SidePanel(title, active, onKeep, modifier) {
+        PanelHeading(title)
         NeoConfirmButtons(
             stringResource(R.string.sources_keep),
             onKeep,
@@ -1103,14 +1100,11 @@ private fun BoxScope.CantUsePanel(
     val close = remember { FocusRequester() }
     LaunchedEffect(Unit) { close.requestFocus() }
     val title = stringResource(R.string.sources_cant_use)
-    SidePanel(title, SourcePanelWidth, active, onClose, modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(24.dp))
-            Text(title, style = PaneTitle, color = colors.paper)
-        }
+    SidePanel(title, active, onClose, modifier) {
+        IconTile(NeoIcons.Warning, colors.warning)
+        PanelHeading(title)
         // The source, between two lines.
         Column {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             Row(
                 Modifier.padding(vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

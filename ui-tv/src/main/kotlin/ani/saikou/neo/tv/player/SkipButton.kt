@@ -43,10 +43,9 @@ internal const val PLAYER_SKIP_TAG = "player-skip"
 // From the design.
 private val SkipHeight = 48.dp
 private val SkipPadding = 22.dp
-private val SkipIcon = 16.dp
+private val SkipIcon = 18.dp
 private val SkipShape = RoundedCornerShape(50)
 private val TimeLeftFill = Color(0x1A11121C)
-private const val GLOW_ALPHA = 0.32f
 private const val HINT_ALPHA = 0.85f
 private const val HINT_SHADOW_ALPHA = 0.6f
 
@@ -74,7 +73,7 @@ internal fun BoxScope.SkipButton(offer: SkipOffer) {
     ) {
         Box(
             Modifier
-                .outerGlow(Color.White.copy(alpha = GLOW_ALPHA), dimensions.glowFocus, SkipHeight / 2)
+                .outerGlow(colors.lift, dimensions.glowFocus, SkipHeight / 2)
                 .height(SkipHeight)
                 .clip(SkipShape)
                 .background(colors.paper),
@@ -90,7 +89,7 @@ internal fun BoxScope.SkipButton(offer: SkipOffer) {
             ) {
                 Text(
                     stringResource(if (offer.kind == SegmentKind.Ending) R.string.player_skip_ending else R.string.player_skip_opening),
-                    style = NeoTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = NeoTheme.typography.labelLarge,
                     color = colors.ink,
                 )
                 Icon(NeoIcons.Skip, contentDescription = null, tint = colors.ink, modifier = Modifier.size(SkipIcon))

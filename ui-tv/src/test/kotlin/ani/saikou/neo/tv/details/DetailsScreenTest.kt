@@ -137,7 +137,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         // Clear of the outline focus draws around the synopsis.
         assertTrue(caption.bottom + 6.dp <= synopsis.top)
         // Still on screen under the facts.
-        assertTrue(synopsis.bottom <= 540.dp)
+        assertTrue("the synopsis ends at ${synopsis.bottom}", synopsis.bottom <= 540.dp)
     }
 
     // #765: a preview cut where AniList's own "..." ends a line gets no second ellipsis. One cut mid-text still does.
@@ -199,7 +199,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(DETAILS_HEADER_TAG).assertTopPositionInRootIsEqualTo(24.dp).assertHeightIsEqualTo(40.dp)
         // The facts below the synopsis come into view with it.
         compose.onNodeWithText("OLM").assertIsDisplayed()
-        compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertHeightIsEqualTo((12 + 2 * 20 + 12).dp)
+        compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertHeightIsEqualTo((12 + 2 * 22 + 12).dp)
     }
 
     // Lifted, the tabs sit up and to the right of the synopsis. Sideways from a section never jumps up to them.
@@ -248,12 +248,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionDown)
         press(Key.DirectionUp)
 
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertIsFocused().assertTopPositionInRootIsEqualTo(352.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertIsFocused().assertTopPositionInRootIsEqualTo(346.dp)
         compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).assertDoesNotExist()
     }
 
     @Test
-    fun theFocusedSynopsisGlowsAroundItsBorderButNotInsideIt() {
+    fun theFocusedSynopsisCastsAShadowAroundItsBorderButNotInsideIt() {
         show(DetailsState.Loaded(details))
         press(Key.DirectionDown)
         press(Key.DirectionDown)
@@ -272,7 +272,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         // The page's shading only changes from left to right, so these are all over the same page colour.
         val page = brightness(box.top - 40.dp)
         assertEquals("inside, in the padding above the text", page, brightness(box.top + 7.dp), 0.01f)
-        assertTrue("just outside the border", brightness(box.top - 6.dp) > page + 0.03f)
+        assertTrue("just outside the border", brightness(box.top - 6.dp) < page - 0.003f)
     }
 
     @Test
@@ -306,7 +306,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val label = compose.onNodeWithText("NOTE").getUnclippedBoundsInRoot()
         val note = compose.onNodeWithText("Streamed early.").getUnclippedBoundsInRoot()
         assertEquals(4.dp, note.top - label.bottom)
-        assertEquals(18.dp, label.bottom - label.top)
+        assertEquals(19.dp, label.bottom - label.top)
     }
 
     @Test
@@ -395,19 +395,19 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         show(DetailsState.Loaded(details))
 
         compose.onNodeWithTag(DETAILS_TITLE_TAG).assertLeftPositionInRootIsEqualTo(58.dp)
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(352.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(346.dp)
         assertButtonsSitOverTheTabs()
     }
 
     @Test
-    fun overviewIsTheCurrentTabWithItsLabelOnTheGridMargin() {
+    fun overviewIsTheCurrentTabOnTheGridMargin() {
         show(DetailsState.Loaded(details))
 
         compose
             .onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG)
             .assertIsSelected()
-            .assertHeightIsEqualTo(36.dp)
-        compose.onNodeWithText("Overview", useUnmergedTree = true).assertLeftPositionInRootIsEqualTo(58.dp)
+            .assertHeightIsEqualTo(38.dp)
+            .assertLeftPositionInRootIsEqualTo(58.dp)
     }
 
     // #761: the main button always names the episode it plays.
@@ -449,9 +449,9 @@ class DetailsScreenTest : DetailsScreenTestBase() {
 
         val main = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().getUnclippedBoundsInRoot()
         val episodes = compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).getUnclippedBoundsInRoot()
-        val grown = (main.right - main.left) * (NeoDimensions().focusScaleButton - 1) / 2
+        val grown = (main.right - main.left) * (NeoDimensions().focusScale - 1) / 2
         // Within half a dp: the room is rounded to whole pixels.
-        assertTrue(episodes.left - (main.right + grown) >= 15.5.dp)
+        assertTrue(episodes.left - (main.right + grown) >= 11.5.dp)
     }
 
     @Test
@@ -1046,7 +1046,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
 
     // The fade mustn't cut off the focused range's growth and glow above and below the row.
     @Test
-    fun theFocusedRangeGlowsAboveAndBelowTheRow() {
+    fun theFocusedRangeCastsAShadowAboveAndBelowTheRow() {
         val long = details.copy(card = details.card.copy(episodes = 1180))
         showEpisodes(DetailsState.Loaded(long, episodes = episodeList(long, null, today)))
         press(Key.DirectionDown)
@@ -1064,10 +1064,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val x = (((chip.left + chip.right) / 2).value * density).toInt()
 
         fun brightness(y: Dp) = screen[x, (y.value * density).toInt()].red
-        // The page's shading only changes from left to right, and the glow is gone 30 dp out.
+        // The page's shading only changes from left to right, and the shadow is gone 30 dp out.
         val page = brightness(chip.top - 30.dp)
-        assertTrue("just above the row", brightness(chip.top - 3.dp) > page + 0.03f)
-        assertTrue("just below the row", brightness(chip.bottom + 3.dp) > page + 0.03f)
+        assertTrue("just above the row", brightness(chip.top - 3.dp) < page - 0.01f)
+        assertTrue("just below the row", brightness(chip.bottom + 3.dp) < page - 0.01f)
     }
 
     /** Across the ranges' height, each column from [from] to [to] is the page's colour, as just above them. */

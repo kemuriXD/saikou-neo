@@ -9,8 +9,7 @@ class AccentTest {
 
     @Test
     fun usesTheSaikouLogoPinks() {
-        assertEquals(Color(0xFFFF0080), colors.pink)
-        assertEquals(Color(0xFFFF4BA8), colors.pinkLight)
-        assertEquals(Color(0xFFC50053), colors.pinkDeep)
+        assertEquals(Color(0xFFFF0080), colors.accentFill)
+        assertEquals(Color(0xFFFF6BB5), colors.accentText)
     }
 }

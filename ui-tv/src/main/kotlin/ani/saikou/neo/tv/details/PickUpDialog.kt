@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -38,6 +37,7 @@ import ani.saikou.neo.shared.home.daysSince
 import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import coil3.compose.AsyncImage
 import java.util.TimeZone
@@ -77,7 +77,7 @@ internal fun PickUpDialog(
     Box(Modifier.fillMaxSize().background(colors.ink.copy(alpha = SCRIM_ALPHA)).testTag(PICK_UP_TAG), Alignment.Center) {
         Column(Modifier.width(DialogWidth), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(show.uppercase(), style = Eyebrow, color = colors.pink, maxLines = 1)
+                Text(show.uppercase(), style = Eyebrow, color = colors.accentText, maxLines = 1)
                 Text(stringResource(R.string.details_pick_up_title), style = NeoTheme.typography.headline, color = colors.paper)
                 Text(
                     stringResource(R.string.details_pick_up_body),
@@ -148,7 +148,7 @@ private fun Choice(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = FOCUS_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(colors.paper.copy(alpha = 0.28f), 9.dp)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         val focused = LocalContentColor.current == colors.onFocus
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -177,8 +177,8 @@ private fun Choice(
             }
             val sourceColor =
                 when {
-                    recommended && focused -> colors.pinkDeep
-                    recommended -> colors.pink
+                    recommended && focused -> colors.onFocus
+                    recommended -> colors.accentText
                     focused -> colors.onFocusMuted
                     else -> colors.textMuted
                 }

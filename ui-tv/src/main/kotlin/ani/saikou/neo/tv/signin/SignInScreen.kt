@@ -176,7 +176,7 @@ private fun ColumnScope.Message(
     Text(
         (setup?.eyebrow ?: stringResource(eyebrow)).uppercase(),
         style = Eyebrow,
-        color = NeoTheme.colors.pink,
+        color = NeoTheme.colors.accentText,
     )
     val (title, body) =
         when (state) {
@@ -318,7 +318,7 @@ private fun Panel(state: TvSignInState) {
         }
 
         TvSignInState.Connecting -> {
-            Spinner(56.dp, colors.pink)
+            Spinner(56.dp, colors.accentText)
             Text(
                 stringResource(R.string.sign_in_connecting_status),
                 style = typography.titleLarge.copy(fontSize = 20.sp),
@@ -340,7 +340,7 @@ private fun Panel(state: TvSignInState) {
             ProfileAvatar(state.profile, 96.dp, typography.display)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(state.profile.name, style = typography.headline, color = colors.paper, maxLines = 1)
-                Icon(NeoIcons.Passed, contentDescription = null, tint = colors.pink, modifier = Modifier.size(24.dp))
+                Icon(NeoIcons.Passed, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(24.dp))
             }
             Text(stringResource(R.string.sign_in_done_account), style = Small, color = colors.textMuted)
         }

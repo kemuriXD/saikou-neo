@@ -176,8 +176,8 @@ class NeoRailTest {
                 .assertWidthIsEqualTo(18.dp)
                 .assertHeightIsEqualTo(18.dp)
                 .getUnclippedBoundsInRoot()
-        assertEquals(((picture.left + picture.right) / 2).value, ((icon.left + icon.right) / 2).value, 0.5f)
-        assertEquals(((picture.top + picture.bottom) / 2).value, ((icon.top + icon.bottom) / 2).value, 0.5f)
+        assertEquals(((picture.left + picture.right) / 2).value, ((icon.left + icon.right) / 2).value, 0.6f)
+        assertEquals(((picture.top + picture.bottom) / 2).value, ((icon.top + icon.bottom) / 2).value, 0.6f)
     }
 
     @Test

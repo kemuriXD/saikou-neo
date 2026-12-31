@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ink matches NeoColors.ink, so there's no grey flash before Compose draws. -->
-    <color name="ink">#FF11121C</color>
-    <!-- Paper matches NeoColors.paper, for "Saikou" in the splash lockup. -->
-    <color name="paper">#FFF6F5F2</color>
-    <!-- Text muted matches NeoColors.textMuted, for the splash's loading line. -->
-    <color name="text_muted">#B8F6F5F2</color>
-    <!-- The pinks of the original Saikou launcher icon and banner. Preview builds turn them green in each UI module.
-         Stable's values match NeoColors.pink, pinkLight and pinkDeep. -->
+    <!-- Ink matches NeoColors.bgBase, so there's no grey flash before Compose draws. -->
+    <color name="ink">#FF0A0A10</color>
+    <!-- Paper matches NeoColors.textPrimary, for "Saikou" in the splash lockup. -->
+    <color name="paper">#FFF7F6F3</color>
+    <!-- Text muted matches NeoColors.textSecondary, for the splash's loading line. -->
+    <color name="text_muted">#E6F7F6F3</color>
+    <!-- The pinks of the original Saikou launcher icon and banner. Preview builds turn them green in each UI module. -->
     <color name="saikou_neo_icon_pink">#FFFF0080</color>
     <color name="saikou_neo_icon_pink_light">#FFFF4BA8</color>
     <color name="saikou_neo_icon_pink_deep">#FFC50053</color>

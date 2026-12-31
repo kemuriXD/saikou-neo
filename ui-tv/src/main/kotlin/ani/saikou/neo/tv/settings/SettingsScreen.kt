@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
@@ -109,8 +108,15 @@ import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoOptionRow
+import ani.saikou.neo.tv.ui.NeoPanel
+import ani.saikou.neo.tv.ui.NeoRow
+import ani.saikou.neo.tv.ui.NeoSettingRow
 import ani.saikou.neo.tv.ui.NoticeKeys
+import ani.saikou.neo.tv.ui.PanelDim
+import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.RememberFocus
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.remembersFocus
 
 internal const val SETTINGS_PANEL_TAG = "settings-panel"
@@ -207,40 +213,20 @@ private val SettingsOffset = 248.dp
 private val CategoryHeight = 44.dp
 private val CategoryPadding = 16.dp
 private val CategoryGap = 4.dp
-private val RowHeight = 62.dp
-private val RowPadding = 18.dp
 private val RowGap = 8.dp
-private val RowRadius = 14.dp
-private val RowSpacing = 14.dp
-private val Chevron = 16.dp
-private const val ROW_FOCUS_SCALE = 1.02f
-private val FocusGlowColor = Color.White.copy(alpha = 0.3f)
 
-// The choices panel is 360 dp wide on the right, over a dimmed screen, with a shadow off its left edge. Its choices
-// are 64 dp tall with a 16 dp radio.
-internal val ChoicePanelWidth = 360.dp
-private val PanelPaddingX = 24.dp
-internal val ChoicePanelGap = 10.dp
-private val PanelShadow = 40.dp
-private const val PANEL_SHADOW_ALPHA = 0.5f
-private val ChoiceHeight = 64.dp
-private val ChoicePadding = 16.dp
-private val Radio = 16.dp
+// Between the rows of a panel.
+internal val ChoicePanelGap = 6.dp
 
-// A tick list's panel is a little wider, with 56 dp rows 6 dp apart.
-private val TickPanelWidth = 376.dp
-private val TickPanelGap = 12.dp
 private val TickHeight = 56.dp
 private val TickGap = 6.dp
 private val TickPadding = 14.dp
-private val TickRadius = 12.dp
-private const val SCRIM_ALPHA = 0.55f
 
 // A category's settings rise this far as they fade in.
 private val CategoryRise = 12.dp
 
-// The panel slides in a quarter of its width as it fades in.
-private const val PANEL_SLIDE_PART = 4
+// A panel slides in this far as it fades in.
+private val PanelSlide = 24.dp
 
 /**
  * Settings: categories on the left and the shown one's settings on the right, each with its value.
@@ -741,27 +727,29 @@ internal fun <T : Any> SlidingPanel(
     val dimensions = NeoTheme.dimensions
     var shownFor by remember { mutableStateOf(open) }
     if (open != null) shownFor = open
+    val slideBy = with(LocalDensity.current) { PanelSlide.roundToPx() }
     val duration = tween<Float>(dimensions.durationPanelMillis, easing = dimensions.easeStandard)
     val slide = tween<IntOffset>(dimensions.durationPanelMillis, easing = dimensions.easeStandard)
-    AnimatedVisibility(visible = open != null, modifier = Modifier.fillMaxSize(), enter = fadeIn(duration), exit = fadeOut(duration)) {
+    val fadeAway = tween<Float>(dimensions.durationPanelOutMillis, easing = dimensions.easeExit)
+    val slideAway = tween<IntOffset>(dimensions.durationPanelOutMillis, easing = dimensions.easeExit)
+    AnimatedVisibility(visible = open != null, modifier = Modifier.fillMaxSize(), enter = fadeIn(duration), exit = fadeOut(fadeAway)) {
         val value = shownFor ?: return@AnimatedVisibility
         val motion =
             Modifier.animateEnterExit(
-                enter = slideInHorizontally(slide) { it / PANEL_SLIDE_PART },
-                exit = slideOutHorizontally(slide) { it / PANEL_SLIDE_PART },
+                enter = slideInHorizontally(slide) { slideBy },
+                exit = slideOutHorizontally(slideAway) { slideBy },
             )
         Box(Modifier.fillMaxSize()) { content(value, open != null, motion) }
     }
 }
 
 /**
- * A dialog on the right, [width] wide, over the dimmed screen and named by [title] for TalkBack. Focus stays in it
- * and Back calls [onClose] while it's [active]; once it isn't, as while it slides away, it lets them go.
+ * A panel over the dimmed screen, named by [title] for TalkBack. Focus stays in it and Back calls [onClose] while it's
+ * [active]; once it isn't, as while it slides away, it lets them go.
  */
 @Composable
 internal fun BoxScope.SidePanel(
     title: String,
-    width: Dp,
     active: Boolean,
     onClose: () -> Unit,
     modifier: Modifier,
@@ -771,35 +759,23 @@ internal fun BoxScope.SidePanel(
 ) {
     // Ahead of the navigation's own, so Back closes the panel and stays on Settings.
     BackHandler(enabled = active, onBack = onClose)
-    Box(Modifier.fillMaxSize().background(NeoTheme.colors.scrimPlayer.copy(alpha = SCRIM_ALPHA)))
-    Row(modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .width(PanelShadow)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = PANEL_SHADOW_ALPHA)))),
-        )
-        Column(
-            Modifier
-                .testTag(tag)
-                .fillMaxHeight()
-                .width(width)
-                .background(NeoTheme.colors.surface)
-                .padding(horizontal = PanelPaddingX, vertical = NeoTheme.dimensions.safeY)
-                .semantics { paneTitle = title }
-                .focusProperties { onExit = { if (active) cancelFocusChange() } }
-                .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(gap),
-            content = content,
-        )
-    }
+    PanelDim()
+    NeoPanel(
+        modifier
+            .testTag(tag)
+            .semantics { paneTitle = title }
+            .focusProperties { onExit = { if (active) cancelFocusChange() } }
+            .focusGroup(),
+        gap,
+        content,
+    )
 }
 
 internal val ScreenTitle
     @Composable get() = NeoTheme.typography.headline.copy(fontSize = 26.sp, lineHeight = 32.sp)
 
 internal val PaneTitle
-    @Composable get() = NeoTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
+    @Composable get() = NeoTheme.typography.panelTitle
 
 // The whole line, so the settings under the intro start where the design has them.
 internal val Intro
@@ -832,11 +808,11 @@ private fun Category(
                 .fillMaxWidth()
                 .height(CategoryHeight)
                 .onFocusChanged { if (it.isFocused) onFocused() },
-        shape = SelectableSurfaceDefaults.shape(CircleShape),
+        shape = SelectableSurfaceDefaults.shape(RoundedCornerShape(NeoTheme.dimensions.radiusCard)),
         colors =
             SelectableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                contentColor = colors.textMuted,
+                contentColor = colors.textTertiary,
                 selectedContainerColor = colors.fillTonal,
                 selectedContentColor = colors.paper,
                 focusedContainerColor = colors.focus,
@@ -849,7 +825,7 @@ private fun Category(
         Row(Modifier.fillMaxSize().padding(horizontal = CategoryPadding), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(category.title),
-                style = NeoTheme.typography.body.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                style = NeoTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f),
             )
             if (count > 0) {
@@ -863,7 +839,7 @@ private fun Category(
                     Text(
                         count.toString(),
                         style = NeoTheme.typography.caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                        color = colors.onFocus,
+                        color = colors.onAccent,
                     )
                 }
             }
@@ -881,10 +857,10 @@ private fun SettingRow(
 ) {
     val text = setting.text()
     val help = if (value == true && text.helpOn != null) stringResource(text.helpOn) else text.helpText()
-    NavRow(stringResource(text.title), help, stringResource(text.label(value)), settingTag(setting), onClick, modifier, setting.hasPanel)
+    NavRow(stringResource(text.title), help, stringResource(text.label(value)), settingTag(setting), onClick, modifier, on = value == true)
 }
 
-/** A row with a [title] and [help] under it, and its [value] with an arrow on the right. */
+/** A [NeoSettingRow] by the names Settings' panes use. */
 @Composable
 internal fun NavRow(
     title: String,
@@ -893,50 +869,9 @@ internal fun NavRow(
     tag: String,
     onClick: () -> Unit,
     modifier: Modifier,
-    chevron: Boolean = true,
-) {
-    val colors = NeoTheme.colors
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        modifier =
-            modifier
-                .testTag(tag)
-                .fillMaxWidth()
-                .height(RowHeight)
-                .onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surface,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
-    ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = RowPadding),
-            horizontalArrangement = Arrangement.spacedBy(RowSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = Name)
-                Text(help, style = Help, color = LocalContentColor.current.copy(alpha = 0.72f))
-            }
-            val valueColor = if (focused) colors.pinkDeep else colors.pink
-            Text(
-                value,
-                style = NeoTheme.typography.label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = valueColor,
-            )
-            if (chevron) Icon(NeoIcons.Chevron, contentDescription = null, tint = valueColor, modifier = Modifier.size(Chevron))
-        }
-    }
-}
+    chevron: Boolean = value.isEmpty(),
+    on: Boolean = false,
+) = NeoSettingRow(title, help, onClick, modifier.testTag(tag), value, on, chevron)
 
 /**
  * A setting's choices in a panel on the right, with focus on the current one. Focus stays in the panel until a choice
@@ -956,14 +891,8 @@ private fun BoxScope.ChoicesPanel(
     val choices = remember { setting.choices.associateWith { FocusRequester() } }
     val text = setting.text()
     LaunchedEffect(Unit) { choices.getValue(value).requestFocus() }
-    SidePanel(stringResource(text.title), ChoicePanelWidth, active, onClose, modifier) {
-        Text(stringResource(text.title), style = PaneTitle, color = colors.paper)
-        Text(
-            text.panelHelp?.let { stringResource(it) } ?: text.helpText(),
-            style = NeoTheme.typography.caption.copy(lineHeight = 19.sp),
-            color = colors.textMuted,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+    SidePanel(stringResource(text.title), active, onClose, modifier) {
+        PanelHeading(stringResource(text.title), text.panelHelp?.let { stringResource(it) } ?: text.helpText())
         // Longer lists, such as subtitle languages, scroll to the focused choice.
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -985,7 +914,7 @@ private fun BoxScope.ChoicesPanel(
     }
 }
 
-/** One choice: a radio, filled when it's the current value, and its name. */
+/** One choice, with a check when it's the current one. */
 @Composable
 internal fun Choice(
     label: String,
@@ -993,52 +922,7 @@ internal fun Choice(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(ChoiceHeight).onFocusChanged { focused = it.isFocused },
-        shape = SelectableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
-        colors =
-            SelectableSurfaceDefaults.colors(
-                containerColor = colors.surfaceRaised,
-                contentColor = colors.paper,
-                selectedContainerColor = colors.surfaceRaised,
-                selectedContentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                focusedSelectedContainerColor = colors.focus,
-                focusedSelectedContentColor = colors.onFocus,
-            ),
-        scale = SelectableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = SelectableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
-    ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = ChoicePadding),
-            horizontalArrangement = Arrangement.spacedBy(RowSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The current value is a thick ring, ink when focused and pink otherwise; the others a thin one.
-            val ring =
-                when {
-                    selected && focused -> colors.onFocus
-                    selected -> colors.pink
-                    focused -> colors.onFocusMuted
-                    else -> colors.outline
-                }
-            Canvas(Modifier.size(Radio)) {
-                val width = (if (selected) 5.dp else 2.dp).toPx()
-                drawCircle(ring, radius = (size.minDimension - width) / 2, style = Stroke(width))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, style = Name)
-                detail?.let { Text(it, style = Help, color = LocalContentColor.current.copy(alpha = 0.72f)) }
-            }
-        }
-    }
-}
+) = NeoOptionRow(label, onClick, modifier, help = detail, ticked = selected)
 
 /** Settings with more than two values pick one in a panel. The rest flip on Select and show their state in the row. */
 private val Setting.hasPanel get() = choices.size > 2
@@ -1312,10 +1196,9 @@ private fun BoxScope.TickPanel(
     val text = list.text()
     val ticked = settings.ticked(list)
     LaunchedEffect(Unit) { first.requestFocus() }
-    SidePanel(stringResource(text.title), TickPanelWidth, active, onClose, modifier, gap = TickPanelGap) {
-        Text(stringResource(text.title), style = PaneTitle, color = colors.paper)
-        Text(stringResource(text.panelHelp), style = Intro, color = colors.textMuted)
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(TickGap)) {
+    SidePanel(stringResource(text.title), active, onClose, modifier) {
+        PanelHeading(stringResource(text.title), stringResource(text.panelHelp))
+        Column(verticalArrangement = Arrangement.spacedBy(TickGap)) {
             list.items.forEachIndexed { index, item ->
                 val on = item in ticked
                 val locked = settings.isLastTick(list, item)
@@ -1352,30 +1235,14 @@ private fun TickRow(
     modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        modifier =
-            modifier
-                .semantics {
-                    role = Role.Checkbox
-                    toggleableState = ToggleableState(ticked)
-                }.fillMaxWidth()
-                .height(TickHeight)
-                .onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TickRadius)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surfaceRaised,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, NeoTheme.dimensions.glowFocus)),
-    ) {
+    NeoRow(
+        onClick,
+        modifier
+            .semantics {
+                role = Role.Checkbox
+                toggleableState = ToggleableState(ticked)
+            }.height(TickHeight),
+    ) { focused ->
         Row(
             Modifier.fillMaxSize().padding(horizontal = TickPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

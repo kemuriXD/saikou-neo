@@ -13,17 +13,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import ani.saikou.neo.tv.theme.NeoTheme
 
+private val ChipHeight = 34.dp
+private val ChipPadding = 14.dp
+private val ChipGap = 6.dp
+
 /** The text in a [NeoPill]. */
 internal val PillText
-    @Composable get() = NeoTheme.typography.label.copy(fontSize = 13.sp, lineHeight = 16.sp)
+    @Composable get() = NeoTheme.typography.label
 
-/** A filter or sort button over a grid: a tonal pill when [selected], an outline when not, paper on focus. */
+/** A filter or sort chip over a grid: brighter with a line round it when [selected], white on focus. */
 @Composable
 internal fun NeoPill(
     onClick: () -> Unit,
@@ -34,24 +37,25 @@ internal fun NeoPill(
     val colors = NeoTheme.colors
     Surface(
         onClick = onClick,
-        modifier = modifier.height(32.dp),
+        modifier = modifier.height(ChipHeight),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(if (selected) 0.dp else 1.5.dp, colors.line))),
+        border = ClickableSurfaceDefaults.border(border = if (selected) Border(BorderStroke(1.dp, colors.lineStrong)) else Border.None),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) colors.fillTonal else Color.Transparent,
-                contentColor = if (selected) colors.paper else colors.textMuted,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
+                containerColor = if (selected) colors.glassHigh else colors.glassLow,
+                contentColor = if (selected) colors.textPrimary else colors.textSecondary,
+                focusedContainerColor = colors.focusFill,
+                focusedContentColor = colors.focusText,
+                pressedContainerColor = colors.focusFill,
+                pressedContentColor = colors.focusText,
             ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScale),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
-            Modifier.fillMaxHeight().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxHeight().padding(horizontal = ChipPadding),
+            horizontalArrangement = Arrangement.spacedBy(ChipGap),
             verticalAlignment = Alignment.CenterVertically,
-        ) { content(if (selected) colors.paper else colors.textMuted) }
+        ) { content(if (selected) colors.textPrimary else colors.textSecondary) }
     }
 }

@@ -37,9 +37,6 @@ import kotlinx.coroutines.launch
 const val CLOSED_UNEXPECTEDLY_TAG = "closed-unexpectedly"
 const val CLOSED_UNEXPECTEDLY_FIRST_TAG = "closed-unexpectedly-first"
 
-private val DialogWidth = 420.dp
-private const val SCRIM_ALPHA = 0.55f
-
 /**
  * Asks over whatever screen is showing whether to send a report after the app closed unexpectedly (#546). Send report
  * has focus; the screen under it can't take focus while it shows. After sending, it shows the code with Add details on
@@ -55,7 +52,6 @@ fun ClosedUnexpectedlyDialog(
 ) {
     if (prompt == ClosedPrompt.Hidden) return
     BackHandler(onBack = onClose)
-    val colors = NeoTheme.colors
     val first = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     // Each step starts on its first button: Send report, Add details on my phone, Pair a phone, Done or Try again.
@@ -70,48 +66,42 @@ fun ClosedUnexpectedlyDialog(
                 else -> R.string.closed_unexpectedly_title
             },
         )
-    Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = SCRIM_ALPHA)).testTag(CLOSED_UNEXPECTEDLY_TAG)) {
-        Column(
+    val body =
+        when (prompt) {
+            is ClosedPrompt.Sent -> {
+                when (phone) {
+                    is PhoneHandOff.OnPhone -> onPhoneText(phone)
+                    PhoneHandOff.NoPhone -> stringResource(R.string.closed_unexpectedly_sent_no_phone_body, prompt.code)
+                    else -> stringResource(R.string.closed_unexpectedly_sent_body, prompt.code)
+                }
+            }
+
+            ClosedPrompt.NotSent -> {
+                stringResource(R.string.closed_unexpectedly_not_sent_body)
+            }
+
+            else -> {
+                stringResource(R.string.closed_unexpectedly_body)
+            }
+        }
+    Box(Modifier.fillMaxSize().testTag(CLOSED_UNEXPECTEDLY_TAG)) {
+        NeoDialog(
+            title,
             Modifier
-                .align(Alignment.Center)
-                .width(DialogWidth)
-                .background(colors.surface, RoundedCornerShape(20.dp))
-                .padding(24.dp)
-                .semantics { paneTitle = title }
                 // Without focus, as when a screen under it takes focus as it loads, it takes focus back. Later, not
                 // inside the focus change, as the step's next button may not be in place yet.
                 .onFocusChanged { if (!it.hasFocus) scope.launch { val _ = runCatching { first.requestFocus() } } }
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            body = body,
         ) {
-            Text(title, style = PaneTitle, color = colors.paper)
-            val body =
-                when (prompt) {
-                    is ClosedPrompt.Sent -> {
-                        when (phone) {
-                            is PhoneHandOff.OnPhone -> onPhoneText(phone)
-                            PhoneHandOff.NoPhone -> stringResource(R.string.closed_unexpectedly_sent_no_phone_body, prompt.code)
-                            else -> stringResource(R.string.closed_unexpectedly_sent_body, prompt.code)
-                        }
-                    }
-
-                    ClosedPrompt.NotSent -> {
-                        stringResource(R.string.closed_unexpectedly_not_sent_body)
-                    }
-
-                    else -> {
-                        stringResource(R.string.closed_unexpectedly_body)
-                    }
-                }
-            Text(body, style = Body, color = colors.textMuted)
-            NeoDialogButtons(Modifier.padding(top = 6.dp)) {
+            NeoDialogButtons(Modifier.padding(top = NeoTheme.dimensions.space3)) {
                 val firstButton = Modifier.focusRequester(first).testTag(CLOSED_UNEXPECTEDLY_FIRST_TAG)
                 when (prompt) {
                     is ClosedPrompt.Sent -> {
                         when (phone) {
                             is PhoneHandOff.OnPhone -> {
-                                NeoDialogButton(
+                                NeoButton(
                                     stringResource(R.string.closed_unexpectedly_done),
                                     onClick = onClose,
                                     modifier = firstButton,
@@ -119,34 +109,34 @@ fun ClosedUnexpectedlyDialog(
                             }
 
                             PhoneHandOff.NoPhone, null -> {
-                                NeoDialogButton(stringResource(R.string.report_pair_phone), onClick = onPairPhone, modifier = firstButton)
-                                NeoDialogButton(stringResource(R.string.closed_unexpectedly_done), onClick = onClose)
+                                NeoButton(stringResource(R.string.report_pair_phone), onClick = onPairPhone, modifier = firstButton)
+                                NeoButton(stringResource(R.string.closed_unexpectedly_done), onClick = onClose)
                             }
 
                             else -> {
-                                NeoDialogButton(
+                                NeoButton(
                                     stringResource(R.string.report_add_on_phone),
                                     onClick = onAddOnPhone,
                                     modifier = firstButton,
                                 )
-                                NeoDialogButton(stringResource(R.string.closed_unexpectedly_done), onClick = onClose)
+                                NeoButton(stringResource(R.string.closed_unexpectedly_done), onClick = onClose)
                             }
                         }
                     }
 
                     ClosedPrompt.NotSent -> {
-                        NeoDialogButton(stringResource(R.string.closed_unexpectedly_try_again), onClick = onSend, modifier = firstButton)
-                        NeoDialogButton(stringResource(R.string.closed_unexpectedly_not_now), onClick = onClose)
+                        NeoButton(stringResource(R.string.closed_unexpectedly_try_again), onClick = onSend, modifier = firstButton)
+                        NeoButton(stringResource(R.string.closed_unexpectedly_not_now), onClick = onClose)
                     }
 
                     else -> {
                         val sending = prompt == ClosedPrompt.Sending
-                        NeoDialogButton(
+                        NeoButton(
                             stringResource(if (sending) R.string.closed_unexpectedly_sending else R.string.closed_unexpectedly_send),
                             onClick = onSend,
                             modifier = firstButton,
                         )
-                        NeoDialogButton(stringResource(R.string.closed_unexpectedly_not_now), onClick = onClose)
+                        NeoButton(stringResource(R.string.closed_unexpectedly_not_now), onClick = onClose)
                     }
                 }
             }

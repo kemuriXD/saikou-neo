@@ -201,12 +201,12 @@ class HomeScreenTest {
     fun theSpotlightSitsAboveTheRows() {
         show()
 
-        // A title in words is one 38 dp line here.
+        // A title in words is one 34 dp line here.
         compose
             .onNodeWithTag(SPOTLIGHT_TITLE_TAG)
             .assertTextEquals("Show 0")
             .assertLeftPositionInRootIsEqualTo(96.dp)
-            .assertHeightIsEqualTo(38.dp)
+            .assertHeightIsEqualTo(34.dp)
         // The buttons end 24 dp above the dots, and the text sits on top of them.
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertLeftPositionInRootIsEqualTo(96.dp).assertTopPositionInRootIsEqualTo(276.dp)
         compose.onNodeWithContentDescription("Details").assertWidthIsEqualTo(44.dp)
@@ -383,8 +383,8 @@ class HomeScreenTest {
     fun theStoryTakesTwoLinesUnderTheDetails() {
         show(withStory())
 
-        // Two 20 dp lines, cut short with an ellipsis.
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(40.dp)
+        // Two 22 dp lines, cut short with an ellipsis.
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
     }
 
     @Test
@@ -409,7 +409,7 @@ class HomeScreenTest {
         val spotlight = withStory().spotlight!!
         showAfterFirst(loaded.copy(spotlight = spotlight.copy(logos = spotlight.logos + (0 to Logo.Loading))))
 
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(40.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
     }
 
     @Test
@@ -425,9 +425,9 @@ class HomeScreenTest {
             ),
         )
 
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(40.dp)
-        // The line fits in the spotlight's space, which starts 70 dp down.
-        assertTrue(compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).getUnclippedBoundsInRoot().top >= 70.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
+        // The line fits in the spotlight's space, which starts 62 dp down.
+        assertTrue(compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).getUnclippedBoundsInRoot().top >= 62.dp)
     }
 
     @Test
@@ -436,8 +436,8 @@ class HomeScreenTest {
         val spotlight = withStory().spotlight!!
         show(loaded.copy(spotlight = spotlight.copy(shows = listOf(long) + spotlight.shows.drop(1))))
 
-        compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertHeightIsEqualTo(76.dp)
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(40.dp)
+        compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertHeightIsEqualTo(68.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertTopPositionInRootIsEqualTo(276.dp)
     }
 
@@ -984,9 +984,9 @@ class HomeScreenTest {
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
         // Bounds leave out the focus scale, so the drawn edge is half the growth further right.
         val play = compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).getUnclippedBoundsInRoot()
-        val drawnRight = play.right + play.width * (NeoDimensions().focusScaleButton - 1) / 2
+        val drawnRight = play.right + play.width * (NeoDimensions().focusScale - 1) / 2
         val next = compose.onNodeWithContentDescription("Details").getUnclippedBoundsInRoot()
-        assertEquals(16f, (next.left - drawnRight).value, 0.5f)
+        assertEquals(12f, (next.left - drawnRight).value, 0.5f)
     }
 
     @Test

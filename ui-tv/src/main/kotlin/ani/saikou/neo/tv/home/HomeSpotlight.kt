@@ -174,7 +174,7 @@ internal fun SpotlightShow(
                     Text(
                         text = reason.text().uppercase(),
                         style = NeoTheme.typography.overline.copy(fontWeight = FontWeight.Bold, letterSpacing = ReasonTracking),
-                        color = NeoTheme.colors.pink,
+                        color = NeoTheme.colors.accentText,
                         modifier = Modifier.testTag(SPOTLIGHT_REASON_TAG),
                     )
                 }
@@ -203,7 +203,7 @@ internal fun SpotlightShow(
         NeoButtonRow(Modifier.padding(top = ButtonsGap).graphicsLayer { alpha = buttonsShown }) {
             // Focus grows it from its middle, so room for that keeps the gap to the next button.
             val density = LocalDensity.current
-            val grows = dimensions.focusScaleButton - 1
+            val grows = dimensions.focusScale - 1
             var width by remember { mutableIntStateOf(0) }
             Box(Modifier.padding(end = with(density) { (width * grows / 2).toDp() })) {
                 NeoButton(
@@ -350,7 +350,7 @@ internal fun SpotlightDots(
     Row(
         modifier
             .testTag(SPOTLIGHT_DOTS_TAG)
-            .outerGlow(if (focused) Color.White.copy(alpha = 0.32f) else Color.Transparent, dimensions.glowFocus, Dot * 3)
+            .outerGlow(if (focused) colors.lift else Color.Transparent, dimensions.glowFocus, Dot * 3)
             .background(if (focused) colors.fillTonal else Color.Transparent, CircleShape)
             .semantics {
                 contentDescription = label

@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -106,10 +105,12 @@ import ani.saikou.neo.tv.player.lookLike
 import ani.saikou.neo.tv.player.lookName
 import ani.saikou.neo.tv.player.positionName
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoConfirmButtons
-import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.focusLift
 
 internal const val SUBTITLES_ENTRY_TAG = "settings-subtitles"
 internal const val SUBS_NEW_LOOK_TAG = "subs-new-look"
@@ -218,7 +219,6 @@ private const val ROW_SCALE = 1.02f
 private const val GREYED = 0.45f
 private const val GREY_FILL = 0.6f
 private const val LOOKS_A_ROW = 3
-private val FocusGlow = Color.White.copy(alpha = 0.3f)
 private val PreviewSky = listOf(Color(0xFF1C2C3A), Color(0xFF3B2A55), Color(0xFF6A2E4E))
 private val PreviewGlow = Color(0xD9FFD68C)
 private const val GLOW_X = 0.3f
@@ -448,7 +448,7 @@ private fun HeadAction(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlow, NeoTheme.dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.fillMaxHeight().padding(horizontal = 12.dp),
@@ -704,7 +704,7 @@ private fun OptionRow(
                 disabledContentColor = colors.paper.copy(alpha = GREYED),
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlow, NeoTheme.dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Row(
@@ -725,9 +725,9 @@ private fun OptionRow(
             )
             val accent =
                 when {
-                    focused -> colors.pinkDeep
+                    focused -> colors.onFocus
                     !enabled -> colors.paper.copy(alpha = GREYED)
-                    else -> colors.pink
+                    else -> colors.accentText
                 }
             RowValue(kind, focused, enabled, accent)
         }
@@ -949,7 +949,7 @@ private fun NewLookTile(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlow, 24.dp)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         val dash = colors.paper.copy(alpha = 0.45f)
         Column(
@@ -1227,14 +1227,8 @@ private fun BoxScope.AskPanel(
             keep = stringResource(R.string.subs_cancel)
         }
     }
-    SidePanel(title, PanelWidth, active, onNo, modifier) {
-        Text(title, style = PaneTitle, color = colors.paper)
-        Text(
-            detail,
-            style = NeoTheme.typography.caption.copy(lineHeight = 19.sp),
-            color = colors.textMuted,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+    SidePanel(title, active, onNo, modifier) {
+        PanelHeading(title, detail)
         NeoConfirmButtons(keep, onNo, yes, onYes, riskyIcon = if (question is Ask.DeleteLook) NeoIcons.Remove else NeoIcons.Reset)
     }
 }

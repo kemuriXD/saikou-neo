@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -81,6 +80,7 @@ import ani.saikou.neo.shared.settings.toPaint
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.focusLift
 
 internal const val PLAYER_PANEL_LOOK_TAG = "player-panel-look"
 internal const val PLAYER_LOOK_SIZE_TAG = "player-look-size"
@@ -127,7 +127,6 @@ private val Swatch = 48.dp
 private val SwatchStyled = 40.dp
 private val NameHeight = 26.dp
 private val TileRing = 3.dp
-private val TileGlow = 24.dp
 private val StepperHeight = 48.dp
 private val StepperPad = 4.dp
 private val CellRadius = 9.dp
@@ -136,7 +135,6 @@ private val HintLeft = 48.dp
 private val HintBottom = 20.dp
 private val SwatchColors = listOf(Color(0xFF1C2C3A), Color(0xFF5F4BB6), Color(0xFF9C6ADE))
 private val NoteInk = Color(0xFFFFE3B0)
-private val FocusGlowColor = Color.White.copy(alpha = 0.35f)
 private const val TILE_SCALE = 1.06f
 private const val GREYED = 0.35f
 private const val NOTE_FILL = 0.14f
@@ -201,7 +199,7 @@ internal fun TwoLineRow(
                 disabledContentColor = colors.paper.copy(alpha = GREY_FILL),
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, 18.dp)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Column(
@@ -436,7 +434,7 @@ internal fun LookTile(
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TILE_SCALE),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TileRing, colors.focus), shape = shape)),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, TileGlow)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
         interactionSource = interactions,
     ) {
         Column {
@@ -466,7 +464,7 @@ internal fun LookTile(
                     Icon(
                         NeoIcons.Tick,
                         contentDescription = stringResource(R.string.player_look_in_use),
-                        tint = if (focused) colors.pinkDeep else colors.pink,
+                        tint = if (focused) colors.onFocus else colors.accentText,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -526,7 +524,7 @@ private fun Stepper(
                 ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TileRing, colors.focus), shape = shape)),
-            glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, 20.dp)),
+            glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
             interactionSource = interactions,
         ) {
             Row(Modifier.fillMaxHeight().padding(StepperPad), horizontalArrangement = Arrangement.spacedBy(StepperPad)) { cells(focused) }
@@ -635,7 +633,7 @@ private fun MyLookSwitch(
                     pressedContentColor = colors.onFocus,
                 ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-            glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(FocusGlowColor, 18.dp)),
+            glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
             interactionSource = interactions,
         ) {
             Row(Modifier.fillMaxHeight().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -129,7 +129,7 @@ class PairedPhonesTest {
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(listOf("phone-1"), removed)
@@ -142,7 +142,7 @@ class PairedPhonesTest {
         show(PairedPhonesState(phones = listOf(pixel)))
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
 
         press(Key.DirectionCenter)
 

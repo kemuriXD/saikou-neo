@@ -209,9 +209,9 @@ fun SeeMoreScreen(
                         items(LOAD_AHEAD) {
                             val skeleton = Modifier.testTag(POSTER_SKELETON_TAG)
                             if (wide) {
-                                Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, skeleton, dimensions.radiusMd)
+                                Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, skeleton, dimensions.radiusCard)
                             } else {
-                                Skeleton(PosterSize.Small.width, PosterSize.Small.height, skeleton, PosterSize.Small.radius)
+                                Skeleton(PosterSize.Small.width, PosterSize.Small.height, skeleton, dimensions.radiusCard)
                             }
                         }
                     }
@@ -277,7 +277,7 @@ fun SeeMoreScreen(
             verticalArrangement = Arrangement.spacedBy(EyebrowGap, Alignment.Bottom),
         ) {
             eyebrow?.let {
-                Text(text = it.uppercase(), style = Eyebrow, color = NeoTheme.colors.pink)
+                Text(text = it.uppercase(), style = Eyebrow, color = NeoTheme.colors.accentText)
             }
             Text(text = title, style = Title, color = NeoTheme.colors.paper)
         }

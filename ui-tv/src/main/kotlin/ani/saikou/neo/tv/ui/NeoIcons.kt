@@ -5,426 +5,645 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/** The design's icons. Buttons tint them with their content colour. */
+/** The design's icons, drawn in a 24 dp box. Buttons tint them with their content colour. */
 object NeoIcons {
-    val Play: ImageVector by lazy {
-        icon("Play", viewport = 12f) {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(2f, 1f)
-                lineTo(11f, 6f)
-                lineTo(2f, 11f)
-                close()
-            }
-        }
-    }
-
-    // Two arrows, for Skip opening and Skip ending.
-    val Skip: ImageVector by lazy {
-        icon("Skip", viewport = 16f) {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(2.667f, 3.333f)
-                lineTo(8.667f, 8f)
-                lineTo(2.667f, 12.667f)
-                close()
-                moveTo(8f, 3.333f)
-                lineTo(14f, 8f)
-                lineTo(8f, 12.667f)
-                close()
-            }
-        }
-    }
-
-    val Add: ImageVector by lazy {
-        icon("Add") {
-            stroke(2.4f) {
-                moveTo(12f, 5f)
-                lineTo(12f, 19f)
-                moveTo(5f, 12f)
-                lineTo(19f, 12f)
-            }
-        }
-    }
-
-    val Arrow: ImageVector by lazy {
-        icon("Arrow") {
-            stroke(2.2f) {
-                moveTo(5f, 12f)
-                lineTo(19f, 12f)
-                moveTo(13f, 6f)
-                lineTo(19f, 12f)
-                lineTo(13f, 18f)
-            }
-        }
-    }
-
-    val Star: ImageVector by lazy {
-        icon("Star") {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(12f, 2.5f)
-                lineTo(14.9f, 8.6f)
-                lineTo(21.5f, 9.4f)
-                lineTo(16.6f, 13.9f)
-                lineTo(17.9f, 20.5f)
-                lineTo(12f, 17.2f)
-                lineTo(6.1f, 20.5f)
-                lineTo(7.4f, 13.9f)
-                lineTo(2.5f, 9.4f)
-                lineTo(9.1f, 8.6f)
-                close()
-            }
-        }
-    }
-
-    val Chevron: ImageVector by lazy {
-        icon("Chevron") {
-            stroke(2.4f) {
-                moveTo(9f, 6f)
-                lineTo(15f, 12f)
-                lineTo(9f, 18f)
-            }
-        }
-    }
-
-    val Info: ImageVector by lazy {
-        icon("Info") {
-            stroke(2f) {
-                moveTo(3f, 12f)
-                arcToRelative(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 18f, dy1 = 0f)
-                arcToRelative(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = -18f, dy1 = 0f)
-                moveTo(12f, 11f)
-                lineTo(12f, 16.5f)
-                moveTo(12f, 7.5f)
-                lineTo(12f, 8f)
-            }
-        }
-    }
-
-    // The rail's sections.
+    // The sidebar and the other sections.
 
     val Search: ImageVector by lazy {
         icon("Search") {
-            stroke(2f) {
-                circle(11f, 11f, 6f)
-                moveTo(16f, 16f)
-                lineTo(20f, 20f)
-            }
+            line(
+                "M17.5 11C17.5 14.59 14.59 17.5 11 17.5C7.41 17.5 4.5 14.59 4.5 11C4.5 7.41 7.41 4.5 11 4.5" +
+                    "C14.59 4.5 17.5 7.41 17.5 11z",
+            )
+            line("M16 16L20.5 20.5")
         }
     }
 
     val Home: ImageVector by lazy {
         icon("Home") {
-            stroke(2f) {
-                moveTo(4f, 11f)
-                lineTo(12f, 4f)
-                lineTo(20f, 11f)
-                lineTo(20f, 20f)
-                lineTo(14f, 20f)
-                lineTo(14f, 14f)
-                lineTo(10f, 14f)
-                lineTo(10f, 20f)
-                lineTo(4f, 20f)
-                close()
-            }
+            line(
+                "M4 10.5L12 4L20 10.5L20 19C20 19.27 19.89 19.52 19.71 19.71C19.52 19.89 19.27 20 19 20L14.5 20" +
+                    "L14.5 14.5L9.5 14.5L9.5 20L5 20C4.73 20 4.48 19.89 4.29 19.71C4.11 19.52 4 19.27 4 19L4 10.5z",
+            )
         }
     }
 
     val Discover: ImageVector by lazy {
         icon("Discover") {
-            stroke(2f) {
-                circle(12f, 12f, 9f)
-                moveTo(15.5f, 8.5f)
-                lineTo(13.5f, 13.5f)
-                lineTo(8.5f, 15.5f)
-                lineTo(10.5f, 10.5f)
-                close()
-            }
+            line(
+                "M20.5 12C20.5 16.69 16.69 20.5 12 20.5C7.31 20.5 3.5 16.69 3.5 12C3.5 7.31 7.31 3.5 12 3.5" +
+                    "C16.69 3.5 20.5 7.31 20.5 12z",
+            )
+            line("M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5L15.5 8.5z")
         }
     }
 
     val Schedule: ImageVector by lazy {
         icon("Schedule") {
-            stroke(2f) {
-                moveTo(6f, 5f)
-                lineTo(18f, 5f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = 2f, dy1 = 2f)
-                lineTo(20f, 18f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = -2f, dy1 = 2f)
-                lineTo(6f, 20f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = -2f, dy1 = -2f)
-                lineTo(4f, 7f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = 2f, dy1 = -2f)
-                close()
-                moveTo(4f, 10f)
-                lineTo(20f, 10f)
-                moveTo(9f, 3f)
-                lineTo(9f, 7f)
-                moveTo(15f, 3f)
-                lineTo(15f, 7f)
-            }
+            line(
+                "M6.5 5.5L17.5 5.5C18.88 5.5 20 6.62 20 8L20 17.5C20 18.88 18.88 20 17.5 20L6.5 20C5.12 20 4" +
+                    " 18.88 4 17.5L4 8C4 6.62 5.12 5.5 6.5 5.5z",
+            )
+            line("M4 10.5L20 10.5M8.5 3.5L8.5 7.5M15.5 3.5L15.5 7.5")
         }
     }
 
     val Settings: ImageVector by lazy {
         icon("Settings") {
-            stroke(2f) {
-                moveTo(4f, 7f)
-                lineTo(13f, 7f)
-                moveTo(19f, 7f)
-                lineTo(20f, 7f)
-                circle(16f, 7f, 2.5f)
-                moveTo(4f, 17f)
-                lineTo(5f, 17f)
-                moveTo(11f, 17f)
-                lineTo(20f, 17f)
-                circle(8f, 17f, 2.5f)
-            }
+            line("M4 8L13 8M18 8L20 8M4 16L6 16M11 16L20 16")
+            line(
+                "M17.8 8C17.8 9.27 16.77 10.3 15.5 10.3C14.23 10.3 13.2 9.27 13.2 8C13.2 6.73 14.23 5.7 15.5 5.7" +
+                    "C16.77 5.7 17.8 6.73 17.8 8z",
+            )
+            line(
+                "M10.8 16C10.8 17.27 9.77 18.3 8.5 18.3C7.23 18.3 6.2 17.27 6.2 16C6.2 14.73 7.23 13.7 8.5 13.7" +
+                    "C9.77 13.7 10.8 14.73 10.8 16z",
+            )
         }
     }
 
-    /** A head and shoulders, for the profile until signing in brings the account's picture. */
     val Profile: ImageVector by lazy {
         icon("Profile") {
-            path(fill = SolidColor(Color.Black)) {
-                circle(12f, 8.5f, 4f)
-                close()
-                moveTo(4.5f, 20f)
-                curveTo(4.5f, 15.8f, 8f, 13.8f, 12f, 13.8f)
-                curveTo(16f, 13.8f, 19.5f, 15.8f, 19.5f, 20f)
-                close()
-            }
+            line(
+                "M15.8 8.5C15.8 10.6 14.1 12.3 12 12.3C9.9 12.3 8.2 10.6 8.2 8.5C8.2 6.4 9.9 4.7 12 4.7C14.1 4.7" +
+                    " 15.8 6.4 15.8 8.5z",
+            )
+            line("M4.8 20C5.6 16.2 8.5 14.4 12 14.4C15.5 14.4 18.4 16.2 19.2 20")
         }
     }
 
-    /** A head and shoulders in outline, for Settings > Account while signed out. */
-    val Person: ImageVector by lazy {
-        icon("Person") {
-            svgStroke(2f, "M4 21a8 8 0 0 1 16 0M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0")
-        }
-    }
-
-    /** Wi-Fi waves struck through, for Home with no internet. */
-    val WifiOff: ImageVector by lazy {
-        icon("WifiOff") {
-            stroke(2f) {
-                moveTo(2f, 8.5f)
-                curveTo(7.5f, 3.8f, 16.5f, 3.8f, 22f, 8.5f)
-                moveTo(5.5f, 12f)
-                curveTo(9.2f, 9f, 14.8f, 9f, 18.5f, 12f)
-                moveTo(9f, 15.5f)
-                curveTo(10.8f, 14.2f, 13.2f, 14.2f, 15f, 15.5f)
-                moveTo(12f, 19f)
-                lineTo(12f, 19.5f)
-                moveTo(3f, 3f)
-                lineTo(21f, 21f)
-            }
-        }
-    }
-
-    /** A jigsaw piece, for Sources with none added. */
-    val Puzzle: ImageVector by lazy {
-        icon("Puzzle") {
-            svgStroke(
-                1.8f,
-                "M14 4h4a2 2 0 0 1 2 2v4h-1.5a2.5 2.5 0 0 0 0 5H20v4a2 2 0 0 1-2 2h-4v-1.5a2.5 2.5 0 0 0-5 0V21H5" +
-                    "a2 2 0 0 1-2-2v-4h1.5a2.5 2.5 0 0 0 0-5H3V6a2 2 0 0 1 2-2h4v1.5a2.5 2.5 0 0 0 5 0z",
+    val Library: ImageVector by lazy {
+        icon("Library") {
+            line(
+                "M6.5 4L17.5 4C17.77 4 18.02 4.11 18.21 4.29C18.39 4.48 18.5 4.73 18.5 5L18.5 20.5L12 16.2L5.5" +
+                    " 20.5L5.5 5C5.5 4.73 5.61 4.48 5.79 4.29C5.98 4.11 6.23 4 6.5 4z",
             )
         }
     }
 
-    /** A plug, for an episode with no sources to play it. */
-    val Plug: ImageVector by lazy {
-        icon("Plug") {
-            svgStroke(2f, "M9 3v4M15 3v4M6 7h12v4c0 3.5-2.5 6-6 6s-6-2.5-6-6zM12 17v4")
+    // Actions.
+
+    val Add: ImageVector by lazy {
+        icon("Add") {
+            line("M12 5L12 19M5 12L19 12")
         }
     }
 
-    /** A triangle with an exclamation mark, always next to words that say what's wrong. */
-    val Warning: ImageVector by lazy {
-        icon("Warning") {
-            svgStroke(2f, "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01")
-        }
-    }
-
-    /** A tick, for a ticked box. */
     val Tick: ImageVector by lazy {
         icon("Tick") {
-            svgStroke(3f, "M5 12l5 5L20 7")
+            line("M5 12.5L9.7 17.2L19 7.5")
         }
     }
 
-    /** A cross, for Mark unwatched. */
     val Cross: ImageVector by lazy {
         icon("Cross") {
-            svgStroke(2.7f, "M6 6l12 12M18 6L6 18")
+            line("M6 6L18 18M18 6L6 18")
         }
     }
 
-    /** A bin, for Remove. */
     val Remove: ImageVector by lazy {
         icon("Remove") {
-            svgStroke(2f, "M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14")
-        }
-    }
-
-    /** A phone, for Sign in with your phone. */
-    val Phone: ImageVector by lazy {
-        icon("Phone") {
-            svgStroke(
-                2f,
-                "M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2",
+            line(
+                "M4.5 7L19.5 7M9.5 7L9.5 4.5L14.5 4.5L14.5 7M6.5 7L7.3 19.5L16.7 19.5L17.5 7M10.2 11L10.2 16" +
+                    "M13.8 11L13.8 16",
             )
         }
     }
 
-    /** A door with an arrow leaving it, for Sign out. */
+    val Edit: ImageVector by lazy {
+        icon("Edit") {
+            line("M4.5 19.5L5.5 15L16 4.5L19.5 8L9 18.5L4.5 19.5z")
+        }
+    }
+
+    val More: ImageVector by lazy {
+        icon("More") {
+            line("M12 5.5L12 5.6M12 12L12 12.1M12 18.5L12 18.6", 3.0f)
+        }
+    }
+
+    val Send: ImageVector by lazy {
+        icon("Send") {
+            line("M20.5 3.5L10 14M20.5 3.5L14 20.5L10 14M20.5 3.5L3.5 10L10 14")
+        }
+    }
+
+    val External: ImageVector by lazy {
+        icon("External") {
+            line(
+                "M14 4.5L19.5 4.5M19.5 4.5L19.5 10M19.5 4.5L11 13M17 14L17 18.5C17 18.77 16.89 19.02 16.71 19.21" +
+                    "C16.52 19.39 16.27 19.5 16 19.5L5.5 19.5C5.23 19.5 4.98 19.39 4.79 19.21C4.61 19.02 4.5 18.77" +
+                    " 4.5 18.5L4.5 8C4.5 7.73 4.61 7.48 4.79 7.29C4.98 7.11 5.23 7 5.5 7L10 7",
+            )
+        }
+    }
+
     val SignOut: ImageVector by lazy {
         icon("SignOut") {
-            svgStroke(2f, "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9")
+            line(
+                "M10 4.5L5.5 4.5C5.23 4.5 4.98 4.61 4.79 4.79C4.61 4.98 4.5 5.23 4.5 5.5L4.5 18.5C4.5 18.77 4.61" +
+                    " 19.02 4.79 19.21C4.98 19.39 5.23 19.5 5.5 19.5L10 19.5M15 7.5L19.5 12M19.5 12L15 16.5M19.5 12" +
+                    "L9.5 12",
+            )
         }
     }
 
-    /** A shield with a tick, for private mode. */
-    val Shield: ImageVector by lazy {
-        icon("Shield", viewport = 16f) {
-            svgStroke(2f, "M8 2L13.3333 4V8C13.3333 11.3333 11 13.3333 8 14C5 13.3333 2.66667 11.3333 2.66667 8V4L8 2Z")
-            svgStroke(2f, "M6 8L7.33333 9.33333L10 6.66667")
+    val Link: ImageVector by lazy {
+        icon("Link") {
+            line(
+                "M10 14C10.37 14.38 10.82 14.68 11.31 14.88C11.79 15.09 12.32 15.19 12.85 15.19C13.38 15.19" +
+                    " 13.91 15.09 14.4 14.88C14.88 14.68 15.33 14.38 15.7 14L18.7 11C19.46 10.24 19.88 9.22 19.88" +
+                    " 8.15C19.88 7.08 19.46 6.06 18.7 5.3C17.94 4.54 16.92 4.12 15.85 4.12C14.78 4.12 13.76 4.54 13" +
+                    " 5.3L12 6.3M14 10C13.63 9.62 13.18 9.32 12.7 9.12C12.21 8.91 11.68 8.81 11.15 8.81C10.62 8.81" +
+                    " 10.09 8.91 9.61 9.12C9.12 9.32 8.67 9.62 8.3 10L5.3 13C4.54 13.76 4.12 14.78 4.12 15.85C4.12" +
+                    " 16.92 4.54 17.94 5.3 18.7C6.06 19.46 7.08 19.88 8.15 19.88C9.22 19.88 10.24 19.46 11 18.7L12" +
+                    " 17.7",
+            )
         }
     }
 
-    /** A turning arrow, for Reset. */
+    val Paste: ImageVector by lazy {
+        icon("Paste") {
+            line(
+                "M9 5L6.5 5C6.23 5 5.98 5.11 5.79 5.29C5.61 5.48 5.5 5.73 5.5 6L5.5 19.5C5.5 19.77 5.61 20.02" +
+                    " 5.79 20.21C5.98 20.39 6.23 20.5 6.5 20.5L17.5 20.5C17.77 20.5 18.02 20.39 18.21 20.21C18.39" +
+                    " 20.02 18.5 19.77 18.5 19.5L18.5 6C18.5 5.73 18.39 5.48 18.21 5.29C18.02 5.11 17.77 5 17.5 5L15" +
+                    " 5",
+            )
+            line(
+                "M10 3L14 3C14.55 3 15 3.45 15 4L15 6C15 6.55 14.55 7 14 7L10 7C9.45 7 9 6.55 9 6L9 4C9 3.45" +
+                    " 9.45 3 10 3z",
+            )
+        }
+    }
+
+    val Undo: ImageVector by lazy {
+        icon("Undo") {
+            line(
+                "M8.5 5L4 9.5M4 9.5L8.5 14M4 9.5L14 9.5C15.33 9.5 16.6 10.03 17.54 10.96C18.47 11.9 19 13.17 19" +
+                    " 14.5C19 15.83 18.47 17.1 17.54 18.04C16.6 18.97 15.33 19.5 14 19.5L9 19.5",
+            )
+        }
+    }
+
     val Reset: ImageVector by lazy {
         icon("Reset") {
-            svgStroke(2.4f, "M4 12A8 8 0 1 0 7 5.8M4 4v5h5")
+            line(
+                "M19.5 12C19.5 13.73 18.9 15.41 17.81 16.75C16.72 18.09 15.2 19.01 13.5 19.35C11.81 19.7 10.05" +
+                    " 19.45 8.52 18.65C6.98 17.84 5.78 16.53 5.1 14.94C4.42 13.35 4.32 11.58 4.8 9.92C5.28 8.26 6.32" +
+                    " 6.81 7.74 5.83C9.17 4.85 10.88 4.39 12.61 4.53C14.33 4.67 15.95 5.4 17.2 6.6M19.5 4L19.5 8" +
+                    "L15.5 8",
+            )
+        }
+    }
+
+    val Download: ImageVector by lazy {
+        icon("Download") {
+            line("M12 4L12 15M7.5 10.8L12 15.3L16.5 10.8M5 19.5L19 19.5")
+        }
+    }
+
+    val Filter: ImageVector by lazy {
+        icon("Filter") {
+            line("M4 6.5L20 6.5M7 12L17 12M10 17.5L14 17.5")
+        }
+    }
+
+    val Sort: ImageVector by lazy {
+        icon("Sort") {
+            line("M7.5 5L7.5 19M7.5 19L4 15.5M7.5 19L11 15.5M16.5 19L16.5 5M16.5 5L13 8.5M16.5 5L20 8.5")
+        }
+    }
+
+    val Report: ImageVector by lazy {
+        icon("Report") {
+            line(
+                "M12 8C14.21 8 16 9.79 16 12L16 15C16 17.21 14.21 19 12 19C9.79 19 8 17.21 8 15L8 12C8 9.79 9.79" +
+                    " 8 12 8z",
+            )
+            line(
+                "M9.5 8C9.5 7.34 9.76 6.7 10.23 6.23C10.7 5.76 11.34 5.5 12 5.5C12.66 5.5 13.3 5.76 13.77 6.23" +
+                    "C14.24 6.7 14.5 7.34 14.5 8M4 9.5L8 11.5M20 9.5L16 11.5M3.5 14.5L8 14.5M20.5 14.5L16 14.5M5 20" +
+                    "L8.5 17.5M19 20L15.5 17.5",
+            )
+        }
+    }
+
+    // Arrows.
+
+    val Chevron: ImageVector by lazy {
+        icon("Chevron") {
+            line("M9 5.5L15.5 12L9 18.5")
+        }
+    }
+
+    val ChevronLeft: ImageVector by lazy {
+        icon("ChevronLeft") {
+            line("M15 5.5L8.5 12L15 18.5")
+        }
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        icon("ChevronDown") {
+            line("M5.5 9L12 15.5L18.5 9")
+        }
+    }
+
+    val Back: ImageVector by lazy {
+        icon("Back") {
+            line("M20 12L4.5 12M4.5 12L11 5.5M4.5 12L11 18.5")
+        }
+    }
+
+    // States. Each sits next to words that say the same.
+
+    val Info: ImageVector by lazy {
+        icon("Info") {
+            line(
+                "M20.5 12C20.5 16.69 16.69 20.5 12 20.5C7.31 20.5 3.5 16.69 3.5 12C3.5 7.31 7.31 3.5 12 3.5" +
+                    "C16.69 3.5 20.5 7.31 20.5 12z",
+            )
+            line("M12 11.3L12 16.3M12 7.8L12 7.9")
+        }
+    }
+
+    val Warning: ImageVector by lazy {
+        icon("Warning") {
+            line("M12 10L12 14.5M12 17L12 17.1M12 4L3 19.5L21 19.5L12 4z")
+        }
+    }
+
+    val Passed: ImageVector by lazy {
+        icon("Passed") {
+            line(
+                "M20.5 12C20.5 16.69 16.69 20.5 12 20.5C7.31 20.5 3.5 16.69 3.5 12C3.5 7.31 7.31 3.5 12 3.5" +
+                    "C16.69 3.5 20.5 7.31 20.5 12z",
+            )
+            line("M8.3 12.2L10.9 14.8L15.8 9.6")
+        }
+    }
+
+    val Waiting: ImageVector by lazy {
+        icon("Waiting") {
+            line(
+                "M20.5 12C20.5 16.69 16.69 20.5 12 20.5C7.31 20.5 3.5 16.69 3.5 12C3.5 7.31 7.31 3.5 12 3.5" +
+                    "C16.69 3.5 20.5 7.31 20.5 12z",
+            )
+            line("M12 7.5L12 12L15 14")
+        }
+    }
+
+    val Shield: ImageVector by lazy {
+        icon("Shield") {
+            line("M12 3.5L5 6L5 11.5C5 15.8 7.9 19 12 20.5C16.1 19 19 15.8 19 11.5L19 6L12 3.5z")
+            line("M9 12L11.2 14.2L15.2 10")
+        }
+    }
+
+    val Lock: ImageVector by lazy {
+        icon("Lock") {
+            line(
+                "M7 10.5L17 10.5C18.1 10.5 19 11.4 19 12.5L19 18C19 19.1 18.1 20 17 20L7 20C5.9 20 5 19.1 5 18L5" +
+                    " 12.5C5 11.4 5.9 10.5 7 10.5z",
+            )
+            line(
+                "M8 10.5L8 8C8 6.94 8.42 5.92 9.17 5.17C9.92 4.42 10.94 4 12 4C13.06 4 14.08 4.42 14.83 5.17" +
+                    "C15.58 5.92 16 6.94 16 8L16 10.5",
+            )
+        }
+    }
+
+    val Hidden: ImageVector by lazy {
+        icon("Hidden") {
+            line(
+                "M4 4L20 20M9.5 6.3C10.32 6.09 11.16 5.99 12 6C17 6 20 10 21 12C20.29 13.3 19.38 14.48 18.3 15.5" +
+                    "M6.3 8C4.95 9.11 3.83 10.47 3 12C4 14 7 18 12 18C13.38 18.01 14.75 17.7 16 17.1M10 10C9.47" +
+                    " 10.53 9.17 11.25 9.17 12C9.17 12.75 9.47 13.47 10 14C10.53 14.53 11.25 14.83 12 14.83C12.75" +
+                    " 14.83 13.47 14.53 14 14",
+            )
+        }
+    }
+
+    val WifiOff: ImageVector by lazy {
+        icon("WifiOff") {
+            line(
+                "M4 4L20 20M3 9.5C4.32 8.32 5.84 7.41 7.5 6.8M21 9.5C18.41 7.15 15 5.89 11.5 6M6.5 13.2C7.62" +
+                    " 12.15 9 11.43 10.5 11.1M17.5 13.2C16.99 12.73 16.42 12.32 15.8 12M12 18.5L12 18.6",
+            )
+        }
+    }
+
+    val CameraOff: ImageVector by lazy {
+        icon("CameraOff") {
+            line(
+                "M4 4L20 20M8 7L5 7C4.73 7 4.48 7.11 4.29 7.29C4.11 7.48 4 7.73 4 8L4 17.5C4 17.77 4.11 18.02" +
+                    " 4.29 18.21C4.48 18.39 4.73 18.5 5 18.5L18 18.5M20 15.5L20 8C20 7.73 19.89 7.48 19.71 7.29" +
+                    "C19.52 7.11 19.27 7 19 7L16 7L14.5 4.5L10.5 4.5",
+            )
+        }
+    }
+
+    val Star: ImageVector by lazy {
+        icon("Star") {
+            fill("M12 2.8L14.8 8.7L21.2 9.5L16.5 14L17.7 20.4L12 17.3L6.3 20.4L7.5 14L2.8 9.5L9.2 8.7L12 2.8z")
+        }
+    }
+
+    val Dot: ImageVector by lazy {
+        icon("Dot") {
+            fill("M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12C7 9.24 9.24 7 12 7C14.76 7 17 9.24 17 12z")
+        }
+    }
+
+    // Devices and sources.
+
+    val Tv: ImageVector by lazy {
+        icon("Tv") {
+            line(
+                "M5 5L19 5C20.1 5 21 5.9 21 7L21 15C21 16.1 20.1 17 19 17L5 17C3.9 17 3 16.1 3 15L3 7C3 5.9 3.9" +
+                    " 5 5 5z",
+            )
+            line("M8.5 20.5L15.5 20.5")
+        }
+    }
+
+    val Phone: ImageVector by lazy {
+        icon("Phone") {
+            line(
+                "M9.5 3L14.5 3C15.88 3 17 4.12 17 5.5L17 18.5C17 19.88 15.88 21 14.5 21L9.5 21C8.12 21 7 19.88 7" +
+                    " 18.5L7 5.5C7 4.12 8.12 3 9.5 3z",
+            )
+            line("M11 18L13 18")
+        }
+    }
+
+    val Remote: ImageVector by lazy {
+        icon("Remote") {
+            line(
+                "M11.5 2.5L12.5 2.5C14.71 2.5 16.5 4.29 16.5 6.5L16.5 17.5C16.5 19.71 14.71 21.5 12.5 21.5L11.5" +
+                    " 21.5C9.29 21.5 7.5 19.71 7.5 17.5L7.5 6.5C7.5 4.29 9.29 2.5 11.5 2.5z",
+            )
+            line("M14 8C14 9.1 13.1 10 12 10C10.9 10 10 9.1 10 8C10 6.9 10.9 6 12 6C13.1 6 14 6.9 14 8z")
+            line("M12 13.5L12 13.6M12 17L12 17.1")
+        }
+    }
+
+    val Cast: ImageVector by lazy {
+        icon("Cast") {
+            line(
+                "M3.5 9L3.5 7C3.5 6.6 3.66 6.22 3.94 5.94C4.22 5.66 4.6 5.5 5 5.5L19 5.5C19.4 5.5 19.78 5.66" +
+                    " 20.06 5.94C20.34 6.22 20.5 6.6 20.5 7L20.5 17C20.5 17.4 20.34 17.78 20.06 18.06C19.78 18.34" +
+                    " 19.4 18.5 19 18.5L14 18.5M3.5 12.5C5.09 12.5 6.62 13.13 7.74 14.26C8.87 15.38 9.5 16.91 9.5" +
+                    " 18.5M3.5 16C3.83 16 4.15 16.06 4.46 16.19C4.76 16.32 5.04 16.5 5.27 16.73C5.5 16.96 5.68 17.24" +
+                    " 5.81 17.54C5.94 17.85 6 18.17 6 18.5",
+            )
+        }
+    }
+
+    val Qr: ImageVector by lazy {
+        icon("Qr") {
+            line(
+                "M4 8.5L4 5.5C4 5.1 4.16 4.72 4.44 4.44C4.72 4.16 5.1 4 5.5 4L8.5 4M15.5 4L18.5 4C18.9 4 19.28" +
+                    " 4.16 19.56 4.44C19.84 4.72 20 5.1 20 5.5L20 8.5M20 15.5L20 18.5C20 18.9 19.84 19.28 19.56" +
+                    " 19.56C19.28 19.84 18.9 20 18.5 20L15.5 20M8.5 20L5.5 20C5.1 20 4.72 19.84 4.44 19.56C4.16" +
+                    " 19.28 4 18.9 4 18.5L4 15.5M8.5 12L15.5 12",
+            )
+        }
+    }
+
+    val Keyboard: ImageVector by lazy {
+        icon("Keyboard") {
+            line(
+                "M5 6L19 6C20.1 6 21 6.9 21 8L21 16C21 17.1 20.1 18 19 18L5 18C3.9 18 3 17.1 3 16L3 8C3 6.9 3.9" +
+                    " 6 5 6z",
+            )
+            line("M7 10L7.1 10M10.3 10L10.4 10M13.7 10L13.8 10M17 10L17.1 10M8 14L16 14")
+        }
+    }
+
+    val Puzzle: ImageVector by lazy {
+        icon("Puzzle") {
+            line(
+                "M9 5.5C9 4.92 9.23 4.36 9.64 3.94C10.06 3.53 10.62 3.3 11.2 3.3C11.78 3.3 12.34 3.53 12.76 3.94" +
+                    "C13.17 4.36 13.4 4.92 13.4 5.5L13.4 7L18 7C18.27 7 18.52 7.11 18.71 7.29C18.89 7.48 19 7.73 19" +
+                    " 8L19 11.6L17.7 11.6C17.12 11.6 16.56 11.83 16.14 12.24C15.73 12.66 15.5 13.22 15.5 13.8C15.5" +
+                    " 14.38 15.73 14.94 16.14 15.36C16.56 15.77 17.12 16 17.7 16L19 16L19 19C19 19.27 18.89 19.52" +
+                    " 18.71 19.71C18.52 19.89 18.27 20 18 20L5.5 20C5.23 20 4.98 19.89 4.79 19.71C4.61 19.52 4.5" +
+                    " 19.27 4.5 19L4.5 8C4.5 7.73 4.61 7.48 4.79 7.29C4.98 7.11 5.23 7 5.5 7L9 7L9 5.5z",
+            )
+        }
+    }
+
+    val Server: ImageVector by lazy {
+        icon("Server") {
+            line(
+                "M5.5 4.5L18.5 4.5C19.33 4.5 20 5.17 20 6L20 9C20 9.83 19.33 10.5 18.5 10.5L5.5 10.5C4.67 10.5 4" +
+                    " 9.83 4 9L4 6C4 5.17 4.67 4.5 5.5 4.5z",
+            )
+            line(
+                "M5.5 13.5L18.5 13.5C19.33 13.5 20 14.17 20 15L20 18C20 18.83 19.33 19.5 18.5 19.5L5.5 19.5C4.67" +
+                    " 19.5 4 18.83 4 18L4 15C4 14.17 4.67 13.5 5.5 13.5z",
+            )
+            line("M7.5 7.5L7.6 7.5M7.5 16.5L7.6 16.5")
+        }
+    }
+
+    val Picture: ImageVector by lazy {
+        icon("Picture") {
+            line(
+                "M6 5L18 5C19.1 5 20 5.9 20 7L20 17C20 18.1 19.1 19 18 19L6 19C4.9 19 4 18.1 4 17L4 7C4 5.9 4.9" +
+                    " 5 6 5z",
+            )
+            line("M4.5 16.5L9 12L12.5 15.5L15 13L19.5 17.5")
+            line("M16 9C16 9.55 15.55 10 15 10C14.45 10 14 9.55 14 9C14 8.45 14.45 8 15 8C15.55 8 16 8.45 16 9z")
+        }
+    }
+
+    // The player.
+
+    val Play: ImageVector by lazy {
+        icon("Play") {
+            fill(
+                "M7 4.8L7 19.2C7 19.34 7.03 19.48 7.1 19.6C7.17 19.72 7.28 19.82 7.4 19.9C7.52 19.97 7.66 20 7.8" +
+                    " 20C7.94 20 8.08 19.97 8.2 19.9L19.8 12.7C19.93 12.63 20.03 12.53 20.1 12.4C20.17 12.28 20.21" +
+                    " 12.14 20.21 12C20.21 11.85 20.17 11.71 20.1 11.59C20.03 11.47 19.93 11.37 19.8 11.3L8.2 4.1" +
+                    "C8.08 4.03 7.94 3.99 7.8 3.99C7.66 3.99 7.52 4.03 7.4 4.1C7.28 4.17 7.17 4.27 7.1 4.39C7.03" +
+                    " 4.52 7 4.66 7 4.8z",
+            )
+        }
+    }
+
+    val Pause: ImageVector by lazy {
+        icon("Pause") {
+            fill(
+                "M7.3 4.5L8.9 4.5C9.62 4.5 10.2 5.08 10.2 5.8L10.2 18.2C10.2 18.92 9.62 19.5 8.9 19.5L7.3 19.5" +
+                    "C6.58 19.5 6 18.92 6 18.2L6 5.8C6 5.08 6.58 4.5 7.3 4.5z",
+            )
+            fill(
+                "M15.1 4.5L16.7 4.5C17.42 4.5 18 5.08 18 5.8L18 18.2C18 18.92 17.42 19.5 16.7 19.5L15.1 19.5" +
+                    "C14.38 19.5 13.8 18.92 13.8 18.2L13.8 5.8C13.8 5.08 14.38 4.5 15.1 4.5z",
+            )
+        }
+    }
+
+    val Stop: ImageVector by lazy {
+        icon("Stop") {
+            fill(
+                "M8 5.5L16 5.5C17.38 5.5 18.5 6.62 18.5 8L18.5 16C18.5 17.38 17.38 18.5 16 18.5L8 18.5C6.62 18.5" +
+                    " 5.5 17.38 5.5 16L5.5 8C5.5 6.62 6.62 5.5 8 5.5z",
+            )
+        }
+    }
+
+    val Next: ImageVector by lazy {
+        icon("Next") {
+            fill(
+                "M5 5.3L5 18.7C5 18.84 5.03 18.98 5.1 19.1C5.17 19.22 5.28 19.32 5.4 19.4C5.52 19.47 5.66 19.5" +
+                    " 5.8 19.5C5.94 19.5 6.08 19.47 6.2 19.4L16 12.7C16.13 12.63 16.23 12.53 16.3 12.4C16.37 12.28" +
+                    " 16.41 12.14 16.41 12C16.41 11.85 16.37 11.71 16.3 11.59C16.23 11.47 16.13 11.37 16 11.3L6.2" +
+                    " 4.6C6.08 4.53 5.94 4.49 5.8 4.49C5.66 4.49 5.52 4.53 5.4 4.6C5.28 4.67 5.17 4.77 5.1 4.89C5.03" +
+                    " 5.02 5 5.16 5 5.3z",
+            )
+            fill(
+                "M18.2 4.5L18.4 4.5C19.06 4.5 19.6 5.04 19.6 5.7L19.6 18.3C19.6 18.96 19.06 19.5 18.4 19.5L18.2" +
+                    " 19.5C17.54 19.5 17 18.96 17 18.3L17 5.7C17 5.04 17.54 4.5 18.2 4.5z",
+            )
+        }
+    }
+
+    val Skip: ImageVector by lazy {
+        icon("Skip") {
+            fill(
+                "M3.5 6L3.5 18C3.5 18.14 3.53 18.28 3.6 18.4C3.67 18.52 3.78 18.62 3.9 18.7C4.02 18.77 4.16 18.8" +
+                    " 4.3 18.8C4.44 18.8 4.58 18.77 4.7 18.7L12.5 12.7C12.63 12.63 12.73 12.53 12.8 12.4C12.87 12.28" +
+                    " 12.91 12.14 12.91 12C12.91 11.85 12.87 11.71 12.8 11.59C12.73 11.47 12.63 11.37 12.5 11.3L4.7" +
+                    " 5.3C4.58 5.23 4.44 5.19 4.3 5.19C4.16 5.19 4.02 5.23 3.9 5.3C3.78 5.37 3.67 5.47 3.6 5.59C3.53" +
+                    " 5.72 3.5 5.86 3.5 6z",
+            )
+            fill(
+                "M12.5 6L12.5 18C12.5 18.14 12.53 18.28 12.6 18.4C12.67 18.52 12.78 18.62 12.9 18.7C13.02 18.77" +
+                    " 13.16 18.8 13.3 18.8C13.44 18.8 13.58 18.77 13.7 18.7L21.5 12.7C21.63 12.63 21.73 12.53 21.8" +
+                    " 12.4C21.87 12.28 21.91 12.14 21.91 12C21.91 11.85 21.87 11.71 21.8 11.59C21.73 11.47 21.63" +
+                    " 11.37 21.5 11.3L13.7 5.3C13.58 5.23 13.44 5.19 13.3 5.19C13.16 5.19 13.02 5.23 12.9 5.3C12.78" +
+                    " 5.37 12.67 5.47 12.6 5.59C12.53 5.72 12.5 5.86 12.5 6z",
+            )
+        }
+    }
+
+    val BackTen: ImageVector by lazy {
+        icon("BackTen") {
+            line(
+                "M12 5C13.41 5 14.78 5.4 15.97 6.15C17.16 6.9 18.12 7.96 18.73 9.23C19.34 10.49 19.59 11.9 19.44" +
+                    " 13.3C19.29 14.7 18.75 16.03 17.88 17.13C17.01 18.24 15.85 19.08 14.53 19.55C13.21 20.03 11.78" +
+                    " 20.13 10.41 19.83C9.03 19.54 7.77 18.86 6.76 17.88C5.75 16.91 5.04 15.66 4.7 14.3M12 5L9 2.5" +
+                    "M12 5L9 7.8",
+            )
+            line("M9.5 11.5L9.5 15.5M12.5 11.5L15 11.5L15 15.5L12.5 15.5L12.5 11.5z", 1.5f)
+        }
+    }
+
+    val ForwardTen: ImageVector by lazy {
+        icon("ForwardTen") {
+            line(
+                "M12 5C10.6 5 9.22 5.4 8.03 6.15C6.84 6.9 5.88 7.96 5.27 9.23C4.66 10.49 4.41 11.9 4.56 13.3" +
+                    "C4.71 14.7 5.25 16.03 6.12 17.13C6.99 18.24 8.15 19.08 9.47 19.55C10.79 20.03 12.22 20.13 13.59" +
+                    " 19.83C14.97 19.54 16.23 18.86 17.24 17.88C18.25 16.91 18.96 15.66 19.3 14.3M12 5L15 2.5M12 5" +
+                    "L15 7.8",
+            )
+            line("M9.5 11.5L9.5 15.5M12.5 11.5L15 11.5L15 15.5L12.5 15.5L12.5 11.5z", 1.5f)
+        }
+    }
+
+    val Episodes: ImageVector by lazy {
+        icon("Episodes") {
+            line("M9 6.5L20 6.5M9 12L20 12M9 17.5L20 17.5M4.5 6.5L4.6 6.5M4.5 12L4.6 12M4.5 17.5L4.6 17.5")
+        }
+    }
+
+    val Subtitles: ImageVector by lazy {
+        icon("Subtitles") {
+            line(
+                "M5.5 5L18.5 5C19.88 5 21 6.12 21 7.5L21 16.5C21 17.88 19.88 19 18.5 19L5.5 19C4.12 19 3 17.88 3" +
+                    " 16.5L3 7.5C3 6.12 4.12 5 5.5 5z",
+            )
+            line("M7 11L11 11M13.5 11L17 11M7 15L14 15M16.5 15L17 15")
+        }
+    }
+
+    val Audio: ImageVector by lazy {
+        icon("Audio") {
+            line(
+                "M15.5 9C15.93 9.38 16.27 9.84 16.5 10.35C16.73 10.87 16.85 11.43 16.85 12C16.85 12.57 16.73" +
+                    " 13.13 16.5 13.65C16.27 14.16 15.93 14.62 15.5 15M18 6.5C18.76 7.2 19.36 8.05 19.77 9C20.19" +
+                    " 9.95 20.4 10.97 20.4 12C20.4 13.03 20.19 14.05 19.77 15C19.36 15.95 18.76 16.8 18 17.5M4 10L4" +
+                    " 14L7.5 14L12 18L12 6L7.5 10L4 10z",
+            )
+        }
+    }
+
+    val Speed: ImageVector by lazy {
+        icon("Speed") {
+            line(
+                "M5.5 18C4.46 16.76 3.79 15.25 3.57 13.64C3.36 12.04 3.61 10.4 4.29 8.94C4.98 7.47 6.06 6.22" +
+                    " 7.43 5.35C8.79 4.48 10.38 4.02 12 4.02C13.62 4.02 15.21 4.48 16.57 5.35C17.94 6.22 19.02 7.47" +
+                    " 19.71 8.94C20.39 10.4 20.64 12.04 20.43 13.64C20.21 15.25 19.54 16.76 18.5 18M12 13.5L15.5 9.5",
+            )
+        }
+    }
+
+    // Not in the design's set yet, drawn to match it.
+
+    /** An arrow to the right, for See more. */
+    val Arrow: ImageVector by lazy {
+        icon("Arrow") {
+            line("M5 12L19 12M13 6L19 12L13 18")
         }
     }
 
     /** A pulse line, for checking a source. */
     val Pulse: ImageVector by lazy {
         icon("Pulse") {
-            svgStroke(2f, "M3 12h4l3-8 4 16 3-8h4")
-        }
-    }
-
-    /** A tray with an arrow into it, for installing an update. */
-    val Download: ImageVector by lazy {
-        icon("Download") {
-            svgStroke(2f, "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3")
+            line("M3 12h4l3-8 4 16 3-8h4")
         }
     }
 
     /** An arrow up in a circle, for a source with a newer version out. */
     val UpdateOut: ImageVector by lazy {
         icon("UpdateOut") {
-            svgStroke(2.5f, "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M16 12l-4-4-4 4M12 16V8")
-        }
-    }
-
-    /** A rounded square, for stopping. */
-    val Stop: ImageVector by lazy {
-        icon("Stop") {
-            addPath(
-                pathData = addPathNodes("M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"),
-                fill = SolidColor(Color.Black),
-            )
-        }
-    }
-
-    /** A tick in a circle, for a step or check that passed. */
-    val Passed: ImageVector by lazy {
-        icon("Passed") {
-            svgStroke(2f, "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M8 12.5l3 3 5-6")
+            line("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M15.5 11.5L12 8L8.5 11.5M12 16V8")
         }
     }
 
     /** Most of a circle, for something under way. */
     val Busy: ImageVector by lazy {
         icon("Busy") {
-            svgStroke(2.5f, "M12 2a10 10 0 1 1-10 10")
-        }
-    }
-
-    /** A clock, for something that hasn't started. */
-    val Waiting: ImageVector by lazy {
-        icon("Waiting") {
-            svgStroke(2f, "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 7v5l3 2")
-        }
-    }
-
-    /** Two bars, for Pause. */
-    val Pause: ImageVector by lazy {
-        icon("Pause") {
-            addPath(
-                pathData =
-                    addPathNodes(
-                        "M7 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" +
-                            "M15 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
-                    ),
-                fill = SolidColor(Color.Black),
-            )
-        }
-    }
-
-    /** Two stills with lines beside them, for Episodes. */
-    val Episodes: ImageVector by lazy {
-        icon("Episodes") {
-            svgStroke(
-                2f,
-                "M4.5 5h4A1.5 1.5 0 0 1 10 6.5v3A1.5 1.5 0 0 1 8.5 11h-4A1.5 1.5 0 0 1 3 9.5v-3A1.5 1.5 0 0 1 4.5 5zM13 7h8" +
-                    "M4.5 13h4a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 8.5 19h-4A1.5 1.5 0 0 1 3 17.5v-3A1.5 1.5 0 0 1 4.5 13zM13 15h8",
-            )
-        }
-    }
-
-    /** A screen with lines of text, for Audio and subtitles. */
-    val Subtitles: ImageVector by lazy {
-        icon("Subtitles") {
-            svgStroke(2f, "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 11h3M13 11h4M7 15h7")
+            line("M12 3.5a8.5 8.5 0 1 1-8.5 8.5")
         }
     }
 }
 
-/** A circle around ([x], [y]), drawn as two half arcs. */
-private fun PathBuilder.circle(
-    x: Float,
-    y: Float,
-    radius: Float,
-) {
-    moveTo(x - radius, y)
-    arcToRelative(radius, radius, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = radius * 2, dy1 = 0f)
-    arcToRelative(radius, radius, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = -radius * 2, dy1 = 0f)
-}
+private const val BOX = 24f
+private const val LINE = 1.8f
 
 private fun icon(
     name: String,
-    viewport: Float = 24f,
     paths: ImageVector.Builder.() -> Unit,
-) = ImageVector.Builder(name, viewport.dp, viewport.dp, viewport, viewport).apply(paths).build()
+) = ImageVector.Builder(name, BOX.dp, BOX.dp, BOX, BOX).apply(paths).build()
 
-/** Round-ended lines, as the design draws its outline icons. */
-private fun ImageVector.Builder.stroke(
-    width: Float,
-    pathBuilder: PathBuilder.() -> Unit,
-) = path(
-    stroke = SolidColor(Color.Black),
-    strokeLineWidth = width,
-    strokeLineCap = StrokeCap.Round,
-    strokeLineJoin = StrokeJoin.Round,
-    pathBuilder = pathBuilder,
-)
-
-/** A stroked path in SVG path syntax, as the design's boards give it. */
-private fun ImageVector.Builder.svgStroke(
-    width: Float,
-    pathData: String,
+/** A round-ended line along [path], in SVG path syntax. */
+private fun ImageVector.Builder.line(
+    path: String,
+    width: Float = LINE,
 ) = addPath(
-    pathData = addPathNodes(pathData),
+    pathData = addPathNodes(path),
     stroke = SolidColor(Color.Black),
     strokeLineWidth = width,
     strokeLineCap = StrokeCap.Round,
     strokeLineJoin = StrokeJoin.Round,
 )
+
+/** The filled shape [path], in SVG path syntax. */
+private fun ImageVector.Builder.fill(path: String) = addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))

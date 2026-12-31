@@ -90,7 +90,7 @@ internal fun SynopsisReader(
                 Text(
                     text = stringResource(R.string.details_note).uppercase(),
                     style = NeoTheme.typography.overline.copy(lineHeightStyle = FullLine),
-                    color = colors.pink,
+                    color = colors.accentText,
                 )
                 Text(text = note, style = NeoTheme.typography.body.copy(lineHeightStyle = FullLine), color = colors.textMuted)
             }

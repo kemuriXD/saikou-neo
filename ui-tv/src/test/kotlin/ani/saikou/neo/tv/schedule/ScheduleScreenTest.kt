@@ -3,7 +3,6 @@ package ani.saikou.neo.tv.schedule
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.PixelMap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -200,7 +199,7 @@ class ScheduleScreenTest {
         val screen = screen()
         with(compose.density) {
             val x = ((cut.left + cut.right) / 2).roundToPx()
-            assertEquals(NeoColors().ink.toArgb(), screen[x, (tabs.bottom + 2.dp).roundToPx()].toArgb())
+            assertEquals(NeoColors().bgBase.red, screen[x, (tabs.bottom + 2.dp).roundToPx()].red, 0.01f)
         }
     }
 

@@ -84,7 +84,7 @@ class ClosedUnexpectedlyDialogTest {
         compose.onNodeWithText("Saikou Neo closed unexpectedly").assertExists()
         compose.onNodeWithTag(CLOSED_UNEXPECTEDLY_FIRST_TAG).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, sends)
@@ -98,7 +98,7 @@ class ClosedUnexpectedlyDialogTest {
         compose.onNodeWithText("Thanks. Quote SN-4K7M if you contact us about it.").assertExists()
         compose.onNodeWithText("Add details on my phone").assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, onPhones)
@@ -150,7 +150,7 @@ class ClosedUnexpectedlyDialogTest {
         show(ClosedPrompt.Sending)
 
         compose.onNodeWithText("Sending…").assertExists()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, closes)

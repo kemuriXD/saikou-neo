@@ -93,7 +93,7 @@ internal fun BoxScope.PausedAWhile(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(NeoIcons.Pause, contentDescription = null, tint = colors.pink, modifier = Modifier.size(12.dp))
+            Icon(NeoIcons.Pause, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(12.dp))
             Text(
                 stringResource(R.string.player_paused).uppercase(),
                 style =
@@ -103,7 +103,7 @@ internal fun BoxScope.PausedAWhile(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
                     ),
-                color = colors.pink,
+                color = colors.accentText,
             )
         }
         Text(

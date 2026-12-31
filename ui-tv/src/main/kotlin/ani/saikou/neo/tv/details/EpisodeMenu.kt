@@ -37,18 +37,18 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.ChoiceRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoOptionRow
 import ani.saikou.neo.tv.ui.keepsArrowsIn
+import ani.saikou.neo.tv.ui.panelSurface
 
 internal const val EPISODE_MENU_TAG = "episode-menu"
 internal const val MARK_WATCHED_TAG = "mark-watched"
 internal const val MARK_UNWATCHED_TAG = "mark-unwatched"
 
 private val MenuWidth = 344.dp
-private val MenuShape = RoundedCornerShape(16.dp)
+private val PanelPadding = 18.dp
 private val ScreenRoom = 24.dp
-private const val SCRIM_ALPHA = 0.5f
 
 /**
  * The menu holding OK on an episode opens beside its [row] (ADR 0052): Mark watched up to here on an unwatched
@@ -73,7 +73,7 @@ internal fun EpisodeMenu(
     Box(
         Modifier
             .fillMaxSize()
-            .background(colors.scrimPlayer.copy(alpha = SCRIM_ALPHA))
+            .background(colors.scrim)
             .onPreviewKeyEvent { event ->
                 if (!event.isOk()) return@onPreviewKeyEvent false
                 // The held key keeps repeating once the menu is open; a fresh press starts at 0.
@@ -87,25 +87,18 @@ internal fun EpisodeMenu(
                 .besideRow(row)
                 .padding(end = NeoTheme.dimensions.gridMargin)
                 .width(MenuWidth)
-                .shadow(24.dp, MenuShape, ambientColor = Color.Black, spotColor = Color.Black)
-                .background(colors.surface, MenuShape)
-                .border(1.dp, colors.line, MenuShape)
-                .padding(16.dp)
+                .panelSurface(colors.dialog)
+                .padding(PanelPadding)
                 .keepsArrowsIn()
                 .testTag(EPISODE_MENU_TAG),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    show.uppercase(),
-                    style = NeoTheme.typography.overline.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                    color = colors.pink,
-                    maxLines = 1,
-                )
-                Text(title, style = NeoTheme.typography.title, color = colors.paper, maxLines = 1)
+            Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 14.dp, bottom = 8.dp)) {
+                Text(show, style = NeoTheme.typography.captionStrong, color = colors.textSecondary, maxLines = 1)
+                Text(title, style = NeoTheme.typography.title, color = colors.textPrimary, maxLines = 1)
             }
             if (watched) {
-                ChoiceRow(
+                NeoOptionRow(
                     name = stringResource(R.string.details_mark_unwatched),
                     help =
                         if (episode > 1) {
@@ -118,7 +111,7 @@ internal fun EpisodeMenu(
                     modifier = Modifier.focusRequester(first).testTag(MARK_UNWATCHED_TAG),
                 )
             } else {
-                ChoiceRow(
+                NeoOptionRow(
                     name = stringResource(R.string.details_mark_watched),
                     help = stringResource(R.string.details_mark_watched_help, episode),
                     icon = NeoIcons.Tick,

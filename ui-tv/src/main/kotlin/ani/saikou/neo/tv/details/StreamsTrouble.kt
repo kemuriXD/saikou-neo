@@ -76,7 +76,7 @@ internal fun NoSources(
             Modifier.size(IconBox).background(colors.paper.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(NeoIcons.Plug, contentDescription = null, tint = colors.paper, modifier = Modifier.size(26.dp))
+            Icon(NeoIcons.Puzzle, contentDescription = null, tint = colors.paper, modifier = Modifier.size(26.dp))
         }
         Text(
             stringResource(R.string.streams_no_sources_title),
@@ -124,7 +124,7 @@ internal fun NothingPlays(
                     Modifier
                         .fillMaxWidth()
                         .height(ReasonRowHeight)
-                        .background(colors.surfaceScrim, RoundedCornerShape(NeoTheme.dimensions.radiusLg))
+                        .background(colors.surfaceScrim, RoundedCornerShape(NeoTheme.dimensions.radiusCard))
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {

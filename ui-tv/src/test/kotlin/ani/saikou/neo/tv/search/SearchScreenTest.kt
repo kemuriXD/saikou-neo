@@ -109,8 +109,8 @@ class SearchScreenTest {
         // The chips sit under the heading, the posters under them.
         compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertLeftPositionInRootIsEqualTo(336.dp).assertTopPositionInRootIsEqualTo(69.dp)
         compose.onNodeWithTag(posterTag(0)).assertLeftPositionInRootIsEqualTo(336.dp).assertTopPositionInRootIsEqualTo(119.dp)
-        // Four posters a row, 20 dp apart.
-        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(768.dp)
+        // Four posters a row, spread over the width.
+        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(771.dp)
     }
 
     // A focused poster grows, rings and glows, so the results leave room for it on every side.

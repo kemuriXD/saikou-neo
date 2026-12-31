@@ -10,8 +10,7 @@ class AccentTest {
 
     @Test
     fun usesTheGreens() {
-        assertEquals(Color(0xFF00984C), colors.pink)
-        assertEquals(Color(0xFF4BFFA2), colors.pinkLight)
-        assertEquals(Color(0xFF007239), colors.pinkDeep)
+        assertEquals(Color(0xFF00B45A), colors.accentFill)
+        assertEquals(Color(0xFF5BF0A0), colors.accentText)
     }
 }

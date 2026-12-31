@@ -36,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import ani.saikou.neo.tv.theme.NeoColors
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
@@ -57,7 +58,7 @@ class NeoButtonsTest {
     private val colors = NeoColors()
 
     private fun show(content: @Composable () -> Unit) {
-        compose.setContent { NeoTheme { Box(Modifier.fillMaxSize().background(NeoTheme.colors.ink)) { content() } } }
+        compose.setContent { NeoTheme { Box(Modifier.fillMaxSize().background(NeoTheme.colors.bgBase)) { content() } } }
     }
 
     /** Puts focus on the content once it's attached, as the screens do. */
@@ -106,7 +107,7 @@ class NeoButtonsTest {
     }
 
     @Test
-    fun buttonsInARowSit16Apart() {
+    fun buttonsInARowSit12Apart() {
         show {
             NeoButtonRow {
                 NeoButton(text = "Resume episode 7", onClick = {}, modifier = Modifier.testTag("first"))
@@ -116,11 +117,11 @@ class NeoButtonsTest {
 
         val first = compose.onNodeWithTag("first").getUnclippedBoundsInRoot()
         val second = compose.onNodeWithTag("second").getUnclippedBoundsInRoot()
-        assertEquals(16.dp, second.left - first.right)
+        assertEquals(12.dp, second.left - first.right)
     }
 
     @Test
-    fun theFocusedButtonFillsWithPaperAndGrows() {
+    fun theFocusedButtonFillsWithWhiteAndGrows() {
         show {
             NeoButtonRow(Modifier.padding(24.dp)) {
                 Focused { focus -> NeoButton(text = "Episodes", onClick = {}, modifier = focus.testTag("focused")) }
@@ -131,62 +132,66 @@ class NeoButtonsTest {
         compose.onNodeWithTag("focused").assertIsFocused()
         // Sample beside the label, where only the fill shows. The resting one on its far side, clear of the glow.
         val focused = pixels("focused")
-        assertEquals(colors.paper, focused[4, focused.height / 2])
+        assertEquals(colors.focusFill, focused[4, focused.height / 2])
         val resting = pixels("resting")
-        assertColor(colors.fillTonal.compositeOver(colors.ink), resting[resting.width - 5, resting.height / 2])
-        // Grown to 1.1, the focused one draws past its own edge, half way into the gap.
+        assertColor(colors.glassMid.compositeOver(colors.bgBase), resting[resting.width - 5, resting.height / 2])
+        // Grown to 1.06, the focused one draws past its own edge.
         val screen = capture(compose.onRoot())
         val density = compose.density.density
         val bounds = compose.onNodeWithTag("focused").getUnclippedBoundsInRoot()
         val y = ((bounds.top + bounds.bottom) / 2).value * density
-        val pastEdge = (bounds.right + 2.dp).value * density
-        assertEquals(colors.paper, screen[pastEdge.toInt(), y.toInt()])
+        val pastEdge = (bounds.right + 1.dp).value * density
+        assertEquals(colors.focusFill, screen[pastEdge.toInt(), y.toInt()])
         val restingRight = compose.onNodeWithTag("resting").getUnclippedBoundsInRoot().right
-        assertColor(colors.ink, screen[((restingRight + 2.dp).value * density).toInt(), y.toInt()])
+        assertColor(colors.bgBase, screen[((restingRight + 2.dp).value * density).toInt(), y.toInt()])
     }
 
     @Test
-    fun dialogButtonsStackAtFullWidth() {
+    fun aDialogsButtonsSitSideBySide() {
         show {
-            NeoDialogButtons(Modifier.width(424.dp)) {
-                NeoDialogButton(text = "Resume from 12:04", onClick = {}, icon = Play, modifier = Modifier.testTag("resume"))
-                NeoDialogButton(text = "Start over", onClick = {}, modifier = Modifier.testTag("over"))
+            NeoDialogButtons(Modifier.width(396.dp)) {
+                NeoButton(text = "Resume", onClick = {}, icon = Play, modifier = Modifier.testTag("resume"))
+                NeoButton(text = "Start over", onClick = {}, modifier = Modifier.testTag("over"))
             }
         }
 
-        compose.onNodeWithTag("resume").assertWidthIsEqualTo(424.dp).assertHeightIsEqualTo(48.dp)
         val resume = compose.onNodeWithTag("resume").getUnclippedBoundsInRoot()
         val over = compose.onNodeWithTag("over").getUnclippedBoundsInRoot()
-        assertEquals(resume.left, over.left)
-        assertEquals(10.dp, over.top - resume.bottom)
+        assertEquals(resume.top, over.top)
+        assertEquals(12.dp, over.left - resume.right)
     }
 
     @Test
-    fun dialogButtonsHave12dpCornersNotPillEnds() {
-        show { NeoDialogButton(text = "Start over", onClick = {}, modifier = Modifier.width(424.dp).testTag("over")) }
-
-        // 10 dp down the left edge is inside a 12 dp corner but outside a 24 dp pill end.
-        val button = pixels("over")
-        val density = compose.density.density
-        val fill = colors.fillTonal.compositeOver(colors.ink)
-        assertColor(fill, button.center())
-        assertColor(fill, button[(2 * density).toInt(), (10 * density).toInt()])
-    }
-
-    @Test
-    fun aDialogButtonCanSayMoreOnASecondLine() {
+    fun aDialogsButtonThatDoesNotFitGoesOnTheNextLine() {
         show {
-            NeoDialogButton(
-                text = "Episode 9 · From AniList",
-                supportingText = "Updated yesterday",
-                onClick = {},
-                modifier = Modifier.testTag("pick"),
-            )
+            NeoDialogButtons(Modifier.width(300.dp)) {
+                NeoButton(text = "Resume from 12:04", onClick = {}, modifier = Modifier.testTag("resume"))
+                NeoButton(text = "Choose another server", onClick = {}, modifier = Modifier.testTag("another"))
+            }
         }
 
-        compose.onNodeWithText("Updated yesterday").assertExists()
-        // 12 dp padding, 22 and 20 dp lines with 2 between, 12 dp padding.
-        compose.onNodeWithTag("pick").assertHeightIsEqualTo((12 + 22 + 2 + 20 + 12).dp)
+        val resume = compose.onNodeWithTag("resume").getUnclippedBoundsInRoot()
+        val another = compose.onNodeWithTag("another").getUnclippedBoundsInRoot()
+        assertEquals(resume.left, another.left)
+        assertEquals(12.dp, another.top - resume.bottom)
+    }
+
+    @Test
+    fun aLongNameStaysInsideItsDialog() {
+        show {
+            NeoDialogButtons(Modifier.width(300.dp)) {
+                NeoButton(text = "Try again on a server with a very long name", onClick = {}, modifier = Modifier.testTag("again"))
+            }
+        }
+
+        compose.onNodeWithTag("again").assertWidthIsAtMost(300.dp)
+    }
+
+    @Test
+    fun aConfirmStartsOnTheSafeChoice() {
+        show { NeoConfirmButtons(safe = "Stay signed in", onSafe = {}, risky = "Sign out", onRisky = {}) }
+
+        compose.onNodeWithText("Stay signed in").assertIsFocused()
     }
 
     @Test
@@ -198,7 +203,7 @@ class NeoButtonsTest {
             }
         }
 
-        compose.onNodeWithTag("current").assertIsSelected().assertHeightIsEqualTo(40.dp)
+        compose.onNodeWithTag("current").assertIsSelected().assertHeightIsEqualTo(38.dp)
         compose.onNodeWithTag("other").assertIsNotSelected()
         // The current tab has a fill of its own; the other is just its label on the page.
         val screen = capture(compose.onRoot())
@@ -210,21 +215,22 @@ class NeoButtonsTest {
         val current = compose.onNodeWithTag("current").getUnclippedBoundsInRoot()
         val other = compose.onNodeWithTag("other").getUnclippedBoundsInRoot()
         val middle = (other.top + other.bottom) / 2
-        // Its own soft glow shows through the fill, so it's a little brighter than the fill, and far from paper.
-        val fill = colors.fillTonal.compositeOver(colors.ink).red
-        val pill = pixelAt(current.left + 4.dp, middle).red
-        assertTrue("$pill", pill > fill && pill < 0.5f)
-        assertColor(colors.ink, pixelAt(other.left + 4.dp, middle))
+        assertColor(colors.glassHigh.compositeOver(colors.bgBase), pixelAt(current.left + 4.dp, middle))
+        assertColor(colors.bgBase, pixelAt(other.left + 4.dp, middle))
     }
 
     @Test
-    fun theFocusedTabFillsWithPaperEvenWhenItIsCurrent() {
+    fun theFocusedTabFillsWithWhiteEvenWhenItIsCurrent() {
         show { Focused { focus -> NeoTab(text = "Overview", selected = true, onClick = {}, modifier = focus.testTag("current")) } }
 
         compose.onNodeWithTag("current").assertIsFocused()
         val tab = pixels("current")
-        assertEquals(colors.paper, tab[4, tab.height / 2])
+        assertEquals(colors.focusFill, tab[4, tab.height / 2])
     }
+
+    /** Fails when the node is wider than [most]. */
+    private fun SemanticsNodeInteraction.assertWidthIsAtMost(most: Dp) =
+        getUnclippedBoundsInRoot().let { assertTrue("${it.width}", it.width <= most) }
 
     private companion object {
         val Play =

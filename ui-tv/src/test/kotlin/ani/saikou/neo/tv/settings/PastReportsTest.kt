@@ -229,7 +229,7 @@ class PastReportsTest {
     fun clearAllInTheDialogClearsThem() {
         show(past.value.copy(open = true, confirmingClear = true))
 
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, clears)

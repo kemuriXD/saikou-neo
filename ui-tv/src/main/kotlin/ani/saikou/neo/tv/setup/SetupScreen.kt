@@ -231,7 +231,7 @@ private fun Heading(
     body: String,
 ) {
     val colors = NeoTheme.colors
-    Text(eyebrow.uppercase(), style = Eyebrow, color = colors.pink)
+    Text(eyebrow.uppercase(), style = Eyebrow, color = colors.accentText)
     Text(title, style = Title, color = colors.paper)
     Text(body, style = Body, color = colors.textMuted, modifier = Modifier.width(RowWidth))
 }
