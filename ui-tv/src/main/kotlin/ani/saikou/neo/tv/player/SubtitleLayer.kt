@@ -115,7 +115,7 @@ internal class SubtitleLayer(
 
     private fun route() {
         val drawing = drawing ?: return
-        val route = routeCues(cues, styledTrack, drawing.styled)
+        val route = routeCues(cues, styledTrack, drawing.styled, ours.mostLines)
         val sample = sample?.takeIf { cues.isEmpty() && !route.media3 }
         if (sample != null) ours.show(listOf(sample.line), sample.label) else ours.show(route.ours)
         media3?.isVisible = route.media3

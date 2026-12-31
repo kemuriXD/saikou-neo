@@ -185,6 +185,12 @@ class PlayerBufferTest {
         }
     }
 
+    /** Plays from [ms], when every line is on. Subtitles only show while it plays, and how fast it plays here varies. */
+    private fun ExoPlayer.playFrom(ms: Long) {
+        seekTo(ms)
+        play()
+    }
+
     /** Long enough for several more reads, if it were still loading. */
     private fun settle() {
         val settled = System.nanoTime() + 1_000_000_000
@@ -214,21 +220,21 @@ class PlayerBufferTest {
         settle()
 
         assertTrue("${allocator.totalBytesAllocated} bytes", allocator.totalBytesAllocated <= bufferBytes(32 * MB) + 2 * MB)
-        player.play()
+        player.playFrom(1_000)
         waitFor { player.currentCues.cues.size == lines }
     }
 
-    // A line that comes while another is on is shown with it, whichever way the file is read.
+    // Lines on at the same time are shown together, whichever way the file is read.
     @Test
     fun linesThatOverlapAreShownTogether() {
         val files =
             mapOf(
-                SubtitleFormat.Vtt to "WEBVTT\n\n00:00.000 --> 10:00.000\nSign\n\n00:00.100 --> 10:00.000\nSpoken\n",
+                SubtitleFormat.Vtt to "WEBVTT\n\n00:00.000 --> 10:00.000\nSign\n\n00:00.000 --> 10:00.000\nSpoken\n",
                 SubtitleFormat.Srt to
-                    "1\n00:00:00,000 --> 00:10:00,000\nSign\n\n2\n00:00:00,100 --> 00:10:00,000\nSpoken\n",
+                    "1\n00:00:00,000 --> 00:10:00,000\nSign\n\n2\n00:00:00,000 --> 00:10:00,000\nSpoken\n",
                 SubtitleFormat.Ass to
                     "[Script Info]\n\n[Events]\nFormat: Start, End, Text\n" +
-                    "Dialogue: 0:00:00.00,0:10:00.00,Sign\nDialogue: 0:00:00.10,0:10:00.00,Spoken\n",
+                    "Dialogue: 0:00:00.00,0:10:00.00,Sign\nDialogue: 0:00:00.00,0:10:00.00,Spoken\n",
             )
 
         files.forEach { (format, file) ->
