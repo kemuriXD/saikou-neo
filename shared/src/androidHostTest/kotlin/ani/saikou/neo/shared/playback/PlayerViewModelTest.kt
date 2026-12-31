@@ -404,6 +404,33 @@ class PlayerViewModelTest {
             assertEquals(PlayerPhase.Stopped(FailReason.SourceDown, 503, 724_000, PlayServer(demo, two, 2)), player.phase)
         }
 
+    // #829: another server would load into the same full memory, and this one did nothing wrong.
+    @Test
+    fun runningOutOfMemoryStopsWithoutBlamingTheServer() =
+        test {
+            val finder = FakeStreams()
+            val player = player(finder)
+
+            player.failed(PlayerError.Failed(FailReason.OutOfMemory), positionMs = 0)
+
+            assertEquals(PlayerPhase.Stopped(FailReason.OutOfMemory, null, 0, null), player.phase)
+            assertEquals(emptySet(), player.state.value.failed)
+            assertEquals(listOf("1"), finder.asked)
+        }
+
+    @Test
+    fun tryingAgainAfterRunningOutOfMemoryAsksTheSameServerFromTheSameSpot() =
+        test {
+            val finder = FakeStreams()
+            val player = playing(finder)
+            player.failed(PlayerError.Failed(FailReason.OutOfMemory), positionMs = 724_000)
+
+            player.tryAgain()
+
+            assertEquals(listOf("1", "1"), finder.asked)
+            assertEquals(724_000, player.state.value.startAtMs)
+        }
+
     @Test
     fun stopIsLogged() =
         test {

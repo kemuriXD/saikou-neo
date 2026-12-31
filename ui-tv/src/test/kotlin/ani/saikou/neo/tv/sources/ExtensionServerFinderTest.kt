@@ -193,6 +193,12 @@ class ExtensionServerFinderTest {
         assertEquals(FailReason.WontStart, reasonFor(null))
     }
 
+    // #829: asked while the memory is full, a source fails through no fault of its own.
+    @Test
+    fun runningOutOfMemoryIsntTheSourcesFault() {
+        assertEquals(FailReason.OutOfMemory, reasonFor(OutOfMemoryError("Full")))
+    }
+
     @Test
     fun anErrorOrOtherThrowableMeansItWontStart() {
         assertEquals(FailReason.WontStart, reasonFor(NoSuchMethodError("Built for another app")))

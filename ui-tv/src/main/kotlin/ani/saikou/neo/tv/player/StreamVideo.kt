@@ -24,6 +24,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import ani.saikou.neo.extension.api.Stream
+import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.PlayerError
 import ani.saikou.neo.shared.playback.PlayerPhase
 import ani.saikou.neo.shared.playback.PlayerState
@@ -107,6 +108,9 @@ internal fun StreamVideo(
             if (end.check(player.currentPosition, player.duration, player.playWhenReady, SystemClock.elapsedRealtime())) ended()
         }
     }
+    // Out of memory, what's loaded goes before anything is tried again (#829).
+    val outOfMemory = (state.phase as? PlayerPhase.Stopped)?.reason == FailReason.OutOfMemory
+    LaunchedEffect(outOfMemory) { if (outOfMemory) player.stop() }
     // The server whose tracks were set, so a new quality or audio keeps what the viewer turned on since.
     var tracksFor by remember { mutableIntStateOf(0) }
     // A new stream: a new server, the same one again, or a fresh link.

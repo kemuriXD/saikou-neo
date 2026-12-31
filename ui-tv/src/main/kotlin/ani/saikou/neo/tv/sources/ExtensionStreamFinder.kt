@@ -51,6 +51,8 @@ class ExtensionStreamFinder(
                 throw e
             } catch (e: SourceFailure) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                throw SourceFailure(FailReason.OutOfMemory, e)
             } catch (e: Throwable) {
                 throw SourceFailure(e.failReason(), e)
             }

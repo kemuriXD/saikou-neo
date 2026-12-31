@@ -3,11 +3,13 @@ package ani.saikou.neo.tv.player
 import android.content.Context
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.text.TextRenderer
 
 private const val US_PER_MS = 1_000
 
@@ -48,6 +50,8 @@ internal class DelayedSubtitlesFactory(
     context: Context,
     private val delay: SubtitleDelay,
 ) : DefaultRenderersFactory(context) {
+    @OptIn(ExperimentalApi::class)
+    @Suppress("DEPRECATION") // Media3 has no newer way to read a file as it is.
     override fun buildTextRenderers(
         context: Context,
         output: TextOutput,
@@ -57,6 +61,8 @@ internal class DelayedSubtitlesFactory(
     ) {
         val text = ArrayList<Renderer>()
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, text)
+        // Lets them read a subtitle file as it is, which mediaSource() gives them to save memory (#829).
+        text.forEach { (it as? TextRenderer)?.experimentalSetLegacyDecodingEnabled(true) }
         text.mapTo(out) { DelayedSubtitles(it, delay) }
     }
 }

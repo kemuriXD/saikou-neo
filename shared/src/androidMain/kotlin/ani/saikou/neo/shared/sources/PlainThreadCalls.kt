@@ -33,6 +33,11 @@ private class PlainThreadCall(
                 } catch (e: IOException) {
                     responseCallback.onFailure(this, e)
                     return@execute
+                } catch (e: OutOfMemoryError) {
+                    // The caller can stop and free memory. Failing the thread as well would close the app (#829).
+                    call.cancel()
+                    responseCallback.onFailure(this, IOException("canceled due to $e", e))
+                    return@execute
                 } catch (e: Throwable) {
                     // As OkHttp does: the caller hears of it, then the thread fails.
                     call.cancel()

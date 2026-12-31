@@ -54,6 +54,9 @@ public sealed interface FailReason {
 
     /** The TV has no connection, so nothing could be asked. */
     public data object Offline : FailReason
+
+    /** The app ran out of memory, which isn't the source's doing. */
+    public data object OutOfMemory : FailReason
 }
 
 /** Thrown by a [ServerFinder] when a source fails for a known [reason]. Anything else counts as [FailReason.SourceDown]. */

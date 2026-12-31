@@ -266,6 +266,10 @@ internal fun failReasonText(
             stringResource(R.string.streams_offline)
         }
 
+        FailReason.OutOfMemory -> {
+            stringResource(R.string.streams_out_of_memory)
+        }
+
         FailReason.LinkExpired -> {
             stringResource(R.string.streams_link_expired)
         }
