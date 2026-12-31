@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.test.core.app.ApplicationProvider
 import ani.saikou.neo.extension.api.MediaResponse
 import ani.saikou.neo.extension.api.Quality
+import ani.saikou.neo.extension.api.SourceException
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
 import ani.saikou.neo.extension.api.SubtitleFormat
@@ -154,12 +155,20 @@ class PlayerBufferTest {
         memory: Long,
         subtitles: String? = null,
         format: SubtitleFormat = SubtitleFormat.Vtt,
+        beforeSubtitles: () -> Unit = {},
     ): ExoPlayer {
         val stream =
             Stream(
                 listOf(Quality(1080, "https://example.com/a.wav", StreamFormat.Progressive)),
                 subtitles = listOfNotNull(subtitles?.let { SubtitleTrack(SUBTITLES, "en", "English", format) }),
-                mediaLoader = { if (it.url == SUBTITLES) Text(subtitles.orEmpty()) else recording },
+                mediaLoader = {
+                    if (it.url == SUBTITLES) {
+                        beforeSubtitles()
+                        Text(subtitles.orEmpty())
+                    } else {
+                        recording
+                    }
+                },
             )
         return exoPlayer(context, SubtitleDelay(), loadControl(memory, allocator)).also {
             player = it
@@ -185,7 +194,7 @@ class PlayerBufferTest {
         }
     }
 
-    /** Plays from [ms], when every line is on. Subtitles only show while it plays, and how fast it plays here varies. */
+    /** Plays from [ms], when every line is on, as how fast it plays here varies. */
     private fun ExoPlayer.playFrom(ms: Long) {
         seekTo(ms)
         play()
@@ -245,6 +254,49 @@ class PlayerBufferTest {
                     .map { it.text.toString() }
                     .toSet() == setOf("Sign", "Spoken")
             }
+            player.release()
+        }
+    }
+
+    // Going back to read a line again.
+    @Test
+    fun seekingWhilePausedShowsTheLineThere() {
+        listOf(
+            SubtitleFormat.Vtt to "WEBVTT\n\n00:02.000 --> 00:04.000\nBack here\n",
+            SubtitleFormat.Ass to
+                "[Script Info]\n\n[Events]\nFormat: Start, End, Text\nDialogue: 0:00:02.00,0:00:04.00,Back here\n",
+        ).forEach { (format, file) ->
+            val player = load(Recording(), 32 * MB, file, format)
+            waitFor { player.playbackState == Player.STATE_READY }
+            assertEquals(emptyList<String>(), player.currentCues.cues.map { "${it.text}" })
+
+            player.seekTo(3_000)
+
+            waitFor { player.currentCues.cues.map { "${it.text}" } == listOf("Back here") }
+            player.release()
+        }
+    }
+
+    @Test
+    fun theVideoPlaysOnWhenItsSubtitlesWontLoad() {
+        SubtitleFormat.entries.forEach { format ->
+            var asked = 0
+            val player =
+                load(Recording(), 32 * MB, "", format) {
+                    asked++
+                    throw SourceException.LinkExpired()
+                }
+            player.play()
+            waitFor { player.playbackState == Player.STATE_READY && asked > 0 }
+
+            // Long enough for every try at the file.
+            repeat(200) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+                Thread.sleep(1)
+            }
+
+            assertEquals("$format", Player.STATE_READY, player.playbackState)
+            assertEquals("$format", null, error)
             player.release()
         }
     }

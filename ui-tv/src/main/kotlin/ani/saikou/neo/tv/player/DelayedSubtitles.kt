@@ -33,7 +33,13 @@ internal class DelayedSubtitles(
     override fun render(
         positionUs: Long,
         elapsedRealtimeUs: Long,
-    ) = super.render(shifted(positionUs), elapsedRealtimeUs)
+    ) {
+        // A file read as it is only shows its lines while started, so a seek while paused would leave the screen blank.
+        val paused = state == Renderer.STATE_ENABLED
+        if (paused) super.start()
+        super.render(shifted(positionUs), elapsedRealtimeUs)
+        if (paused) super.stop()
+    }
 
     override fun resetPosition(
         positionUs: Long,
