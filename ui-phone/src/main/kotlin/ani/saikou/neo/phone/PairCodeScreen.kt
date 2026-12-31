@@ -78,7 +78,6 @@ import ani.saikou.neo.shared.pairing.normalizeTvCode
  * 3.3 Pair: type the code. Six character cells sit over one real text field (#72), so the keyboard, paste and TalkBack
  * all work. [PairCodeState] holds the code, already tidied into capitals.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PairCodeScreen(
     state: PairCodeState,
@@ -89,15 +88,7 @@ internal fun PairCodeScreen(
     val animate = rememberAnimationsOn()
     Scaffold(
         topBar = {
-            MediumTopAppBar(
-                title = { Text(stringResource(R.string.pair_type_title), style = MaterialTheme.typography.headlineMedium) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = stringResource(R.string.pair_back))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+            PhoneAppBar(stringResource(R.string.pair_type_title), R.drawable.icon_arrow_back, stringResource(R.string.pair_back), onBack)
         },
     ) { padding ->
         PhoneColumn(Modifier.padding(padding)) {
@@ -169,7 +160,7 @@ private fun CodeField(
         onKeyboardAction = { onConnect() },
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = interactions,
-        cursorBrush = SolidColor(PhoneColors.pink.copy(alpha = 0f)),
+        cursorBrush = SolidColor(PhoneColors.accentFill.copy(alpha = 0f)),
         decorator = { innerField ->
             Box {
                 // The real field stays underneath, invisible; the cells draw what it holds.
@@ -192,7 +183,7 @@ private val TidyCode =
         placeCursorAtEnd()
     }
 
-/** One cell: empty on ink, the next one with a pink border and caret, a typed one on surface. */
+/** One cell: empty on the page, the next one with an accent border and caret, a typed one on glass. */
 @Composable
 private fun CodeCell(
     char: Char?,
@@ -200,7 +191,7 @@ private fun CodeCell(
     animate: Boolean,
 ) {
     val border by animateColorAsState(
-        if (focused) PhoneColors.pink else PhoneColors.outline,
+        if (focused) PhoneColors.accentFill else PhoneColors.lineStrong,
         animationSpec = if (animate) tween(BORDER_FADE_MILLIS) else snap(),
         label = "cell border",
     )
@@ -208,7 +199,7 @@ private fun CodeCell(
         Modifier
             .width(52.dp)
             .height(64.dp)
-            .background(if (char != null || focused) PhoneColors.surface else PhoneColors.ink, CellShape)
+            .background(if (char != null || focused) PhoneColors.glassLow else PhoneColors.bgBase, CellShape)
             .border(if (focused) 2.dp else 1.dp, border, CellShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -240,7 +231,7 @@ private fun TypedChar(
     )
 }
 
-/** The pink caret blinks once a second, or stays solid with animations off. */
+/** The caret blinks once a second, or stays solid with animations off. */
 @Composable
 private fun Caret(animate: Boolean) {
     val visible =
@@ -255,7 +246,7 @@ private fun Caret(animate: Boolean) {
         } else {
             1f
         }
-    Box(Modifier.alpha(visible).size(width = 2.dp, height = 28.dp).background(PhoneColors.pink, RoundedCornerShape(1.dp)))
+    Box(Modifier.alpha(visible).size(width = 2.dp, height = 28.dp).background(PhoneColors.accentFill, RoundedCornerShape(1.dp)))
 }
 
 /** Disabled until all six are in, then primary with a 200 ms settle from 96%. */
@@ -272,12 +263,12 @@ private fun ConnectButton(
             settle.animateTo(1f, tween(CONNECT_SETTLE_MILLIS))
         }
     }
-    Button(
+    PhoneButton(
         onClick = onConnect,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(56.dp).scale(settle.value),
+        modifier = WIDE.scale(settle.value),
     ) {
-        Text(stringResource(R.string.pair_connect), style = MaterialTheme.typography.titleMedium)
+        ButtonLabel(R.string.pair_connect)
     }
 }
 

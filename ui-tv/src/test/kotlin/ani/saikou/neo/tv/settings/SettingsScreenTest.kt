@@ -455,7 +455,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Account, MyAnimeList, Connect to a TV.",
+                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Profile, MyAnimeList, Connect to a TV.",
             ).assertIsDisplayed()
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
     }
@@ -567,7 +567,7 @@ class SettingsScreenTest {
         compose
             .onNodeWithText(
                 "Discord isn’t connected. To show what you’re watching as your Discord status, on your phone go to " +
-                    "Account > Discord > Connect to a TV.",
+                    "Profile > Discord > Connect to a TV.",
             ).assertIsDisplayed()
         compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DISCORD_ENDED_TAG).assertDoesNotExist()
@@ -579,7 +579,7 @@ class SettingsScreenTest {
 
         compose.onNodeWithTag(DISCORD_ENDED_TAG).assertIsDisplayed()
         compose.onNodeWithText("Discord disconnected Saikou Neo, so your status stopped.").assertIsDisplayed()
-        compose.onNodeWithText("To show it again, on your phone go to Account > Discord > Connect to a TV.").assertIsDisplayed()
+        compose.onNodeWithText("To show it again, on your phone go to Profile > Discord > Connect to a TV.").assertIsDisplayed()
         compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
     }
 

@@ -95,7 +95,6 @@ internal fun ReportBugScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReportForm(
     state: PhoneReportState,
@@ -118,15 +117,7 @@ private fun ReportForm(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbars) },
             topBar = {
-                TopAppBar(
-                    title = {},
-                    navigationIcon = {
-                        IconButton(onClick = actions.back) {
-                            Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = stringResource(R.string.report_back))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
+                PhoneAppBar("", R.drawable.icon_arrow_back, stringResource(R.string.report_back), actions.back)
             },
             bottomBar = { SendBar(state, actions.send) },
         ) { padding ->
@@ -168,31 +159,13 @@ private fun Categories(
     picked: ReportCategory?,
     pick: (ReportCategory) -> Unit,
 ) {
-    Column(Modifier.selectableGroup()) {
-        Text(
-            stringResource(R.string.report_what_went_wrong),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
-        )
+    TitledGroup(stringResource(R.string.report_what_went_wrong), Modifier.selectableGroup()) {
         ReportCategory.entries.forEach { category ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .selectable(selected = category == picked, role = Role.RadioButton) { pick(category) }
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(category.label()), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(category.help()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                RadioButton(selected = category == picked, onClick = null)
-            }
+            PhoneRow(
+                stringResource(category.label()),
+                Modifier.selectable(selected = category == picked, role = Role.RadioButton) { pick(category) },
+                help = stringResource(category.help()),
+            ) { RowTick(category == picked) }
         }
     }
 }
@@ -216,6 +189,8 @@ private fun Description(
             modifier = Modifier.fillMaxWidth(),
             minLines = 1,
             maxLines = 6,
+            shape = FieldShape,
+            colors = fieldColors(),
         )
         Text(
             stringResource(R.string.report_also_on_github),
@@ -244,7 +219,7 @@ private fun Screenshots(
                     Modifier
                         .size(width = 96.dp, height = 136.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, PhoneColors.outline, RoundedCornerShape(12.dp))
+                        .border(1.dp, PhoneColors.lineStrong, RoundedCornerShape(12.dp))
                         .clickable(role = Role.Button, onClick = actions.addPicture),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -269,7 +244,7 @@ private fun Thumbnail(
     remove: (Int) -> Unit,
 ) {
     val image = remember(shot.id) { BitmapFactory.decodeByteArray(shot.bytes, 0, shot.bytes.size)?.asImageBitmap() }
-    Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RoundedCornerShape(12.dp)).background(PhoneColors.surfaceRaised)) {
+    Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RoundedCornerShape(12.dp)).background(PhoneColors.glassMid)) {
         if (image != null) Image(image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Text(
             stringResource(if (shot.thisScreen) R.string.report_this_screen else R.string.report_from_gallery),
@@ -278,11 +253,11 @@ private fun Thumbnail(
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .background(PhoneColors.ink.copy(alpha = 0.6f))
+                    .background(PhoneColors.bgBase.copy(alpha = 0.6f))
                     .padding(horizontal = 8.dp, vertical = 6.dp),
         )
         IconButton(onClick = { remove(shot.id) }, modifier = Modifier.align(Alignment.TopEnd)) {
-            Box(Modifier.size(28.dp).background(PhoneColors.ink.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).background(PhoneColors.bgBase.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(R.drawable.icon_close),
                     contentDescription = stringResource(R.string.report_remove_screenshot),
@@ -299,47 +274,22 @@ private fun Included(
     version: String,
     screen: String?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.report_included),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.semantics { heading() },
-        )
-        Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            IncludedRow(stringResource(R.string.report_included_app), stringResource(R.string.report_included_app_body, version))
-            preview?.device?.let { device ->
-                val parts = listOfNotNull(device["model"], device["android"]?.let { "Android $it" }, device["network"])
-                IncludedRow(stringResource(R.string.report_included_device), parts.joinToString(" · "))
-            }
-            screen?.let { name ->
-                IncludedRow(stringResource(R.string.report_included_screen), reportTitle(name)?.let { stringResource(it) } ?: name)
-            }
-            if (preview != null) {
-                IncludedRow(
-                    stringResource(R.string.report_included_anilist),
-                    preview.account?.name ?: stringResource(R.string.report_included_no_anilist),
-                )
-            }
-            IncludedRow(stringResource(R.string.report_included_log), stringResource(R.string.report_included_log_body))
+    TitledGroup(stringResource(R.string.report_included)) {
+        PhoneRow(stringResource(R.string.report_included_app), help = stringResource(R.string.report_included_app_body, version))
+        preview?.device?.let { device ->
+            val parts = listOfNotNull(device["model"], device["android"]?.let { "Android $it" }, device["network"])
+            PhoneRow(stringResource(R.string.report_included_device), help = parts.joinToString(" · "))
         }
-    }
-}
-
-@Composable
-private fun IncludedRow(
-    label: String,
-    body: String,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .background(PhoneColors.surface, RoundedCornerShape(4.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        screen?.let { name ->
+            PhoneRow(stringResource(R.string.report_included_screen), help = reportTitle(name)?.let { stringResource(it) } ?: name)
+        }
+        if (preview != null) {
+            PhoneRow(
+                stringResource(R.string.report_included_anilist),
+                help = preview.account?.name ?: stringResource(R.string.report_included_no_anilist),
+            )
+        }
+        PhoneRow(stringResource(R.string.report_included_log), help = stringResource(R.string.report_included_log_body))
     }
 }
 
@@ -368,11 +318,10 @@ private fun SendBar(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(
+        PhoneButton(
             onClick = send,
             enabled = state.canSend && !sending,
-            modifier = BIG_BUTTON,
-            colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.paper, contentColor = PhoneColors.ink),
+            modifier = WIDE,
         ) {
             when {
                 sending -> ButtonLabel(R.string.report_sending)
@@ -384,7 +333,6 @@ private fun SendBar(
 }
 
 /** 5.3 Report sent or 5.5 Details added: the code to quote, and Open on GitHub. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReportSentScreen(
     sent: PhoneReportStep.Sent,
@@ -393,24 +341,20 @@ private fun ReportSentScreen(
     PhoneColumn {
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(if (sent.details) R.string.report_finish_title else R.string.report_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = actions.done) {
-                            Icon(painterResource(R.drawable.icon_close), contentDescription = stringResource(R.string.report_close))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                PhoneAppBar(
+                    stringResource(if (sent.details) R.string.report_finish_title else R.string.report_title),
+                    R.drawable.icon_close,
+                    stringResource(R.string.report_close),
+                    actions.done,
                 )
             },
             bottomBar = {
                 Actions {
-                    Button(
+                    PhoneButton(
                         onClick = actions.openGitHub,
-                        modifier = BIG_BUTTON,
-                        colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.paper, contentColor = PhoneColors.ink),
+                        modifier = WIDE,
                     ) { ButtonLabel(R.string.report_open_github) }
-                    TextButton(onClick = actions.done) { ButtonLabel(R.string.report_done) }
+                    PhoneButton(onClick = actions.done, look = ButtonLook.Quiet) { ButtonLabel(R.string.report_done) }
                 }
             },
         ) { padding ->
@@ -426,7 +370,7 @@ private fun ReportSentScreen(
                     painterResource(R.drawable.icon_check_circle),
                     contentDescription = null,
                     Modifier.size(32.dp),
-                    tint = PhoneColors.pink,
+                    tint = PhoneColors.accentText,
                 )
                 Text(
                     stringResource(if (sent.details) R.string.report_details_title else R.string.phone_report_sent_title),
@@ -436,12 +380,12 @@ private fun ReportSentScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .background(PhoneColors.surface, RoundedCornerShape(16.dp))
-                        .border(1.dp, PhoneColors.line, RoundedCornerShape(16.dp))
+                        .background(PhoneColors.glassLow, RoundedCornerShape(16.dp))
+                        .border(1.dp, PhoneColors.lineSoft, RoundedCornerShape(16.dp))
                         .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(sent.code, style = PhoneCodeType.report)
+                    Text(sent.code, style = PhoneCodeType.code)
                 }
                 Text(
                     stringResource(if (sent.details) R.string.report_details_body else R.string.report_sent_body),

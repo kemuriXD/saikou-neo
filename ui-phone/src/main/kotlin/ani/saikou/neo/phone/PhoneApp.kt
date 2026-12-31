@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,11 +24,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,11 +59,12 @@ import ani.saikou.neo.shared.update.AppUpdateState
 import kotlinx.coroutines.launch
 
 /**
- * The screens behind Home, kept as a back stack. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and
- * SendType find the TV for Send a source, and Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1
- * to 5.3 from Account, and Finish is 5.4 to 5.6 for a report from a TV. Updates is 8.3 to 8.8, from Home or Account.
- * MyAnimeList is 9.1 to 9.6 from Account, and MalPicker is 9.2. Discord is 10.1 and 10.2 from Account, DiscordPicker is
- * 10.3, and DiscordStatus is 10.8 and 10.9 from Discord.
+ * The screens on the tabs, each tab with a back stack of its own ([PhonePlaces]). Account is the Profile tab's first
+ * page. Pair is 3.4 to 3.8, which follow [PairTvViewModel]. SendScan and SendType find the TV for Send a source, and
+ * Send is 4.2 to 4.10, which follow [SendSourcesViewModel]. Report is 5.1 to 5.3 from Profile, and Finish is 5.4 to 5.6
+ * for a report from a TV. Updates is 8.3 to 8.8, from Home or Profile. MyAnimeList is 9.1 to 9.6 from Profile, and
+ * MalPicker is 9.2. Discord is 10.1 and 10.2 from Profile, DiscordPicker is 10.3, and DiscordStatus is 10.8 and 10.9
+ * from Discord.
  */
 internal enum class PhoneScreen {
     Home,
@@ -121,8 +127,8 @@ internal fun reportTitle(name: String): Int? =
     }
 
 /**
- * Welcome until the phone is signed in, then 1.3 Signed in once and Home, with Account behind the avatar and pairing
- * behind its buttons. A sign-in that didn't work shows 1.4 in place of Welcome.
+ * Welcome until the phone is signed in, then 1.3 Signed in once and Home, then the tabs: Home, with pairing behind
+ * its buttons, and Profile. A sign-in that didn't work shows 1.4 in place of Welcome.
  */
 @Composable
 internal fun PhoneApp(
@@ -148,11 +154,9 @@ internal fun PhoneApp(
     LaunchedEffect(mal) { mal?.browser?.collect { browse(it) } }
     LaunchedEffect(discord) { discord?.browser?.collect { browse(it) } }
     LaunchedEffect(discordTvs) { discordTvs?.browser?.collect { browse(it) } }
-    var screens by rememberSaveable(stateSaver = screensSaver) { mutableStateOf(listOf(PhoneScreen.Home)) }
-    val open = { screen: PhoneScreen -> screens = screens + screen }
-    val back = { screens = screens.dropLast(1) }
+    var places by rememberSaveable(stateSaver = PhonePlaces.Saver) { mutableStateOf(PhonePlaces()) }
     // Crash reports say which screen was on show.
-    val onShow = reportName(state, screens.last())
+    val onShow = reportName(state, places.screen)
     LaunchedEffect(onShow) { CrashContext.screen(onShow) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -172,29 +176,27 @@ internal fun PhoneApp(
                     // Back from 1.3 goes Home; Pair a TV goes to scanning, with Home behind it.
                     BackHandler(onBack = accounts::confirmSignIn)
                     SignedInScreen(current.profile) {
-                        screens = listOf(PhoneScreen.Home, PhoneScreen.Scan)
+                        places = PhonePlaces().open(PhoneScreen.Scan)
                         accounts.confirmSignIn()
                     }
                 }
 
                 is AccountState.SignedIn -> {
-                    BackHandler(enabled = screens.size > 1, onBack = back)
+                    BackHandler(enabled = places.canGoBack) { places = places.back() }
                     val signOut = {
                         // Next time the phone signs in, it starts on Home.
-                        screens = listOf(PhoneScreen.Home)
+                        places = PhonePlaces()
                         accounts.signOut()
                     }
                     SignedIn(
                         current,
                         PhoneModels(pairing, sources, settings, waiting, reports, mal, discord, discordTvs, discordStatus),
                         PhoneUpdateModel(appUpdate, updates),
-                        screens.last(),
+                        places,
                         version,
                         openInBrowser,
-                        open,
-                        back,
                         signOut,
-                    ) { screens = it }
+                    ) { change -> places = change(places) }
                 }
 
                 is AccountState.SignedOut -> {
@@ -273,14 +275,14 @@ private fun SignedIn(
     account: AccountState.SignedIn,
     models: PhoneModels,
     updates: PhoneUpdateModel,
-    screen: PhoneScreen,
+    places: PhonePlaces,
     version: String,
     openInBrowser: (url: String) -> Unit,
-    open: (PhoneScreen) -> Unit,
-    back: () -> Unit,
     signOut: () -> Unit,
-    replace: (List<PhoneScreen>) -> Unit,
+    go: ((PhonePlaces) -> PhonePlaces) -> Unit,
 ) {
+    val open = { screen: PhoneScreen -> go { it.open(screen) } }
+    val back = { go { it.back() } }
     val pairing = models.pairing
     val sources = models.sources
     val settings = models.settings
@@ -309,7 +311,7 @@ private fun SignedIn(
     // Scanning or typing gives way to pairing, so Back from any pairing screen goes Home.
     val pair = { request: PairingRequest ->
         pairing.start(request)
-        replace(listOf(PhoneScreen.Home, PhoneScreen.Pair))
+        go { it.home(PhoneScreen.Pair) }
     }
     val openType = {
         codes.clearCode()
@@ -319,262 +321,290 @@ private fun SignedIn(
     var sendTo by rememberSaveable { mutableStateOf("") }
     val send = { request: PairingRequest ->
         sources.start(request)
-        replace(listOf(PhoneScreen.Home, PhoneScreen.Send))
+        go { it.home(PhoneScreen.Send) }
     }
     val leavePairing = {
         // While the account is going to the TV, stay and wait for its answer.
         if ((pairing.state.value as? PairTvState.CheckCode)?.sending != true) {
             pairing.cancel()
-            replace(listOf(PhoneScreen.Home))
+            go { it.home() }
         }
     }
 
     // A TV just connected to Discord: back from the picker to Settings > Discord, which says so (10.4).
     val discordSnackbars = remember { SnackbarHostState() }
     var justConnected by rememberSaveable { mutableStateOf<String?>(null) }
-    val onScreen by rememberUpdatedState(screen)
-    val goBack by rememberUpdatedState(back)
+    val leavePicker by rememberUpdatedState { go { it.leave(PhoneScreen.DiscordPicker) } }
     LaunchedEffect(models.discordTvs) {
         models.discordTvs?.connected?.collect { name ->
             justConnected = name
-            if (onScreen == PhoneScreen.DiscordPicker) goBack()
+            leavePicker()
         }
     }
 
-    when (screen) {
-        PhoneScreen.Home -> {
-            // Back on Home, ask Your TVs again, so a TV that signed out meanwhile shows it (#602).
-            LaunchedEffect(Unit) { models.waiting.refresh() }
-            HomeScreen(
-                account.profile,
-                onAccount = { open(PhoneScreen.Account) },
-                tvs = tvs,
-                reachable = reachable,
-                outdated = outdated,
-                onScan = { open(PhoneScreen.Scan) },
-                onType = { openType() },
-                onRemoveTv = { pairing.removeTv(it.id) },
-                onRenameTv = { tv, name -> pairing.renameTv(tv.id, name) },
-                onSendSource = {
-                    sendTo = it.name
-                    // A paired TV needs no code (#773). One that can't be reached offers its code then.
-                    if (!it.needsPairing) {
-                        sources.start(it)
-                        replace(listOf(PhoneScreen.Home, PhoneScreen.Send))
-                    } else {
+    TabbedScreen(places, onSelect = { tab -> go { it.select(tab) } }) { screen ->
+        when (screen) {
+            PhoneScreen.Home -> {
+                // Back on Home, ask Your TVs again, so a TV that signed out meanwhile shows it (#602).
+                LaunchedEffect(Unit) { models.waiting.refresh() }
+                HomeScreen(
+                    account.profile,
+                    onAccount = { go { it.select(PhoneTab.Profile) } },
+                    tvs = tvs,
+                    reachable = reachable,
+                    outdated = outdated,
+                    onScan = { open(PhoneScreen.Scan) },
+                    onType = { openType() },
+                    onRemoveTv = { pairing.removeTv(it.id) },
+                    onRenameTv = { tv, name -> pairing.renameTv(tv.id, name) },
+                    onSendSource = {
+                        sendTo = it.name
+                        // A paired TV needs no code (#773). One that can't be reached offers its code then.
+                        if (!it.needsPairing) {
+                            sources.start(it)
+                            go { it.home(PhoneScreen.Send) }
+                        } else {
+                            open(PhoneScreen.SendScan)
+                        }
+                    },
+                    onSendSourceToAnyTv = {
+                        sendTo = ""
                         open(PhoneScreen.SendScan)
-                    }
-                },
-                onSendSourceToAnyTv = {
-                    sendTo = ""
-                    open(PhoneScreen.SendScan)
-                },
-                waiting = if (reports.canSend) waiting else emptyList(),
-                onFinishReport = {
-                    finishing = it.code
-                    reportRun++
-                    open(PhoneScreen.Finish)
-                },
-                onDismissReport = { models.waiting.dismiss(it.code) },
-                update = appUpdate?.available,
-                onOpenUpdate = { open(PhoneScreen.Updates) },
-            )
-        }
-
-        PhoneScreen.Report -> {
-            val model =
-                viewModel(key = "report-$reportRun") {
-                    opening.let {
-                        reports.newReport(
-                            it?.shot,
-                            it?.context ?: CrashContext.snapshot(),
-                        )
-                    }
-                }
-            ReportRoute(model, reports, version, opening?.context?.get("screen"), openInBrowser, leave = back)
-        }
-
-        PhoneScreen.Finish -> {
-            FinishReport(waiting, finishing, reportRun, start = reports.finish, gone = back) { model ->
-                ReportRoute(model, reports, version, screen = null, openInBrowser, leave = back)
+                    },
+                    waiting = if (reports.canSend) waiting else emptyList(),
+                    onFinishReport = {
+                        finishing = it.code
+                        reportRun++
+                        open(PhoneScreen.Finish)
+                    },
+                    onDismissReport = { models.waiting.dismiss(it.code) },
+                    update = appUpdate?.available,
+                    onOpenUpdate = { open(PhoneScreen.Updates) },
+                )
             }
-        }
 
-        PhoneScreen.Account -> {
-            val saved by settings.state.collectAsStateWithLifecycle()
-            AccountScreen(
-                account.profile,
-                version,
-                onBack = back,
-                onOpen = openInBrowser,
-                onSignOut = signOut,
-                crashReports = saved?.crashReports ?: true,
-                onCrashReports = { settings.choose(Setting.CRASH_REPORTS, it) },
-                onReportBug = reportBug.takeIf { reports.canSend },
-                updates = appUpdate?.available?.let { stringResource(R.string.phone_updates_available, releaseName(it)) },
-                onUpdates = { open(PhoneScreen.Updates) }.takeIf { appUpdate != null },
-                onMyAnimeList = { open(PhoneScreen.MyAnimeList) }.takeIf { models.mal != null },
-                onDiscord = { open(PhoneScreen.Discord) }.takeIf { models.discord != null },
-            )
-        }
-
-        PhoneScreen.MyAnimeList -> {
-            models.mal?.let { mal ->
-                val malState by mal.state.collectAsStateWithLifecycle()
-                // Each time it shows, and on coming back to the app, look again for which TVs are in reach and which still
-                // have MyAnimeList, such as one signed out on the TV meanwhile (#774).
-                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mal.refresh() }
-                MalScreen(malState, MalActions(back, { open(PhoneScreen.MalPicker) }, mal::retry, mal::dismiss))
-            }
-        }
-
-        PhoneScreen.MalPicker -> {
-            models.mal?.let { mal ->
-                val malState by mal.state.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) { mal.refresh() }
-                MalPickerScreen(malState, onBack = back) { tvId ->
-                    // The browser comes back to MyAnimeList, which shows how it went.
-                    mal.connect(tvId)
-                    back()
-                }
-            }
-        }
-
-        PhoneScreen.Discord -> {
-            models.discord?.let { discord ->
-                val discordState by discord.state.collectAsStateWithLifecycle()
-                val tvs = models.discordTvs
-                val connectedText = justConnected?.let { stringResource(R.string.discord_tvs_connected, it) }
-                LaunchedEffect(connectedText) {
-                    connectedText ?: return@LaunchedEffect
-                    discordSnackbars.showSnackbar(connectedText)
-                    justConnected = null
-                }
-                val signOut = {
-                    // Sign out also disconnects every TV it can reach (10.6, 10.7).
-                    tvs?.signOut()
-                    discord.signOut()
-                }
-                val tvState = tvs?.state?.collectAsStateWithLifecycle()?.value
-                LaunchedEffect(tvs) { tvs?.refresh() }
-                val slots = if (tvs != null && tvState != null) discordTvSlots(tvState, discordTvActions(tvs, open)) else DiscordSlots()
-                val status =
-                    models.discordStatus?.let { model ->
-                        @Composable {
-                            val page by model.state.collectAsStateWithLifecycle()
-                            YourDiscordStatus(page.settings) { open(PhoneScreen.DiscordStatus) }
+            PhoneScreen.Report -> {
+                val model =
+                    viewModel(key = "report-$reportRun") {
+                        opening.let {
+                            reports.newReport(
+                                it?.shot,
+                                it?.context ?: CrashContext.snapshot(),
+                            )
                         }
                     }
-                DiscordScreen(
-                    discordState,
-                    DiscordActions(back, discord::connect, discord::retry, discord::dismiss, signOut),
-                    slots,
-                    discordSnackbars,
-                    status,
+                ReportRoute(model, reports, version, opening?.context?.get("screen"), openInBrowser, leave = back)
+            }
+
+            PhoneScreen.Finish -> {
+                FinishReport(waiting, finishing, reportRun, start = reports.finish, gone = back) { model ->
+                    ReportRoute(model, reports, version, screen = null, openInBrowser, leave = back)
+                }
+            }
+
+            PhoneScreen.Account -> {
+                val saved by settings.state.collectAsStateWithLifecycle()
+                AccountScreen(
+                    account.profile,
+                    version,
+                    onOpen = openInBrowser,
+                    onSignOut = signOut,
+                    crashReports = saved?.crashReports ?: true,
+                    onCrashReports = { settings.choose(Setting.CRASH_REPORTS, it) },
+                    onReportBug = reportBug.takeIf { reports.canSend },
+                    updates = appUpdate?.available?.let { stringResource(R.string.phone_updates_available, releaseName(it)) },
+                    onUpdates = { open(PhoneScreen.Updates) }.takeIf { appUpdate != null },
+                    onMyAnimeList = { open(PhoneScreen.MyAnimeList) }.takeIf { models.mal != null },
+                    onDiscord = { open(PhoneScreen.Discord) }.takeIf { models.discord != null },
+                )
+            }
+
+            PhoneScreen.MyAnimeList -> {
+                models.mal?.let { mal ->
+                    val malState by mal.state.collectAsStateWithLifecycle()
+                    // Each time it shows, and on coming back to the app, look again for which TVs are in reach and which still
+                    // have MyAnimeList, such as one signed out on the TV meanwhile (#774).
+                    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mal.refresh() }
+                    MalScreen(malState, MalActions(back, { open(PhoneScreen.MalPicker) }, mal::retry, mal::dismiss))
+                }
+            }
+
+            PhoneScreen.MalPicker -> {
+                models.mal?.let { mal ->
+                    val malState by mal.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { mal.refresh() }
+                    MalPickerScreen(malState, onBack = back) { tvId ->
+                        // The browser comes back to MyAnimeList, which shows how it went.
+                        mal.connect(tvId)
+                        back()
+                    }
+                }
+            }
+
+            PhoneScreen.Discord -> {
+                models.discord?.let { discord ->
+                    val discordState by discord.state.collectAsStateWithLifecycle()
+                    val tvs = models.discordTvs
+                    val connectedText = justConnected?.let { stringResource(R.string.discord_tvs_connected, it) }
+                    LaunchedEffect(connectedText) {
+                        connectedText ?: return@LaunchedEffect
+                        discordSnackbars.showSnackbar(connectedText)
+                        justConnected = null
+                    }
+                    val signOut = {
+                        // Sign out also disconnects every TV it can reach (10.6, 10.7).
+                        tvs?.signOut()
+                        discord.signOut()
+                    }
+                    val tvState = tvs?.state?.collectAsStateWithLifecycle()?.value
+                    LaunchedEffect(tvs) { tvs?.refresh() }
+                    val slots = if (tvs != null && tvState != null) discordTvSlots(tvState, discordTvActions(tvs, open)) else DiscordSlots()
+                    val status =
+                        models.discordStatus?.let { model ->
+                            @Composable {
+                                val page by model.state.collectAsStateWithLifecycle()
+                                YourDiscordStatus(page.settings) { open(PhoneScreen.DiscordStatus) }
+                            }
+                        }
+                    DiscordScreen(
+                        discordState,
+                        DiscordActions(back, discord::connect, discord::retry, discord::dismiss, signOut),
+                        slots,
+                        discordSnackbars,
+                        status,
+                    )
+                }
+            }
+
+            PhoneScreen.DiscordPicker -> {
+                models.discordTvs?.let { tvs ->
+                    val tvState by tvs.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { tvs.refresh() }
+                    DiscordPickerScreen(tvState, back, tvs::connect, discordTvActions(tvs, open))
+                }
+            }
+
+            PhoneScreen.DiscordStatus -> {
+                val discord = models.discord
+                val model = models.discordStatus
+                if (discord != null && model != null) {
+                    val profile =
+                        discord.state
+                            .collectAsStateWithLifecycle()
+                            .value.profile
+                    val page by model.state.collectAsStateWithLifecycle()
+                    // Each time it shows, Your TVs are read again and any TV behind is caught up.
+                    LaunchedEffect(Unit) { model.refresh() }
+                    // Signed out meanwhile: there's no profile to preview.
+                    if (profile == null) LaunchedEffect(back) { back() } else DiscordStatusScreen(page, profile, back, model::choose)
+                }
+            }
+
+            PhoneScreen.Updates -> {
+                // Only builds that check for updates open it (#642).
+                appUpdate?.let { UpdatesScreen(it, updates.actions, onBack = back) }
+            }
+
+            PhoneScreen.Scan -> {
+                PairScanRoute(
+                    onClose = back,
+                    onType = { openType() },
+                    onQrCode = { text -> codes.scanned(text)?.also(pair) != null },
+                )
+            }
+
+            PhoneScreen.Type -> {
+                val code by codes.state.collectAsStateWithLifecycle()
+                PairCodeScreen(code, onCodeChange = codes::onCodeChange, onConnect = { codes.connect()?.let(pair) }, onBack = back)
+            }
+
+            PhoneScreen.SendScan -> {
+                PairScanRoute(
+                    onClose = back,
+                    onType = {
+                        codes.clearCode()
+                        open(PhoneScreen.SendType)
+                    },
+                    onQrCode = { text -> codes.scanned(text)?.also(send) != null },
+                    title = R.string.send_title,
+                    body = R.string.send_scan_body,
+                )
+            }
+
+            PhoneScreen.SendType -> {
+                val code by codes.state.collectAsStateWithLifecycle()
+                PairCodeScreen(code, onCodeChange = codes::onCodeChange, onConnect = { codes.connect()?.let(send) }, onBack = back)
+            }
+
+            PhoneScreen.Send -> {
+                SendRoute(
+                    sources,
+                    sendTo.ifEmpty { stringResource(R.string.send_your_tv) },
+                ) { next -> go { it.home(next) } }
+            }
+
+            PhoneScreen.Pair -> {
+                val state by pairing.state.collectAsStateWithLifecycle()
+                // Nothing in progress, such as after the app was closed mid-pairing: there's nothing to show here.
+                LaunchedEffect(state) { if (state == PairTvState.Idle) leavePairing() }
+                BackHandler(onBack = leavePairing)
+                PairTvScreen(
+                    state,
+                    PairTvActions(
+                        close = leavePairing,
+                        confirm = pairing::confirm,
+                        reject = pairing::reject,
+                        retry = pairing::retry,
+                        scanNew = {
+                            pairing.cancel()
+                            go { it.home(PhoneScreen.Scan) }
+                        },
+                        done = leavePairing,
+                        // AniList refused this phone's account on the TV: sign out, so Welcome offers a fresh sign-in.
+                        signInAgain = {
+                            pairing.cancel()
+                            signOut()
+                        },
+                        typeAgain = {
+                            pairing.cancel()
+                            codes.clearCode()
+                            go { it.home(PhoneScreen.Type) }
+                        },
+                    ),
+                    typed = pairing.typed,
                 )
             }
         }
+    }
+}
 
-        PhoneScreen.DiscordPicker -> {
-            models.discordTvs?.let { tvs ->
-                val tvState by tvs.state.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) { tvs.refresh() }
-                DiscordPickerScreen(tvState, back, tvs::connect, discordTvActions(tvs, open))
-            }
+/** The screen on show, with the bottom bar over it where it has one. */
+@Composable
+internal fun TabbedScreen(
+    places: PhonePlaces,
+    onSelect: (PhoneTab) -> Unit,
+    screen: @Composable (PhoneScreen) -> Unit,
+) {
+    val layer = rememberGraphicsLayer()
+    var barHeight by remember { mutableStateOf(USUAL_BAR_HEIGHT) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalBarSpace provides if (places.showsBar) barHeight else 0.dp) {
+            Box(if (places.showsBar) Modifier.behindBar(layer) else Modifier) { KeptPlaces(places, screen) }
         }
-
-        PhoneScreen.DiscordStatus -> {
-            val discord = models.discord
-            val model = models.discordStatus
-            if (discord != null && model != null) {
-                val profile =
-                    discord.state
-                        .collectAsStateWithLifecycle()
-                        .value.profile
-                val page by model.state.collectAsStateWithLifecycle()
-                // Each time it shows, Your TVs are read again and any TV behind is caught up.
-                LaunchedEffect(Unit) { model.refresh() }
-                // Signed out meanwhile: there's no profile to preview.
-                if (profile == null) LaunchedEffect(back) { back() } else DiscordStatusScreen(page, profile, back, model::choose)
-            }
-        }
-
-        PhoneScreen.Updates -> {
-            // Only builds that check for updates open it (#642).
-            appUpdate?.let { UpdatesScreen(it, updates.actions, onBack = back) }
-        }
-
-        PhoneScreen.Scan -> {
-            PairScanRoute(
-                onClose = back,
-                onType = { openType() },
-                onQrCode = { text -> codes.scanned(text)?.also(pair) != null },
-            )
-        }
-
-        PhoneScreen.Type -> {
-            val code by codes.state.collectAsStateWithLifecycle()
-            PairCodeScreen(code, onCodeChange = codes::onCodeChange, onConnect = { codes.connect()?.let(pair) }, onBack = back)
-        }
-
-        PhoneScreen.SendScan -> {
-            PairScanRoute(
-                onClose = back,
-                onType = {
-                    codes.clearCode()
-                    open(PhoneScreen.SendType)
-                },
-                onQrCode = { text -> codes.scanned(text)?.also(send) != null },
-                title = R.string.send_title,
-                body = R.string.send_scan_body,
-            )
-        }
-
-        PhoneScreen.SendType -> {
-            val code by codes.state.collectAsStateWithLifecycle()
-            PairCodeScreen(code, onCodeChange = codes::onCodeChange, onConnect = { codes.connect()?.let(send) }, onBack = back)
-        }
-
-        PhoneScreen.Send -> {
-            SendRoute(
-                sources,
-                sendTo.ifEmpty { stringResource(R.string.send_your_tv) },
-            ) { next -> replace(listOfNotNull(PhoneScreen.Home, next)) }
-        }
-
-        PhoneScreen.Pair -> {
-            val state by pairing.state.collectAsStateWithLifecycle()
-            // Nothing in progress, such as after the app was closed mid-pairing: there's nothing to show here.
-            LaunchedEffect(state) { if (state == PairTvState.Idle) leavePairing() }
-            BackHandler(onBack = leavePairing)
-            PairTvScreen(
-                state,
-                PairTvActions(
-                    close = leavePairing,
-                    confirm = pairing::confirm,
-                    reject = pairing::reject,
-                    retry = pairing::retry,
-                    scanNew = {
-                        pairing.cancel()
-                        replace(listOf(PhoneScreen.Home, PhoneScreen.Scan))
-                    },
-                    done = leavePairing,
-                    // AniList refused this phone's account on the TV: sign out, so Welcome offers a fresh sign-in.
-                    signInAgain = {
-                        pairing.cancel()
-                        signOut()
-                    },
-                    typeAgain = {
-                        pairing.cancel()
-                        codes.clearCode()
-                        replace(listOf(PhoneScreen.Home, PhoneScreen.Type))
-                    },
-                ),
-                typed = pairing.typed,
+        if (places.showsBar) {
+            PhoneNavBar(
+                places.tab,
+                onSelect,
+                Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } },
+                behind = layer,
             )
         }
     }
 }
+
+/** The bar and the space under it, until it has been measured. */
+private val USUAL_BAR_HEIGHT = 88.dp
 
 /** 4.2 to 4.10. Back on the picks goes back to the link; anywhere else it leaves, as Close does, for [leave]. */
 @Composable
@@ -614,12 +644,6 @@ private fun SendRoute(
         ),
     )
 }
-
-private val screensSaver =
-    listSaver<List<PhoneScreen>, String>(
-        save = { screens -> screens.map { it.name } },
-        restore = { names -> names.map(PhoneScreen::valueOf) },
-    )
 
 private fun discordTvActions(
     tvs: DiscordTvsViewModel,

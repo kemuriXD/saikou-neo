@@ -97,6 +97,8 @@ class DiscordScreensTest {
 
         compose.onNodeWithText("Sign out of Discord").performClick()
         compose.onNodeWithText("Sign out").performClick()
+        // The sheet slides away before it answers.
+        compose.waitForIdle()
         assertEquals(1, signOuts)
     }
 
@@ -116,7 +118,6 @@ class DiscordScreensTest {
                 AccountScreen(
                     AniListProfile(1, "Kemuri", null, null),
                     "0.7.0 alpha",
-                    onBack = {},
                     onOpen = {},
                     onDiscord = { opened++ },
                 )

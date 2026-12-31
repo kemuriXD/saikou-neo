@@ -72,7 +72,7 @@ internal fun DiscordScreen(
             actions.signOut()
         }
     }
-    ConnectionPage(stringResource(R.string.discord_title), actions.back, snackbars) {
+    PhonePage(stringResource(R.string.discord_title), actions.back, snackbars) {
         val profile = state.profile
         when {
             state.loading -> {}
@@ -97,15 +97,12 @@ private fun SignedOut(
 ) {
     state.problem?.let { DiscordMessage(it, actions) }
     Muted(stringResource(R.string.discord_body))
-    Button(
+    PhoneButton(
         onClick = actions.connect,
         enabled = !state.finishing,
-        colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        look = ButtonLook.Glass,
     ) {
-        Icon(painterResource(R.drawable.icon_open_external), contentDescription = null, Modifier.size(20.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(stringResource(R.string.discord_connect))
+        ButtonLabel(R.string.discord_connect, R.drawable.icon_open_external)
     }
     Muted(stringResource(R.string.discord_privacy))
 }
@@ -118,26 +115,11 @@ private fun SignedIn(
     status: (@Composable () -> Unit)?,
     onSignOut: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(PhoneColors.surface, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(profile.displayName, profile.avatarUrl, size = 56.dp, style = MaterialTheme.typography.titleLarge)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(profile.displayName, style = MaterialTheme.typography.titleLarge)
-            Muted(stringResource(R.string.discord_signed_in_as, profile.username))
-        }
-    }
+    ProfileCard(profile.displayName, stringResource(R.string.discord_signed_in_as, profile.username), profile.avatarUrl)
     tvs()
     status?.invoke()
-    OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-        Icon(painterResource(R.drawable.icon_logout), contentDescription = null, Modifier.size(20.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(stringResource(R.string.discord_sign_out), style = MaterialTheme.typography.labelLarge)
+    PhoneButton(onClick = onSignOut, modifier = WIDE, look = ButtonLook.Danger) {
+        ButtonLabel(R.string.discord_sign_out, R.drawable.icon_logout)
     }
 }
 
@@ -152,23 +134,9 @@ private fun DiscordMessage(
             DiscordProblem.Cancelled -> R.string.discord_cancelled_title to R.string.discord_cancelled_body
             DiscordProblem.Failed -> R.string.discord_failed_title to R.string.discord_failed_body
         }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(PhoneColors.surface, RoundedCornerShape(16.dp))
-            .border(1.dp, PhoneColors.pink, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Muted(stringResource(body))
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.discord_dismiss)) }
-            Button(
-                onClick = actions.retry,
-                colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-            ) { Text(stringResource(R.string.discord_try_again)) }
-        }
+    MessageCard(stringResource(title), stringResource(body)) {
+        PhoneButton(onClick = actions.dismiss, look = ButtonLook.Quiet) { ButtonLabel(R.string.discord_dismiss) }
+        PhoneButton(onClick = actions.retry, look = ButtonLook.Glass) { ButtonLabel(R.string.discord_try_again) }
     }
 }
 
@@ -178,12 +146,13 @@ private fun SignOutOfDiscord(
     onDismiss: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.discord_sign_out_title)) },
-        text = { Text(stringResource(R.string.discord_sign_out_body)) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.discord_sign_out_cancel)) } },
-        confirmButton = { TextButton(onClick = onSignOut) { Text(stringResource(R.string.discord_sign_out_confirm)) } },
-        containerColor = PhoneColors.surfaceRaised,
+    ConfirmSheet(
+        R.drawable.icon_logout,
+        title = stringResource(R.string.discord_sign_out_title),
+        body = stringResource(R.string.discord_sign_out_body),
+        keep = stringResource(R.string.discord_sign_out_cancel),
+        act = stringResource(R.string.discord_sign_out_confirm),
+        onDismiss = onDismiss,
+        onAct = onSignOut,
     )
 }

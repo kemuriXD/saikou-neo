@@ -61,17 +61,17 @@ internal fun MalScreen(
     state: MalConnectState,
     actions: MalActions,
 ) {
-    ConnectionPage(stringResource(R.string.mal_title), actions.back) {
+    PhonePage(stringResource(R.string.mal_title), actions.back) {
         state.problem?.let { MalMessage(it, actions) }
         Muted(stringResource(R.string.mal_body))
-        Button(
+        PhoneButton(
             onClick = actions.openPicker,
             enabled = state.connecting == null,
-            colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-        ) { Text(stringResource(R.string.mal_connect)) }
-        TvSection(stringResource(R.string.mal_your_tvs)) {
+            look = ButtonLook.Glass,
+        ) { ButtonLabel(R.string.mal_connect) }
+        TitledGroup(stringResource(R.string.mal_your_tvs), icons = true) {
             if (state.tvs.isEmpty()) {
-                Muted(stringResource(R.string.mal_no_tvs))
+                PhoneRow(stringResource(R.string.mal_no_tvs))
             } else {
                 state.tvs.forEach { row -> MalTv(row.tv.name, connection(row, state.connecting)) }
             }
@@ -100,7 +100,7 @@ internal fun MalPickerScreen(
     onBack: () -> Unit,
     onPick: (tvId: String) -> Unit,
 ) {
-    ConnectionPage(stringResource(R.string.mal_connect), onBack) {
+    PhonePage(stringResource(R.string.mal_connect), onBack) {
         Muted(stringResource(R.string.mal_pick_body))
         val ready = state.tvs.filter { it.inReach == true }
         val away = state.tvs.filter { it.inReach == false }
@@ -111,7 +111,7 @@ internal fun MalPickerScreen(
             }
         }
         if (ready.isNotEmpty()) {
-            TvSection(stringResource(R.string.mal_pick_ready)) {
+            TitledGroup(stringResource(R.string.mal_pick_ready), icons = true) {
                 ready.forEach { row ->
                     val body = if (row.tv.signedIn) R.string.mal_pick_in_reach else R.string.mal_pick_in_reach_signed_out
                     MalTv(row.tv.name, stringResource(body), Modifier.clickable { onPick(row.tv.id) })
@@ -119,46 +119,9 @@ internal fun MalPickerScreen(
             }
         }
         if (away.isNotEmpty()) {
-            TvSection(stringResource(R.string.mal_pick_out_of_reach)) {
+            TitledGroup(stringResource(R.string.mal_pick_out_of_reach), icons = true) {
                 away.forEach { row -> MalTv(row.tv.name, stringResource(R.string.mal_pick_away), Modifier.alpha(AWAY_ALPHA)) }
             }
-        }
-    }
-}
-
-/** A page under a large app bar with Back, its content 24 dp apart, as on Account. MyAnimeList and Discord use it. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ConnectionPage(
-    title: String,
-    onBack: () -> Unit,
-    snackbars: SnackbarHostState? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    PhoneColumn {
-        Scaffold(
-            topBar = {
-                LargeTopAppBar(
-                    title = { Text(title) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = stringResource(R.string.account_back))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
-            },
-            snackbarHost = { snackbars?.let { SnackbarHost(it) } },
-        ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                content = content,
-            )
         }
     }
 }
@@ -168,32 +131,13 @@ internal fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A heading over a list of TVs, 2 dp apart inside 16 dp corners. MyAnimeList and Discord use it. */
-@Composable
-internal fun TvSection(
-    title: String,
-    rows: @Composable () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth().semantics { heading() })
-        Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
-    }
-}
-
 @Composable
 private fun MalTv(
     name: String,
     body: String,
     modifier: Modifier = Modifier,
 ) {
-    ListItem(
-        supportingContent = { Text(body) },
-        leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
-        colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
-        modifier = modifier,
-    ) {
-        Text(name, style = MaterialTheme.typography.bodyLarge)
-    }
+    PhoneRow(name, modifier, help = body, icon = R.drawable.icon_tv)
 }
 
 /** 9.4 to 9.6: why the last connect didn't work, with Dismiss and, where trying again can help, Try again. */
@@ -228,25 +172,11 @@ private fun MalMessage(
                 updateText(problem.outdated)
             }
         }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(PhoneColors.surface, RoundedCornerShape(16.dp))
-            .border(1.dp, PhoneColors.pink, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Muted(body)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.mal_dismiss)) }
-            // Signing in again can't help a TV that isn't signed in to AniList or needs an update.
-            if (problem !is MalProblem.NotSignedIn && problem !is MalProblem.WrongFormat) {
-                Button(
-                    onClick = actions.retry,
-                    colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-                ) { Text(stringResource(R.string.mal_try_again)) }
-            }
+    MessageCard(title, body) {
+        PhoneButton(onClick = actions.dismiss, look = ButtonLook.Quiet) { ButtonLabel(R.string.mal_dismiss) }
+        // Signing in again can't help a TV that isn't signed in to AniList or needs an update.
+        if (problem !is MalProblem.NotSignedIn && problem !is MalProblem.WrongFormat) {
+            PhoneButton(onClick = actions.retry, look = ButtonLook.Glass) { ButtonLabel(R.string.mal_try_again) }
         }
     }
 }

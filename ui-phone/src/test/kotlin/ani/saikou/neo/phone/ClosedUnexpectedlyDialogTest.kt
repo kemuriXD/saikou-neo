@@ -41,6 +41,8 @@ class ClosedUnexpectedlyDialogTest {
         compose.onNodeWithText("Saikou Neo closed unexpectedly").assertExists()
         compose.onNodeWithText("Send report").performClick()
         compose.onNodeWithText("Not now").performClick()
+        // The sheet slides away before it answers.
+        compose.waitForIdle()
 
         assertEquals(1, sends)
         assertEquals(1, closes)
@@ -52,6 +54,8 @@ class ClosedUnexpectedlyDialogTest {
 
         compose.onNodeWithText("Sending…").assertIsNotEnabled()
         compose.onNodeWithText("Not now").performClick()
+        // The sheet slides away before it answers.
+        compose.waitForIdle()
 
         assertEquals(1, closes)
     }
@@ -70,6 +74,8 @@ class ClosedUnexpectedlyDialogTest {
         compose.onNodeWithText("Thanks. Quote SN-4K7M if you contact us about it.").assertExists()
         compose.onNodeWithText("Not now").assertDoesNotExist()
         compose.onNodeWithText("Done").performClick()
+        // The sheet slides away before it answers.
+        compose.waitForIdle()
 
         assertEquals(1, closes)
     }

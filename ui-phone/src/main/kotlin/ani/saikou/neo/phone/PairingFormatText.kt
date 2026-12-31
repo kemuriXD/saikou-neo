@@ -21,5 +21,5 @@ internal fun WrongFormatStatus(
     outdated: OutdatedSide,
 ) {
     val (title, body) = updateText(outdated)
-    Status(modifier, title, body) { Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised) }
+    Status(modifier, title, body) { Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.glassMid) }
 }

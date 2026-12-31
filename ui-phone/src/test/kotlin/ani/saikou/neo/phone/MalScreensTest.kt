@@ -138,7 +138,7 @@ class MalScreensTest {
         var opened = 0
         compose.setContent {
             PhoneTheme {
-                AccountScreen(AniListProfile(1, "Kemuri", null), "0.4.0 alpha", onBack = {}, onOpen = {}, onMyAnimeList = { opened++ })
+                AccountScreen(AniListProfile(1, "Kemuri", null), "0.4.0 alpha", onOpen = {}, onMyAnimeList = { opened++ })
             }
         }
 
@@ -149,7 +149,7 @@ class MalScreensTest {
 
     @Test
     fun accountHidesMyAnimeListWhenTheBuildCantSignIn() {
-        compose.setContent { PhoneTheme { AccountScreen(AniListProfile(1, "Kemuri", null), "0.4.0 alpha", onBack = {}, onOpen = {}) } }
+        compose.setContent { PhoneTheme { AccountScreen(AniListProfile(1, "Kemuri", null), "0.4.0 alpha", onOpen = {}) } }
 
         compose.onNodeWithText("Connections").assertDoesNotExist()
     }

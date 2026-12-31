@@ -7,7 +7,7 @@ import org.junit.Test
 class AccentTest {
     @Test
     fun usesTheSaikouLogoPinks() {
-        assertEquals(Color(0xFFFF0080), PhoneColors.pink)
-        assertEquals(Color(0xFFFF4BA8), PhoneColors.pinkLight)
+        assertEquals(Color(0xFFFF0080), PhoneColors.accentFill)
+        assertEquals(Color(0xFFFF6BB5), PhoneColors.accentText)
     }
 }

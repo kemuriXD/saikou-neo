@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon/person, selected from the design's Components page. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M16.4 7.9C16.4 10.33 14.43 12.3 12 12.3C9.57 12.3 7.6 10.33 7.6 7.9C7.6 5.47 9.57 3.5 12 3.5C14.43 3.5 16.4 5.47 16.4 7.9z"
+        android:fillColor="#FFF7F6F3" />
+    <path
+        android:pathData="M12 13.9C7.4 13.9 4 16.4 4 19.3C4 20.2 4.7 21 5.7 21L18.3 21C19.3 21 20 20.2 20 19.3C20 16.4 16.6 13.9 12 13.9z"
+        android:fillColor="#FFF7F6F3" />
+</vector>

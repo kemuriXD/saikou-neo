@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols arrow_back, as the design's Material 3 kit uses. -->
+<!-- Icon/back from the design's Components page. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFF6F5F2"
-            android:pathData="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M20 12L4.5 12M4.5 12L11 5.5M4.5 12L11 18.5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

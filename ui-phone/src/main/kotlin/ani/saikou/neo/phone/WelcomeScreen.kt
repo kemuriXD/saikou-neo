@@ -70,16 +70,14 @@ internal fun WelcomeScreen(
                     Promise(R.drawable.icon_tv, R.string.welcome_finish, R.string.welcome_finish_body)
                 }
                 Spacer(Modifier.height(24.dp))
-                CrashReportsRow(crashReports, onCrashReports, Modifier.clip(RoundedCornerShape(16.dp)))
+                PhoneGroup { CrashReportsRow(crashReports, onCrashReports) }
             }
             Column(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    Icon(painterResource(R.drawable.icon_open_external), contentDescription = null, Modifier.size(24.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.welcome_sign_in), style = MaterialTheme.typography.titleMedium)
+                PhoneButton(onClick = onSignIn, modifier = WIDE) {
+                    ButtonLabel(R.string.welcome_sign_in, R.drawable.icon_open_external)
                 }
                 Text(
                     stringResource(R.string.welcome_browser_note),
@@ -93,19 +91,22 @@ internal fun WelcomeScreen(
     }
 }
 
-/** One thing the phone does, as a two-line list item with a pink icon. */
+/** One thing the phone does, as two lines beside an icon. */
 @Composable
 private fun Promise(
     @DrawableRes icon: Int,
     @StringRes label: Int,
     @StringRes body: Int,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = PhoneColors.pink)
-        Spacer(Modifier.size(16.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(icon)
         Column {
-            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = PhoneColors.textSecondary)
         }
     }
 }

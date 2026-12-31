@@ -30,49 +30,36 @@ internal fun ClosedUnexpectedlyDialog(
 ) {
     if (prompt == ClosedPrompt.Hidden) return
     val sending = prompt == ClosedPrompt.Sending
-    AlertDialog(
-        onDismissRequest = onClose,
-        modifier = Modifier.testTag(CLOSED_UNEXPECTEDLY_TAG),
-        icon = { Icon(painterResource(R.drawable.icon_bug_report), contentDescription = null, Modifier.size(24.dp)) },
-        title = {
-            val title =
-                when (prompt) {
-                    is ClosedPrompt.Sent -> R.string.phone_closed_unexpectedly_sent_title
-                    ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_not_sent_title
-                    else -> R.string.phone_closed_unexpectedly_title
-                }
-            Text(stringResource(title), textAlign = TextAlign.Center)
-        },
-        text = {
-            Text(
-                when (prompt) {
-                    is ClosedPrompt.Sent -> stringResource(R.string.phone_closed_unexpectedly_sent_body, prompt.code)
-                    ClosedPrompt.NotSent -> stringResource(R.string.phone_closed_unexpectedly_not_sent_body)
-                    else -> stringResource(R.string.phone_closed_unexpectedly_body)
-                },
-            )
-        },
-        dismissButton = {
-            if (prompt !is ClosedPrompt.Sent) {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.phone_closed_unexpectedly_not_now)) }
+    val title =
+        when (prompt) {
+            is ClosedPrompt.Sent -> R.string.phone_closed_unexpectedly_sent_title
+            ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_not_sent_title
+            else -> R.string.phone_closed_unexpectedly_title
+        }
+    val body =
+        when (prompt) {
+            is ClosedPrompt.Sent -> stringResource(R.string.phone_closed_unexpectedly_sent_body, prompt.code)
+            ClosedPrompt.NotSent -> stringResource(R.string.phone_closed_unexpectedly_not_sent_body)
+            else -> stringResource(R.string.phone_closed_unexpectedly_body)
+        }
+    PhoneSheet(onClose, Modifier.testTag(CLOSED_UNEXPECTEDLY_TAG)) { close ->
+        SheetHeading(stringResource(title), body, R.drawable.icon_bug_report)
+        SheetActions {
+            if (prompt is ClosedPrompt.Sent) {
+                PhoneButton(onClick = { close.then(onClose) }, modifier = WIDE) { ButtonLabel(R.string.phone_closed_unexpectedly_done) }
+                return@SheetActions
             }
-        },
-        confirmButton = {
-            val (label, onClick) =
+            val send =
                 when (prompt) {
-                    is ClosedPrompt.Sent -> R.string.phone_closed_unexpectedly_done to onClose
-                    ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_try_again to onSend
-                    ClosedPrompt.Sending -> R.string.phone_closed_unexpectedly_sending to onSend
-                    else -> R.string.phone_closed_unexpectedly_send to onSend
+                    ClosedPrompt.NotSent -> R.string.phone_closed_unexpectedly_try_again
+                    ClosedPrompt.Sending -> R.string.phone_closed_unexpectedly_sending
+                    else -> R.string.phone_closed_unexpectedly_send
                 }
-            TextButton(
-                onClick = onClick,
-                enabled = !sending,
-                colors = ButtonDefaults.textButtonColors(contentColor = PhoneColors.pink),
-            ) {
-                Text(stringResource(label))
+            // The sheet stays, to say how sending went.
+            PhoneButton(onClick = onSend, modifier = WIDE, enabled = !sending) { ButtonLabel(send) }
+            PhoneButton(onClick = { close.then(onClose) }, modifier = WIDE, look = ButtonLook.Quiet) {
+                ButtonLabel(R.string.phone_closed_unexpectedly_not_now)
             }
-        },
-        containerColor = PhoneColors.surfaceRaised,
-    )
+        }
+    }
 }

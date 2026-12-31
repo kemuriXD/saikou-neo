@@ -68,14 +68,14 @@ internal fun DiscordTvList(
         }
     }
     Muted(stringResource(R.string.discord_tvs_body))
-    Button(
+    PhoneButton(
         onClick = actions.openPicker,
         enabled = state.busy == null,
-        colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-    ) { Text(stringResource(R.string.discord_tvs_connect)) }
-    TvSection(stringResource(R.string.discord_tvs_your_tvs)) {
+        look = ButtonLook.Glass,
+    ) { ButtonLabel(R.string.discord_tvs_connect) }
+    TitledGroup(stringResource(R.string.discord_tvs_your_tvs), icons = true) {
         if (state.tvs.isEmpty()) {
-            Muted(stringResource(R.string.discord_tvs_none))
+            PhoneRow(stringResource(R.string.discord_tvs_none))
         } else {
             state.tvs.forEach { row -> YourTv(row, state.busy == row.tv.id) { asking = row.tv.id } }
         }
@@ -117,7 +117,7 @@ private fun TvMenu(
         IconButton(onClick = { open = true }) {
             Icon(painterResource(R.drawable.icon_more_vert), contentDescription = stringResource(R.string.discord_tvs_more, name))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = PhoneColors.surfaceRaised) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = PhoneColors.bgHigh) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.discord_tvs_disconnect)) },
                 onClick = {
@@ -136,13 +136,14 @@ private fun DisconnectTv(
     onDismiss: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.discord_tvs_disconnect_title, name)) },
-        text = { Text(stringResource(R.string.discord_tvs_disconnect_body)) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.discord_tvs_cancel)) } },
-        confirmButton = { TextButton(onClick = onDisconnect) { Text(stringResource(R.string.discord_tvs_disconnect)) } },
-        containerColor = PhoneColors.surfaceRaised,
+    ConfirmSheet(
+        R.drawable.icon_tv,
+        title = stringResource(R.string.discord_tvs_disconnect_title, name),
+        body = stringResource(R.string.discord_tvs_disconnect_body),
+        keep = stringResource(R.string.discord_tvs_cancel),
+        act = stringResource(R.string.discord_tvs_disconnect),
+        onDismiss = onDismiss,
+        onAct = onDisconnect,
     )
 }
 
@@ -157,7 +158,7 @@ internal fun DiscordPickerScreen(
     onPick: (tvId: String) -> Unit,
     actions: DiscordTvActions,
 ) {
-    ConnectionPage(stringResource(R.string.discord_tvs_connect), onBack) {
+    PhonePage(stringResource(R.string.discord_tvs_connect), onBack) {
         DiscordTvMessage(state.problem, actions)
         Muted(stringResource(R.string.discord_tvs_pick_body))
         val open = state.tvs.filterNot { it.connected }
@@ -173,7 +174,7 @@ internal fun DiscordPickerScreen(
         if (state.tvs.isEmpty()) Muted(stringResource(R.string.discord_tvs_none))
         if (state.tvs.isNotEmpty() && open.isEmpty()) Muted(stringResource(R.string.discord_tvs_pick_all_connected))
         if (ready.isNotEmpty()) {
-            TvSection(stringResource(R.string.discord_tvs_pick_ready)) {
+            TitledGroup(stringResource(R.string.discord_tvs_pick_ready), icons = true) {
                 ready.forEach { row ->
                     val busy = state.busy == row.tv.id
                     val body = if (busy) R.string.discord_tvs_connecting else R.string.discord_tvs_pick_in_reach
@@ -182,12 +183,12 @@ internal fun DiscordPickerScreen(
             }
         }
         if (away.isNotEmpty()) {
-            TvSection(stringResource(R.string.discord_tvs_pick_out_of_reach)) {
+            TitledGroup(stringResource(R.string.discord_tvs_pick_out_of_reach), icons = true) {
                 away.forEach { DiscordTv(it.tv.name, stringResource(R.string.discord_tvs_pick_away), Modifier.alpha(AWAY_ALPHA)) }
             }
         }
         if (again.isNotEmpty()) {
-            TvSection(stringResource(R.string.discord_tvs_pick_pair_again)) {
+            TitledGroup(stringResource(R.string.discord_tvs_pick_pair_again), icons = true) {
                 again.forEach {
                     DiscordTv(it.tv.name, stringResource(R.string.discord_tvs_pick_pair_again_body), Modifier.alpha(AWAY_ALPHA))
                 }
@@ -201,17 +202,9 @@ private fun DiscordTv(
     name: String,
     body: String,
     modifier: Modifier = Modifier,
-    trailing: @Composable () -> Unit = {},
+    end: (@Composable () -> Unit)? = null,
 ) {
-    ListItem(
-        supportingContent = { Text(body) },
-        leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
-        trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
-        modifier = modifier,
-    ) {
-        Text(name, style = MaterialTheme.typography.bodyLarge)
-    }
+    PhoneRow(name, modifier, help = body, icon = R.drawable.icon_tv, end = end)
 }
 
 /** 10.12, 10.13 and the rest: why the last connect or disconnect didn't work, with Dismiss and, where it can help, Try again. */
@@ -283,25 +276,9 @@ private fun Banner(
     onDismiss: () -> Unit,
     retry: (() -> Unit)?,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(PhoneColors.surface, RoundedCornerShape(16.dp))
-            .border(1.dp, PhoneColors.pink, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Muted(body)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.discord_dismiss)) }
-            if (retry != null) {
-                Button(
-                    onClick = retry,
-                    colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-                ) { Text(stringResource(R.string.discord_try_again)) }
-            }
-        }
+    MessageCard(title, body) {
+        PhoneButton(onClick = onDismiss, look = ButtonLook.Quiet) { ButtonLabel(R.string.discord_dismiss) }
+        retry?.let { PhoneButton(onClick = it, look = ButtonLook.Glass) { ButtonLabel(R.string.discord_try_again) } }
     }
 }
 

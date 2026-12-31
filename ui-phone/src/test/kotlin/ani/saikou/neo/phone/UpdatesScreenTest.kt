@@ -73,7 +73,6 @@ class UpdatesScreenTest {
                 AccountScreen(
                     kemuri,
                     "0.2.0 Alpha",
-                    onBack = {},
                     onOpen = {},
                     updates = "0.2.1 Alpha is out",
                     onUpdates = { opened++ },
@@ -88,7 +87,7 @@ class UpdatesScreenTest {
 
     @Test
     fun accountHasNoUpdatesRowInBuildsThatDontCheck() {
-        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.2.0", onBack = {}, onOpen = {}) } }
+        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.2.0", onOpen = {}) } }
 
         compose.onNodeWithText("Updates").assertDoesNotExist()
     }
@@ -154,6 +153,7 @@ class UpdatesScreenTest {
 
         compose.onNodeWithText("Update channel").performClick()
         compose.onNodeWithText("Beta only").performClick()
+        compose.waitForIdle()
 
         assertEquals(listOf(ReleaseChannel.BETA), followed)
     }

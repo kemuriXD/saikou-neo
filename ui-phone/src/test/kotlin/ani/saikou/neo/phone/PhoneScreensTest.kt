@@ -175,7 +175,7 @@ class PhoneScreensTest {
         compose.onNodeWithText("Type the code instead").assertIsDisplayed()
         compose.onNodeWithText("Your TVs").assertIsDisplayed()
         compose.onNodeWithText("No TVs yet. A TV you pair shows up here, ready to send things to or remove.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Account").performClick()
+        compose.onNodeWithContentDescription("Profile").performClick()
 
         assertTrue(accountOpened)
     }
@@ -183,19 +183,16 @@ class PhoneScreensTest {
     @Test
     fun accountShowsTheAniListProfile() {
         var opened: String? = null
-        var back = false
         compose.setContent {
-            PhoneTheme { AccountScreen(kemuri, version = "0.0.5-alpha", onBack = { back = true }, onOpen = { opened = it }) }
+            PhoneTheme { AccountScreen(kemuri, version = "0.0.5-alpha", onOpen = { opened = it }) }
         }
 
         compose.onNodeWithText("Kemuri").assertIsDisplayed()
         compose.onNodeWithText("Signed in with AniList").assertIsDisplayed()
         compose.onNodeWithText("0.0.5-alpha").assertIsDisplayed()
         compose.onNodeWithText("AniList profile").performClick()
-        compose.onNodeWithContentDescription("Back").performClick()
 
         assertEquals("https://anilist.co/user/5412345", opened)
-        assertTrue(back)
     }
 
     @Test
@@ -207,7 +204,6 @@ class PhoneScreensTest {
                 AccountScreen(
                     kemuri,
                     version = "0.0.5-alpha",
-                    onBack = {},
                     onOpen = {},
                     crashReports = on,
                     onCrashReports = {
@@ -250,6 +246,7 @@ class PhoneScreensTest {
         assertTrue(removed.isEmpty())
 
         compose.onNodeWithText("Remove").performClick()
+        compose.waitForIdle()
 
         assertEquals(listOf(livingRoom), removed)
         compose.onNodeWithText("Living room TV removed").assertIsDisplayed()
@@ -298,6 +295,7 @@ class PhoneScreensTest {
 
         compose.onNodeWithText("Living room TV").performClick()
         compose.onNodeWithText("Send a source").performClick()
+        compose.waitForIdle()
 
         assertEquals(listOf(livingRoom), sendTo)
     }
@@ -326,6 +324,7 @@ class PhoneScreensTest {
         compose.onAllNodesWithText("Pair again to reach it").onLast().assertIsDisplayed()
         compose.onNodeWithText("Living room TV").performClick()
         compose.onNodeWithText("Pair again").performClick()
+        compose.waitForIdle()
 
         assertTrue(scanned)
     }
@@ -364,7 +363,7 @@ class PhoneScreensTest {
     fun signOutAsksFirst() {
         var signOuts = 0
         compose.setContent {
-            PhoneTheme { AccountScreen(kemuri, version = "0.0.5-alpha", onBack = {}, onOpen = {}, onSignOut = { signOuts++ }) }
+            PhoneTheme { AccountScreen(kemuri, version = "0.0.5-alpha", onOpen = {}, onSignOut = { signOuts++ }) }
         }
 
         compose.onNodeWithText("Sign out").performClick()
@@ -374,6 +373,7 @@ class PhoneScreensTest {
 
         // The dialog's Sign out, not the page's.
         compose.onAllNodesWithText("Sign out").onLast().performClick()
+        compose.waitForIdle()
 
         assertEquals(1, signOuts)
     }

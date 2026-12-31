@@ -75,15 +75,9 @@ internal fun YourDiscordStatus(
     settings: DiscordStatusSettings,
     onOpen: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading(R.string.discord_your_status)
-        ListItem(
-            supportingContent = { Text(summary(settings)) },
-            trailingContent = { Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp)) },
-            colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
-            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen),
-        ) {
-            Text(stringResource(R.string.discord_status_row), style = MaterialTheme.typography.bodyLarge)
+    TitledGroup(stringResource(R.string.discord_your_status)) {
+        PhoneRow(stringResource(R.string.discord_status_row), Modifier.clickable(onClick = onOpen), help = summary(settings)) {
+            RowEnd(R.drawable.icon_chevron_right)
         }
     }
 }
@@ -122,7 +116,7 @@ internal fun DiscordStatusScreen(
     onBack: () -> Unit,
     onChoose: (DiscordStatusOption, Boolean) -> Unit,
 ) {
-    ConnectionPage(stringResource(R.string.discord_status_title), onBack) {
+    PhonePage(stringResource(R.string.discord_status_title), onBack) {
         Muted(stringResource(R.string.discord_status_body))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DiscordPreview(profile, page.preview, page.previewNowMillis)
@@ -134,113 +128,103 @@ internal fun DiscordStatusScreen(
 }
 
 @Composable
-private fun Heading(
-    @StringRes text: Int,
-) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth().semantics { heading() })
-}
-
-@Composable
 private fun StatusOptions(
     settings: DiscordStatusSettings,
     onChoose: (DiscordStatusOption, Boolean) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading(R.string.discord_status_what)
-        Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val sample = stringResource(R.string.discord_status_sample_title)
-            SwitchRow(
-                stringResource(R.string.discord_status_show_title),
-                stringResource(R.string.discord_status_show_title_body, sample),
-                settings.title,
-            ) { onChoose(DiscordStatusOption.Title, it) }
-            // Naming the status after the show would show its name, so it's off while the title is hidden.
-            SwitchRow(
-                stringResource(R.string.discord_status_show_as_name),
-                if (settings.title) {
-                    stringResource(
-                        R.string.discord_status_show_as_name_body,
-                        stringResource(R.string.discord_status_watching, sample),
-                        stringResource(R.string.discord_status_watching, stringResource(R.string.app_name)),
-                    )
-                } else {
+    TitledGroup(stringResource(R.string.discord_status_what)) {
+        val sample = stringResource(R.string.discord_status_sample_title)
+        SwitchRow(
+            stringResource(R.string.discord_status_show_title),
+            stringResource(R.string.discord_status_show_title_body, sample),
+            settings.title,
+        ) { onChoose(DiscordStatusOption.Title, it) }
+        // Naming the status after the show would show its name, so it's off while the title is hidden.
+        SwitchRow(
+            stringResource(R.string.discord_status_show_as_name),
+            if (settings.title) {
+                stringResource(
+                    R.string.discord_status_show_as_name_body,
+                    stringResource(R.string.discord_status_watching, sample),
+                    stringResource(R.string.discord_status_watching, stringResource(R.string.app_name)),
+                )
+            } else {
+                stringResource(R.string.discord_status_show_anilist_off)
+            },
+            settings.namesTheShow,
+            enabled = settings.title,
+        ) { onChoose(DiscordStatusOption.ShowAsName, it) }
+        // Naming the status after the show names it here too, so then it's on and can't be changed.
+        SwitchRow(
+            stringResource(R.string.discord_status_show_in_member_list),
+            when {
+                !settings.title -> {
                     stringResource(R.string.discord_status_show_anilist_off)
-                },
-                settings.namesTheShow,
-                enabled = settings.title,
-            ) { onChoose(DiscordStatusOption.ShowAsName, it) }
-            // Naming the status after the show names it here too, so then it's on and can't be changed.
-            SwitchRow(
-                stringResource(R.string.discord_status_show_in_member_list),
-                when {
-                    !settings.title -> {
-                        stringResource(R.string.discord_status_show_anilist_off)
-                    }
+                }
 
-                    settings.namesTheShow -> {
-                        stringResource(R.string.discord_status_show_in_member_list_named)
-                    }
+                settings.namesTheShow -> {
+                    stringResource(R.string.discord_status_show_in_member_list_named)
+                }
 
-                    else -> {
-                        stringResource(
-                            R.string.discord_status_show_in_member_list_body,
-                            stringResource(R.string.discord_status_watching, sample),
-                        )
-                    }
-                },
-                settings.showsTitleInMemberList,
-                enabled = settings.title && !settings.namesTheShow,
-            ) { onChoose(DiscordStatusOption.TitleInMemberList, it) }
-            SwitchRow(
-                stringResource(R.string.discord_status_show_cover),
-                stringResource(R.string.discord_status_show_cover_body),
-                settings.cover,
-            ) { onChoose(DiscordStatusOption.Cover, it) }
-            SwitchRow(
-                stringResource(R.string.discord_status_show_episode),
-                stringResource(R.string.discord_status_episode_of, SAMPLE_EPISODE, SAMPLE_EPISODES),
-                settings.episode,
-            ) { onChoose(DiscordStatusOption.Episode, it) }
-            SwitchRow(
-                stringResource(R.string.discord_status_show_episode_title),
-                when {
-                    !settings.title -> {
-                        stringResource(R.string.discord_status_show_anilist_off)
-                    }
+                else -> {
+                    stringResource(
+                        R.string.discord_status_show_in_member_list_body,
+                        stringResource(R.string.discord_status_watching, sample),
+                    )
+                }
+            },
+            settings.showsTitleInMemberList,
+            enabled = settings.title && !settings.namesTheShow,
+        ) { onChoose(DiscordStatusOption.TitleInMemberList, it) }
+        SwitchRow(
+            stringResource(R.string.discord_status_show_cover),
+            stringResource(R.string.discord_status_show_cover_body),
+            settings.cover,
+        ) { onChoose(DiscordStatusOption.Cover, it) }
+        SwitchRow(
+            stringResource(R.string.discord_status_show_episode),
+            stringResource(R.string.discord_status_episode_of, SAMPLE_EPISODE, SAMPLE_EPISODES),
+            settings.episode,
+        ) { onChoose(DiscordStatusOption.Episode, it) }
+        SwitchRow(
+            stringResource(R.string.discord_status_show_episode_title),
+            when {
+                !settings.title -> {
+                    stringResource(R.string.discord_status_show_anilist_off)
+                }
 
-                    !settings.episode -> {
-                        stringResource(R.string.discord_status_show_episode_title_off)
-                    }
+                !settings.episode -> {
+                    stringResource(R.string.discord_status_show_episode_title_off)
+                }
 
-                    else -> {
-                        stringResource(
-                            R.string.discord_status_show_episode_title_body,
-                            stringResource(R.string.discord_status_sample_episode_title),
-                        )
-                    }
-                },
-                settings.showsEpisodeTitle,
-                enabled = settings.title && settings.episode,
-            ) { onChoose(DiscordStatusOption.EpisodeTitle, it) }
-            SwitchRow(
-                stringResource(R.string.discord_status_show_progress),
-                stringResource(R.string.discord_status_show_progress_body),
-                settings.progress,
-            ) { onChoose(DiscordStatusOption.Progress, it) }
-            // The link names the show, so it's off while the title is hidden.
-            SwitchRow(
-                stringResource(R.string.discord_status_show_anilist),
-                stringResource(if (settings.title) R.string.discord_status_show_anilist_body else R.string.discord_status_show_anilist_off),
-                settings.showsAniListButton,
-                enabled = settings.title,
-            ) { onChoose(DiscordStatusOption.AniListButton, it) }
-            SwitchRow(
-                stringResource(R.string.discord_status_link),
-                stringResource(if (settings.title) R.string.discord_status_link_body else R.string.discord_status_show_anilist_off),
-                settings.linksToAniList,
-                enabled = settings.title,
-            ) { onChoose(DiscordStatusOption.Links, it) }
-        }
+                else -> {
+                    stringResource(
+                        R.string.discord_status_show_episode_title_body,
+                        stringResource(R.string.discord_status_sample_episode_title),
+                    )
+                }
+            },
+            settings.showsEpisodeTitle,
+            enabled = settings.title && settings.episode,
+        ) { onChoose(DiscordStatusOption.EpisodeTitle, it) }
+        SwitchRow(
+            stringResource(R.string.discord_status_show_progress),
+            stringResource(R.string.discord_status_show_progress_body),
+            settings.progress,
+        ) { onChoose(DiscordStatusOption.Progress, it) }
+        // The link names the show, so it's off while the title is hidden.
+        SwitchRow(
+            stringResource(R.string.discord_status_show_anilist),
+            stringResource(if (settings.title) R.string.discord_status_show_anilist_body else R.string.discord_status_show_anilist_off),
+            settings.showsAniListButton,
+            enabled = settings.title,
+        ) { onChoose(DiscordStatusOption.AniListButton, it) }
+        SwitchRow(
+            stringResource(R.string.discord_status_link),
+            stringResource(if (settings.title) R.string.discord_status_link_body else R.string.discord_status_show_anilist_off),
+            settings.linksToAniList,
+            enabled = settings.title,
+        ) { onChoose(DiscordStatusOption.Links, it) }
     }
 }
 
@@ -252,37 +236,25 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    ListItem(
-        supportingContent = { Text(body) },
-        trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
-        modifier = Modifier.toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Color.Unspecified else muted)
-    }
+    PhoneRow(
+        label,
+        Modifier.toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        help = body,
+        enabled = enabled,
+    ) { PhoneSwitch(on, enabled) }
 }
 
 @Composable
 private fun StatusTvs(tvs: List<DiscordStatusTv>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading(R.string.discord_status_your_tvs)
-        Column(Modifier.clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            tvs.forEach { tv ->
-                val body =
-                    when (tv.sync) {
-                        TvSettingsSync.UpToDate -> R.string.discord_status_tv_up_to_date
-                        TvSettingsSync.Sending -> R.string.discord_status_tv_sending
-                        TvSettingsSync.Behind -> R.string.discord_status_tv_behind
-                    }
-                ListItem(
-                    supportingContent = { Text(stringResource(body)) },
-                    leadingContent = { Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(24.dp)) },
-                    colors = ListItemDefaults.colors(containerColor = PhoneColors.surface),
-                ) {
-                    Text(tv.name, style = MaterialTheme.typography.bodyLarge)
+    TitledGroup(stringResource(R.string.discord_status_your_tvs), icons = true) {
+        tvs.forEach { tv ->
+            val body =
+                when (tv.sync) {
+                    TvSettingsSync.UpToDate -> R.string.discord_status_tv_up_to_date
+                    TvSettingsSync.Sending -> R.string.discord_status_tv_sending
+                    TvSettingsSync.Behind -> R.string.discord_status_tv_behind
                 }
-            }
+            PhoneRow(tv.name, help = stringResource(body), icon = R.drawable.icon_tv)
         }
     }
 }
@@ -490,7 +462,7 @@ private fun SamplePoster(modifier: Modifier) {
         Text(
             stringResource(R.string.discord_status_sample),
             style = MaterialTheme.typography.labelSmall,
-            color = PhoneColors.paper,
+            color = PhoneColors.textPrimary,
             modifier =
                 Modifier
                     .padding(4.dp)
@@ -535,7 +507,7 @@ private fun TimeLeft(
                 Modifier
                     .fillMaxWidth((playedMillis.toFloat() / lengthMillis).coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(PhoneColors.paper, RoundedCornerShape(2.dp)),
+                    .background(PhoneColors.textPrimary, RoundedCornerShape(2.dp)),
             )
         }
         Text(clock(lengthMillis), style = MaterialTheme.typography.labelSmall, color = DiscordLook.muted)

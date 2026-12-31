@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon/search, selected from the design's Components page. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M17.1 10.8C17.1 14.28 14.28 17.1 10.8 17.1C7.32 17.1 4.5 14.28 4.5 10.8C4.5 7.32 7.32 4.5 10.8 4.5C14.28 4.5 17.1 7.32 17.1 10.8z"
+        android:fillColor="#47F7F6F3"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M15.6 15.6L20.2 20.2"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

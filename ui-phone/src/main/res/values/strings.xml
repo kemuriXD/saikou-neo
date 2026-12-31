@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name" translatable="false">Saikou Neo</string>
 
+    <!-- The bottom bar -->
+    <string name="tab_home">Home</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_tvs">TVs</string>
+    <string name="tab_profile">Profile</string>
+
     <!-- 1.2 Welcome -->
     <string name="welcome_title">Sign in here. Watch on your TV.</string>
     <string name="welcome_body">Saikou Neo on your phone looks after the things a TV remote is bad at.</string>
@@ -44,7 +50,7 @@
     <string name="home_title_neo">Neo</string>
     <!-- #741 The build channel after the name, as the TV names it: empty on stable, Alpha or Beta in test builds. -->
     <string name="home_title_channel" translatable="false"></string>
-    <string name="home_account">Account</string>
+    <string name="home_account">Profile</string>
     <string name="home_pair_first">Pair your first TV</string>
     <string name="home_step_one">On your TV, open Saikou Neo and choose Sign in.</string>
     <string name="home_step_two">Scan the code it shows, or type it in.</string>
@@ -221,7 +227,7 @@
     <string name="send_refused_paired_body">Nothing will install. Try another link.</string>
 
     <!-- 6.1 Account -->
-    <string name="account_title">Account</string>
+    <string name="account_title">Profile</string>
     <string name="account_back">Back</string>
     <string name="account_signed_in_with">Signed in with AniList</string>
     <string name="account_about">About</string>

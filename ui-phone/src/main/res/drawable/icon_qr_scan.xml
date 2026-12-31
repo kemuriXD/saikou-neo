@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon/qr-scan from the design's Components page. -->
+<!-- Icon/qr from the design's Components page. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M3 8V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H8M16 3H19C19.5304 3 20.0391 3.21071 20.4142 3.58579C20.7893 3.96086 21 4.46957 21 5V8M21 16V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H16M8 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V16M7 12H17"
-        android:strokeWidth="2"
-        android:strokeColor="#FFF6F5F2"
+        android:pathData="M4 8.5L4 5.5C4 5.1 4.16 4.72 4.44 4.44C4.72 4.16 5.1 4 5.5 4L8.5 4M15.5 4L18.5 4C18.9 4 19.28 4.16 19.56 4.44C19.84 4.72 20 5.1 20 5.5L20 8.5M20 15.5L20 18.5C20 18.9 19.84 19.28 19.56 19.56C19.28 19.84 18.9 20 18.5 20L15.5 20M8.5 20L5.5 20C5.1 20 4.72 19.84 4.44 19.56C4.16 19.28 4 18.9 4 18.5L4 15.5M8.5 12L15.5 12"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>
