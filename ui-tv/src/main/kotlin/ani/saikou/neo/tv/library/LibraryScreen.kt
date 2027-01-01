@@ -75,6 +75,7 @@ import ani.saikou.neo.tv.ui.PanelDivider
 import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.PillText
 import ani.saikou.neo.tv.ui.popularArt
+import ani.saikou.neo.tv.ui.today
 import java.text.NumberFormat
 
 /** What Library can ask for. */
@@ -228,7 +229,7 @@ fun LibraryScreen(
                                 { show ->
                                     val entry = EditDraft(show, content.profile.scoreFormat)
                                     closed = null
-                                    editor = EntryEditor(entry, scope, save = actions.onSave, remove = actions.onRemove)
+                                    editor = EntryEditor(entry, scope, ::today, save = actions.onSave, remove = actions.onRemove)
                                 }
                             } else {
                                 null

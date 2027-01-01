@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.library.LibraryShow
 import kotlinx.coroutines.flow.Flow
@@ -65,10 +66,16 @@ public class ListButtonViewModel(
                     entry?.status,
                     entry?.progress,
                     read.show.scoreFormat.fromRaw(entry?.score ?: 0),
+                    entry?.details,
                 )
             entries.changes
                 .filter { it.animeId == animeId && it.userId == read.userId }
-                .collect { change -> mutableState.update { (it as? ListButtonState.Shown)?.with(change.status, change.progress) ?: it } }
+                .collect { change ->
+                    mutableState.update {
+                        (it as? ListButtonState.Shown)?.with(change.status, change.progress, details = change.details)
+                            ?: it
+                    }
+                }
         }
     }
 
@@ -81,18 +88,19 @@ public class ListButtonViewModel(
 
     /** Saves what the edit panel changed, which shows straight away as a status does. */
     public fun save(draft: EditDraft) {
-        if (draft.changed) change(draft.status, draft.progress, draft.score) { draft.save(entries, it) }
+        if (draft.changed) change(draft.status, draft.progress, draft.score, draft.details) { draft.save(entries, it) }
     }
 
     private fun change(
         to: ListStatus?,
         progress: Int? = null,
         score: Double? = null,
+        details: EntryDetails? = null,
         send: suspend (userId: Int) -> Boolean,
     ) {
         val user = userId ?: return
         val before = mutableState.value as? ListButtonState.Shown ?: return
-        val after = before.with(to, progress, score)
+        val after = before.with(to, progress, score, details)
         if (before == after) return
         mutableState.value = after
         viewModelScope.launch {
@@ -108,6 +116,7 @@ public class ListButtonViewModel(
         status: ListStatus?,
         progress: Int? = null,
         score: Double? = null,
+        details: EntryDetails? = null,
     ): ListButtonState.Shown {
         val read = show ?: return copy(status = status)
         val now = entry?.show
@@ -125,6 +134,7 @@ public class ListButtonViewModel(
                     nextEpisode = null,
                     nextAiringAt = null,
                     updatedAt = null,
+                    details = details ?: now?.details ?: EntryDetails(),
                 )
             }
         return copy(status = status, entry = entry?.let { EditDraft(it, read.scoreFormat) })

@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.library
 
+import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import kotlinx.coroutines.CompletableDeferred
@@ -30,6 +31,7 @@ class EntryEditorTest {
         EntryEditor(
             EditDraft(show, ScoreFormat.POINT_10),
             scope,
+            { ListDate(2027, 1, 1) },
             save = {
                 sent += it
                 answer()

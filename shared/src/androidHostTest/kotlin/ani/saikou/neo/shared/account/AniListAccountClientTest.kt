@@ -6,6 +6,7 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
 import ani.saikou.neo.shared.catalogue.failure
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.Library
 import ani.saikou.neo.shared.library.LibraryProfile
 import ani.saikou.neo.shared.library.LibraryShow
@@ -229,6 +230,18 @@ class AniListAccountClientTest {
             val body = engine.requestBodies.single()
             assertTrue("\"status\":\"CURRENT\"" in body, body)
             assertTrue("\"startedAt\":{\"year\":2026,\"month\":11,\"day\":20}" in body, body)
+        }
+
+    @Test
+    fun saveProgressTakesADateOffAndSetsPrivate() =
+        runTest {
+            val engine = RecordedEngine("save-progress")
+
+            clientFor(engine).saveProgress(token, mediaId = 101, ProgressUpdate(1, null, null, clearStart = true, private = true))
+
+            val body = engine.requestBodies.single()
+            assertTrue("\"startedAt\":{\"year\":null,\"month\":null,\"day\":null}" in body, body)
+            assertTrue("\"private\":true" in body && "\"completedAt\"" !in body, body)
         }
 
     @Test
@@ -487,6 +500,7 @@ class AniListAccountClientTest {
                         nextEpisode = 11,
                         nextAiringAt = 1796600000,
                         updatedAt = 1796500000,
+                        details = EntryDetails(EntryDate(2026, 1, 16), null, rewatches = 2, private = true),
                     ),
                     LibraryShow(
                         id = 102,

@@ -13,6 +13,7 @@ import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.home.YourList
 import ani.saikou.neo.shared.home.pickUp
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.log.LogLevel
 import ani.saikou.neo.shared.log.RecordingSink
@@ -766,7 +767,7 @@ class AniListSyncTest {
 
             assertTrue(sync.changeStatus(101, ListStatus.COMPLETED, forUser = 1))
             assertEquals(listOf(101 to ProgressUpdate(12, ListStatus.COMPLETED, null, completedAt = today)), client.saved)
-            assertEquals(ListChange(101, ListStatus.COMPLETED, userId = 1, progress = 12), told.await())
+            assertEquals(ListChange(101, ListStatus.COMPLETED, userId = 1, progress = 12), told.await().copy(details = null))
         }
 
     @Test
@@ -824,7 +825,7 @@ class AniListSyncTest {
             assertTrue(sync.remove(101, forUser = 1))
             assertEquals(listOf(555), client.removed)
             assertEquals(emptyList(), queue.all())
-            assertEquals(ListChange(101, null, userId = 1), told.await())
+            assertEquals(ListChange(101, null, userId = 1), told.await().copy(details = null))
         }
 
     @Test
@@ -863,7 +864,7 @@ class AniListSyncTest {
             sync.watched(101, 4)
             runCurrent()
 
-            assertEquals(ListChange(101, ListStatus.WATCHING, userId = 1, progress = 4), told.await())
+            assertEquals(ListChange(101, ListStatus.WATCHING, userId = 1, progress = 4), told.await().copy(details = null))
         }
 
     @Test
@@ -876,7 +877,7 @@ class AniListSyncTest {
 
             assertTrue(sync.markWatched(101, upTo = 8, forUser = 1))
             assertEquals(listOf(101 to ProgressUpdate(8, ListStatus.WATCHING, today)), client.saved)
-            assertEquals(ListChange(101, ListStatus.WATCHING, userId = 1, progress = 8), told.await())
+            assertEquals(ListChange(101, ListStatus.WATCHING, userId = 1, progress = 8), told.await().copy(details = null))
         }
 
     // An update waiting for an episode the mark covers would change nothing; a later one is still worth sending.
@@ -919,7 +920,7 @@ class AniListSyncTest {
             assertTrue(sync.markUnwatched(101, episode = 12, forUser = 1))
             assertEquals(listOf(101 to ProgressUpdate(11, null, null)), client.saved)
             assertEquals(emptyList(), queue.all())
-            assertEquals(ListChange(101, ListStatus.COMPLETED, userId = 1, progress = 11), told.await())
+            assertEquals(ListChange(101, ListStatus.COMPLETED, userId = 1, progress = 11), told.await().copy(details = null))
         }
 
     // Taken off the list elsewhere since Details read it: a save would add it back.
@@ -1937,7 +1938,7 @@ class AniListSyncTest {
 
             assertEquals(
                 listOf(ListChange(101, ListStatus.WATCHING, 1, 8), ListChange(101, ListStatus.WATCHING, 1, 3)),
-                changes,
+                changes.map { it.copy(details = null) },
             )
             assertEquals(
                 listOf(
@@ -2024,5 +2025,92 @@ class AniListSyncTest {
 
             assertFalse(sync(client, MemoryQueue()).undo(notice))
             assertTrue(client.restored.isEmpty())
+        }
+
+    private val rewatched =
+        scored.copy(entry = scored.entry?.copy(startedAt = EntryDate(2026, 1, 16), repeat = 1))
+
+    @Test
+    fun datesRewatchesAndPrivateAreSavedTogether() =
+        runTest {
+            val client = FakeClient(rewatched)
+            val sync = sync(client, MemoryQueue())
+            val changes = mutableListOf<ListChange>()
+            backgroundScope.launch { sync.changes.collect { changes += it } }
+            runCurrent()
+
+            val edit =
+                listOf(MalChange.Started(null), MalChange.Finished(ListDate(2026, 3, 9)), MalChange.Rewatched(2), MalChange.Private(true))
+            assertTrue(sync.changeEntry(101, edit, forUser = 1))
+            runCurrent()
+
+            val saved = ProgressUpdate(3, null, null, ListDate(2026, 3, 9), repeat = 2, clearStart = true, private = true)
+            assertEquals(listOf(101 to saved), client.saved)
+            assertEquals(EntryDetails(null, EntryDate(2026, 3, 9), rewatches = 2, private = true), changes.single().details)
+        }
+
+    @Test
+    fun detailsAlreadyThereSendNothing() =
+        runTest {
+            val client = FakeClient(rewatched)
+            val edit =
+                listOf(MalChange.Started(ListDate(2026, 1, 16)), MalChange.Finished(null), MalChange.Rewatched(1), MalChange.Private(false))
+
+            assertTrue(sync(client, MemoryQueue()).changeEntry(101, edit, forUser = 1))
+
+            assertTrue(client.saved.isEmpty())
+        }
+
+    // AniList counts the rewatch itself, whatever that save says.
+    @Test
+    fun aRewatchCountSetWhileFinishingARewatchIsSavedAgainAfterIt() =
+        runTest {
+            val client = FakeClient(rewatched.copy(entry = rewatched.entry?.copy(status = ListStatus.REWATCHING)))
+
+            sync(
+                client,
+                MemoryQueue(),
+            ).changeEntry(101, listOf(MalChange.Status(ListStatus.COMPLETED), MalChange.Rewatched(5)), forUser = 1)
+
+            assertEquals(listOf<Int?>(5, 5), client.saved.map { it.second.repeat })
+            assertEquals(listOf(ListStatus.COMPLETED, null), client.saved.map { it.second.status })
+        }
+
+    @Test
+    fun theMirrorGetsDatesAndRewatchesAndOnlyHearsAboutPrivate() =
+        runTest {
+            val mirror = RecordingMirror()
+            val sync = sync(FakeClient(rewatched), MemoryQueue(), mirror = mirror)
+
+            sync.changeEntry(101, listOf(MalChange.Rewatched(2)), forUser = 1)
+            sync.changeEntry(101, listOf(MalChange.Started(null), MalChange.Private(true)), forUser = 1)
+
+            assertEquals(listOf<MalChange>(MalChange.Rewatched(2), MalChange.Started(null)), mirror.changed.map { it.second })
+            assertEquals(listOf("unchecked", "public", "unchecked", "private"), mirror.said)
+        }
+
+    @Test
+    fun undoPutsBackPrivate() =
+        runTest {
+            val client = FakeClient(scored.copy(entry = scored.entry?.copy(private = true)))
+            val updated = NoticeChange.Updated(ListStatus.WATCHING, 3, byEpisode = false, private = true)
+
+            assertTrue(sync(client, MemoryQueue()).undo(ListNotice(101, 1, null, updated, scored.entry)))
+
+            assertEquals(listOf(101 to scored.entry), client.restored)
+        }
+
+    // Made public, then put back to private by Undo while both waited: the later one counts.
+    @Test
+    fun anUndoBackToPrivateIsPrivateToTheMirror() =
+        runTest {
+            val mirror = RecordingMirror()
+            val queue = MemoryQueue()
+            val before = scored.entry?.copy(private = true)
+            queue.put(AniListPending(101, me.profile.id, listOf(MalChange.Private(false), MalChange.Restored(before, null))))
+
+            sync(FakeClient(scored), queue, mirror = mirror).movedBack(101, 4, forUser = 1)
+
+            assertEquals("private", mirror.said.last())
         }
 }

@@ -35,6 +35,10 @@ private fun MalChange.fields(): Pair<String, String> =
         is MalChange.MarkedUnwatched -> "unmarked" to "$episode"
         is MalChange.MovedBack -> "moved" to "$progress"
         is MalChange.Scored -> "scored" to "$raw"
+        is MalChange.Started -> "started" to dateText(date?.onEntry)
+        is MalChange.Finished -> "finished" to dateText(date?.onEntry)
+        is MalChange.Rewatched -> "rewatched" to "$times"
+        is MalChange.Private -> "private" to (if (on) "1" else "0")
         is MalChange.Restored -> "restored" to (entryText(before) + FIELD + appliedText(after))
     }
 
@@ -52,9 +56,23 @@ private fun change(
         "unmarked" -> number?.let(MalChange::MarkedUnwatched)
         "moved" -> number?.let(MalChange::MovedBack)
         "scored" -> number?.let(MalChange::Scored)
+        "started" -> setDate(value, MalChange::Started)
+        "finished" -> setDate(value, MalChange::Finished)
+        "rewatched" -> number?.let(MalChange::Rewatched)
+        "private" -> number?.let { MalChange.Private(it == 1) }
         "restored" -> restored(value)
         else -> null
     }
+}
+
+// "-" is a date taken off.
+private fun setDate(
+    value: String?,
+    change: (ListDate?) -> MalChange,
+): MalChange? {
+    if (value == "-") return change(null)
+    val date = value?.let(::dateFrom)
+    return change(ListDate(date?.year ?: return null, date.month ?: return null, date.day ?: return null))
 }
 
 // entry|applied, each a list of fields. An absent entry or snapshot is "-".
@@ -109,20 +127,32 @@ private fun entryFrom(text: String): ListEntry? {
 private const val ENTRY_FIELDS = 12
 
 private fun appliedText(applied: AppliedEntry?): String =
-    applied?.let { listOf(it.status.name, it.progress, it.repeat, it.score ?: "").joinToString(BAR) } ?: "-"
+    applied?.let { listOf(it.status.name, it.progress, it.repeat, it.score ?: "", flag(it.private)).joinToString(BAR) } ?: "-"
+
+private fun flag(on: Boolean?): String =
+    if (on == null) {
+        ""
+    } else if (on) {
+        "1"
+    } else {
+        "0"
+    }
 
 private fun appliedFrom(text: String): AppliedEntry? {
     val f = text.split(BAR)
-    if (f.size != APPLIED_FIELDS) return null
+    // Earlier versions didn't keep private.
+    if (f.size !in OLD_APPLIED_FIELDS..APPLIED_FIELDS) return null
     return AppliedEntry(
         ListStatus.entries.firstOrNull { it.name == f[0] } ?: return null,
         f[1].toIntOrNull() ?: return null,
         f[2].toIntOrNull() ?: return null,
         f[3].toIntOrNull(),
+        f.getOrNull(OLD_APPLIED_FIELDS)?.takeIf { it.isNotEmpty() }?.let { it == "1" },
     )
 }
 
-private const val APPLIED_FIELDS = 4
+private const val OLD_APPLIED_FIELDS = 4
+private const val APPLIED_FIELDS = 5
 
 // Year-month-day, each part empty when missing, or "-" for no date.
 private fun dateText(date: EntryDate?): String = date?.let { "${it.year ?: ""}.${it.month ?: ""}.${it.day ?: ""}" } ?: "-"

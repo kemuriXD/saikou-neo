@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.home.YourList
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.EntryEdits
 import ani.saikou.neo.shared.log.AppLog
 import ani.saikou.neo.shared.settings.Settings
@@ -49,26 +50,34 @@ public data class OnYourList(
 
 /**
  * [animeId] was set to [status] on the list of [userId] from this TV, or taken off it with null, and its progress is now
- * [progress] where that's known.
+ * [progress] where that's known, with the dates, rewatches and private in [details].
  */
 public data class ListChange(
     val animeId: Int,
     val status: ListStatus?,
     val userId: Int,
     val progress: Int? = null,
+    val details: EntryDetails? = null,
 )
+
+// How the entry is now, for the screens that show it.
+private fun ListEntry?.changed(
+    animeId: Int,
+    userId: Int,
+) = ListChange(animeId, this?.status, userId, this?.progress, this?.details)
 
 /** What a change from this TV did to an entry, for the notice (ADR 0056). */
 public sealed interface NoticeChange {
     /**
      * The entry is now [status] at [progress]. [byEpisode] when an episode was watched or marked, not a status picked.
-     * [score], out of 100, when the TV set it.
+     * [score], out of 100, and [private] when the TV set them.
      */
     public data class Updated(
         val status: ListStatus,
         val progress: Int,
         val byEpisode: Boolean,
         val score: Int? = null,
+        val private: Boolean? = null,
     ) : NoticeChange
 
     public data object Removed : NoticeChange
@@ -341,7 +350,7 @@ public class AniListSync(
             val before = notice.before
             val after =
                 (change as? NoticeChange.Updated)?.let {
-                    AppliedEntry(it.status, it.progress, before?.repeat ?: 0, it.score ?: before?.score)
+                    AppliedEntry(it.status, it.progress, before?.repeat ?: 0, it.score ?: before?.score, it.private)
                 }
             val restore = MalChange.Restored(before, after)
             val unreachable = health?.state(Service.ANILIST) is ServiceState.Down
@@ -379,7 +388,7 @@ public class AniListSync(
         queueLock.withLock {
             if (queue.all().any { it.animeId == notice.animeId && it.userId == notice.userId }) queue.remove(notice.animeId)
         }
-        listChanged(ListChange(notice.animeId, restore.before?.status, notice.userId, restore.before?.progress))
+        listChanged(restore.before.changed(notice.animeId, notice.userId))
         return true
     }
 
@@ -435,15 +444,9 @@ public class AniListSync(
 
     override suspend fun changeEntry(
         animeId: Int,
-        status: ListStatus?,
-        progress: Int?,
-        score: Int?,
+        changes: List<MalChange>,
         forUser: Int,
-    ): Boolean {
-        val changes = listOfNotNull(status?.let(MalChange::Status), progress?.let(MalChange::MovedBack), score?.let(MalChange::Scored))
-        if (changes.isEmpty()) return true
-        return guarded { submit(forUser, animeId, changes, ToldSpec(), noticed = true) }
-    }
+    ): Boolean = changes.isEmpty() || guarded { submit(forUser, animeId, changes, ToldSpec(), noticed = true) }
 
     /** Takes [animeId] off the list of [forUser], and drops what waited for it, which would add it back. */
     override suspend fun remove(
@@ -576,7 +579,7 @@ public class AniListSync(
         if (settings().privateMode) return false
         val kept = enqueue(animeId, signedIn.profile.id, changes, spec, noticed) ?: return false
         // Nothing will ask AniList soon, so what it last said about the show being private counts (ADR 0107).
-        if (schedule.holding || signedIn.token.expiresAtEpochSeconds <= now()) sayListed(animeId)
+        if (schedule.holding || signedIn.token.expiresAtEpochSeconds <= now()) sayListed(animeId, kept.pending.changes)
         kept.sayNow?.let {
             AppLog.i(TAG, "A list change is kept for later while AniList can't be reached")
             savedForLater(it)
@@ -609,9 +612,9 @@ public class AniListSync(
             val pending = AniListPending(animeId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
             // Watching an earlier episode again adds nothing to a later one still waiting.
             if (changes != waiting?.changes) queue.put(pending)
-            // MyAnimeList gets it whether or not AniList does, except the score, which it never gets (ADR 0082). It's told
+            // MyAnimeList gets it whether or not AniList does, except the score and private, which it never gets (ADR 0082). It's told
             // before a try can take the change, so the try's answer about the show being private always comes after.
-            val mirrored = added.filter { it !is MalChange.Scored && it !is MalChange.Restored }
+            val mirrored = added.filter { it !is MalChange.Scored && it !is MalChange.Private && it !is MalChange.Restored }
             if (mirrored.isNotEmpty()) mirror?.changed(animeId, mirrored, noticed, checked = false)
             // The same episode again, from an earlier try, is still this change saved for later (#504).
             val fresh = waiting?.changes != changes || changes.lastOrNull() == added.last()
@@ -628,12 +631,16 @@ public class AniListSync(
         val show = known.value[pending.animeId] ?: return
         val entry = withWaiting(show, pending.animeId, pending.userId).entry
         yourList?.forget()
-        changed.tryEmit(ListChange(pending.animeId, entry?.status, pending.userId, entry?.progress))
+        changed.tryEmit(entry.changed(pending.animeId, pending.userId))
     }
 
-    // Tells the mirror what AniList last said about [animeId] being private, if it was asked since the app started.
-    private fun sayListed(animeId: Int) {
-        known.value[animeId]?.let { mirror?.listed(animeId, it.private) }
+    // Tells the mirror whether [animeId] is private once [waiting] is done: as one of those set it, or else as AniList last
+    // said, if it was asked since the app started.
+    private fun sayListed(
+        animeId: Int,
+        waiting: List<MalChange>,
+    ) {
+        (waiting.private ?: known.value[animeId]?.private)?.let { mirror?.listed(animeId, it) }
     }
 
     private fun remember(
@@ -878,13 +885,13 @@ public class AniListSync(
                 }
 
                 is AniListResult.Failure -> {
-                    sayListed(pending.animeId)
+                    sayListed(pending.animeId, pending.changes)
                     return read.error
                 }
             }
         remember(pending.animeId, show)
         mirror?.learned(pending.animeId, show.malId)
-        mirror?.listed(pending.animeId, show.private)
+        mirror?.listed(pending.animeId, pending.changes.private ?: show.private)
         val changes = pending.changes
         // A removal or an Undo takes the entry back to a known place first, and what came after starts from there.
         val reset = changes.indexOfLast { it == MalChange.Removed || it is MalChange.Restored }
@@ -919,12 +926,20 @@ public class AniListSync(
             val saved = reported(client.saveProgress(token, pending.animeId, result.first))
             if (saved is AniListResult.Failure) return saved.error
             wrote = true
+            // AniList counts a finished rewatch itself, over a count set in the same save, so that one goes again after it.
+            val (update, final) = result
+            val finishedRewatch = base.entry?.status == ListStatus.REWATCHING && final.status == ListStatus.COMPLETED
+            if (finishedRewatch && rest.any { it is MalChange.Rewatched }) {
+                budget?.await()
+                val count = ProgressUpdate(update.progress, null, null, repeat = final.repeat)
+                (reported(client.saveProgress(token, pending.animeId, count)) as? AniListResult.Failure)?.let { return it.error }
+            }
         }
         sent(pending)
         // Nothing needed changing, such as marks AniList was already at.
         if (!wrote) return null
         val after = result?.second ?: base.entry
-        listChanged(ListChange(pending.animeId, after?.status, pending.userId, after?.progress))
+        listChanged(after.changed(pending.animeId, pending.userId))
         if (told != null && changes.none { it is MalChange.Restored }) say(told, show, rest, after)
         return null
     }
@@ -944,7 +959,7 @@ public class AniListSync(
                 NoticeChange.Removed
             } else {
                 val score = rest.filterIsInstance<MalChange.Scored>().lastOrNull()?.raw
-                NoticeChange.Updated(after.status, after.progress, told.spec.byEpisode, score)
+                NoticeChange.Updated(after.status, after.progress, told.spec.byEpisode, score, rest.private)
             }
         val pending = told.pending
         notify(
@@ -990,7 +1005,7 @@ public class AniListSync(
             now.status == after.status &&
             now.progress == after.progress &&
             now.score == (after.score ?: now.score) &&
-            (before == null || (now.notes == before.notes && now.private == before.private))
+            (before == null || (now.notes == before.notes && now.private == (after.private ?: before.private)))
     }
 
     // Reports the answer to the one place that decides whether AniList is down (#787).
@@ -1039,6 +1054,17 @@ public class AniListSync(
 
 // A show that isn't on the list has nothing private about it.
 private val ShowEntry.private: Boolean get() = entry?.private == true
+
+// What the changes leave private at, or null when none sets it. An Undo puts back what it was.
+private val List<MalChange>.private: Boolean?
+    get() =
+        when (val last = lastOrNull { it is MalChange.Private || it is MalChange.Restored }) {
+            is MalChange.Private -> last.on
+            is MalChange.Restored -> last.before?.private == true
+            else -> null
+        }
+
+internal val ListEntry.details: EntryDetails get() = EntryDetails(startedAt, completedAt, repeat, private)
 
 // How a try says what happened to a change: the show's [title] in case AniList can't be read, whether an episode watched
 // or marked made it ([byEpisode]), whether the player did ([fromWatching]), and what a refusal says.

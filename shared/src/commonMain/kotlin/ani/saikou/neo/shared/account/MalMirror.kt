@@ -72,6 +72,25 @@ public sealed interface MalChange {
         val after: AppliedEntry?,
     ) : MalChange
 
+    /** The start date was set to [date], or cleared with null. */
+    public data class Started(
+        val date: ListDate?,
+    ) : MalChange
+
+    /** The finish date was set to [date], or cleared with null. */
+    public data class Finished(
+        val date: ListDate?,
+    ) : MalChange
+
+    public data class Rewatched(
+        val times: Int,
+    ) : MalChange
+
+    /** The entry was made private, or public again. AniList only: MyAnimeList has no private entries (ADR 0107). */
+    public data class Private(
+        val on: Boolean,
+    ) : MalChange
+
     /** The progress was set to [progress], up or down: "where to pick up" (ADR 0050) or an edit from Library (ADR 0087). */
     public data class MovedBack(
         val progress: Int,

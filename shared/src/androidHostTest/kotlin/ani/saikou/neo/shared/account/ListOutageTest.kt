@@ -225,7 +225,7 @@ class ListOutageTest {
             sync.changeStatus(101, ListStatus.DROPPED, 1)
             runCurrent()
 
-            assertEquals(ListChange(101, ListStatus.DROPPED, 1, 0), changes.last())
+            assertEquals(ListChange(101, ListStatus.DROPPED, 1, 0), changes.last().copy(details = null))
             // And the list button reads the same from what waits.
             assertEquals(
                 ListStatus.DROPPED,
