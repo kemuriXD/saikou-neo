@@ -167,7 +167,12 @@ private fun BoxScope.Next(
                 Modifier.leadsDownTo(undo).focusRequester(play).testTag(UP_NEXT_PLAY_TAG),
                 NeoIcons.Play,
             )
-            NeoButton(stringResource(R.string.player_watch_credits), onCredits, Modifier.leadsDownTo(undo).testTag(UP_NEXT_CREDITS_TAG), NeoIcons.Hidden)
+            NeoButton(
+                stringResource(R.string.player_watch_credits),
+                onCredits,
+                Modifier.leadsDownTo(undo).testTag(UP_NEXT_CREDITS_TAG),
+                NeoIcons.Hidden,
+            )
         }
     }
 }
