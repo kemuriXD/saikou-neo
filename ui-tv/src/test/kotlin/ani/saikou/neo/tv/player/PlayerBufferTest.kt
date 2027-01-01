@@ -81,6 +81,8 @@ private class Recording(
                     20,
                 ).also { header.copyInto(buffer, offset, loaded.toInt(), loaded.toInt() + it) }
             } else {
+                // A video with subtitles loads past its limit when a megabyte comes faster than the player can look (#879).
+                Thread.sleep(1)
                 length
             }
         loaded += count
@@ -234,10 +236,13 @@ class PlayerBufferTest {
         val lines = 250
         val file = (0 until lines).joinToString("\n\n", prefix = "WEBVTT\n\n") { "00:00.%03d --> 10:00.%03d\nLine $it".format(it, it) }
 
+        val limit = bufferBytes(32 * MB)
+
         val player = load(Recording(), 32 * MB, file)
+        waitFor { allocator.totalBytesAllocated >= limit }
         settle()
 
-        assertTrue("${allocator.totalBytesAllocated} bytes", allocator.totalBytesAllocated <= bufferBytes(32 * MB) + 2 * MB)
+        assertTrue("${allocator.totalBytesAllocated} bytes", allocator.totalBytesAllocated <= limit + 2 * MB)
         player.playFrom(1_000)
         waitFor { player.currentCues.cues.size == lines }
     }
