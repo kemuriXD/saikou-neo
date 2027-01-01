@@ -112,7 +112,7 @@ class StreamsPanelTest {
             NeoTheme {
                 DetailsScreen(
                     DetailsState.Loaded(details, episodes = episodeList(details, episodes, AirDate(2026, 10, 26))),
-                    streams = { episode, back, modifier ->
+                    streams = { episode, back, focus ->
                         askedFor = episode
                         StreamsPanel(
                             state = state.value,
@@ -128,7 +128,7 @@ class StreamsPanelTest {
                                     onAddSource = { addedSource = true },
                                     onOpen = { opens++ },
                                 ),
-                            focusModifier = modifier,
+                            focus = focus,
                             failed = failed.value,
                         )
                     },
