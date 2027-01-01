@@ -151,6 +151,7 @@ fun SetupScreen(
                     Screen(account, WideMessage) {
                         Heading(eyebrow, stringResource(R.string.setup_signed_in_title), stringResource(R.string.setup_signed_in_body))
                         Account(account)
+                        ListHelp()
                         Buttons(it) {
                             NeoButton(stringResource(R.string.setup_continue), onClick = actions.onNext, modifier = it)
                             skip()
@@ -360,6 +361,23 @@ private fun Account(profile: AniListProfile) {
     Item {
         ProfileAvatar(profile, 40.dp, NeoTheme.typography.label)
         ItemText(profile.name, stringResource(R.string.setup_signed_in_detail))
+    }
+}
+
+/** What Update AniList and Private mode do, in the words Settings uses, as both can stop the list from updating (#780). */
+@Composable
+private fun ListHelp() {
+    val colors = NeoTheme.colors
+    Column(Modifier.width(RowWidth).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            R.string.settings_update_anilist to R.string.settings_update_anilist_help,
+            R.string.settings_private_mode to R.string.settings_private_mode_help,
+        ).forEach { (name, help) ->
+            Column {
+                Text(stringResource(name), style = NeoTheme.typography.label, color = colors.textPrimary)
+                Text(stringResource(help), style = NeoTheme.typography.caption, color = colors.textSecondary)
+            }
+        }
     }
 }
 

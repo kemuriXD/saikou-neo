@@ -291,6 +291,12 @@ public class MalMirror(
         schedule.poke(urgent = true)
     }
 
+    /** Try again in Settings. With nothing waiting there's nothing to ask about, so MyAnimeList counts as answering. */
+    public suspend fun tryAgain() {
+        if (queue.all().isEmpty()) health?.succeeded(Service.MYANIMELIST)
+        flush()
+    }
+
     // Runs [work] in order with the calls made before it, and gives its answer, or [fallback] if it throws, which is logged.
     @Suppress("TooGenericExceptionCaught") // The caller gets [fallback] whatever fails, and the error is passed on to be logged.
     private suspend fun <T> inCalls(

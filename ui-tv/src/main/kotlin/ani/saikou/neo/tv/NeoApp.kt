@@ -356,6 +356,11 @@ open class NeoApp :
         )
     }
 
+    /** Try again for MyAnimeList in Settings. */
+    fun retryMyAnimeList() {
+        scope.launch { malMirror.tryAgain() }
+    }
+
     // Calendar rather than java.time, which older Fire TVs don't have.
     private fun today(): ListDate =
         Calendar.getInstance().run {

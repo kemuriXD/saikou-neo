@@ -133,6 +133,61 @@ class AniListSyncTest {
         mirror,
     )
 
+    private fun TestScope.signInCheck(
+        answer: AniListError?,
+        account: SignedInAccount? = me,
+        health: ServiceHealth = ServiceHealth { 0 },
+        now: Long = 1_800_000_000,
+        asked: () -> Unit = {},
+    ): AniListSync {
+        val client =
+            object : ProgressClient by FakeClient() {
+                override suspend fun ping(token: AniListToken): AniListResult<Unit> {
+                    asked()
+                    return answer?.let { AniListResult.Failure(it) } ?: AniListResult.Success(Unit)
+                }
+            }
+        val queue = MemoryQueue()
+        return AniListSync(backgroundScope, { account }, client, queue, { today }, now = { now }, health = health)
+    }
+
+    @Test
+    fun aSignInAniListTakesWorks() =
+        runTest {
+            assertEquals(SignInCheck(SignInStanding.WORKS), signInCheck(null).checkSignIn())
+            assertNull(signInCheck(null, account = null).checkSignIn())
+        }
+
+    @Test
+    fun aSignInThatRanOutHasEndedWithoutAskingAniList() =
+        runTest {
+            var asked = 0
+            val sync = signInCheck(null, now = me.token.expiresAtEpochSeconds) { asked++ }
+
+            assertEquals(SignInCheck(SignInStanding.ENDED), sync.checkSignIn())
+            assertEquals(0, asked)
+        }
+
+    @Test
+    fun aRefusedSignInHasEndedOnlyWhileAniListOtherwiseAnswers() =
+        runTest {
+            assertEquals(SignInStanding.ENDED, signInCheck(AniListError.SignedOut).checkSignIn()?.standing)
+
+            val struggling = ServiceHealth { 0 }.apply { failed(Service.ANILIST, AniListError.Network("offline")) }
+            assertEquals(SignInStanding.NO_ANSWER, signInCheck(AniListError.SignedOut, health = struggling).checkSignIn()?.standing)
+            assertEquals(SignInStanding.NO_ANSWER, signInCheck(AniListError.Network("offline")).checkSignIn()?.standing)
+        }
+
+    @Test
+    fun theCheckCountsWhatThisUserHasWaiting() =
+        runTest {
+            val queue = MemoryQueue()
+            queue.put(AniListPending(101, me.profile.id, listOf(MalChange.Watched(4))))
+            queue.put(AniListPending(102, me.profile.id + 1, listOf(MalChange.Watched(4))))
+
+            assertEquals(1, sync(FakeClient(), queue).checkSignIn()?.waiting)
+        }
+
     private class RecordingMirror : ListMirror {
         val learned = mutableListOf<Pair<Int, Int?>>()
         val changed = mutableListOf<Pair<Int, MalChange>>()

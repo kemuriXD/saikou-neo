@@ -121,7 +121,7 @@ class DiscordOnThisTvTest {
             connect()
             check = { DiscordAuthResult.Failure(DiscordAuthError.Network("UnknownHostException")) }
 
-            assertEquals(TvDiscord.Connected(profile), thisTv.check())
+            assertEquals(TvDiscord.Connected(profile, answered = false), thisTv.check())
             assertEquals("old-refresh", store.account?.grant?.refreshToken)
         }
 

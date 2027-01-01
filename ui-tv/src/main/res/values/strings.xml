@@ -258,8 +258,19 @@
     <string name="settings_off">Off</string>
     <string name="settings_sources">Sources</string>
     <string name="sources_yours">Your sources</string>
-    <string name="settings_account">Account</string>
+    <string name="settings_account">Connections</string>
     <string name="settings_account_yours">Your accounts</string>
+    <!-- A connected account that needs something done (#780). -->
+    <string name="settings_account_ended">Your sign-in ran out, so your list stopped syncing</string>
+    <plurals name="settings_account_ended_waiting">
+        <item quantity="one">Your sign-in ran out. Changes to %1$d show are waiting here</item>
+        <item quantity="other">Your sign-in ran out. Changes to %1$d shows are waiting here</item>
+    </plurals>
+    <string name="settings_account_sign_in_again">Sign in again</string>
+    <string name="settings_account_anilist_no_answer">Didn’t load. Your changes wait here until AniList answers</string>
+    <string name="settings_account_mal_no_answer">Didn’t load. Your changes still go to AniList</string>
+    <string name="settings_account_discord_no_answer">Didn’t load. Discord isn’t answering</string>
+    <string name="settings_account_try_again">Try again</string>
     <string name="settings_account_anilist">AniList</string>
     <string name="settings_account_detail">%1$s · %2$s</string>
     <string name="settings_account_anilist_does">Your list and your place</string>
@@ -294,7 +305,7 @@
     <string name="settings_account_mal_remove_body">This TV stops sending your list changes to MyAnimeList. AniList stays signed in. You can connect again from your phone.</string>
     <string name="settings_account_mal_keep">Keep MyAnimeList</string>
     <string name="settings_account_discord">Discord</string>
-    <string name="settings_account_discord_does">Shows what you’re watching</string>
+    <string name="settings_account_discord_does">Connected from your phone</string>
     <string name="settings_account_discord_connect">To show what you’re watching as your Discord status, open Saikou Neo on your phone, then Profile, Discord, Connect to a TV.</string>
     <string name="settings_account_discord_ended">Discord disconnected Saikou Neo, so your status stopped</string>
     <string name="settings_account_discord_disconnect">Disconnect Discord</string>
@@ -314,15 +325,15 @@
     <string name="settings_account_watching">When you watch</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>
-    <string name="settings_update_anilist_help">When you finish an episode here</string>
-    <string name="settings_update_anilist_panel_help">What happens on AniList when you finish an episode on this TV. Your place is always saved here.</string>
+    <string name="settings_update_anilist_help">Only for finished episodes. Changes you make still go</string>
+    <string name="settings_update_anilist_panel_help">What happens on AniList when you finish an episode on this TV. Changes you make to your list yourself still go, and your place is always saved here. To stop everything, use Private mode.</string>
     <string name="settings_update_anilist_always">Always</string>
     <string name="settings_update_anilist_always_help">Your progress moves on its own</string>
     <string name="settings_update_anilist_ask">Ask for each show</string>
     <string name="settings_update_anilist_ask_help">Asks once per show, then remembers</string>
     <string name="settings_update_anilist_off_help">AniList stays as it is</string>
     <string name="settings_private_mode">Private mode</string>
-    <string name="settings_private_mode_help">Stops all AniList updates, for when others watch</string>
+    <string name="settings_private_mode_help">Stops every change to your list, yours too, for when others watch</string>
     <string name="settings_still_watching">Still watching?</string>
     <string name="settings_still_watching_help">Asks after a run with no button pressed</string>
     <string name="settings_still_watching_panel_help">When this many episodes play on their own, Up next asks before playing the next one.</string>
@@ -1370,7 +1381,7 @@
     <string name="setup_after_seconds">After %1$d s</string>
     <string name="setup_list_title">Sign in to sync your AniList</string>
     <string name="setup_signed_in_title">You’re signed in to AniList</string>
-    <string name="setup_signed_in_body">Your list and watch progress sync on this TV. To use a different account, go to Settings &gt; Account.</string>
+    <string name="setup_signed_in_body">Your list and watch progress sync on this TV. You can change this later in Settings &gt; Connections.</string>
     <string name="setup_signed_in_detail">Signed in on this TV</string>
     <string name="setup_source_title">Add a source to start watching</string>
     <string name="setup_type_a_code">Type a code</string>

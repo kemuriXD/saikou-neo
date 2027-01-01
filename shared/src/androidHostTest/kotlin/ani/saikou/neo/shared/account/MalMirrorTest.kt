@@ -119,6 +119,28 @@ class MalMirrorTest {
         access: MalAccess = MalAccess { me },
     ) = MalMirror(backgroundScope, access, client, queue, ids, today = { today }, now = { 0 }, nowMillis = { testScheduler.currentTime })
 
+    @Test
+    fun tryingAgainWithNothingWaitingCountsAsAnswering() =
+        runTest {
+            val health = ServiceHealth { 0 }.apply { failed(Service.MYANIMELIST, AniListError.Network("offline")) }
+            val mirror =
+                MalMirror(
+                    backgroundScope,
+                    { me },
+                    FakeMal(),
+                    MemoryQueue(),
+                    MemoryIds(101 to 21),
+                    today = { today },
+                    now = { 0 },
+                    nowMillis = { testScheduler.currentTime },
+                    health = health,
+                )
+
+            mirror.tryAgain()
+
+            assertEquals(ServiceState.Up, health.state(Service.MYANIMELIST))
+        }
+
     // Runs the coroutines it's given last first, as a busy thread pool may.
     private class LastFirst : CoroutineDispatcher() {
         private val waiting = ArrayDeque<Runnable>()

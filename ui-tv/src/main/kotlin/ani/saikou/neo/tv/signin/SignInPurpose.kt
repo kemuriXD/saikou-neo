@@ -5,7 +5,7 @@ package ani.saikou.neo.tv.signin
  * its AniList account.
  */
 enum class SignInPurpose {
-    /** Sign in, from Profile or Settings > Account. */
+    /** Sign in, from Profile or Settings > Connections. */
     SignIn,
 
     /** Pair a phone, from Paired phones or a bug report. */

@@ -516,6 +516,30 @@ public class AniListSync(
         mirror?.flush()
     }
 
+    /**
+     * Whether the sign-in on this TV still works, and what's waiting to go with it, or null signed out. AniList is asked,
+     * unless the sign-in already ran out. A refusal only counts while AniList otherwise answers (ADR 0090).
+     */
+    public suspend fun checkSignIn(): SignInCheck? {
+        val signedIn = account() ?: return null
+        val standing =
+            if (signedIn.token.expiresAtEpochSeconds <= now()) {
+                SignInStanding.ENDED
+            } else {
+                budget?.await()
+                val answer = reported(client.ping(signedIn.token))
+                when {
+                    answer is AniListResult.Success -> SignInStanding.WORKS
+
+                    (answer as AniListResult.Failure).error == AniListError.SignedOut &&
+                        health?.tokenRefusalMeansSignedOut(Service.ANILIST) != false -> SignInStanding.ENDED
+
+                    else -> SignInStanding.NO_ANSWER
+                }
+            }
+        return SignInCheck(standing, queue.all().count { it.userId == signedIn.profile.id })
+    }
+
     // ---- Writing to the queue ----
 
     // Keeps [change] with what waits for [animeId] and sends it. The call returns once it's kept. False if nobody is signed

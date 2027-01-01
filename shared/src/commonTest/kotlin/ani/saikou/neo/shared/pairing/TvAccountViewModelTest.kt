@@ -4,6 +4,8 @@ import ani.saikou.neo.shared.account.AccountStore
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.account.AniListToken
 import ani.saikou.neo.shared.account.SignInAttempt
+import ani.saikou.neo.shared.account.SignInCheck
+import ani.saikou.neo.shared.account.SignInStanding
 import ani.saikou.neo.shared.account.SignedInAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,6 +82,33 @@ class TvAccountViewModelTest {
         }
 
     @Test
+    fun theSignInIsOnlyCheckedOnceSettingsAsksAndAgainAfterSigningIn() =
+        runTest(main) {
+            var checks = 0
+            var found = SignInCheck(SignInStanding.ENDED, waiting = 3)
+            val model =
+                TvAccountViewModel(OneAccount(), io = main, checkAniList = {
+                    checks++
+                    found
+                })
+            advanceUntilIdle()
+            assertEquals(0, checks)
+
+            model.check()
+            advanceUntilIdle()
+            assertEquals(found, model.signIn.value)
+
+            found = SignInCheck(SignInStanding.WORKS)
+            model.refresh()
+            advanceUntilIdle()
+            assertEquals(found, model.signIn.value)
+
+            model.signOut()
+            advanceUntilIdle()
+            assertNull(model.signIn.value)
+        }
+
+    @Test
     fun showsWhoMyAnimeListIsConnectedAs() =
         runTest(main) {
             var mal: String? = null
@@ -139,7 +168,7 @@ class TvAccountViewModelTest {
             advanceUntilIdle()
             assertNull(model.malUser.value)
 
-            // A phone connects MyAnimeList while Settings > Account is open, with no refresh from the screen.
+            // A phone connects MyAnimeList while Settings > Connections is open, with no refresh from the screen.
             mal = "kemuri_ml"
             changes.tryEmit(Unit)
             advanceUntilIdle()

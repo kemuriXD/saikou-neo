@@ -79,7 +79,7 @@ sealed interface Screen {
     ) : Visited
 
     /**
-     * Sign in with a phone, opened from Profile or Settings > Account, or Pair a phone, opened from Paired phones or a bug
+     * Sign in with a phone, opened from Profile or Settings > Connections, or Pair a phone, opened from Paired phones or a bug
      * report: the same pairing, worded for [purpose]. Pairing doesn't outlive the app, so it isn't saved.
      */
     data class SignIn(

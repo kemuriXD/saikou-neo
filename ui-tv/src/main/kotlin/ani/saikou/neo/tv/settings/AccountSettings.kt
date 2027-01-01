@@ -25,11 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.account.SignInCheck
+import ani.saikou.neo.shared.account.SignInStanding
 import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.ProfileAvatar
@@ -47,10 +50,12 @@ import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.remembersFocus
 
 /**
- * Settings > Account: the AniList [profile] this TV is signed in to, or null. [onSignIn] opens Sign in, and
+ * Settings > Connections: the AniList [profile] this TV is signed in to, or null. [onSignIn] opens Sign in, and
  * [onSignOut] forgets the account on this TV once the user says so. [malUser] is the MyAnimeList user the TV mirrors to
  * (ADR 0082), or null, and [onRemoveMal] forgets it once the user says so. [discord] is Discord on this TV (ADR 0045),
- * or null until it's read, and [onDisconnectDiscord] disconnects it once the user says so.
+ * or null until it's read, and [onDisconnectDiscord] disconnects it once the user says so. [signIn] is how the AniList
+ * sign-in stands, once AniList was asked, and [malDown] whether MyAnimeList stopped answering. [onTryAgain] asks a service
+ * again after it didn't answer.
  */
 data class AccountSettings(
     val profile: AniListProfile? = null,
@@ -60,6 +65,9 @@ data class AccountSettings(
     val onRemoveMal: () -> Unit = {},
     val discord: TvDiscord? = null,
     val onDisconnectDiscord: () -> Unit = {},
+    val signIn: SignInCheck? = null,
+    val malDown: Boolean = false,
+    val onTryAgain: (Service) -> Unit = {},
 )
 
 internal const val SIGN_IN_ENTRY_TAG = "settings-sign-in"
@@ -70,12 +78,13 @@ internal const val MAL_REMOVE_TAG = "settings-mal-remove"
 internal const val MAL_REMOVE_DIALOG_TAG = "settings-mal-remove-dialog"
 internal const val DISCORD_DISCONNECT_TAG = "settings-discord-disconnect"
 internal const val DISCORD_DISCONNECT_DIALOG_TAG = "settings-discord-disconnect-dialog"
+internal const val TRY_AGAIN_TAG = "settings-try-again"
 internal const val CONNECT_DIALOG_TAG = "settings-connect-dialog"
 
 internal fun accountTag(service: Service) = "settings-account-${service.name.lowercase()}"
 
 /** The accounts this TV can use, in the order Settings lists them. */
-internal enum class Service(
+enum class Service(
     @param:StringRes val title: Int,
     @param:DrawableRes val logo: Int,
 ) {
@@ -156,7 +165,59 @@ private class ServiceLook(
     val detail: String,
     val state: NeoRowState,
     val connected: Boolean,
+    val trouble: Trouble? = null,
 )
+
+/** What's wrong with a connected account, and so what its panel offers first. */
+private enum class Trouble { SIGN_IN_ENDED, NO_ANSWER }
+
+private fun AccountSettings.trouble(service: Service): Trouble? =
+    when (service) {
+        Service.ANILIST -> {
+            when (signIn?.standing) {
+                SignInStanding.ENDED -> Trouble.SIGN_IN_ENDED
+                SignInStanding.NO_ANSWER -> Trouble.NO_ANSWER
+                else -> null
+            }
+        }
+
+        Service.MAL -> {
+            Trouble.NO_ANSWER.takeIf { malDown }
+        }
+
+        // Discord ending it takes the account off the TV, which its row says on its own.
+        Service.DISCORD -> {
+            Trouble.NO_ANSWER.takeIf { (discord as? TvDiscord.Connected)?.answered == false }
+        }
+    }
+
+/** The row of a connected account that needs something done. */
+@Composable
+private fun AccountSettings.troubleLook(
+    service: Service,
+    trouble: Trouble,
+): ServiceLook {
+    val colors = NeoTheme.colors
+    if (trouble == Trouble.SIGN_IN_ENDED) {
+        val waiting = signIn?.waiting ?: 0
+        val detail =
+            if (waiting > 0) {
+                pluralStringResource(R.plurals.settings_account_ended_waiting, waiting, waiting)
+            } else {
+                stringResource(R.string.settings_account_ended)
+            }
+        val state = NeoRowState(stringResource(R.string.settings_account_sign_in_again), colors.warning)
+        return ServiceLook(detail, state, connected = true, trouble)
+    }
+    val detail =
+        when (service) {
+            Service.ANILIST -> R.string.settings_account_anilist_no_answer
+            Service.MAL -> R.string.settings_account_mal_no_answer
+            Service.DISCORD -> R.string.settings_account_discord_no_answer
+        }
+    val state = NeoRowState(stringResource(R.string.settings_account_try_again), colors.error)
+    return ServiceLook(stringResource(detail), state, connected = true, trouble)
+}
 
 /** How [service] stands, or null while that's still being read. */
 @Composable
@@ -169,6 +230,7 @@ private fun AccountSettings.look(service: Service): ServiceLook? {
         }
     val colors = NeoTheme.colors
     if (name != null) {
+        trouble(service)?.let { return troubleLook(service, it) }
         val does =
             when (service) {
                 Service.ANILIST -> R.string.settings_account_anilist_does
@@ -241,7 +303,13 @@ internal fun BoxScope.AccountPanels(
         ServicePanel(
             service,
             look?.detail,
+            look?.trouble,
             active,
+            onTryAgain = {
+                ui.open = null
+                ui.focusNext = service
+                account.onTryAgain(service)
+            },
             onSignIn = {
                 ui.open = null
                 ui.focusNext = service
@@ -285,12 +353,17 @@ internal fun BoxScope.AccountPanels(
     }
 }
 
-/** One account: AniList can be signed in to again, as someone else too, and each can be signed out of or disconnected. */
+/**
+ * One account: AniList can be signed in to again, as someone else too, and each can be signed out of or disconnected. One
+ * that didn't answer can be tried again first.
+ */
 @Composable
 private fun BoxScope.ServicePanel(
     service: Service,
     detail: String?,
+    trouble: Trouble?,
     active: Boolean,
+    onTryAgain: () -> Unit,
     onSignIn: () -> Unit,
     onLeave: () -> Unit,
     onClose: () -> Unit,
@@ -301,11 +374,22 @@ private fun BoxScope.ServicePanel(
     val title = stringResource(service.title)
     SidePanel(title, active, onClose, modifier) {
         PanelHeading(title, detail)
-        if (service == Service.ANILIST) {
+        val noAnswer = trouble == Trouble.NO_ANSWER
+        val firstWhenFine = if (noAnswer) Modifier else Modifier.focusRequester(first)
+        if (noAnswer) {
             NeoOptionRow(
-                stringResource(R.string.settings_account_sign_in),
+                stringResource(R.string.settings_account_try_again),
+                onTryAgain,
+                Modifier.focusRequester(first).testTag(TRY_AGAIN_TAG),
+                icon = NeoIcons.Reset,
+            )
+        }
+        if (service == Service.ANILIST) {
+            val ended = trouble == Trouble.SIGN_IN_ENDED
+            NeoOptionRow(
+                stringResource(if (ended) R.string.settings_account_sign_in_again else R.string.settings_account_sign_in),
                 onSignIn,
-                Modifier.focusRequester(first).testTag(SIGN_IN_ENTRY_TAG),
+                firstWhenFine.testTag(SIGN_IN_ENTRY_TAG),
                 help = stringResource(R.string.settings_account_sign_in_help),
                 icon = NeoIcons.Phone,
             )
@@ -320,7 +404,7 @@ private fun BoxScope.ServicePanel(
             NeoOptionRow(
                 stringResource(if (mal) R.string.settings_account_mal_remove else R.string.settings_account_discord_disconnect),
                 onLeave,
-                Modifier.focusRequester(first).testTag(if (mal) MAL_REMOVE_TAG else DISCORD_DISCONNECT_TAG),
+                firstWhenFine.testTag(if (mal) MAL_REMOVE_TAG else DISCORD_DISCONNECT_TAG),
                 icon = NeoIcons.SignOut,
             )
         }

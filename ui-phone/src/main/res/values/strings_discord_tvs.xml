@@ -29,7 +29,7 @@
 
     <string name="discord_tvs_out_of_reach_title">Couldn’t reach %1$s</string>
     <string name="discord_tvs_out_of_reach_body">Nothing was sent. Make sure Saikou Neo is open on that TV and it’s on the same Wi-Fi as this phone.</string>
-    <string name="discord_tvs_couldnt_disconnect_body">It still shows your status. Open Saikou Neo on that TV and try again, or disconnect it there in Settings &gt; Account.</string>
+    <string name="discord_tvs_couldnt_disconnect_body">It still shows your status. Open Saikou Neo on that TV and try again, or disconnect it there in Settings &gt; Connections.</string>
     <string name="discord_tvs_pair_again_title">Pair %1$s again first</string>
     <string name="discord_tvs_pair_again_body">That TV doesn’t know this phone any more. Pair it again from Home, then connect it here.</string>
     <string name="discord_tvs_failed_title">Couldn’t connect the TV</string>
@@ -41,7 +41,7 @@
         <item quantity="other">%1$s still show your status</item>
     </plurals>
     <plurals name="discord_tvs_still_showing_body">
-        <item quantity="one">It was out of reach when you signed out. On that TV, go to Settings &gt; Account and choose Disconnect Discord.</item>
-        <item quantity="other">They were out of reach when you signed out. On each TV, go to Settings &gt; Account and choose Disconnect Discord.</item>
+        <item quantity="one">It was out of reach when you signed out. On that TV, go to Settings &gt; Connections and choose Disconnect Discord.</item>
+        <item quantity="other">They were out of reach when you signed out. On each TV, go to Settings &gt; Connections and choose Disconnect Discord.</item>
     </plurals>
 </resources>
