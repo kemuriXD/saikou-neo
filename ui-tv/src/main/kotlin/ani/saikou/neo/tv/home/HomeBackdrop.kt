@@ -202,11 +202,18 @@ internal class BrowseArt(
 internal fun BoxScope.BrowseBackdrop(
     rested: RestedShow?,
     look: BrowseArt = BrowseArt.Home,
+) = BrowseBackdrop(rememberRestedArt(rested), look)
+
+/** The picture at [url] at the top right, faded into the page on the left and below. */
+@Composable
+internal fun BoxScope.BrowseBackdrop(
+    url: String?,
+    look: BrowseArt,
 ) {
     val base = NeoTheme.colors.bgBase
     val dimensions = NeoTheme.dimensions
     val context = LocalPlatformContext.current
-    val art = rememberLoaded(rememberRestedArt(rested)) { browseArtRequest(context, it) }
+    val art = rememberLoaded(url) { browseArtRequest(context, it) }
     Crossfade(
         targetState = art,
         modifier =

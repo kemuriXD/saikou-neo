@@ -63,19 +63,8 @@ public data class EditDraft(
     /** The most episodes progress can reach: the show's total, or an arbitrary ceiling where AniList doesn't know it. */
     val maxProgress: Int get() = show.episodes ?: UNKNOWN_TOTAL_CEILING
 
-    /** MyAnimeList follows status and progress, never the score (ADR 0082), so a draft with only a score for it is AniList only. */
-    val reachesMyAnimeList: Boolean get() = statusChanged || progressChanged
-
-    /**
-     * The next status after this one in the lists' order, or the one before when [presses] is negative. Rewatching sits
-     * on Watching's place, so going round back to it on a show being rewatched keeps the rewatch rather than ending it.
-     */
-    public fun statusMoved(presses: Int): EditDraft {
-        val order = ListOrder
-        val at = order.indexOf(if (status == ListStatus.REWATCHING) ListStatus.WATCHING else status)
-        val next = order[(at + presses).mod(order.size)]
-        return copy(status = if (next == ListStatus.WATCHING && show.status == ListStatus.REWATCHING) ListStatus.REWATCHING else next)
-    }
+    /** This draft once its changes are on their way: the same picks, with nothing left to send. */
+    public val sent: EditDraft get() = copy(show = show.copy(status = status, score = score, progress = progress))
 
     public fun scoreMoved(presses: Int): EditDraft = copy(score = scoreFormat.moved(score, presses))
 
@@ -99,7 +88,5 @@ public data class EditDraft(
         )
     }
 }
-
-private val ListOrder = listOf(ListStatus.WATCHING, ListStatus.PLANNING, ListStatus.COMPLETED, ListStatus.PAUSED, ListStatus.DROPPED)
 
 private const val UNKNOWN_TOTAL_CEILING = 9999

@@ -50,7 +50,8 @@ class SetupBoards(
 
 /**
  * First-run setup with what its screens need: [state] and [setup] for the choices and moving on, and [boards] for the
- * boards that wait for a phone. [onSignedIn] hears when a phone signs the TV in.
+ * boards that wait for a phone. [onSignedIn] hears when a phone signs the TV in, and [onNetwork] opens the TV's network
+ * settings.
  */
 @Composable
 fun FirstRunSetup(
@@ -58,12 +59,15 @@ fun FirstRunSetup(
     setup: SetupViewModel,
     boards: SetupBoards,
     onSignedIn: () -> Unit,
+    onNetwork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui = remember { SourcesUi() }
     val typeCode = remember { FocusRequester() }
-    // Whether Add a source has a panel open or is installing, which keeps its board and ViewModels until it's done.
+    // Whether Add a source has a panel open or is installing, which keeps its message until it's done.
     var addingSource by remember { mutableStateOf(false) }
+    // The board a phone sends sources to, and the panel with what it sent. Nothing waits for a phone before it's opened.
+    var fromPhone by remember { mutableStateOf(false) }
     SetupScreen(
         state,
         SetupActions(
@@ -71,33 +75,39 @@ fun FirstRunSetup(
             onOpeningsAndEndings = setup::chooseOpeningsAndEndings,
             onNextEpisode = setup::chooseNextEpisode,
             onNext = setup::next,
+            onSignIn = setup::signIn,
             onBack = setup::back,
             onSkip = setup::skip,
+            onFromPhone = { fromPhone = true },
             onTypeCode = { ui.panel = SourcePanel.Add },
         ),
-        signIn = { chrome -> OwnViewModels { SetupSignIn(chrome, boards, onSignedIn, onLeave = setup::next, onRefresh = setup::refresh) } },
-        addSource = { chrome ->
-            OwnViewModels {
-                SetupAddSource(chrome, ui, typeCode, boards, onBusy = { addingSource = it })
-            }
+        signIn = {
+            OwnViewModels { SetupSignIn(boards, onSignedIn, onLeave = setup::next, onRefresh = setup::refresh, onNetwork = onNetwork) }
+        },
+        addSource = {
+            OwnViewModels { SetupTypeCode(ui, typeCode, boards, onBusy = { addingSource = it }) }
+            if (fromPhone) OwnViewModels { SetupFromPhone(boards, onClose = { fromPhone = false }) }
+            // Left some other way, it's closed the next time.
+            DisposableEffect(Unit) { onDispose { fromPhone = false } }
         },
         typeCode = typeCode,
         addingSource = addingSource,
+        boardOpen = fromPhone,
         modifier = modifier,
     )
 }
 
 /**
  * Your list's Sign in board, with [signIn] from [boards]. [onSignedIn] hears when a phone signs the TV in, then
- * [onRefresh] reads the account. [onLeave] moves on, as Later does.
+ * [onRefresh] reads the account. [onLeave] moves on without signing in.
  */
 @Composable
 private fun SetupSignIn(
-    chrome: SetupChrome,
     boards: SetupBoards,
     onSignedIn: () -> Unit,
     onLeave: () -> Unit,
     onRefresh: () -> Unit,
+    onNetwork: () -> Unit,
     signIn: TvSignInViewModel = viewModel { boards.newSignIn() },
 ) {
     val signInState by signIn.state.collectAsStateWithLifecycle()
@@ -111,59 +121,64 @@ private fun SetupSignIn(
     }
     // No pairing in the background, as on Sign in.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { signIn.cancel() }
-    // Cancel and Not now move on, as Later does.
-    SignInScreen(signInState, onNewCode = signIn::newCode, onLeave = onLeave, onHome = onRefresh, setup = chrome)
+    SignInScreen(signInState, signIn::newCode, onLeave = onLeave, onHome = onRefresh, onNetwork = onNetwork, inSetup = true)
 }
 
-/**
- * Add a source's board, with [board] and [sources] from [boards], and the panels they open.
- * [onBusy] hears whether a panel is open or sources are installing, which keeps this until they're done.
- */
+/** The board a phone sends sources to, from [boards], and the panel with what it sent. [onClose] leaves it. */
 @Composable
-private fun SetupAddSource(
-    chrome: SetupChrome,
-    ui: SourcesUi,
-    typeCode: FocusRequester,
+private fun SetupFromPhone(
     boards: SetupBoards,
-    onBusy: (Boolean) -> Unit,
+    onClose: () -> Unit,
     board: SourcesFromPhoneViewModel = viewModel { boards.newFromPhone() },
-    sources: SourcesViewModel = viewModel { boards.newSources() },
 ) {
-    val boardState by board.state.collectAsStateWithLifecycle()
-    val sourcesState by sources.state.collectAsStateWithLifecycle()
-    // Leaving a board on setup gives a new one, as setup's screen stays.
-    val again = {
-        board.cancel()
-        board.newCode()
-    }
+    val state by board.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { board.cancel() }
     val fromPhone =
         FromPhone(
-            boardState,
+            state,
             onNewCode = board::newCode,
             onMatch = board::confirmCodes,
             onNoMatch = board::codesDontMatch,
             onInstall = board::install,
-            onClose = again,
+            onClose = {
+                board.cancel()
+                onClose()
+            },
         )
     Box(Modifier.fillMaxSize()) {
-        // What the phone sent shows in a panel over setup's ink, as it does over Sources.
-        if (boardState.onBoard) FromPhoneBoard(fromPhone, chrome)
+        if (state.onBoard) FromPhoneBoard(fromPhone)
         FromPhonePanel(fromPhone)
+    }
+}
+
+/**
+ * The panels Type a code opens, with [sources] from [boards]. [onBusy] hears whether one is open or sources are
+ * installing, which keeps the message under them until they're done.
+ */
+@Composable
+private fun SetupTypeCode(
+    ui: SourcesUi,
+    typeCode: FocusRequester,
+    boards: SetupBoards,
+    onBusy: (Boolean) -> Unit,
+    sources: SourcesViewModel = viewModel { boards.newSources() },
+) {
+    val sourcesState by sources.state.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
         val actions = SourceActions(sources::add, sources::dismiss, onToggle = sources::toggle, onAddTicked = sources::addTicked)
         SourcesPanels(sourcesState, ui, actions)
     }
-    val busy = !boardState.onBoard || ui.panel != null || sourcesState.adding is Adding.Choosing
+    val busy = ui.panel != null || sourcesState.adding is Adding.Choosing
     val reportBusy by rememberUpdatedState(onBusy)
     LaunchedEffect(busy) { reportBusy(busy) }
-    // Leaving the board some other way, such as Back, starts it afresh next time.
+    // Leaving some other way, such as Back, starts it afresh next time.
     DisposableEffect(Unit) {
         onDispose {
             reportBusy(false)
             ui.panel = null
         }
     }
-    // Once Add a source's panel closes with nothing added, focus goes back to Type a code.
+    // Once the panel closes with nothing added, focus goes back to Type a code.
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(ui.panel) {
         if (ui.panel == null && typing) {

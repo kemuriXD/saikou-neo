@@ -28,6 +28,7 @@ import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.LibraryState
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.listStatusTag
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -50,6 +51,7 @@ class EditEntryPanelTest {
 
     private val saved = mutableListOf<EditDraft>()
     private val removed = mutableListOf<LibraryShow>()
+    private val opened = mutableListOf<Int>()
     private var saveResult = true
 
     // Set, a save or remove waits for it, as one that's slow to finish would.
@@ -69,7 +71,7 @@ class EditEntryPanelTest {
                     {},
                     {},
                     {},
-                    {},
+                    { opened += it },
                     {},
                     {},
                     {},
@@ -131,55 +133,85 @@ class EditEntryPanelTest {
         compose.waitForIdle()
     }
 
-    // Saves a change, then leaves with Back and opens the same show again while the save is still going.
-    private fun saveThenReopen(): CompletableDeferred<Boolean> {
-        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
-        screen()
-        openPanel()
-        nextEpisode()
-        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
-        back()
-        openPanel()
-        return answer
-    }
-
-    @Test
-    fun aSaveFinishingAfterBackLeavesTheSameShowsNewPanelOpen() {
-        val answer = saveThenReopen()
-        nextEpisode()
-        answer(answer, done = true)
-        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
-        compose.onNodeWithText("4 / 12 episodes").assertExists()
-    }
-
-    @Test
-    fun aSaveFailingAfterBackDoesNotMarkTheNewPanel() {
-        val answer = saveThenReopen()
-        answer(answer, done = false)
-        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
-        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
-    }
-
-    @Test
-    fun aSaveFailingWhileClosedDoesNotMarkTheNextPanel() {
-        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
-        screen()
-        openPanel()
-        nextEpisode()
-        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
-        back()
-        answer(answer, done = false)
-        openPanel()
-        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
-    }
-
-    @Test
-    fun aNewPanelSavesWhileAnEarlierSaveIsStillGoing() {
-        saveThenReopen()
-        nextEpisode()
-        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
+    // As long as the panel waits after a change before it saves it.
+    private fun rest() {
+        compose.mainClock.advanceTimeBy(1_100)
         compose.waitForIdle()
-        assertEquals(2, saved.size)
+    }
+
+    private fun focus(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+
+    @Test
+    fun aChangeSavesItselfOnceLeftAlone() {
+        screen()
+        openPanel()
+        focus(EDIT_SCORE_TAG)
+        key(Key.DirectionRight)
+        nextEpisode()
+        assertEquals(0, saved.size)
+        rest()
+
+        assertEquals(listOf(9.0 to 4), saved.map { it.score to it.progress })
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
+    }
+
+    @Test
+    fun backSavesAtOnce() {
+        screen()
+        openPanel()
+        nextEpisode()
+        back()
+
+        assertEquals(4, saved.single().progress)
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangeThatFailsSaysSoAndTryAgainSendsIt() {
+        saveResult = false
+        screen()
+        openPanel()
+        nextEpisode()
+        rest()
+        compose.onNodeWithTag(EDIT_RETRY_TAG).assertExists()
+
+        saveResult = true
+        compose.onNodeWithTag(EDIT_RETRY_TAG).press()
+        compose.waitForIdle()
+        assertEquals(listOf(4, 4), saved.map { it.progress })
+        compose.onNodeWithTag(EDIT_RETRY_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(EDIT_STATUS_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun aSaveFailingAfterBackBringsThePanelBack() {
+        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
+        screen()
+        openPanel()
+        nextEpisode()
+        back()
+        answer(answer, done = false)
+
+        compose.onNodeWithTag(EDIT_RETRY_TAG).assertExists()
+        compose.onNodeWithText("4 of 12").assertExists()
+        // Back from there gives the change up.
+        back()
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertDoesNotExist()
+        assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun aSaveFailingAfterBackLeavesAPanelOpenedSinceAlone() {
+        val answer = CompletableDeferred<Boolean>().also { saveAnswer = it }
+        screen()
+        openPanel()
+        nextEpisode()
+        back()
+        openPanel()
+        answer(answer, done = false)
+
+        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
+        compose.onNodeWithTag(EDIT_RETRY_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -191,7 +223,7 @@ class EditEntryPanelTest {
         back()
         answer(answer, done = false)
         openPanel()
-        compose.onNodeWithText("Saving failed. Try again.").assertDoesNotExist()
+        compose.onNodeWithTag(EDIT_RETRY_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -212,54 +244,52 @@ class EditEntryPanelTest {
         openPanel()
         compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
         compose.onNodeWithTag(EDIT_STATUS_TAG).assertIsFocused()
-        compose.onNodeWithText("8 / 10").assertExists()
-        compose.onNodeWithText("3 / 12 episodes").assertExists()
+        compose.onNodeWithText("8 of 10").assertExists()
+        compose.onNodeWithText("3 of 12").assertExists()
     }
 
     @Test
-    fun saveSendsWhatChanged() {
-        screen()
-        openPanel()
-        compose.onNodeWithTag(EDIT_SCORE_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-        key(Key.DirectionRight)
-        compose.onNodeWithTag(EDIT_PROGRESS_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-        key(Key.DirectionRight)
-        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
-        compose.waitForIdle()
-        assertEquals(1, saved.size)
-        assertEquals(9.0, saved.single().score, 0.0)
-        assertEquals(4, saved.single().progress)
-        compose.onNodeWithTag(EDIT_PANEL_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun downFromProgressLandsOnSave() {
-        screen()
-        openPanel()
-        compose.onNodeWithTag(EDIT_PROGRESS_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-        key(Key.DirectionDown)
-        compose.onNodeWithTag(EDIT_SAVE_TAG).assertIsFocused()
-    }
-
-    @Test
-    fun okOnStatusMovesToTheNextOne() {
+    fun okOnListOffersEveryListAndPickingOneGoesBack() {
         screen()
         openPanel()
         compose.onNodeWithTag(EDIT_STATUS_TAG).press()
-        compose.onNodeWithTag(EDIT_STATUS_TAG).assertTextContains("Planning", substring = true)
+        compose.waitForIdle()
+        compose.onNodeWithTag(listStatusTag(ListStatus.WATCHING)).assertIsFocused()
+        compose.onNodeWithTag(listStatusTag(ListStatus.PAUSED)).press()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(EDIT_STATUS_TAG).assertIsFocused().assertTextContains("Paused", substring = true)
+        rest()
+        assertEquals(ListStatus.PAUSED, saved.single().status)
     }
 
     @Test
-    fun aFailedSaveKeepsThePanelOpenAndSaysSo() {
-        saveResult = false
+    fun backFromTheListsGoesBackToTheEntry() {
         screen()
         openPanel()
-        compose.onNodeWithTag(EDIT_PROGRESS_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-        key(Key.DirectionRight)
-        compose.onNodeWithTag(EDIT_SAVE_TAG).press()
+        compose.onNodeWithTag(EDIT_STATUS_TAG).press()
+        back()
+
+        compose.onNodeWithTag(EDIT_STATUS_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun openDetailsSavesAndOpensThem() {
+        screen()
+        openPanel()
+        nextEpisode()
+        compose.onNodeWithTag(EDIT_OPEN_TAG).press()
         compose.waitForIdle()
-        compose.onNodeWithText("Saving failed. Try again.").assertExists()
-        compose.onNodeWithTag(EDIT_PANEL_TAG).assertExists()
+
+        assertEquals(1, saved.size)
+        assertEquals(listOf(1), opened)
+    }
+
+    @Test
+    fun myAnimeListIsNamedWhenConnected() {
+        screen(mal = true)
+        openPanel()
+        compose.onNodeWithText("Changes save to AniList and MyAnimeList", substring = true).assertExists()
     }
 
     @Test
@@ -272,7 +302,7 @@ class EditEntryPanelTest {
     }
 
     @Test
-    fun backClosesWithoutSaving() {
+    fun backWithNothingChangedSavesNothing() {
         screen()
         openPanel()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -288,35 +318,6 @@ class EditEntryPanelTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         compose.onNodeWithTag(libraryPosterTag(0)).assertIsFocused()
-    }
-
-    @Test
-    fun profileSaysHoldingOkEdits() {
-        screen()
-        compose.onNodeWithText("to edit", substring = true).assertExists()
-    }
-
-    @Test
-    fun privateModeHasNoEditHint() {
-        screen(canEdit = false)
-        compose.onNodeWithText("to edit", substring = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun myAnimeListIsNamedOnlyWhenConnected() {
-        screen(mal = false)
-        openPanel()
-        compose.onNodeWithText("MyAnimeList").assertDoesNotExist()
-    }
-
-    @Test
-    fun aScoreOnlyChangeSaysMyAnimeListWontGetIt() {
-        screen(mal = true)
-        openPanel()
-        compose.onNodeWithText("MyAnimeList only gets your status and progress.").assertDoesNotExist()
-        compose.onNodeWithTag(EDIT_SCORE_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-        key(Key.DirectionRight)
-        compose.onNodeWithText("MyAnimeList only gets your status and progress.").assertExists()
     }
 
     @Test

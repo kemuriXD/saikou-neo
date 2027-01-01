@@ -15,6 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.EntryEditor
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.library.EditEntryPanel
@@ -42,7 +45,7 @@ const val LIST_MORE_TAG = "list-more"
 fun listStatusTag(status: ListStatus): String = "list-${status.name.lowercase()}"
 
 // From the design.
-private val PanelStatuses =
+internal val ListStatuses =
     listOf(ListStatus.WATCHING, ListStatus.PLANNING, ListStatus.COMPLETED, ListStatus.PAUSED, ListStatus.DROPPED, ListStatus.REWATCHING)
 
 /** The show's status on your list with a tick, or Add to list. OK opens the list panel (ADR 0051). */
@@ -82,8 +85,9 @@ fun ListButton(
 
 /**
  * The side panel for a show on your list, with focus on the status it has. [onChange] gets the status picked, or null for
- * Remove. A show on the list also has its score and More options, which both open the edit panel, with Remove in it, and
- * [onSave] gets what was changed there. Back calls [onClose], or comes back here from the edit panel.
+ * Remove, and closes the panel. A show on the list also has its score and More options, which both open the edit panel,
+ * with Remove in it. [onSave] gets each change made there, with the panel still open. Back calls [onClose], or comes back
+ * here from the edit panel.
  */
 @Composable
 fun YourListPanel(
@@ -94,17 +98,15 @@ fun YourListPanel(
     onClose: () -> Unit,
 ) {
     // The entry while it's being edited, and whether its score was picked.
-    var editing by remember { mutableStateOf<EditDraft?>(null) }
+    var editing by remember { mutableStateOf<EntryEditor?>(null) }
+    val scope = rememberCoroutineScope()
+    val save by rememberUpdatedState(onSave)
     var onScore by remember { mutableStateOf<Boolean?>(null) }
-    editing?.let { draft ->
+    editing?.let { editor ->
         EditEntryPanel(
-            draft,
-            onDraft = { editing = it },
+            editor,
             malConnected = malConnected,
-            saving = false,
-            failed = false,
-            onSave = { onSave(draft) },
-            onRemove = { onChange(null) },
+            onRemoved = { onChange(null) },
             onClose = { editing = null },
             startOnScore = onScore == true,
         )
@@ -120,8 +122,8 @@ fun YourListPanel(
                 stringResource(R.string.list_title),
                 stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist),
             )
-            val starts = state.status ?: PanelStatuses.first()
-            PanelStatuses.forEach { status ->
+            val starts = state.status ?: ListStatuses.first()
+            ListStatuses.forEach { status ->
                 NeoOptionRow(
                     name = statusName(status),
                     ticked = status == state.status,
@@ -136,7 +138,17 @@ fun YourListPanel(
             if (entry != null) {
                 fun edit(score: Boolean) {
                     onScore = score
-                    editing = entry
+                    // What's picked shows straight away and goes back if AniList refuses it, so nothing fails in the panel.
+                    editing =
+                        EntryEditor(
+                            entry,
+                            scope,
+                            save = {
+                                save(it)
+                                true
+                            },
+                            remove = { true },
+                        )
                 }
                 PanelDivider()
                 NeoOptionRow(

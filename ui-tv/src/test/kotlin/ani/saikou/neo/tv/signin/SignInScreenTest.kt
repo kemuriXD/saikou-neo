@@ -17,6 +17,10 @@ import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.pairing.TvPairingNote
 import ani.saikou.neo.shared.pairing.TvSignInState
 import ani.saikou.neo.tv.theme.NeoTheme
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,22 +41,25 @@ class SignInScreenTest {
     private var newCodes = 0
     private var left = 0
     private var home = 0
+    private var network = 0
 
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
-    private fun show(purpose: SignInPurpose = SignInPurpose.SignIn) =
-        compose.setContent {
-            NeoTheme {
-                SignInScreen(state.value, onNewCode = { newCodes++ }, onLeave = { left++ }, onHome = { home++ }, purpose = purpose)
-            }
+    private fun show(
+        purpose: SignInPurpose = SignInPurpose.SignIn,
+        inSetup: Boolean = false,
+    ) = compose.setContent {
+        NeoTheme {
+            SignInScreen(state.value, { newCodes++ }, { left++ }, { home++ }, { network++ }, inSetup, purpose)
         }
+    }
 
     @Test
     fun waitingShowsTheStepsTheCodeAndHowLongItLasts() {
         show()
-        compose.onNodeWithText("Use your phone to sign in to AniList").assertExists()
+        compose.onNodeWithText("Sign in with your phone").assertExists()
         compose.onNodeWithContentDescription("Code K 7 4 Q 9 M").assertExists()
-        compose.onNodeWithText("Waiting for your phone · code lasts 9:41").assertExists()
+        compose.onNodeWithText("Works for 10 more minutes").assertExists()
         compose.onNodeWithText("Get a new code").assertIsFocused()
         press(Key.DirectionCenter)
         press(Key.DirectionRight)
@@ -76,8 +83,7 @@ class SignInScreenTest {
     fun anExpiredCodeSaysSoAndOffersANewOne() {
         state.value = TvSignInState.Expired("K74Q9M")
         show()
-        compose.onNodeWithText("This code has expired").assertExists()
-        compose.onNodeWithText("K74Q9M no longer works on the phone.").assertExists()
+        compose.onNodeWithText("That code ran out").assertExists()
         compose.onNodeWithText("Get a new code").assertIsFocused()
     }
 
@@ -145,18 +151,45 @@ class SignInScreenTest {
     fun aTvWithNoNetworkSaysSoAndTriesAgain() {
         state.value = TvSignInState.NoNetwork
         show()
-        compose.onNodeWithText("Can’t sign in yet").assertExists()
-        compose.onNodeWithText("This TV isn’t on a network").assertExists()
+        compose.onNodeWithText("This TV isn’t online").assertExists()
         compose.onNodeWithText("Try again").assertIsFocused()
         press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
         assertEquals(1, newCodes)
+        assertEquals(1, network)
+    }
+
+    @Test
+    fun inSetupItGoesOnWithoutSigningIn() {
+        show(inSetup = true)
+        compose.onNodeWithText("Not now").assertDoesNotExist()
+        compose.onNodeWithText("Watch without signing in").assertExists()
+        compose.waitForIdle()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(1, left)
+    }
+
+    // The mark in the middle hides part of the code, so a phone has to read it from the rest.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theCodeCanBeReadWithTheMarkOverIt() {
+        val text = "saikouneo://pair?v=1&h=192.168.1.20&p=48211&k=" + "Ab3_".repeat(11)
+        state.value = TvSignInState.Waiting(text, "K74Q9M", 581)
+        show()
+        compose.waitForIdle()
+        val image = compose.onRoot().captureToImage()
+        val pixels = IntArray(image.width * image.height).also { image.readPixels(it) }
+        val source = RGBLuminanceSource(image.width, image.height, pixels)
+        assertEquals(text, QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text)
     }
 
     @Test
     fun signedInShowsTheNameAndGoesHome() {
         state.value = TvSignInState.SignedIn(AniListProfile(7, "Hikari", null))
         show()
-        compose.onNodeWithText("Hikari").assertExists()
+        compose.onNodeWithText("Welcome back, Hikari").assertExists()
         compose.onNodeWithText("Go to Home").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(1, home)
@@ -167,9 +200,9 @@ class SignInScreenTest {
         show(SignInPurpose.PairPhone)
 
         compose.onNodeWithText("Pair a phone with this TV").assertExists()
-        compose.onNodeWithText("Use your phone to sign in to AniList").assertDoesNotExist()
-        compose.onNodeWithText("Open Saikou Neo on the phone you want to pair.").assertExists()
-        compose.onNodeWithText("This TV then uses that phone’s AniList account.", substring = true).assertExists()
+        compose.onNodeWithText("Sign in with your phone").assertDoesNotExist()
+        compose.onNodeWithText("Open Saikou Neo on the phone you want to pair").assertExists()
+        compose.onNodeWithText("This TV then uses that phone’s AniList account", substring = true).assertExists()
         compose.onNodeWithText("Get a new code").assertIsFocused()
     }
 
@@ -177,8 +210,8 @@ class SignInScreenTest {
     fun signingInKeepsTheSignInWording() {
         show(SignInPurpose.SignIn)
 
-        compose.onNodeWithText("Use your phone to sign in to AniList").assertExists()
-        compose.onNodeWithText("Open Saikou Neo on your phone.").assertExists()
+        compose.onNodeWithText("Sign in with your phone").assertExists()
+        compose.onNodeWithText("Open Saikou Neo on your phone").assertExists()
         compose.onNodeWithText("Pair a phone with this TV").assertDoesNotExist()
     }
 
@@ -188,7 +221,7 @@ class SignInScreenTest {
         show(SignInPurpose.PairPhone)
 
         compose.onNodeWithText("Your phone is paired").assertExists()
-        compose.onNodeWithText("Hikari").assertExists()
+        compose.onNodeWithText("account Hikari", substring = true).assertExists()
         compose.onNodeWithText("Done").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(1, left)

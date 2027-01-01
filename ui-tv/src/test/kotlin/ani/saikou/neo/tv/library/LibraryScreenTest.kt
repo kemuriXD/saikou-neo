@@ -95,9 +95,8 @@ class LibraryScreenTest {
     fun yourNameCountsAndProgressShow() {
         screen(ready(show(1, "Alpha"), show(2, "Beta", progress = 12)))
         compose.onNodeWithText("Kemuri").assertExists()
-        compose.onNodeWithText("1,284 episodes · 21 days").assertExists()
-        compose.onNodeWithText("3 / 12").assertExists()
-        compose.onNodeWithText("Synced with AniList just now").assertExists()
+        compose.onNodeWithText("2 shows · 1,284 episodes · 21 days").assertExists()
+        compose.onNodeWithText("E4 of 12").assertExists()
     }
 
     @Test
@@ -122,18 +121,22 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun filtersAndSortAsk() {
+    fun filtersAndSortAskFromThePanelAndCloseIt() {
         screen(ready(show(1, "Alpha")))
+        compose.onNodeWithTag(LIBRARY_ORDER_TAG).press()
+        compose.onNodeWithText("Synced with AniList just now").assertExists()
+        compose.onNodeWithText("All shows").assertIsFocused()
         compose.onNodeWithText("Airing").press()
-        compose.onNodeWithText("Sort: Last watched").press()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LIBRARY_ORDER_TAG).assertIsFocused().press()
+        compose.onNodeWithText("By title").press()
         assertEquals(listOf(LibraryFilter.AIRING), filtered)
         assertEquals(listOf(LibrarySort.TITLE), sorted)
     }
 
     @Test
     fun anEmptyListSaysSoAndOffersBrowsing() {
-        screen(ready(), LibraryChoice(list = LibraryList.PAUSED))
-        compose.onNodeWithText("Nothing paused yet").assertExists()
+        screen(ready(), LibraryChoice(list = LibraryList.PLANNING))
         compose.onNodeWithText("Browse shows").press()
         assertEquals(1, browsed)
     }
@@ -143,20 +146,21 @@ class LibraryScreenTest {
         screen(ready(), LibraryChoice(filter = LibraryFilter.AIRING))
         compose.onNodeWithText("Nothing matches").assertExists()
         compose.onNodeWithText("Browse shows").assertDoesNotExist()
+        compose.onNodeWithText("Show all").press()
+        assertEquals(listOf(LibraryFilter.ALL), filtered)
     }
 
     @Test
     fun loadingShowsItsNoteAndNoCounts() {
         screen(LibraryContent.Loading)
         compose.onNodeWithText("Loading your list…").assertExists()
-        compose.onNodeWithText("Syncing with AniList…").assertExists()
     }
 
     @Test
     fun failedOffersTryAgain() {
         screen(LibraryContent.Failed(LoadProblem.OTHER))
         compose.onNodeWithText("AniList isn’t answering").assertExists()
-        compose.onNodeWithText("Not synced · AniList isn’t answering").assertExists()
+        compose.onNodeWithText("Not synced").assertExists()
         compose.onNodeWithText("Try again").assertIsFocused().press()
         assertEquals(1, retries)
     }
@@ -164,13 +168,14 @@ class LibraryScreenTest {
     @Test
     fun anOldSyncSaysHowLongAgo() {
         screen(ready(show(1, "Alpha"), syncedAt = 1_000 - 5 * 60))
+        compose.onNodeWithTag(LIBRARY_ORDER_TAG).press()
         compose.onNodeWithText("Synced with AniList 5 minutes ago").assertExists()
     }
 
     @Test
     fun signedOutLeadsToSignIn() {
         screen(LibraryContent.SignedOut)
-        compose.onNodeWithText("Sign in with AniList").assertExists()
+        compose.onNodeWithText("Bring your list to the TV").assertExists()
     }
 
     @Test

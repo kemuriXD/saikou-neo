@@ -31,7 +31,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
@@ -52,7 +51,6 @@ import ani.saikou.neo.shared.library.LibraryShow
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.home.card
 import ani.saikou.neo.tv.home.loaded
-import ani.saikou.neo.tv.library.EDIT_SAVE_TAG
 import ani.saikou.neo.tv.library.EDIT_SCORE_TAG
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
@@ -612,7 +610,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(listStatusTag(ListStatus.PAUSED)).assertIsFocused()
-        compose.onNodeWithText("Saves to AniList").assertExists()
+        compose.onNodeWithText("Changes save to AniList as you make them").assertExists()
     }
 
     // One with no episodes out yet can still be planned: focus starts on the list button, as nothing plays.
@@ -787,7 +785,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         }
         repeat(2) { press(Key.DirectionRight) }
         press(Key.DirectionCenter)
-        compose.onNodeWithText("Saves to AniList and MyAnimeList").assertExists()
+        compose.onNodeWithText("Changes save to AniList and MyAnimeList", substring = true).assertExists()
         compose.onNodeWithTag(LIST_SCORE_TAG).assert(hasText("8"))
 
         repeat(6) { press(Key.DirectionDown) }
@@ -800,12 +798,10 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(LIST_SCORE_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         press(Key.DirectionRight)
-        compose.onNodeWithTag(EDIT_SAVE_TAG).requestFocus()
-        press(Key.DirectionCenter)
+        back()
 
         assertEquals(listOf(9.0), saved)
-        compose.onNodeWithTag(LIST_PANEL_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
+        compose.onNodeWithTag(LIST_SCORE_TAG).assertIsFocused()
     }
 
     @Test

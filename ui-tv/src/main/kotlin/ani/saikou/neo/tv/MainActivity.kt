@@ -770,7 +770,14 @@ class MainActivity :
                                 // No pairing in the background: a phone can't finish signing in while nobody's watching.
                                 LifecycleEventEffect(Lifecycle.Event.ON_STOP) { signIn.cancel() }
                                 // Leaving clears the ViewModel, which closes the listener and any phone without signing in.
-                                SignInScreen(state, onNewCode = signIn::newCode, onLeave = leave, onHome = goHome, purpose = purpose)
+                                SignInScreen(
+                                    state,
+                                    onNewCode = signIn::newCode,
+                                    onLeave = leave,
+                                    onHome = goHome,
+                                    onNetwork = ::openNetworkSettings,
+                                    purpose = purpose,
+                                )
                             },
                             player = { request, back, playNext ->
                                 val player =
@@ -936,6 +943,7 @@ class MainActivity :
                                     newSources = { SourcesViewModel(app.sources, ShortCodes(), SourceDownloads()) },
                                 ),
                             onSignedIn = account::refresh,
+                            onNetwork = ::openNetworkSettings,
                             modifier = Modifier.focusRequester(setupFocus),
                         )
                     }
