@@ -20,6 +20,8 @@ data class NeoDimensions(
     // The TV safe area: 5% of a 960 × 540 dp screen. Only artwork and scrolling rows run past it.
     val safeX: Dp = 48.dp,
     val safeY: Dp = 27.dp,
+    /** Where a screen's content starts beside the sidebar. */
+    val contentStart: Dp = 112.dp,
     // Android TV's 12-column grid. Rows, headings and the focus keyline start at the grid margin.
     val gridMargin: Dp = 58.dp,
     val gridColumn: Dp = 52.dp,

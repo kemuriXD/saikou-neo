@@ -37,6 +37,9 @@ import ani.saikou.neo.tv.ui.NeoIcons
 
 // From the board (Figma "TV · Browse", "Library: signed out"): the preview of the lists is dimmed, as it isn't yours yet.
 private const val PREVIEW_ALPHA = 0.55f
+
+// Starts beside the sidebar, and ends short of the panel.
+private val MessageWidth = 384.dp
 private val PreviewWidth = 240.dp
 private val ListRow = 44.dp
 
@@ -51,17 +54,16 @@ private val previewLists =
 
 /**
  * Profile while the TV is signed out (#116): what signing in brings, with [onSignIn] (Sign in with AniList, which has
- * focus) and [onHome] (Back to Home). Signed in, Profile opens the Library instead (#74).
+ * focus). Signed in, Profile opens the Library instead (#74).
  */
 @Composable
-fun ProfileSignedOutScreen(
-    onSignIn: () -> Unit,
-    onHome: () -> Unit,
-) {
+fun ProfileSignedOutScreen(onSignIn: () -> Unit) {
     val colors = NeoTheme.colors
     val signIn = remember { FocusRequester() }
     LaunchedEffect(Unit) { signIn.requestFocus() }
     SignInBoard(
+        messageStart = NeoTheme.dimensions.contentStart,
+        messageWidth = MessageWidth,
         message = {
             Text(stringResource(R.string.profile_signed_out_eyebrow).uppercase(), style = Eyebrow, color = colors.accentText)
             Text(stringResource(R.string.profile_signed_out_title), style = Title, color = colors.paper)
@@ -74,7 +76,6 @@ fun ProfileSignedOutScreen(
                     modifier = Modifier.focusRequester(signIn),
                     logo = painterResource(R.drawable.ic_anilist_tile),
                 )
-                NeoButton(stringResource(R.string.profile_signed_out_home), onClick = onHome)
             }
         },
         panel = {

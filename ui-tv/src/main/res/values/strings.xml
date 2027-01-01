@@ -356,7 +356,6 @@
     <string name="profile_signed_out_body">Sign in to AniList to see your lists here and keep your watch progress in sync.</string>
     <string name="profile_signed_out_note">You don’t need an account to browse or watch. Continue watching and where you stopped stay on this TV either way.</string>
     <string name="profile_signed_out_sign_in">Sign in with AniList</string>
-    <string name="profile_signed_out_home">Back to Home</string>
     <string name="profile_signed_out_name">Your AniList name</string>
     <string name="profile_signed_out_caption">Your lists show here once you sign in.</string>
     <string name="profile_list_watching">Watching</string>
@@ -966,7 +965,6 @@
     <string name="schedule_failed_busy">AnimeSchedule.net is busy. Try again in a minute.</string>
     <string name="schedule_failed_other">Something went wrong reading the schedule. Try again in a bit.</string>
     <string name="schedule_try_again">Try again</string>
-    <string name="schedule_back_home">Back to Home</string>
     <string name="schedule_no_token">Schedule isn’t available</string>
     <string name="schedule_no_token_body">This version of the app can’t read this week’s schedule.</string>
     <string name="schedule_cant_open">This show isn’t on AniList yet, so it can’t be opened.</string>

@@ -38,6 +38,7 @@ import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.ScreenTitle
 import ani.saikou.neo.tv.theme.KeylineScrolling
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.RememberFocus
 
 internal const val DISCOVER_SKELETON_TAG = "discover-skeleton"
@@ -89,6 +90,7 @@ fun DiscoverScreen(
         }
     }
 
+    val rowInset = dimensions.contentStart - RailWidth
     Box(modifier.fillMaxSize().background(colors.ink)) {
         // Every row comes to rest where the first one starts. The button at the end is level with the middle of the posters.
         val headings = rememberTextMeasurer()
@@ -99,19 +101,20 @@ fun DiscoverScreen(
         KeylineScrolling(keyline = posters, itemSize = PosterSize.Regular.height) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = dimensions.gridMargin, top = RowsTop, bottom = dimensions.safeY),
+                contentPadding = PaddingValues(start = dimensions.contentStart, top = RowsTop, bottom = dimensions.safeY),
             ) {
                 shownRows.forEach { (row, rowState) ->
                     item(key = row.toString()) {
                         Column(verticalArrangement = Arrangement.spacedBy(HeadingGap - PosterRoom)) {
                             Text(rowTitle(row), style = NeoTheme.typography.rowTitle, color = colors.paper)
                             if (rowState is RowState.Loaded) {
-                                KeylineScrolling {
+                                KeylineScrolling(keyline = rowInset) {
                                     PosterRowSection(
                                         cards = rowState.items,
                                         onOpen = onOpen,
                                         seeMore = { onSeeMore(row) },
                                         focusKey = row.toString(),
+                                        inset = rowInset,
                                         modifier = Modifier.focusRequester(entries.getValue(row)),
                                     )
                                 }
@@ -134,7 +137,7 @@ fun DiscoverScreen(
             stringResource(R.string.section_discover),
             style = ScreenTitle,
             color = colors.paper,
-            modifier = Modifier.padding(start = dimensions.gridMargin, top = dimensions.safeY),
+            modifier = Modifier.padding(start = dimensions.contentStart, top = dimensions.safeY),
         )
     }
 }

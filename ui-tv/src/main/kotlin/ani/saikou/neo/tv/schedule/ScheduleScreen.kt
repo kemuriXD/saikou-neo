@@ -154,7 +154,6 @@ data class ScheduleActions(
     val onFilter: (filter: ScheduleFilter) -> Unit = {},
     val onOpen: (row: ScheduleRow) -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onHome: () -> Unit = {},
     /** The [cantOpen] note has been shown long enough. */
     val onCantOpenShown: () -> Unit = {},
 )
@@ -203,7 +202,10 @@ fun ScheduleScreen(
 
                 ScheduleState.NoToken -> {
                     Message(stringResource(R.string.schedule_no_token), stringResource(R.string.schedule_no_token_body)) {
-                        HomeButton(actions.onHome, first = true)
+                        val report = remember { FocusRequester() }
+                        // Builds that can't send reports have no button here.
+                        LaunchedEffect(Unit) { val _ = runCatching { report.requestFocus() } }
+                        ReportThisButton(ReportCategory.OTHER, Modifier.focusRequester(report))
                     }
                 }
 
@@ -212,7 +214,6 @@ fun ScheduleScreen(
                         val retry = remember { FocusRequester() }
                         LaunchedEffect(Unit) { retry.requestFocus() }
                         NeoButton(stringResource(R.string.schedule_try_again), actions.onRetry, Modifier.focusRequester(retry))
-                        HomeButton(actions.onHome)
                         ReportThisButton(ReportCategory.OTHER)
                     }
                 }
@@ -236,7 +237,7 @@ private fun Header(
     val dimensions = NeoTheme.dimensions
     val ready = state as? ScheduleState.Ready
     Column(
-        Modifier.padding(start = dimensions.gridMargin, end = dimensions.gridMargin, top = dimensions.safeY),
+        Modifier.padding(start = dimensions.contentStart, end = dimensions.safeX, top = dimensions.safeY),
         verticalArrangement = Arrangement.spacedBy(HeaderGap),
     ) {
         Row(Modifier.fillMaxWidth().height(ToggleHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -428,7 +429,7 @@ private fun Day(
             modifier = Modifier.fillMaxSize().fadeAtTheTop(RowsTop) { list.canScrollBackward },
             state = list,
             contentPadding =
-                PaddingValues(start = dimensions.gridMargin, end = dimensions.gridMargin, top = RowsTop, bottom = dimensions.safeY),
+                PaddingValues(start = dimensions.contentStart, end = dimensions.safeX, top = RowsTop, bottom = dimensions.safeY),
             verticalArrangement = Arrangement.spacedBy(RowGap),
         ) {
             itemsIndexed(day.rows, key = { _, row -> rowTag(row) }) { index, row ->
@@ -637,23 +638,13 @@ private fun Message(
 ) {
     val colors = NeoTheme.colors
     Column(
-        Modifier.padding(start = NeoTheme.dimensions.gridMargin, top = MessageTop).width(MessageWidth),
+        Modifier.padding(start = NeoTheme.dimensions.contentStart, top = MessageTop).width(MessageWidth),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(title, style = ScreenTitle, color = colors.paper)
         Text(body, style = NeoTheme.typography.bodyLarge, color = colors.textMuted)
         buttons?.let { NeoButtonRow(Modifier.padding(top = 12.dp)) { it() } }
     }
-}
-
-@Composable
-private fun HomeButton(
-    onHome: () -> Unit,
-    first: Boolean = false,
-) {
-    val requester = remember { FocusRequester() }
-    if (first) LaunchedEffect(Unit) { requester.requestFocus() }
-    NeoButton(stringResource(R.string.schedule_back_home), onHome, Modifier.focusRequester(requester))
 }
 
 private fun failedBody(problem: LoadProblem) =
@@ -681,7 +672,7 @@ private fun LoadingRows() {
     Column(
         Modifier
             .testTag(SCHEDULE_LOADING_TAG)
-            .padding(start = dimensions.gridMargin + TimeWidth + SlotGap, end = dimensions.gridMargin, top = RowsTop),
+            .padding(start = dimensions.contentStart + TimeWidth + SlotGap, end = dimensions.safeX, top = RowsTop),
         verticalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         LoadingAlphas.forEach { alpha ->

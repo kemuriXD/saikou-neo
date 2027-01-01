@@ -120,6 +120,7 @@ internal fun SignInBoard(
     panel: (@Composable ColumnScope.() -> Unit)?,
     panelHeight: Dp? = null,
     messageWidth: Dp = MessageWidth,
+    messageStart: Dp = MessageStart,
 ) {
     val colors = NeoTheme.colors
     Box(Modifier.fillMaxSize().background(colors.ink)) {
@@ -132,7 +133,7 @@ internal fun SignInBoard(
             )
         }
         Column(
-            Modifier.padding(start = MessageStart, top = MessageTop).width(messageWidth),
+            Modifier.padding(start = messageStart, top = MessageTop).width(messageWidth),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             content = message,
         )

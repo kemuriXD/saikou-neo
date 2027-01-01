@@ -99,18 +99,18 @@ internal fun filterTag(filter: SearchFilter) = "filter-${filter.name}"
 
 internal fun recentTag(index: Int) = "recent-$index"
 
-// From the design: 240 dp of keys and 560 dp of results, 32 dp apart, centred together under the safe area. Keys are
-// 36 dp tall in six columns, 4 dp apart; results are four 124 dp posters a row.
+// 240 dp of keys and 540 dp of results, 20 dp apart, between the sidebar and the safe area. Keys are 36 dp tall in six
+// columns, 4 dp apart; results are four posters a row.
 private val KeyboardWidth = 240.dp
-private val ResultsWidth = 560.dp
-private val ColumnGap = 32.dp
+private val ResultsWidth = 540.dp
+private val ColumnGap = 20.dp
 private val BlockGap = 14.dp
 private val FieldHeight = 44.dp
 private val FieldBorder = 1.5.dp
 private val FieldPadding = 16.dp
 private val KeyHeight = 36.dp
 private val KeyGap = 4.dp
-private val PosterColumnGap = 20.dp
+private val PosterColumnGap = 12.dp
 private val PosterRowGap = 18.dp
 
 // Room inside the results for a focused poster to grow, ring and glow, with the grid moved out by as much so the
@@ -237,7 +237,7 @@ fun SearchScreen(
 
     Box(modifier.fillMaxSize().drawBehind { drawBackdrop(colors.ink) }.onFocusChanged { hasFocus = it.hasFocus }) {
         Row(
-            Modifier.align(Alignment.TopCenter).padding(top = NeoTheme.dimensions.safeY).fillMaxHeight(),
+            Modifier.padding(start = NeoTheme.dimensions.contentStart, top = NeoTheme.dimensions.safeY).fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(ColumnGap),
         ) {
             Keyboard(

@@ -3,6 +3,7 @@ package ani.saikou.neo.tv
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import ani.saikou.neo.tv.home.seeMoreTag
 import ani.saikou.neo.tv.search.SUGGESTION_TAG
 import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreTag
+import ani.saikou.neo.tv.search.keyTag
 import ani.saikou.neo.tv.settings.ADD_SOURCE_TAG
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
@@ -76,6 +78,7 @@ import ani.saikou.neo.tv.ui.RAIL_SCRIM_TAG
 import ani.saikou.neo.tv.ui.RAIL_TAG
 import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.Section
+import ani.saikou.neo.tv.ui.SectionPlaceholder
 import ani.saikou.neo.tv.ui.railTag
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -173,12 +176,12 @@ class NeoNavigationTest {
                         onSeeMore = openSeeMore,
                     )
                 },
-                schedule = { openDetails, goHome ->
+                schedule = { openDetails ->
                     val open = remember { FocusRequester() }
                     LaunchedEffect(Unit) { open.requestFocus() }
-                    Column {
+                    Column(Modifier.padding(start = NeoTheme.dimensions.contentStart)) {
                         Button(onClick = { openDetails(42) }, modifier = Modifier.focusRequester(open)) { Text("Open from Schedule") }
-                        Button(onClick = goHome) { Text("Home from Schedule") }
+                        Button(onClick = {}, modifier = Modifier.testTag("second-from-schedule")) { Text("Second from Schedule") }
                     }
                 },
                 player = { request, _, _ -> Text("Playing E${request.episode}") },
@@ -187,10 +190,17 @@ class NeoNavigationTest {
                 },
                 signedIn = { signedIn },
                 profile = profile,
-                signedOutProfile = { openSignIn, _ ->
+                signedOutProfile = { openSignIn ->
                     val signIn = remember { FocusRequester() }
                     LaunchedEffect(Unit) { signIn.requestFocus() }
                     Button(onClick = openSignIn, modifier = Modifier.focusRequester(signIn)) { Text("Sign in with AniList") }
+                },
+                section = { section, _ ->
+                    if (section == Section.SETTINGS) {
+                        SettingsScreen(Settings(), onChoose = { _, _ -> })
+                    } else {
+                        SectionPlaceholder(section)
+                    }
                 },
                 beforeSettings = { beforeSettings += compose.onAllNodesWithTag(RAIL_TAG).fetchSemanticsNodes().isNotEmpty() },
                 actions = actions,
@@ -470,14 +480,117 @@ class NeoNavigationTest {
         press(Key.DirectionCenter)
     }
 
-    // The rail is only on Home. A section's screen is all its own, and Back returns to Home.
+    /** Opens the sidebar from the screen's first column and moves to [section] from [from]. */
+    private fun choose(
+        section: Section,
+        from: Section,
+    ) {
+        press(Key.DirectionLeft)
+        compose.onNodeWithTag(railTag(from)).assertIsFocused().assertIsSelected()
+        val steps = section.ordinal - from.ordinal
+        press(if (steps < 0) Key.DirectionUp else Key.DirectionDown, times = kotlin.math.abs(steps))
+        press(Key.DirectionCenter)
+    }
+
     @Test
-    fun choosingASectionOpensItWithoutTheRail() {
+    fun everySectionOpensTheSidebarOnItselfAndBackGoesHome() {
         show()
 
-        openSection(Section.SETTINGS)
+        listOf(Section.SEARCH, Section.DISCOVER, Section.SCHEDULE, Section.SETTINGS).forEach { section ->
+            openSection(section)
+            press(Key.DirectionLeft)
+            compose.onNodeWithTag(railTag(section)).assertIsFocused().assertIsSelected()
+            // The first Back closes the sidebar, the second leaves the section.
+            back()
+            compose.onNodeWithTag(RAIL_SCRIM_TAG).assertDoesNotExist()
+            back()
+            compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+        }
+    }
 
-        compose.onNodeWithTag(RAIL_TAG).assertDoesNotExist()
+    @Test
+    fun theSidebarGoesFromOneSectionToAnotherAndBackStillGoesHome() {
+        show()
+        openSection(Section.DISCOVER)
+
+        choose(Section.SCHEDULE, from = Section.DISCOVER)
+        compose.onNodeWithText("Open from Schedule").assertIsFocused()
+        back()
+
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun choosingHomeFromASectionGoesHome() {
+        show()
+        openSection(Section.DISCOVER)
+
+        choose(Section.HOME, from = Section.DISCOVER)
+
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+        back()
+        compose.activityRule.scenario.onActivity { assertTrue(it.isFinishing) }
+    }
+
+    @Test
+    fun rightFromASectionsSidebarReturnsToWhatHadFocus() {
+        show()
+        openSection(Section.SCHEDULE)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag("second-from-schedule").assertIsFocused()
+
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+
+        compose.onNodeWithTag("second-from-schedule").assertIsFocused()
+    }
+
+    // Search puts focus on its first key whenever it has none, which would take it from the sidebar.
+    @Test
+    fun searchLeavesFocusInTheSidebarAndGetsItsKeyBack() {
+        show()
+        openSection(Section.SEARCH)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(keyTag('m')).assertIsFocused()
+
+        press(Key.DirectionLeft)
+        compose.onNodeWithTag(railTag(Section.SEARCH)).assertIsFocused()
+        press(Key.DirectionRight)
+
+        compose.onNodeWithTag(keyTag('m')).assertIsFocused()
+    }
+
+    @Test
+    fun upAndDownOnAScreenNeverOpenTheSidebar() {
+        show()
+        openSection(Section.SCHEDULE)
+
+        press(Key.DirectionUp, times = 2)
+        compose.onNodeWithText("Open from Schedule").assertIsFocused()
+        press(Key.DirectionDown, times = 3)
+        compose.onNodeWithTag("second-from-schedule").assertIsFocused()
+    }
+
+    @Test
+    fun theSidebarOnSeeMoreMarksHomeAndGoesBackToIt() {
+        show()
+        openTrendingSeeMore()
+
+        choose(Section.HOME, from = Section.HOME)
+
+        compose.onNodeWithTag(seeMoreTag(HomeRow.TRENDING)).assertIsFocused()
+    }
+
+    // A section that's still loading has nothing to focus, and the sidebar is the only way on.
+    @Test
+    fun theSidebarOpensFromAScreenWithNothingToFocus() {
+        show(seeMoreState = SeeMoreState())
+        openTrendingSeeMore()
+
+        press(Key.DirectionLeft)
+
+        compose.onNodeWithTag(railTag(Section.HOME)).assertIsFocused()
     }
 
     // Report a bug names the screen Settings opened over, so it's read while that screen is still on show.
@@ -491,9 +604,8 @@ class NeoNavigationTest {
         assertEquals(listOf(true), beforeSettings)
     }
 
-    // Schedule opens a show's Details, and its Back to Home goes Home.
     @Test
-    fun scheduleOpensDetailsAndGoesHome() {
+    fun scheduleOpensDetailsAndBackReturnsToIt() {
         show()
 
         openSection(Section.SCHEDULE)
@@ -501,9 +613,7 @@ class NeoNavigationTest {
         compose.onNodeWithText("Details for 42").assertExists()
 
         back()
-        press(Key.DirectionDown)
-        press(Key.DirectionCenter)
-        compose.onNodeWithTag(RAIL_TAG).assertExists()
+        compose.onNodeWithText("Open from Schedule").assertIsFocused()
     }
 
     // Profile is the way in to the AniList account: signing in until the TV is signed in, then the profile.
@@ -744,17 +854,17 @@ class NeoNavigationTest {
     fun homeStartsClearOfTheRail() {
         show()
 
-        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertLeftPositionInRootIsEqualTo(96.dp)
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertLeftPositionInRootIsEqualTo(112.dp)
         enterRows()
-        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertLeftPositionInRootIsEqualTo(96.dp)
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
     @Test
-    fun seeMoreAndDetailsHaveNoRail() {
+    fun detailsHasNoSidebarYet() {
         show()
 
         openTrendingSeeMore()
-        compose.onNodeWithTag(RAIL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(RAIL_TAG).assertExists()
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("Details for 0").assertExists()

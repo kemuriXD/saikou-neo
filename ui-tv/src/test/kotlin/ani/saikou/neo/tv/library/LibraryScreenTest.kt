@@ -57,7 +57,6 @@ class LibraryScreenTest {
     private val opened = mutableListOf<Int>()
     private var retries = 0
     private var browsed = 0
-    private var homes = 0
 
     private val actions =
         LibraryActions(
@@ -67,7 +66,6 @@ class LibraryScreenTest {
             onOpen = { opened += it },
             onRetry = { retries++ },
             onBrowse = { browsed++ },
-            onHome = { homes++ },
             onSignIn = {},
         )
 
@@ -155,14 +153,12 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun failedOffersTryAgainAndHome() {
+    fun failedOffersTryAgain() {
         screen(LibraryContent.Failed(LoadProblem.OTHER))
         compose.onNodeWithText("AniList isn’t answering").assertExists()
         compose.onNodeWithText("Not synced · AniList isn’t answering").assertExists()
         compose.onNodeWithText("Try again").assertIsFocused().press()
-        compose.onNodeWithText("Back to Home").press()
         assertEquals(1, retries)
-        assertEquals(1, homes)
     }
 
     @Test

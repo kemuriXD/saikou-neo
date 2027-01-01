@@ -615,7 +615,7 @@ class MainActivity :
                                     onOfflineInView = discover::watchOffline,
                                 )
                             },
-                            schedule = { openDetails, goHome ->
+                            schedule = { openDetails ->
                                 val schedule =
                                     viewModel {
                                         ScheduleViewModel(
@@ -644,7 +644,6 @@ class MainActivity :
                                             onFilter = schedule::showFilter,
                                             onOpen = schedule::open,
                                             onRetry = schedule::retry,
-                                            onHome = goHome,
                                             onCantOpenShown = { cantOpen = null },
                                         ),
                                     cantOpen = cantOpen,
@@ -695,7 +694,7 @@ class MainActivity :
                                     runSetupFocus,
                                 )
                             },
-                            library = { openDetails, browse, goHome, openSignIn ->
+                            library = { openDetails, browse, openSignIn ->
                                 val lists =
                                     viewModel {
                                         LibraryViewModel(
@@ -717,7 +716,6 @@ class MainActivity :
                                             onOpen = openDetails,
                                             onRetry = lists::retry,
                                             onBrowse = browse,
-                                            onHome = goHome,
                                             onSignIn = openSignIn,
                                             canEdit = !settings.privateMode,
                                             malConnected = malUser != null,
@@ -729,7 +727,7 @@ class MainActivity :
                             },
                             signedIn = { profile != null },
                             profile = profile,
-                            signedOutProfile = { openSignIn, back -> ProfileSignedOutScreen(onSignIn = openSignIn, onHome = back) },
+                            signedOutProfile = { openSignIn -> ProfileSignedOutScreen(onSignIn = openSignIn) },
                             signIn = { purpose, leave, goHome ->
                                 val signIn = viewModel { newSignIn() }
                                 val state by signIn.state.collectAsStateWithLifecycle()
