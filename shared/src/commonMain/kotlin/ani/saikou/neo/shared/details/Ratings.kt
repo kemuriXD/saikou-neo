@@ -14,19 +14,16 @@ public data class Ratings(
     /** Only for films. */
     val rottenTomatoes: Int? = null,
 ) {
-    /** The average of the ratings there are, rounded, or null without any. */
-    val mean: Int?
-        get() {
-            val all = listOfNotNull(aniList, mal, imdb, rottenTomatoes)
-            return if (all.isEmpty()) null else (all.sum() * 2 + all.size) / (all.size * 2)
-        }
-
     /**
-     * The one rating a show leads with, wherever it's shown. AniList's, since Home and every row have only that one, so
-     * the same show never leads with two numbers. Without it, the mean of the others.
+     * The one rating Details leads with: the middle one of AniList's, MyAnimeList's and IMDb's, or halfway between when
+     * there are two, rounded up. Rotten Tomatoes counts good reviews rather than scoring the show, so it has no say.
      */
     val headline: Int?
-        get() = aniList ?: mean
+        get() {
+            val all = listOfNotNull(aniList, mal, imdb).sorted()
+            if (all.isEmpty()) return null
+            return (all[(all.size - 1) / 2] + all[all.size / 2] + 1) / 2
+        }
 }
 
 /**

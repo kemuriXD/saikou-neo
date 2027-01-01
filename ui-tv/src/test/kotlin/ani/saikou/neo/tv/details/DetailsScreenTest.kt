@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -405,11 +406,18 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(ratingTag("MyAnimeList"), useUnmergedTree = true).assertContentDescriptionEquals("MyAnimeList 8.6")
         compose.onNodeWithTag(ratingTag("IMDb"), useUnmergedTree = true).assertContentDescriptionEquals("IMDb 8.9")
         compose.onNodeWithTag(ratingTag("Rotten Tomatoes"), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Rotten Tomatoes").assertDoesNotExist()
     }
 
-    // Four sites don't fit beside the name, so a film's Rotten Tomatoes goes on a line of its own.
     @Test
-    fun aFilmShowsRottenTomatoesUnderTheOthers() {
+    fun theBigScoreIsTheMiddleOne() {
+        show(DetailsState.Loaded(details, ratings = Ratings(aniList = 84, mal = 89, imdb = 86, rottenTomatoes = 99)))
+
+        compose.onNodeWithTag(DETAILS_META_TAG).assert(hasText("★ 8.6", substring = true))
+    }
+
+    @Test
+    fun rottenTomatoesHasItsOwnNamedRowUnderScore() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 86, mal = 88, imdb = 86, rottenTomatoes = 96)))
 
         val tomatoes =
@@ -419,6 +427,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                 .getUnclippedBoundsInRoot()
         val aniList = compose.onNodeWithTag(ratingTag("AniList"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(tomatoes.top > aniList.bottom)
+        compose.onNodeWithTag(DETAILS_TOMATOES_TAG).assert(hasAnyDescendant(hasText("Rotten Tomatoes")))
     }
 
     // Each logo has its score beside it, and the sites follow one another on the same line.

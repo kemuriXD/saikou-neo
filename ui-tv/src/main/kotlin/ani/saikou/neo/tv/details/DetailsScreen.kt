@@ -96,6 +96,7 @@ internal const val DETAILS_TITLE_TAG = "details-title"
 internal const val DETAILS_LOGO_TAG = "details-logo"
 internal const val DETAILS_MAIN_BUTTON_TAG = "details-main-button"
 internal const val DETAILS_RATINGS_TAG = "details-ratings"
+internal const val DETAILS_TOMATOES_TAG = "details-rotten-tomatoes"
 
 /** One site's rating in the facts, by the site's name, such as "IMDb". */
 internal fun ratingTag(site: String) = "details-rating-$site"
