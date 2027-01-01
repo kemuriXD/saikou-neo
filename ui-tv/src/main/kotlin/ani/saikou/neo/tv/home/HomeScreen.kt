@@ -332,7 +332,8 @@ fun HomeScreen(
             }, modifier = place.then(hide))
             val barsPlace = Modifier.align(Alignment.TopEnd).padding(top = BarsTop, end = BarsEnd)
             if (spotlight == null) {
-                SpotlightPlaceholder(barsPlace)
+                SpotlightPlaceholder()
+                SpotlightBarsPlaceholder(barsPlace)
             } else {
                 PreloadSpotlight(state.spotlight ?: spotlight)
                 PreloadLogo(state.rested?.logo as? Logo.Image)

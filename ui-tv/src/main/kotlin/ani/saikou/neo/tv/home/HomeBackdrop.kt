@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -236,8 +237,9 @@ internal fun rememberLoaded(
 ): String? {
     var loaded by remember { mutableStateOf<String?>(null) }
     val context = LocalPlatformContext.current
+    val currentRequest by rememberUpdatedState(request)
     LaunchedEffect(url) {
-        if (url != null) SingletonImageLoader.get(context).execute(request(url))
+        if (url != null) SingletonImageLoader.get(context).execute(currentRequest(url))
         loaded = url
     }
     return loaded

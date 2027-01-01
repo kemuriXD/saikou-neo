@@ -327,9 +327,9 @@ private fun SpotlightTitle(
     }
 }
 
-/** Pulsing shapes in the place of the first show's text, its buttons and the bars until it's in. */
+/** Pulsing shapes in the place of the first show's text and its buttons until it's in. */
 @Composable
-internal fun BoxScope.SpotlightPlaceholder(barsPlace: Modifier) {
+internal fun BoxScope.SpotlightPlaceholder() {
     PlaceholderLines.forEach { (place, size) ->
         Skeleton(size.width, size.height, Modifier.padding(start = NeoTheme.dimensions.contentStart, top = place))
     }
@@ -340,7 +340,12 @@ internal fun BoxScope.SpotlightPlaceholder(barsPlace: Modifier) {
         Skeleton(136.dp, 44.dp, radius = 22.dp)
         Skeleton(44.dp, 44.dp, radius = 22.dp)
     }
-    Row(barsPlace.padding(BarsPadding), horizontalArrangement = Arrangement.spacedBy(BarGap)) {
+}
+
+/** Pulsing shapes in the place of the spotlight's bars. */
+@Composable
+internal fun SpotlightBarsPlaceholder(modifier: Modifier = Modifier) {
+    Row(modifier.padding(BarsPadding), horizontalArrangement = Arrangement.spacedBy(BarGap)) {
         repeat(PLACEHOLDER_BARS) { Skeleton(if (it == 0) CurrentBarWidth else BarWidth, BarHeight, radius = BarHeight / 2) }
     }
 }

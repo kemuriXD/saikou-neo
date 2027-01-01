@@ -32,7 +32,7 @@
     <ID>ModifierNotUsedAtRoot:NeoButtons.kt:modifier = modifier.fillMaxHeight().semantics { role = Role.Tab }</ID>
     <ID>ModifierNotUsedAtRoot:PastReports.kt:modifier</ID>
     <ID>ModifierNotUsedAtRoot:PlayerLooks.kt:modifier = modifier .fillMaxWidth() .height(StepperHeight) .onFocusChanged { if (it.isFocused) onFocused() } .onKeyEvent { event -&gt; val by = when (event.key) { Key.DirectionLeft -&gt; -1 Key.DirectionRight -&gt; 1 else -&gt; return@onKeyEvent false } if (event.type == KeyEventType.KeyDown) step(by) true }.semantics { value?.let { stateDescription = it } } .testTag(tag)</ID>
-    <ID>ModifierNotUsedAtRoot:PosterCard.kt:modifier = modifier .size(size.width, size.height) .onFocusChanged { focused = it.isFocused }</ID>
+    <ID>ModifierNotUsedAtRoot:PosterCard.kt:modifier = modifier .size(dimensions.cardPosterWidth, dimensions.cardPosterHeight) .onFocusChanged { focused = it.isFocused }</ID>
     <ID>ModifierNotUsedAtRoot:ScheduleScreen.kt:modifier = modifier.weight(1f).height(RowHeight)</ID>
     <ID>ModifierNotUsedAtRoot:SourcesSettings.kt:modifier.testTag(checkTag(source.id))</ID>
     <ID>ModifierNotUsedAtRoot:WatchOrderSection.kt:modifier = modifier</ID>
