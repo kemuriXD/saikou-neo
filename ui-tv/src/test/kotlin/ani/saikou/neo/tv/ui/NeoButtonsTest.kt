@@ -3,12 +3,15 @@ package ani.saikou.neo.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -185,6 +188,25 @@ class NeoButtonsTest {
         }
 
         compose.onNodeWithTag("again").assertWidthIsAtMost(300.dp)
+    }
+
+    // Details' buttons can run past the title block, and See more ends a row that scrolls.
+    @Test
+    fun theLabelShowsWhereTheWidthHasNoLimit() {
+        show {
+            Column {
+                NeoButton(text = "Episodes", onClick = {}, icon = Play, modifier = Modifier.testTag("limited"))
+                NeoButtonRow(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
+                    NeoButton(text = "Episodes", onClick = {}, icon = Play, modifier = Modifier.testTag("main"))
+                    NeoButton(text = "Episodes", onClick = {}, trailingIcon = Play, modifier = Modifier.testTag("more"))
+                }
+            }
+        }
+
+        val width = compose.onNodeWithTag("limited").getUnclippedBoundsInRoot().width
+        assertTrue("The button is $width wide", width > 100.dp)
+        compose.onNodeWithTag("main").assertWidthIsEqualTo(width)
+        compose.onNodeWithTag("more").assertWidthIsEqualTo(width)
     }
 
     @Test

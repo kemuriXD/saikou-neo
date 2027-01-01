@@ -74,15 +74,18 @@ fun NeoButton(
         ) {
             logo?.let { Image(it, contentDescription = null, modifier = Modifier.size(ButtonLogo)) }
             icon?.takeIf { logo == null }?.let { Icon(it, contentDescription = null, modifier = Modifier.size(ButtonIcon)) }
-            // A long name, such as a server's, ends in an ellipsis rather than pushing the button off its dialog.
-            Text(
-                text = text,
-                style = NeoTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            trailingIcon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(ButtonIcon)) }
+            // A long name, such as a server's, ends in an ellipsis rather than pushing the button off its dialog. The arrow
+            // sits in room kept beside it, as a weight would leave the words no width in a row that scrolls.
+            Box(contentAlignment = Alignment.CenterEnd) {
+                Text(
+                    text = text,
+                    style = NeoTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (trailingIcon == null) Modifier else Modifier.padding(end = ButtonIconGap + ButtonIcon),
+                )
+                trailingIcon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(ButtonIcon)) }
+            }
         }
     }
 }
