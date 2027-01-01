@@ -265,6 +265,22 @@ class AniListClientTest {
             assertTrue(details.description.orEmpty().isNotBlank())
         }
 
+    // One with no name has nothing to show, and those only in the background aren't who's in the show.
+    @Test
+    fun detailsHaveWhatTheShowWasMadeFromAndWhosInIt() =
+        runTest {
+            val details = clientFor(RecordedEngine("details")).details(195516).success()
+
+            assertEquals("LIGHT_NOVEL", details.source)
+            assertEquals(
+                listOf(
+                    ShowCharacter(1, "Lead", "https://pictures.test/1.jpg", main = true),
+                    ShowCharacter(2, "Friend", null, main = false),
+                ),
+                details.characters,
+            )
+        }
+
     // Steel Ball Run has no AniZip record, so its episodes' dates come from here.
     @Test
     fun detailsHaveTheStartDateAndWhenEachEpisodeAirs() =

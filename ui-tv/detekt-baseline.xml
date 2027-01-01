@@ -2,6 +2,7 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>CompositionLocalAllowlist:BesideRail.kt:private val LocalScreenCovers = staticCompositionLocalOf&lt;ScreenCovers?&gt; { null }</ID>
     <ID>CompositionLocalAllowlist:FocusMemory.kt:// The screen's memory, for remembersFocus to keep track in. Without one, items aren't remembered. private val LocalFocusMemory = compositionLocalOf&lt;FocusMemory?&gt; { null }</ID>
     <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoColors = staticCompositionLocalOf { NeoColors() }</ID>
     <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoDimensions = staticCompositionLocalOf { NeoDimensions() }</ID>

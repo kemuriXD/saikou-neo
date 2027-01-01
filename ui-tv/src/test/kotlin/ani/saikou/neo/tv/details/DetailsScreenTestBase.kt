@@ -84,10 +84,12 @@ abstract class DetailsScreenTestBase {
 
     // Keys sent together arrive before the screen redraws, as when the remote is quick.
 
-    /** From the main button, to Episodes beside it and into the list. The main button plays (#499). */
+    /** From the main button, to the Episodes tab and into the list. */
     protected fun toTheEpisodes() {
+        press(Key.DirectionDown)
         press(Key.DirectionRight)
-        press(Key.DirectionCenter)
+        compose.waitForIdle()
+        press(Key.DirectionDown)
     }
 
     protected fun pressQuickly(keys: List<Key>) = compose.onRoot().performKeyInput { keys.forEach { pressKey(it) } }
@@ -99,10 +101,10 @@ abstract class DetailsScreenTestBase {
             .fetchSemanticsNodes()
             .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
 
-    /** The title block sits on the tabs, so the buttons end 40 dp above them however tall the title is. */
+    /** The title block sits on the tabs, so the buttons end 16 dp above them however tall the title is. */
     protected fun assertButtonsSitOverTheTabs() {
         val button = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).getUnclippedBoundsInRoot()
-        assertEquals(312f, button.bottom.value, 0.01f)
+        assertEquals(302f, button.bottom.value, 0.01f)
     }
 
     /** Details with its Episodes tab chosen, and focus on the tab. */

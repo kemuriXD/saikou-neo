@@ -72,6 +72,7 @@ query AnimeDetails($id: Int!) {
     description(asHtml: false)
     status
     duration
+    source(version: 3)
     genres
     studios(isMain: true) {
       nodes {
@@ -115,6 +116,22 @@ query AnimeDetails($id: Int!) {
         mediaRecommendation {
           ...AnimeCardFields
           isAdult
+        }
+      }
+    }
+
+    # As many as fit across Details.
+    characters(sort: [ROLE, RELEVANCE], perPage: 6) {
+      edges {
+        role
+        node {
+          id
+          name {
+            full
+          }
+          image {
+            large
+          }
         }
       }
     }

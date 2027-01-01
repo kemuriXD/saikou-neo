@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selectableGroup
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.details.DetailsSection
@@ -26,9 +27,9 @@ import ani.saikou.neo.tv.ui.remembersFocus
 
 internal fun detailsTabTag(section: DetailsSection) = "details-tab-${section.name.lowercase()}"
 
-// From the design: 28 dp between the tabs' labels, and the section 10 dp under them.
-private val TabGap = 28.dp
-private val SectionGap = 10.dp
+// From the design: 6 dp between the tabs, and the section 16 dp under them.
+private val TabGap = 6.dp
+private val SectionGap = 16.dp
 
 /** How far below the top of the tabs a section starts. */
 internal val TabsAboveSection = SectionTabHeight + SectionGap
@@ -43,18 +44,19 @@ private val sectionNames =
 
 /**
  * A row of tabs for [sections] with the [selected] one's [content] under it. Moving along the tabs selects each one
- * with nothing to press. Up or down into the row lands on the selected tab. [onInside] says whether focus is in the
- * content, which lifts Details.
+ * with nothing to press. Up or down into the row lands on the selected tab. [onInside] is called as the tabs or the
+ * content get focus, with whether it's the tabs.
  *
  * [selected] is read again as each key moves focus, since a quick remote can press the next key before the screen
- * redraws. Focus never goes into a section that's about to be replaced, and Left and Right never leave one.
+ * redraws. Focus never goes into a section that's about to be replaced, and Right never leaves one. Left leaves for the
+ * sidebar.
  */
 @Composable
 internal fun DetailsSections(
     sections: List<DetailsSection>,
     selected: () -> DetailsSection,
     onSelect: (DetailsSection) -> Unit,
-    onInside: (Boolean) -> Unit,
+    onInside: (inTabs: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (DetailsSection) -> Unit,
 ) {
@@ -63,6 +65,7 @@ internal fun DetailsSections(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(SectionGap)) {
         Row(
             Modifier
+                .onFocusChanged { if (it.hasFocus) onInside(true) }
                 .focusProperties {
                     onEnter = {
                         if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
@@ -88,14 +91,10 @@ internal fun DetailsSections(
         }
         Box(
             Modifier
-                .onFocusChanged { onInside(it.hasFocus) }
+                .onFocusChanged { if (it.hasFocus) onInside(false) }
                 .focusProperties {
                     onEnter = { if (selected() != shown) cancelFocusChange() }
-                    onExit = {
-                        if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) {
-                            cancelFocusChange()
-                        }
-                    }
+                    onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() }
                 }.focusGroup(),
         ) { content(shown) }
     }

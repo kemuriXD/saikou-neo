@@ -137,11 +137,12 @@ class StreamsPageTest {
 
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
-    /** From Episodes beside the main button into the list, then Select on episode 2. */
+    /** Down to the tabs, over to Episodes and into the list, then Select on episode 2. */
     private fun openEpisodeTwo(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
         show(setContent)
+        press(Key.DirectionDown)
         press(Key.DirectionRight)
-        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
         press(Key.DirectionDown)
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
         press(Key.DirectionCenter)

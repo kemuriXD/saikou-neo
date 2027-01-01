@@ -40,8 +40,6 @@ internal fun ShowMeta(
     short: Boolean = false,
     yearKnown: Boolean = false,
 ) {
-    val colors = NeoTheme.colors
-    val style = NeoTheme.typography.label
     // Worked out as Details does.
     val rating = scoreOutOfTen(Ratings(card.averageScore).headline)
     val facts =
@@ -51,6 +49,18 @@ internal fun ShowMeta(
             card.episodes?.takeUnless { short }?.let { pluralStringResource(R.plurals.home_episodes, it, it) },
             card.genres.firstOrNull()?.takeUnless { short },
         )
+    MetaLine(rating, facts, modifier)
+}
+
+/** A [rating] with a star, then [facts] with a dot between each, on one line. TalkBack reads it in one go. */
+@Composable
+internal fun MetaLine(
+    rating: String?,
+    facts: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NeoTheme.colors
+    val style = NeoTheme.typography.label
     val spoken = (listOfNotNull(rating?.let { stringResource(R.string.home_rating, it) }) + facts).joinToString(" · ")
     Row(
         modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },

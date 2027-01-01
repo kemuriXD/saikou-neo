@@ -58,12 +58,14 @@
     <ID>UnsafeCallOnNullableType:AniZipClient.kt:nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:AniZipEpisodes.kt:nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:AnimeScheduleClient.kt:nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:CharacterRole_ResponseAdapter.kt:CharacterRole_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaFormat_ResponseAdapter.kt:MediaFormat_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaListStatus_ResponseAdapter.kt:MediaListStatus_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaRankType_ResponseAdapter.kt:MediaRankType_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaRelation_ResponseAdapter.kt:MediaRelation_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaSeason_ResponseAdapter.kt:MediaSeason_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaSort_ResponseAdapter.kt:MediaSort_ResponseAdapter$reader.nextString()!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaSource_ResponseAdapter.kt:MediaSource_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaStatus_ResponseAdapter.kt:MediaStatus_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:MediaType_ResponseAdapter.kt:MediaType_ResponseAdapter$reader.nextString()!!</ID>
     <ID>UnsafeCallOnNullableType:ScoreFormat_ResponseAdapter.kt:ScoreFormat_ResponseAdapter$reader.nextString()!!</ID>

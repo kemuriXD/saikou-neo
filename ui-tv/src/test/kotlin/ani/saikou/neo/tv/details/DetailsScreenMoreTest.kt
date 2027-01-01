@@ -21,12 +21,10 @@ import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -41,7 +39,6 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.details.AniListWatched
 import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
-import ani.saikou.neo.shared.details.Ratings
 import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.WatchProgress
@@ -160,8 +157,8 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionRight)
         press(Key.DirectionRight)
 
-        compose.onNodeWithTag(DETAILS_POSTER_ROW_TAG).assertLeftPositionInRootIsEqualTo(0.dp)
-        compose.onNodeWithTag(detailsPosterTag(10)).assertLeftPositionInRootIsEqualTo(58.dp)
+        compose.onNodeWithTag(DETAILS_POSTER_ROW_TAG).assertLeftPositionInRootIsEqualTo(54.dp)
+        compose.onNodeWithTag(detailsPosterTag(10)).assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
     // The Recommendations tab sits over the second poster, but the row starts at its first.
@@ -190,7 +187,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         back()
 
         compose.onNodeWithTag(watchOrderTag(9)).assertIsFocused()
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(84.dp)
     }
 
     // Down in a section, Back brings the page back to the top before it leaves Details.
@@ -202,7 +199,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
 
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(346.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(318.dp)
 
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
@@ -222,7 +219,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         back()
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(346.dp)
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(318.dp)
     }
 
     /** Details with its Watch order tab chosen, and focus on the tab. */
@@ -379,24 +376,11 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theLiftedHeaderSaysWhatTheShowIs() {
-        show(
-            DetailsState.Loaded(
-                details,
-                logo = Logo.None,
-                ratings = Ratings(aniList = 84),
-                progress = WatchProgress(7, 12.minutes, 24.minutes, null),
-            ),
-        )
-        press(Key.DirectionDown)
+    fun theLiftedHeaderNamesTheShow() {
+        show(DetailsState.Loaded(details, logo = Logo.None))
         press(Key.DirectionDown)
 
         compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).assertTextEquals("Show 7")
-        compose.onNodeWithText("★ 8.4/10 · TV · 2026 · 12 eps").assertExists()
-        // The title is already in the row, so there's no line under it.
-        compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertDoesNotExist()
-        // Nothing could move focus up to a button there, so it has none.
-        compose.onNode(hasText("Resume", substring = true) and hasAnyAncestor(hasTestTag(DETAILS_HEADER_TAG))).assertDoesNotExist()
     }
 
     // A long title takes the room the header has, rather than half of it.
@@ -408,7 +392,6 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionDown)
         press(Key.DirectionDown)
 
-        // Everything but the meta: 854 dp across, less about 200 for it.
         val title = compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).getUnclippedBoundsInRoot()
         assertTrue(title.right - title.left > 450.dp)
     }
@@ -424,34 +407,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose
             .onNodeWithTag(DETAILS_HEADER_LOGO_TAG)
             .assertContentDescriptionEquals("Show 7")
-            .assertHeightIsEqualTo(40.dp)
-        compose.onNode(hasText("Play") and hasAnyAncestor(hasTestTag(DETAILS_HEADER_TAG))).assertDoesNotExist()
-        // A logo can be hard to read small, so the title follows it in words, under the header's row.
-        compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertTextEquals("Show 7").assertTopPositionInRootIsEqualTo(74.dp)
-        assertTabsSitUnderTheHeaderTitle()
-    }
-
-    /** The lifted tabs make room for the title under the logo, 12 dp below it. */
-    private fun assertTabsSitUnderTheHeaderTitle() {
-        val title = compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).getUnclippedBoundsInRoot()
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(title.bottom + 12.dp)
-    }
-
-    // A long title wraps inside the title block's width, rather than running across the screen, and the tabs make room.
-    @Test
-    fun aLongTitleUnderTheLogoWraps() {
-        imagesAre(800, 310)
-        val name = "Frieren: Beyond Journey’s End, the Complete Second Season and Its Specials"
-        val long = details.copy(card = card(7).copy(title = card(7).title.copy(english = name)))
-        show(DetailsState.Loaded(long, logo = Logo.Image(LOGO)))
-        compose.waitUntil { compose.onAllNodesWithTag(DETAILS_TITLE_TAG).fetchSemanticsNodes().isEmpty() }
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
-
-        // Two lines, as tall as the label's two lines: 19.5 dp for the first, 20 for the next.
-        val title = compose.onNodeWithTag(DETAILS_HEADER_TITLE_TAG).assertHeightIsEqualTo(39.5.dp).getUnclippedBoundsInRoot()
-        assertTrue(title.right - title.left <= 440.dp)
-        assertTabsSitUnderTheHeaderTitle()
+            .assertHeightIsEqualTo(46.dp)
     }
 
     // A logo's title line pushes the lifted tabs down, and the list must end on the screen all the same.
@@ -538,11 +494,11 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         assertTitleGaps(DETAILS_TITLE_TAG)
     }
 
-    /** As on the spotlight, the title comes first and its genres and episodes sit 10 dp under it. */
+    /** As on the spotlight, the title comes first and its genres and episodes sit 12 dp under it. */
     private fun assertTitleGaps(titleTag: String) {
         val title = compose.onNodeWithTag(titleTag).getUnclippedBoundsInRoot()
         val meta = compose.onNodeWithTag(DETAILS_META_TAG).getUnclippedBoundsInRoot()
-        assertEquals(10f, (meta.top - title.bottom).value, 0.01f)
+        assertEquals(12f, (meta.top - title.bottom).value, 0.01f)
     }
 
     // :shared picks logos from the sizes the artwork sites report, so the TV app shows any shape it's given.
@@ -672,7 +628,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     fun theListPanelOpensOnTheShowsStatusAndOffersToRemoveIt() {
         val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today))
         compose.setContent { NeoTheme { DetailsScreen(loaded, list = ListButtonState.Shown(ListStatus.PAUSED, 37)) } }
-        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasText("Paused"))
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasContentDescription("Paused"))
 
         press(Key.DirectionRight)
         press(Key.DirectionRight)
@@ -683,7 +639,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(LIST_REMOVE_TAG).assertIsDisplayed()
     }
 
-    // One with no episodes out yet can still be planned: focus starts on the tabs, and Up finds the button.
+    // One with no episodes out yet can still be planned: focus starts on the list button, as nothing plays.
     @Test
     fun aShowNotOnTheListCanBeAddedBeforeItsEpisodesAreOut() {
         val unaired = details.copy(card = details.card.copy(episodes = null), nextEpisode = null)
@@ -696,7 +652,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
         compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasText("Add to list"))
 
-        press(Key.DirectionUp)
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         compose.onNodeWithTag(LIST_REMOVE_TAG).assertDoesNotExist()
         press(Key.DirectionDown)
@@ -727,15 +683,14 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         assertFalse(changed)
     }
 
-    // The actions can run past the hero, as in the design, so a long Resume doesn't squeeze the list button.
+    // Beside the main button it's only its icon, and a long Resume doesn't squeeze it.
     @Test
     fun theListButtonKeepsItsWidthBesideALongResume() {
         val progress = WatchProgress(21, 1.minutes, 25.minutes, null)
         val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), progress = progress)
         compose.setContent { NeoTheme { DetailsScreen(loaded, list = ListButtonState.Shown(ListStatus.WATCHING, 37)) } }
 
-        val width = compose.onNodeWithTag(LIST_BUTTON_TAG).getUnclippedBoundsInRoot().let { it.right - it.left }
-        assertTrue("$width", width > 100.dp)
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertWidthIsEqualTo(44.dp)
     }
 
     private fun showMarks(
@@ -810,7 +765,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused()
         assertEquals(emptyList<Pair<Int, Boolean>>(), marked)
         // The page stays lifted under the menu, so the row it opened beside stays put.
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(84.dp)
         press(Key.DirectionCenter)
         assertEquals(listOf(1 to true), marked)
     }

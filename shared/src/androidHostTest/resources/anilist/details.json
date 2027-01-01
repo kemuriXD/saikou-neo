@@ -233,6 +233,15 @@
           }
         ]
       },
+      "source": "LIGHT_NOVEL",
+      "characters": {
+        "edges": [
+          { "role": "MAIN", "node": { "id": 1, "name": { "full": "Lead" }, "image": { "large": "https://pictures.test/1.jpg" } } },
+          { "role": "SUPPORTING", "node": { "id": 2, "name": { "full": "Friend" }, "image": null } },
+          { "role": "SUPPORTING", "node": { "id": 3, "name": { "full": null }, "image": null } },
+          { "role": "BACKGROUND", "node": { "id": 4, "name": { "full": "Passer-by" }, "image": null } }
+        ]
+      },
       "recommendations": {
         "pageInfo": {
           "hasNextPage": true

@@ -83,6 +83,8 @@ public sealed interface DetailsState {
         val saved: Boolean = false,
         /** Chiaki's watch order for the whole series. Null until it answers, or when it doesn't list the show (ADR 0088). */
         val chiaki: List<ChiakiStep>? = null,
+        /** What the main button plays on. Null until a server has played the show, or when its source is gone. */
+        val playsFrom: PlaysFrom? = null,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
         public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress, aniList?.sendsWatching == false)
@@ -124,6 +126,12 @@ public sealed interface DetailsState {
         val offline: Boolean = false,
     ) : DetailsState
 }
+
+/** The [source]'s and the [server]'s names. */
+public data class PlaysFrom(
+    val source: String,
+    val server: String,
+)
 
 /** How many episodes of the show [userId] has watched on AniList: 0 when it isn't on their list. */
 public data class AniListWatched(
@@ -180,6 +188,8 @@ public class DetailsViewModel(
             val source = sources?.firstOrNull { it.id == last.sourceId && it.problem == null } ?: return@combine null
             PlayServer(source, FoundServer("", last.name, last.edition, null), 1) to last.audio
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun playsFrom(): PlaysFrom? = playsOn.value?.let { (server) -> PlaysFrom(server.source.name, server.server.name) }
 
     private var failedInView = false
     private var retrying: Job? = null
@@ -285,6 +295,9 @@ public class DetailsViewModel(
             val found = withTimeoutOrNull(ART_WAIT) { art.await() }
             val saved = progress.stateIn(this)
             launch { saved.collect { now -> mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = now) ?: it } } }
+            launch {
+                playsOn.collect { mutableState.update { now -> (now as? DetailsState.Loaded)?.copy(playsFrom = playsFrom()) ?: now } }
+            }
             val loaded =
                 DetailsState.Loaded(
                     result.value,
@@ -295,6 +308,7 @@ public class DetailsViewModel(
                     aniList = watched,
                     asks = asksWhereToPickUp,
                     saved = result.saved,
+                    playsFrom = playsFrom(),
                 )
             if (found != null) {
                 mutableState.value = loaded.withArt(found)

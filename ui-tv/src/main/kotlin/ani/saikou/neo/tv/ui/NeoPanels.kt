@@ -54,6 +54,7 @@ private val TileIcon = 24.dp
 /** The dimmed screen behind a [NeoPanel]. */
 @Composable
 internal fun PanelDim() {
+    CoversScreen()
     val base = NeoTheme.colors.bgBase
     Box(
         Modifier
@@ -136,6 +137,7 @@ internal fun BoxScope.NeoDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = NeoTheme.colors
+    CoversScreen()
     Box(Modifier.fillMaxSize().background(colors.scrim))
     Column(
         Modifier

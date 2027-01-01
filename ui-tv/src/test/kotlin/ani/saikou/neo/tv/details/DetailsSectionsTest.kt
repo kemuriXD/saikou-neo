@@ -41,7 +41,7 @@ class DetailsSectionsTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var inside = false
+    private var inTabs: Boolean? = null
 
     /** A main button over three tabs, each with a button of its own in its section. */
     private fun show() {
@@ -55,7 +55,7 @@ class DetailsSectionsTest {
                         sections = listOf(OVERVIEW, EPISODES, WATCH_ORDER),
                         selected = { selected },
                         onSelect = { selected = it },
-                        onInside = { inside = it },
+                        onInside = { inTabs = it },
                     ) { section -> NeoButton("${section.name} content", onClick = {}) }
                 }
                 LaunchedEffect(Unit) { main.requestFocus() }
@@ -97,11 +97,11 @@ class DetailsSectionsTest {
 
         press(Key.DirectionDown)
         compose.onNodeWithText("EPISODES content").assertIsFocused()
-        assertEquals(true, inside)
+        assertEquals(false, inTabs)
 
         press(Key.DirectionUp)
         tab(EPISODES).assertIsFocused()
-        assertEquals(false, inside)
+        assertEquals(true, inTabs)
     }
 
     @Test

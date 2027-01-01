@@ -21,6 +21,7 @@ import ani.saikou.neo.tv.home.loaded
 import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.RAIL_LOGO_TAG
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
@@ -88,7 +89,7 @@ class NeoNavigationFadeTest {
     }
 
     @Test
-    fun openingDetailsFadesTheRailOutWithHome() {
+    fun theRailStaysWhileHomeFadesIntoDetails() {
         show()
         compose.waitForIdle()
 
@@ -96,8 +97,11 @@ class NeoNavigationFadeTest {
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).performKeyInput { pressKey(Key.DirectionCenter) }
         compose.mainClock.advanceTimeBy(QUARTER_FADE)
 
-        compose.onNodeWithTag(RAIL_LOGO_TAG).assertExists()
+        // Each screen has its own, so both are there for the fade.
+        assertEquals(2, compose.onAllNodesWithTag(RAIL_LOGO_TAG).fetchSemanticsNodes().size)
         compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(RAIL_LOGO_TAG).assertExists()
     }
 
     private companion object {
