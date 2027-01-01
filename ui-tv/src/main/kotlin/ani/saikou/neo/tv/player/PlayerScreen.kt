@@ -420,8 +420,9 @@ private fun BoxScope.Stopped(
         iconTint = NeoTheme.colors.warning,
         width = StoppedWidth,
     ) {
-        // A fresh link from the same server usually works, so an expired one offers that first.
-        val again = phase.reason == FailReason.LinkExpired
+        // A fresh link from the same server usually works, so an expired one offers that first. Offline, no other server
+        // can answer either.
+        val again = phase.reason == FailReason.LinkExpired || phase.reason == FailReason.Offline
         val tryAgain: @Composable () -> Unit = {
             NeoButton(
                 stringResource(R.string.player_try_again),

@@ -451,7 +451,10 @@ class PlayerScreenTest {
         compose.onNodeWithText("You’re offline").assertExists()
         compose.onNodeWithText("This TV isn’t online. Check its Wi-Fi or cable. Your place at 12:04 is saved.").assertExists()
         compose.onNodeWithText("This episode stopped playing").assertDoesNotExist()
-        compose.onNodeWithText("Try again").assertExists()
+        // Another server can't answer either, so trying again comes first.
+        compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertIsFocused()
     }
 
     @Test
