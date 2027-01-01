@@ -251,6 +251,15 @@
     <string name="settings_chinese_animation">Donghua</string>
     <string name="settings_chinese_animation_help">Anime made in China</string>
     <string name="settings_short_episodes">Short episodes</string>
+    <string name="settings_clock">Clock</string>
+    <string name="settings_clock_help">For every time in the app, not only Schedule</string>
+    <string name="settings_clock_device">This TV’s setting</string>
+    <string name="settings_clock_12">12-hour</string>
+    <string name="settings_clock_24">24-hour</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_week_start_help">The first day on Schedule</string>
+    <string name="settings_monday">Monday</string>
+    <string name="settings_sunday">Sunday</string>
     <plurals name="settings_short_episodes_help">
         <item quantity="one">Episodes under %1$d minute</item>
         <item quantity="other">Episodes under %1$d minutes</item>

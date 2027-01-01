@@ -50,7 +50,15 @@ public data class Settings(
     val titleArtwork: Boolean = true,
     /** Leaves out the slow zoom on artwork and the larger slides. */
     val moveLess: Boolean = false,
+    /** How the app writes the time of day. */
+    val clock: ClockChoice = ClockChoice.DEVICE,
 )
+
+/** Times follow the TV's own setting, or are always 12-hour or 24-hour. */
+public enum class ClockChoice { DEVICE, HOURS_12, HOURS_24 }
+
+/** The day Schedule's week starts on. */
+public enum class WeekStart { MONDAY, SUNDAY }
 
 /** The spotlight moves on by itself, stays on a show until the viewer moves it, or isn't there. */
 public enum class SpotlightChoice { CHANGES, STILL, OFF }
@@ -79,7 +87,10 @@ public fun UpdateAniList.sends(answer: Boolean?): Boolean =
         UpdateAniList.OFF -> false
     }
 
-/** Which shows Schedule lists. Filtering uses the week already loaded, so a change asks for nothing new. */
+/**
+ * Which shows Schedule lists, and the day its week starts on. Filtering uses the week already loaded, so changing what's
+ * shown asks for nothing new.
+ */
 public data class ScheduleSettings(
     /** Episodes with only a raw release this week. Sub episodes always show. */
     val rawEpisodes: Boolean = true,
@@ -91,6 +102,8 @@ public data class ScheduleSettings(
     val chineseAnimation: Boolean = false,
     /** Episodes under [SHORT_EPISODE_MINUTES] minutes. */
     val shortEpisodes: Boolean = true,
+    /** The first day shown. A change loads the week again, as it can need days from the week beside it. */
+    val weekStart: WeekStart = WeekStart.MONDAY,
 ) {
     /**
      * These settings with [format] turned [on] or off. Turning off the last format left on changes nothing. TV shorts

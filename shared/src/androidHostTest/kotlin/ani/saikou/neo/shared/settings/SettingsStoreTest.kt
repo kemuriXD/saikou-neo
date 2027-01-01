@@ -488,4 +488,19 @@ class SettingsStoreTest {
 
             assertEquals(chosen, second.settings.first())
         }
+
+    @Test
+    fun theClockAndTheWeeksFirstDayStartAsTheyWereAndKeepTheirChoice() =
+        runBlocking {
+            assertEquals(ClockChoice.DEVICE, Settings().clock)
+            assertEquals(WeekStart.MONDAY, Settings().schedule.weekStart)
+            val (first, scope) = store()
+            val chosen = Settings(clock = ClockChoice.HOURS_12, schedule = ScheduleSettings(weekStart = WeekStart.SUNDAY))
+            first.update { chosen }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(chosen, second.settings.first())
+        }
 }

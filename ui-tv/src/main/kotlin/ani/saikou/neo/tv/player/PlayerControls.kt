@@ -1,6 +1,5 @@
 package ani.saikou.neo.tv.player
 
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
@@ -45,7 +44,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -77,6 +75,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIconButton
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.timeOfDay
 import java.util.Date
 import kotlin.math.abs
 
@@ -522,7 +521,7 @@ private fun TopStrip(
             )
         }
         Text(
-            DateFormat.getTimeFormat(LocalContext.current).format(Date(nowMs)),
+            timeOfDay(Date(nowMs)),
             style = typography.label.copy(fontFeatureSettings = "tnum"),
             color = colors.textPrimary,
         )

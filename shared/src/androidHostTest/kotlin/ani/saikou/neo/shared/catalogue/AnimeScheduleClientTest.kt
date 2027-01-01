@@ -38,6 +38,16 @@ class AnimeScheduleClientTest {
         }
 
     @Test
+    fun anotherWeekIsAskedForByItsNumber() =
+        runTest {
+            val engine = ScheduleEngine()
+
+            client(engine).week("UTC", IsoWeek(2026, 53))
+
+            assertEquals("https://animeschedule.net/api/v3/timetables/all?tz=UTC&year=2026&week=53", engine.requests.single().url)
+        }
+
+    @Test
     fun eachEpisodeIsRead() =
         runTest {
             val episodes = assertIs<AnimeScheduleResult.Success>(client(ScheduleEngine()).week("Europe/London")).episodes

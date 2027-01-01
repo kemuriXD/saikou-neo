@@ -3,8 +3,10 @@ package ani.saikou.neo.shared.schedule
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AirType
 import ani.saikou.neo.shared.catalogue.AiringStatus
+import ani.saikou.neo.shared.catalogue.IsoWeek
 import ani.saikou.neo.shared.catalogue.TimetableEpisode
 import ani.saikou.neo.shared.settings.ScheduleSettings
+import ani.saikou.neo.shared.settings.WeekStart
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -167,50 +169,63 @@ internal fun List<TimetableEpisode>.shownWith(settings: ScheduleSettings): List<
         }
     }
 
-/** Monday to Sunday of the week [now] is in, and which of them is today. */
+/** The seven days of the week [now] is in, and which of them is today. */
 internal data class Week(
     val days: List<ScheduleDay>,
     val today: Int,
 )
 
-/** Puts [rows] on the days of this week in [zone]. Rows from another week are left out. */
+/** Puts [rows] on the days of this week in [zone], which starts on [start]. Rows from another week are left out. */
 internal fun scheduleWeek(
     rows: List<ScheduleRow>,
     zone: ScheduleZone,
     now: Instant,
+    start: WeekStart = WeekStart.MONDAY,
 ): Week {
     val today = localDay(now, zone)
-    val monday = mondayOf(today)
+    val first = firstDayOf(today, start)
     val byDay = rows.groupBy { localDay(it.airsAt, zone) }
-    val days = (0 until DAYS_IN_WEEK).map { ScheduleDay(AirDate.at((monday + it) * SECONDS_PER_DAY, 0), byDay[monday + it].orEmpty()) }
-    return Week(days, (today - monday).toInt())
+    val days = (0 until DAYS_IN_WEEK).map { ScheduleDay(AirDate.at((first + it) * SECONDS_PER_DAY, 0), byDay[first + it].orEmpty()) }
+    return Week(days, (today - first).toInt())
 }
 
-/** The Monday of the week [now] is in, as days since 1 January 1970 in [zone]. */
+/** The first day of the week [now] is in, when weeks start on [start], as days since 1 January 1970 in [zone]. */
 internal fun weekOf(
     now: Instant,
     zone: ScheduleZone,
-): Long = mondayOf(localDay(now, zone))
+    start: WeekStart = WeekStart.MONDAY,
+): Long = firstDayOf(localDay(now, zone), start)
 
 /**
- * The times, in epoch seconds, to ask AniList for the airings of the week starting [monday] in [zone]. It starts a day
- * early, since an episode subbed on Monday may have aired in Japan the day before.
+ * The times, in epoch seconds, to ask AniList for the airings of the week starting [first] in [zone]. It starts a day
+ * early, since an episode subbed on that day may have aired in Japan the day before.
  */
 internal fun airingWindow(
-    monday: Long,
+    first: Long,
     zone: ScheduleZone,
 ): Pair<Long, Long> {
     fun startOf(day: Long): Long = (day * SECONDS_PER_DAY).let { it - zone.offsetSecondsAt(Instant.fromEpochSeconds(it)) }
-    return startOf(monday - 1) to startOf(monday + DAYS_IN_WEEK)
+    return startOf(first - 1) to startOf(first + DAYS_IN_WEEK)
 }
 
-private fun localDay(
+internal fun localDay(
     instant: Instant,
     zone: ScheduleZone,
 ): Long = (instant.epochSeconds + zone.offsetSecondsAt(instant)).floorDiv(SECONDS_PER_DAY)
 
-// 1 January 1970 was a Thursday, three days after a Monday.
-private fun mondayOf(day: Long): Long = day - (day + 3).mod(DAYS_IN_WEEK.toLong())
+/** The number of the Monday to Sunday week [day] is in, in the year its Thursday is in. */
+internal fun isoWeek(day: Long): IsoWeek {
+    val year = { thursday: Long -> AirDate.at(thursday * SECONDS_PER_DAY, 0).year }
+    val thursday = firstDayOf(day, WeekStart.MONDAY) + 3
+    // Week 1 has the year's first Thursday, so the number is how many there have been.
+    return IsoWeek(year(thursday), generateSequence(thursday) { it - DAYS_IN_WEEK }.takeWhile { year(it) == year(thursday) }.count())
+}
+
+// 1 January 1970 was a Thursday, three days after a Monday and four after a Sunday.
+private fun firstDayOf(
+    day: Long,
+    start: WeekStart,
+): Long = day - (day + if (start == WeekStart.MONDAY) 3 else 4).mod(DAYS_IN_WEEK.toLong())
 
 private const val SECONDS_PER_DAY = 86_400L
-private const val DAYS_IN_WEEK = 7
+internal const val DAYS_IN_WEEK = 7

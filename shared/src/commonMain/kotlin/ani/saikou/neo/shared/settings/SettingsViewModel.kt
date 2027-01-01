@@ -36,6 +36,8 @@ public enum class Setting(
     OPEN_ON(StartScreen.entries),
     TITLE_ARTWORK(OffOn),
     MOVE_LESS(OffOn),
+    CLOCK(ClockChoice.entries),
+    WEEK_START(WeekStart.entries),
 }
 
 /** The value [setting] has now, one of its [Setting.choices]. */
@@ -63,6 +65,8 @@ public operator fun Settings.get(setting: Setting): Any =
         Setting.OPEN_ON -> openOn
         Setting.TITLE_ARTWORK -> titleArtwork
         Setting.MOVE_LESS -> moveLess
+        Setting.CLOCK -> clock
+        Setting.WEEK_START -> schedule.weekStart
     }
 
 internal fun Settings.with(
@@ -92,6 +96,8 @@ internal fun Settings.with(
         Setting.OPEN_ON -> copy(openOn = value as StartScreen)
         Setting.TITLE_ARTWORK -> copy(titleArtwork = value as Boolean)
         Setting.MOVE_LESS -> copy(moveLess = value as Boolean)
+        Setting.CLOCK -> copy(clock = value as ClockChoice)
+        Setting.WEEK_START -> copy(schedule = schedule.copy(weekStart = value as WeekStart))
     }
 
 /** The Settings screen's state: the saved settings, or null until they're read. */

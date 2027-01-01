@@ -3,8 +3,13 @@ package ani.saikou.neo.shared.schedule
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AirType
 import ani.saikou.neo.shared.catalogue.AiringStatus
+import ani.saikou.neo.shared.catalogue.AnimeScheduleError
+import ani.saikou.neo.shared.catalogue.AnimeScheduleResult
+import ani.saikou.neo.shared.catalogue.IsoWeek
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.catalogue.TimetableEpisode
+import ani.saikou.neo.shared.settings.WeekStart
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
@@ -162,6 +167,26 @@ class ScheduleWeekTest {
     }
 
     @Test
+    fun aWeekCanRunSundayToSaturday() {
+        val rows =
+            scheduleRows(
+                listOf(
+                    episode("sunday", 1, AirType.SUB, "2026-11-15T12:00:00Z"),
+                    episode("next-sunday", 1, AirType.SUB, "2026-11-22T12:00:00Z"),
+                ),
+            )
+
+        val week = scheduleWeek(rows, TestZone(0), Instant.parse("2026-11-18T12:00:00Z"), WeekStart.SUNDAY)
+        val onSunday = scheduleWeek(rows, TestZone(0), Instant.parse("2026-11-22T12:00:00Z"), WeekStart.SUNDAY)
+
+        assertEquals((15..21).map { AirDate(2026, 11, it) }, week.days.map { it.date })
+        assertEquals(3, week.today)
+        assertEquals(listOf("sunday"), week.days.flatMap { day -> day.rows.map { it.route } })
+        assertEquals(0, onSunday.today)
+        assertEquals(listOf("next-sunday"), onSunday.days[0].rows.map { it.route })
+    }
+
+    @Test
     fun eachTimeUsesTheZonesOffsetAtThatTime() {
         // The clock goes back an hour on Wednesday, so a 23:30 show on Thursday is still Thursday.
         val zone = TestZone(1, laterOffsetHours = 0, changesAt = Instant.parse("2026-11-18T00:00:00Z"))
@@ -223,9 +248,64 @@ class AiringWindowTest {
     @Test
     fun theWindowRunsFromTheDayBeforeMondayToTheEndOfSundayInTheZone() {
         // Monday 16 November 2026, nine hours ahead of UTC.
-        val (from, to) = airingWindow(monday = 20_773, zone = TestZone(9))
+        val (from, to) = airingWindow(first = 20_773, zone = TestZone(9))
 
         assertEquals(Instant.parse("2026-11-14T15:00:00Z").epochSeconds, from)
         assertEquals(Instant.parse("2026-11-22T15:00:00Z").epochSeconds, to)
+    }
+}
+
+class TimetableTest {
+    private val asked = mutableListOf<IsoWeek?>()
+
+    private suspend fun timetable(
+        first: Long,
+        answer: (IsoWeek?) -> AnimeScheduleResult,
+    ) = timetable(first, TestZone(0)) {
+        asked += it
+        answer(it)
+    }
+
+    private fun airing(vararg times: String) = AnimeScheduleResult.Success(times.map { episode(it, 1, AirType.SUB, it) })
+
+    @Test
+    fun aWeekFromMondayIsTheOneAnimeScheduleShowsNow() =
+        runTest {
+            val answer = airing("2026-11-16T12:00:00Z")
+
+            assertEquals(answer, timetable(20_773) { answer })
+            assertEquals(listOf<IsoWeek?>(null), asked)
+        }
+
+    @Test
+    fun aWeekFromSundayTakesTwoAndLeavesOutTheRest() =
+        runTest {
+            val episodes =
+                timetable(20_772) {
+                    if (it == IsoWeek(2026, 46)) {
+                        airing("2026-11-14T23:00:00Z", "2026-11-15T00:00:00Z")
+                    } else {
+                        airing("2026-11-21T23:00:00Z", "2026-11-22T00:00:00Z")
+                    }
+                }
+
+            assertEquals(listOf<IsoWeek?>(IsoWeek(2026, 46), IsoWeek(2026, 47)), asked)
+            assertEquals(airing("2026-11-15T00:00:00Z", "2026-11-21T23:00:00Z"), episodes)
+        }
+
+    @Test
+    fun aWeekWithHalfMissingFails() =
+        runTest {
+            val failure = AnimeScheduleResult.Failure(AnimeScheduleError.Network(null))
+
+            assertEquals(failure, timetable(20_772) { if (it == IsoWeek(2026, 46)) airing() else failure })
+        }
+
+    // Friday 1 January 2027 is still in the last week of 2026, and the Monday after starts week 1.
+    @Test
+    fun weeksAreNumberedByTheirThursday() {
+        assertEquals(IsoWeek(2026, 53), isoWeek(20_819))
+        assertEquals(IsoWeek(2027, 1), isoWeek(20_822))
+        assertEquals(IsoWeek(2026, 1), isoWeek(20_454))
     }
 }

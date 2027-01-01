@@ -75,6 +75,7 @@ import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.AudioDefault
+import ani.saikou.neo.shared.settings.ClockChoice
 import ani.saikou.neo.shared.settings.NextEpisode
 import ani.saikou.neo.shared.settings.QualityDefault
 import ani.saikou.neo.shared.settings.Rewind
@@ -92,6 +93,7 @@ import ani.saikou.neo.shared.settings.SubtitlesDefault
 import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.TickSummary
 import ani.saikou.neo.shared.settings.UpdateAniList
+import ani.saikou.neo.shared.settings.WeekStart
 import ani.saikou.neo.shared.settings.get
 import ani.saikou.neo.shared.settings.isLastTick
 import ani.saikou.neo.shared.settings.summary
@@ -162,7 +164,7 @@ enum class SettingsCategory(
     SCHEDULE(
         R.string.settings_schedule,
         NeoIcons.Schedule,
-        listOf(Setting.CHINESE_ANIMATION, Setting.SHORT_EPISODES),
+        listOf(Setting.CHINESE_ANIMATION, Setting.SHORT_EPISODES, Setting.CLOCK, Setting.WEEK_START),
         listOf(TickList.RELEASES, TickList.FORMATS),
     ),
     PLAYBACK(
@@ -992,6 +994,22 @@ private fun Setting.text() =
         Setting.SHORT_EPISODES -> {
             SettingText(R.string.settings_short_episodes, R.plurals.settings_short_episodes_help, ScheduleSettings.SHORT_EPISODE_MINUTES) {
                 if (it == true) R.string.settings_on else R.string.settings_off
+            }
+        }
+
+        Setting.CLOCK -> {
+            SettingText(R.string.settings_clock, R.string.settings_clock_help) {
+                when (it as ClockChoice) {
+                    ClockChoice.DEVICE -> R.string.settings_clock_device
+                    ClockChoice.HOURS_12 -> R.string.settings_clock_12
+                    ClockChoice.HOURS_24 -> R.string.settings_clock_24
+                }
+            }
+        }
+
+        Setting.WEEK_START -> {
+            SettingText(R.string.settings_week_start, R.string.settings_week_start_help) {
+                if (it == WeekStart.SUNDAY) R.string.settings_sunday else R.string.settings_monday
             }
         }
 
