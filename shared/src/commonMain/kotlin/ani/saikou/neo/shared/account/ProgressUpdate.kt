@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.account
 
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.library.ScoreFormat
 
 /** Where a show sits on the user's AniList list. */
 public enum class ListStatus {
@@ -64,6 +65,8 @@ public data class ShowEntry(
     val title: AnimeTitle? = null,
     val malId: Int? = null,
     val coverImageUrl: String? = null,
+    /** How the user scores shows, when they have an [entry]. */
+    val scoreFormat: ScoreFormat = ScoreFormat.POINT_100,
 )
 
 /**

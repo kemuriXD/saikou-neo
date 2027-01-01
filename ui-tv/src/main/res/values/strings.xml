@@ -78,35 +78,17 @@
     <string name="details_play">Play E%1$d</string>
     <!-- The second is how far in, such as "Resume E7 · 12:04". -->
     <string name="details_resume">Resume E%1$d · %2$s</string>
-    <plurals name="details_header_episodes">
-        <item quantity="one">%1$d ep</item>
-        <item quantity="other">%1$d eps</item>
-    </plurals>
     <string name="details_watch_order">Watch order</string>
     <string name="details_recommendations">Recommendations</string>
-    <plurals name="details_episode_count">
-        <item quantity="one">%1$,d episode</item>
-        <item quantity="other">%1$,d episodes</item>
-    </plurals>
-    <plurals name="details_episodes_so_far">
-        <item quantity="one">%1$,d episode so far</item>
-        <item quantity="other">%1$,d episodes so far</item>
-    </plurals>
-    <plurals name="details_episodes_aired">
-        <item quantity="one">%1$,d aired</item>
-        <item quantity="other">%1$,d aired</item>
-    </plurals>
+    <string name="details_recommended">People who liked this also watched</string>
+    <string name="details_same_studio">From the same studio</string>
     <string name="details_film">Film</string>
-    <plurals name="details_extras">
-        <item quantity="one">%d extra</item>
-        <item quantity="other">%d extras</item>
-    </plurals>
     <string name="details_extras">Extras</string>
     <string name="details_episode_range">%1$d–%2$d</string>
     <string name="details_episode_number">Episode %1$d</string>
     <string name="details_episode_season">Season %1$d</string>
     <string name="details_next_entry">Next entry</string>
-    <string name="details_episode_titled">%1$d · %2$s</string>
+    <string name="details_newest_first">Newest first</string>
     <string name="details_minutes">%1$d min</string>
     <string name="details_hours_minutes">%1$d h %2$d min</string>
     <string name="details_aired_on">Aired %1$s</string>
@@ -114,6 +96,7 @@
     <string name="details_released_on">Released %1$s</string>
     <string name="details_episode_watched">Watched</string>
     <string name="details_episode_left">%1$d min left</string>
+    <string name="details_episode_new">New</string>
     <string name="details_position_saved">Position saved on this TV · %1$s</string>
     <!-- MAL marks the episode as one outside the main story. -->
     <string name="details_episode_filler">Filler</string>
@@ -122,27 +105,29 @@
     <!-- "Hold [OK] to mark watched", above the episodes. -->
     <string name="details_mark_hint_hold">Hold</string>
     <string name="details_mark_hint_key">OK</string>
-    <string name="details_mark_hint_after">to mark watched</string>
-    <string name="details_mark_watched">Mark watched up to here</string>
-    <string name="details_mark_watched_help">AniList moves to episode %1$d</string>
+    <string name="details_hold_hint_after">for more</string>
+    <string name="details_mark_watched">Mark watched</string>
+    <string name="details_mark_watched_to_here">Mark watched up to here</string>
     <string name="details_mark_unwatched">Mark unwatched</string>
     <string name="details_mark_unwatched_help">AniList goes back to episode %1$d</string>
     <string name="details_mark_unwatched_help_none">AniList goes back to none watched</string>
-    <string name="details_watch_order_note">Release order from relations. It only lists what AniList links to this show.</string>
-    <string name="details_watch_order_chiaki_note">Everything in the series by air date, recaps and shorts included.</string>
+    <string name="details_menu_play">Play</string>
+    <string name="details_menu_server">Choose a server</string>
+    <string name="details_menu_reset">Reset progress</string>
+    <string name="details_menu_report">Report a wrong episode</string>
     <!-- The names of the sites whose watch order a pill shows. -->
     <string name="details_watch_order_chiaki" translatable="false">Chiaki</string>
     <string name="details_watch_order_anilist" translatable="false">AniList</string>
-    <!-- Where focus is on the watch order path, such as "11 of 23". -->
-    <string name="details_watch_order_position">%1$d of %2$d</string>
     <plurals name="details_watch_order_entries">
-        <item quantity="one">%d entry</item>
-        <item quantity="other">%d entries</item>
+        <item quantity="one">%d entry, in release order</item>
+        <item quantity="other">%d entries, in release order</item>
     </plurals>
-    <!-- Ends the line under a recap or short side entry in the watch order. -->
-    <string name="details_watch_order_optional">optional</string>
-    <string name="details_you_are_here">You are here</string>
-    <string name="details_on_episode">E%1$d</string>
+    <!-- Over a recap or short side entry in the watch order. -->
+    <string name="details_watch_order_optional">Skip if you like</string>
+    <string name="details_you_are_here">You’re here</string>
+    <string name="details_watch_order_from">Order from</string>
+    <string name="details_watch_order_not_watched">Not watched</string>
+    <string name="details_watch_order_undated">No date yet</string>
     <string name="details_relation_parent">Parent</string>
     <string name="details_relation_prequel">Prequel</string>
     <string name="details_relation_sequel">Sequel</string>
@@ -154,6 +139,14 @@
     <string name="details_status_cancelled">Cancelled</string>
     <!-- When an episode airs, such as "Thursday, 14:00". -->
     <string name="details_day_and_time">%1$s, %2$s</string>
+    <!-- How long until an episode airs, such as "3 days 4 h". -->
+    <string name="details_days_hours" tools:ignore="PluralsCandidate">%1$d d %2$d h</string>
+    <string name="details_until_episode">Until episode %1$d</string>
+    <!-- When an episode airs, such as "Thursday, 14:00 your time". -->
+    <string name="details_your_time">%1$s your time</string>
+    <string name="details_starts_today">Starts today</string>
+    <string name="details_today">Today</string>
+    <string name="details_starts">Starts %1$s</string>
     <!-- The newest episode, until about when the next one airs. -->
     <string name="details_episode_out">Episode %1$d out now</string>
     <string name="details_episode_then">Episode %1$d: %2$s</string>
@@ -201,9 +194,10 @@
     <string name="details_note">Note</string>
     <!-- Where AniList’s synopsis came from, such as "Source: Crunchyroll". -->
     <string name="details_source">Source: %1$s</string>
-    <string name="details_failed">Couldn’t load this anime.</string>
+    <string name="details_failed">This show didn’t load</string>
+    <string name="details_failed_body">AniList didn’t answer. It’s usually back within a minute.</string>
     <!-- Instead of details_failed when the TV isn’t online. -->
-    <string name="details_offline">No internet connection, so this anime couldn’t load.</string>
+    <string name="details_offline">This TV has no internet connection.</string>
     <string name="details_offline_retrying">Trying again in 30 seconds</string>
     <!-- One site’s rating, such as "IMDb 8.9", for screen readers. -->
     <string name="details_site_rating">%1$s %2$s</string>
@@ -662,31 +656,30 @@
     <string name="genre_nothing_fits">No %1$s shows fit these filters</string>
     <string name="genre_nothing_fits_body">Change a filter, or clear them all to see every %1$s show.</string>
     <string name="genre_clear_filters">Clear filters</string>
-    <!-- The streams for an episode, from the installed sources. -->
-    <string name="streams_episode">E%1$d</string>
-    <string name="streams_episode_titled">E%1$d · %2$s</string>
     <string name="streams_sub">Sub</string>
     <string name="streams_dub">Dub</string>
     <string name="streams_hard_sub">Hard sub</string>
     <!-- On a server that stopped answering in the player this session. It can still be picked. -->
     <string name="streams_failed">Didn’t play</string>
     <string name="server_default">Default server</string>
+    <string name="streams_episode">E%1$d</string>
+    <string name="streams_episode_titled">E%1$d · %2$s</string>
+    <string name="streams_title" tools:ignore="PluralsCandidate">Play episode %1$d from</string>
+    <string name="streams_title_film">Play the film from</string>
+    <string name="streams_order">In the order of your sources</string>
+    <plurals name="streams_still_looking">
+        <item quantity="one">Still asking %1$d source</item>
+        <item quantity="other">Still asking %1$d sources</item>
+    </plurals>
+    <string name="streams_best">Best available</string>
+    <string name="streams_best_help">Picks for you and switches if it stops</string>
+    <!-- Why a source has nothing to play, and that OK asks it again. -->
+    <string name="streams_ask_again">%1$s. Press OK to ask again.</string>
     <!-- A video height on a server row, such as "1080p". -->
     <string name="streams_quality">%1$dp</string>
-    <!-- Between a server’s qualities and its runtime, as in "1080p · 720p · 24 min". -->
-    <string name="streams_meta_separator">" · "</string>
     <string name="streams_all">All</string>
-    <string name="streams_sources">Sources</string>
     <string name="streams_show">Show servers</string>
     <string name="streams_looking">Looking…</string>
-    <plurals name="streams_servers">
-        <item quantity="one">%1$d server</item>
-        <item quantity="other">%1$d servers</item>
-    </plurals>
-    <string name="streams_group">%1$s · %2$d</string>
-    <string name="streams_retry">Retry</string>
-    <string name="streams_retry_hint">Ask it again, or pick another source on the left.</string>
-    <string name="streams_still_looking">%1$s · still looking</string>
     <string name="streams_no_servers">No servers for this episode</string>
     <string name="streams_only_edition">Only %1$s here</string>
     <string name="streams_no_answer">Didn’t answer in %1$d s</string>
@@ -699,10 +692,16 @@
     <string name="streams_offline">This TV isn’t online. Check its Wi-Fi or cable</string>
     <string name="streams_wont_start">This source wouldn’t start</string>
     <string name="streams_link_expired">The link stopped working</string>
-    <string name="streams_no_sources_title">No sources installed yet</string>
-    <string name="streams_no_sources_body">Saikou Neo doesn’t come with video sources. Add one with a link or code in Settings\u00A0>\u00A0Sources to play episode %1$d.</string>
+    <string name="streams_no_sources_title">Add a source to watch</string>
+    <string name="streams_no_sources_body">Saikou Neo doesn’t come with video sources. Add one from your phone or type its link, and this episode plays here.</string>
     <string name="streams_add_source">Add a source</string>
-    <string name="streams_nothing_plays">No source could play this episode</string>
+    <string name="streams_wont_play" tools:ignore="PluralsCandidate">Episode %1$d won’t play right now</string>
+    <string name="streams_wont_play_film">This film won’t play right now</string>
+    <plurals name="streams_nothing_plays">
+        <item quantity="one">Your source had nothing that plays. Your place is saved.</item>
+        <item quantity="other">We asked all %1$d sources and none of them had anything that plays. Your place is saved.</item>
+    </plurals>
+    <string name="streams_see_why">See why</string>
     <string name="streams_try_again">Try again</string>
     <string name="streams_not_out_title" tools:ignore="PluralsCandidate">Episode %1$d isn’t out yet</string>
     <string name="streams_not_out_body">It airs %1$s. Come back then to watch it.</string>
@@ -1023,7 +1022,7 @@
     <!-- Asking where to pick up when AniList and this TV disagree (ADR 0050). -->
     <string name="details_pick_up_title">AniList and this TV disagree</string>
     <string name="details_pick_up_body">Pick where to carry on. The other one is updated to match.</string>
-    <string name="details_pick_up_anilist">AniList · Recommended</string>
+    <string name="details_pick_up_anilist">AniList</string>
     <string name="details_pick_up_this_tv">This TV</string>
     <string name="details_pick_up_start">Start episode %1$d</string>
     <string name="details_pick_up_resume">Resume episode %1$d</string>
@@ -1048,13 +1047,8 @@
     <string name="list_rewatching">Rewatching</string>
     <string name="list_paused">Paused</string>
     <string name="list_dropped">Dropped</string>
-    <string name="list_title">Your list on AniList</string>
-    <string name="list_body">Pick a status. AniList changes straight away.</string>
-    <string name="list_remove">Remove from your list</string>
-    <plurals name="list_completed_help">
-        <item quantity="one">Marks the episode watched</item>
-        <item quantity="other">Marks all %d episodes watched</item>
-    </plurals>
+    <string name="list_title">Your list</string>
+    <string name="list_more">More options</string>
 
     <!-- The notice after the TV changes your AniList list (ADR 0056). %1$s is the show. -->
     <string name="notice_episode_on_anilist">%1$s · Episode %2$d on AniList</string>
@@ -1322,8 +1316,8 @@
     <string name="library_empty_dropped_title">Nothing dropped yet</string>
     <string name="library_empty_dropped_body">Shows you drop on AniList show up here.</string>
     <string name="library_edit_title">Edit your entry</string>
-    <string name="library_edit_saves_both">Saved to AniList and MyAnimeList straight away.</string>
-    <string name="library_edit_saves_anilist">Saved to AniList straight away.</string>
+    <string name="library_edit_saves_both">Saves to AniList and MyAnimeList</string>
+    <string name="library_edit_saves_anilist">Saves to AniList</string>
     <string name="library_edit_status">Status</string>
     <string name="library_edit_score">Score</string>
     <string name="library_edit_progress">Progress</string>

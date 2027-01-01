@@ -52,8 +52,7 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
 
         compose.onNodeWithTag(watchOrderListTag(WatchOrderList.CHIAKI)).assertIsSelected()
         compose.onNodeWithTag(watchOrderListTag(WatchOrderList.ANILIST)).assertIsNotSelected()
-        compose.onNodeWithText("Everything in the series by air date, recaps and shorts included.").assertExists()
-        compose.onNodeWithText("4 entries").assertExists()
+        compose.onNodeWithText("4 entries, in release order").assertExists()
         compose.onNodeWithTag(watchOrderTag(12)).assertExists()
     }
 
@@ -68,24 +67,22 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
     fun aRecapSaysItIsOptional() {
         showWatchOrder(DetailsState.Loaded(franchise, chiaki = series))
 
-        compose.onNodeWithText("Special · 1 ep · optional").assertExists()
+        compose.onNodeWithText("Skip if you like").assertExists()
     }
 
     @Test
-    fun rightOnThePillsSwitchesToAniListsListAndDownLandsAfterThisShow() {
+    fun leftOnThePillsSwitchesToAniListsListAndDownLandsAfterThisShow() {
         showWatchOrder(DetailsState.Loaded(franchise, chiaki = series))
 
         press(Key.DirectionDown)
         compose.onNodeWithTag(watchOrderListTag(WatchOrderList.CHIAKI)).assertIsFocused()
-        press(Key.DirectionRight)
+        press(Key.DirectionLeft)
         compose.onNodeWithTag(watchOrderListTag(WatchOrderList.ANILIST)).assertIsSelected()
-        compose.onNodeWithText("Release order from relations. It only lists what AniList links to this show.").assertExists()
         compose.onNodeWithTag(watchOrderTag(12)).assertDoesNotExist()
 
         press(Key.DirectionDown)
         // The film after this show in AniList's order.
         compose.onNodeWithTag(watchOrderTag(9)).assertIsFocused()
-        compose.onNodeWithText("3 of 3").assertExists()
     }
 
     @Test
@@ -110,6 +107,6 @@ class WatchOrderListsTest : DetailsScreenTestBase() {
         showWatchOrder(DetailsState.Loaded(franchise))
 
         compose.onNodeWithTag(watchOrderListTag(WatchOrderList.CHIAKI)).assertDoesNotExist()
-        compose.onNodeWithText("3 entries").assertExists()
+        compose.onNodeWithText("3 entries, in release order").assertExists()
     }
 }

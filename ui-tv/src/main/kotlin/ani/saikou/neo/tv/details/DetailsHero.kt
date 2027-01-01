@@ -39,6 +39,7 @@ import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.story
 import ani.saikou.neo.shared.details.DetailsState
+import ani.saikou.neo.shared.details.premiere
 import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.playback.formatPlaybackTime
@@ -148,13 +149,17 @@ internal fun Hero(
 
 /** What the show is, when it's from, how many episodes it has and where it stands, such as "TV", "Winter 2026", "Airing". */
 @Composable
-private fun DetailsState.Loaded.heroFacts(): List<String> {
+internal fun DetailsState.Loaded.heroFacts(status: Boolean = true): List<String> {
     val card = details.card
     return listOfNotNull(
         card.formatName(),
         card.seasonName(),
         card.episodes?.takeIf { card.format != "MOVIE" }?.let { pluralStringResource(R.plurals.home_episodes, it, it) },
-        statusNames[details.status]?.let { stringResource(it) },
+        if (premiere != null) {
+            premiere?.let { startsText(it.airingAtEpochSeconds) }
+        } else {
+            statusNames[details.status]?.takeIf { status }?.let { stringResource(it) }
+        },
     )
 }
 

@@ -32,6 +32,7 @@
       "studios": {
         "nodes": [
           {
+            "id": 11,
             "name": "Sunrise"
           }
         ]

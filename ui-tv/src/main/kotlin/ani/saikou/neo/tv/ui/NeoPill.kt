@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -37,7 +39,7 @@ internal fun NeoPill(
     val colors = NeoTheme.colors
     Surface(
         onClick = onClick,
-        modifier = modifier.height(ChipHeight),
+        modifier = modifier.height(ChipHeight).semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         border = ClickableSurfaceDefaults.border(border = if (selected) Border(BorderStroke(1.dp, colors.lineStrong)) else Border.None),
         colors =

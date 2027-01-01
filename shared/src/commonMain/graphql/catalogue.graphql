@@ -76,6 +76,7 @@ query AnimeDetails($id: Int!) {
     genres
     studios(isMain: true) {
       nodes {
+        id
         name
       }
     }
@@ -212,6 +213,31 @@ query AiringWeek($page: Int!, $from: Int!, $to: Int!) {
           native
         }
         synonyms
+      }
+    }
+  }
+}
+
+# What a studio made itself, its best known first.
+query StudioAnime($id: Int!, $perPage: Int!) {
+  Studio(id: $id) {
+    media(isMain: true, sort: [POPULARITY_DESC], perPage: $perPage) {
+      nodes {
+        ...AnimeCardFields
+        type
+        isAdult
+      }
+    }
+  }
+}
+
+# Where the signed-in user has each anime on their list, asked with their token.
+query AnimeOnList($ids: [Int]!) {
+  Page(perPage: 50) {
+    media(id_in: $ids, type: ANIME) {
+      id
+      mediaListEntry {
+        status
       }
     }
   }

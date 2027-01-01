@@ -1,57 +1,49 @@
 package ani.saikou.neo.tv.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
+import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.library.EditEntryPanel
 import ani.saikou.neo.tv.theme.NeoTheme
 
 const val LIST_BUTTON_TAG = "list-button"
 const val LIST_PANEL_TAG = "list-panel"
-const val LIST_REMOVE_TAG = "list-remove"
+const val LIST_SCORE_TAG = "list-score"
+const val LIST_MORE_TAG = "list-more"
 
 /** The test tag of [status]'s row in the list panel. */
 fun listStatusTag(status: ListStatus): String = "list-${status.name.lowercase()}"
 
-// The order AniList's own list uses.
+// From the design.
 private val PanelStatuses =
-    listOf(ListStatus.WATCHING, ListStatus.PLANNING, ListStatus.COMPLETED, ListStatus.REWATCHING, ListStatus.PAUSED, ListStatus.DROPPED)
+    listOf(ListStatus.WATCHING, ListStatus.PLANNING, ListStatus.COMPLETED, ListStatus.PAUSED, ListStatus.DROPPED, ListStatus.REWATCHING)
 
 /** The show's status on your list with a tick, or Add to list. OK opens the list panel (ADR 0051). */
 @Composable
@@ -89,56 +81,76 @@ fun ListButton(
 }
 
 /**
- * The side panel for picking [show]'s status on your list, with focus on the one it has. [onChange] gets the status
- * picked, or null for Remove, which shows only when the show is on the list. Back calls [onClose].
+ * The side panel for a show on your list, with focus on the status it has. [onChange] gets the status picked, or null for
+ * Remove. A show on the list also has its score and More options, which both open the edit panel, with Remove in it, and
+ * [onSave] gets what was changed there. Back calls [onClose], or comes back here from the edit panel.
  */
 @Composable
 fun YourListPanel(
-    show: String,
     state: ListButtonState.Shown,
     onChange: (ListStatus?) -> Unit,
+    onSave: (EditDraft) -> Unit,
+    malConnected: Boolean,
     onClose: () -> Unit,
 ) {
+    // The entry while it's being edited, and whether its score was picked.
+    var editing by remember { mutableStateOf<EditDraft?>(null) }
+    var onScore by remember { mutableStateOf<Boolean?>(null) }
+    editing?.let { draft ->
+        EditEntryPanel(
+            draft,
+            onDraft = { editing = it },
+            malConnected = malConnected,
+            saving = false,
+            failed = false,
+            onSave = { onSave(draft) },
+            onRemove = { onChange(null) },
+            onClose = { editing = null },
+            startOnScore = onScore == true,
+        )
+        return
+    }
     BackHandler(onBack = onClose)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Box(Modifier.fillMaxSize().testTag(LIST_PANEL_TAG)) {
         PanelDim()
         NeoPanel(Modifier.keepsArrowsIn()) {
-            PanelHeading(stringResource(R.string.list_title), stringResource(R.string.list_body), eyebrow = show)
-            val focused = state.status ?: PanelStatuses.first()
+            PanelHeading(
+                stringResource(R.string.list_title),
+                stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist),
+            )
+            val starts = state.status ?: PanelStatuses.first()
             PanelStatuses.forEach { status ->
                 NeoOptionRow(
                     name = statusName(status),
-                    help =
-                        state.episodes?.takeIf { status == ListStatus.COMPLETED }?.let {
-                            pluralStringResource(
-                                R.plurals.list_completed_help,
-                                it,
-                                it,
-                            )
-                        },
                     ticked = status == state.status,
                     onClick = { onChange(status) },
                     modifier =
-                        Modifier.testTag(listStatusTag(status)).then(
-                            if (status ==
-                                focused
-                            ) {
-                                Modifier.focusRequester(first)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        Modifier
+                            .testTag(listStatusTag(status))
+                            .then(if (status == starts && onScore == null) Modifier.focusRequester(first) else Modifier),
                 )
             }
-            if (state.status != null) {
+            val entry = state.entry
+            if (entry != null) {
+                fun edit(score: Boolean) {
+                    onScore = score
+                    editing = entry
+                }
                 PanelDivider()
                 NeoOptionRow(
-                    name = stringResource(R.string.list_remove),
-                    icon = NeoIcons.Remove,
-                    onClick = { onChange(null) },
-                    modifier = Modifier.testTag(LIST_REMOVE_TAG),
+                    name = stringResource(R.string.library_edit_score),
+                    value = entry.scoreFormat.show(entry.score) ?: stringResource(R.string.library_edit_no_score),
+                    icon = NeoIcons.Star,
+                    onClick = { edit(score = true) },
+                    modifier = Modifier.testTag(LIST_SCORE_TAG).then(if (onScore == true) Modifier.focusRequester(first) else Modifier),
+                )
+                NeoOptionRow(
+                    name = stringResource(R.string.list_more),
+                    icon = NeoIcons.Settings,
+                    onClick = { edit(score = false) },
+                    modifier = Modifier.testTag(LIST_MORE_TAG).then(if (onScore == false) Modifier.focusRequester(first) else Modifier),
                 )
             }
         }

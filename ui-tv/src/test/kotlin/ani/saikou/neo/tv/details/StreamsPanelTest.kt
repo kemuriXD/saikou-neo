@@ -9,9 +9,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,7 +92,7 @@ private val servers =
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class StreamsPageTest {
+class StreamsPanelTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -110,7 +114,7 @@ class StreamsPageTest {
                     DetailsState.Loaded(details, episodes = episodeList(details, episodes, AirDate(2026, 10, 26))),
                     streams = { episode, back, modifier ->
                         askedFor = episode
-                        StreamsPage(
+                        StreamsPanel(
                             state = state.value,
                             episode = episode,
                             title = "Show 7",
@@ -124,7 +128,7 @@ class StreamsPageTest {
                                     onAddSource = { addedSource = true },
                                     onOpen = { opens++ },
                                 ),
-                            modifier = modifier,
+                            focusModifier = modifier,
                             failed = failed.value,
                         )
                     },
@@ -157,8 +161,7 @@ class StreamsPageTest {
 
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(hasText("Didn’t play", substring = true))
         compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("Didn’t play", substring = true).not())
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -166,13 +169,35 @@ class StreamsPageTest {
     }
 
     @Test
-    fun choosingAnEpisodeOpensItsStreams() {
+    fun bestAvailableSkipsAServerThatFailed() {
+        failed.value = setOf(PlayServer(demo, sub, 2))
+        openEpisodeTwo()
+
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(demo.id to dub.name), picked)
+    }
+
+    @Test
+    fun choosingAnEpisodeOpensItsServersOverThePage() {
         openEpisodeTwo()
 
         assertEquals(2, askedFor)
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assert(hasText("E2 · Confrontation"))
-        compose.onNodeWithTag(episodeTag(2)).assertDoesNotExist()
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+        compose.onNodeWithText("Play episode 2 from").assertExists()
+        compose.onNodeWithTag(episodeTag(2)).assertExists()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun focusStaysInThePanel() {
+        openEpisodeTwo()
+
+        press(Key.DirectionLeft)
+        press(Key.DirectionRight)
+        press(Key.DirectionUp)
+        compose.onNode(isFocused() and hasAnyAncestor(hasTestTag(STREAMS_PANEL_TAG))).assertExists()
+        repeat(6) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(sourceTag(example.id)).assertIsFocused()
     }
 
     @Test
@@ -182,77 +207,61 @@ class StreamsPageTest {
         Espresso.pressBack()
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_PANEL_TAG).assertDoesNotExist()
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
     }
 
     @Test
-    fun allShowsSubAndDubUnderHeadingsWithNoBadge() {
+    fun aServerSaysItsQualityEditionLengthAndSource() {
         openEpisodeTwo()
 
         compose.onNodeWithTag(editionTag(SubOrDub.BOTH)).assertIsSelected()
-        compose.onNodeWithText("SUB · 1").assertExists()
-        compose.onNodeWithText("DUB · 1").assertExists()
-        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("1080p · 720p · 24 min") and !hasText("SUB"))
-        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(!hasText("DUB"))
+        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("1080p · Sub · 24 min · Demo source"))
+        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(hasText("Dub · Demo source"))
     }
 
     @Test
-    fun aServerShowsItsQualitiesAndNothingWhenItHasNone() {
-        state.value =
-            servers.copy(sources = listOf(SourceServers(demo, SourceAnswer.Found(listOf(sub, hard, dub)))))
+    fun withOneEditionThereAreNoPills() {
+        state.value = servers.copy(sources = listOf(SourceServers(demo, SourceAnswer.Found(listOf(sub, hard)))))
         openEpisodeTwo()
 
-        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assert(hasText("1080p · 720p · 24 min"))
-        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("720p"))
-        compose.onNodeWithTag(serverTag(demo.id, dub.id)).assert(!hasText("p", substring = true) and !hasText("min", substring = true))
+        compose.onNodeWithTag(editionTag(SubOrDub.BOTH)).assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
     }
 
     @Test
-    fun subShowsOneListWithHardSubTaggedAtTheEnd() {
+    fun subLeavesOutDubAndPutsHardSubLast() {
         state.value =
             servers.copy(sources = listOf(SourceServers(demo, SourceAnswer.Found(listOf(hard, dub, sub)))), subOrDub = SubOrDub.SUB)
         openEpisodeTwo()
 
-        compose.onNodeWithText("SUB · 2").assertDoesNotExist()
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertDoesNotExist()
-        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard sub"))
-        press(Key.DirectionRight)
+        compose.onNodeWithTag(serverTag(demo.id, hard.id)).assert(hasText("Hard sub", substring = true))
+        press(Key.DirectionDown)
         compose.onNodeWithTag(serverTag(demo.id, sub.id)).assertIsFocused()
         press(Key.DirectionDown)
         compose.onNodeWithTag(serverTag(demo.id, hard.id)).assertIsFocused()
     }
 
     @Test
-    fun eachSourceSaysHowItsDoing() {
+    fun aSourceStillLookingSaysSo() {
         openEpisodeTwo()
 
-        compose.onNodeWithTag(sourceTag(demo.id)).assert(hasText("Demo source") and hasText("2 servers"))
-        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("Looking…"))
+        compose.onNodeWithText("Still asking 1 source").assertExists()
+        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("Example source") and hasText("Looking…"))
     }
 
     @Test
     fun pickingAServerPassesItOn() {
         openEpisodeTwo()
 
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
         compose.onNodeWithTag(serverTag(demo.id, dub.id)).assertIsFocused()
         press(Key.DirectionCenter)
 
+        // Best available is the first of them.
         assertEquals(listOf(demo.id to sub.name, demo.id to dub.name), picked)
-    }
-
-    @Test
-    fun leftFromTheServersReturnsToTheirSource() {
-        openEpisodeTwo()
-
-        press(Key.DirectionRight)
-        press(Key.DirectionLeft)
-
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
     }
 
     @Test
@@ -266,15 +275,17 @@ class StreamsPageTest {
     }
 
     @Test
-    fun theListScrollsToAnyNumberOfSources() {
+    fun theListScrollsToAnyNumberOfServers() {
         val many = (1..12).map { InstalledSource("com.example.s$it", "Source $it", "1.0.0") }
         state.value = servers.copy(sources = many.map { SourceServers(it, SourceAnswer.Found(listOf(sub))) })
         openEpisodeTwo()
 
-        compose.onNodeWithTag(sourceTag(many.first().id)).assertIsFocused()
-        repeat(11) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
+        repeat(12) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(serverTag(many.last().id, sub.id)).assertIsFocused().assertIsDisplayed()
+        repeat(12) { press(Key.DirectionUp) }
 
-        compose.onNodeWithTag(sourceTag(many.last().id)).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused().assertIsDisplayed()
     }
 
     private val failing =
@@ -286,20 +297,21 @@ class StreamsPageTest {
                 ),
         )
 
-    /** Down to the failed source, then Right to its Retry. */
+    /** Down past Best available and the one server to the failed source. */
     private fun openTheFailedSource() {
         state.value = failing
         openEpisodeTwo()
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
+        repeat(2) { press(Key.DirectionDown) }
     }
 
     @Test
-    fun rightFromAFailedSourceShowsWhyAndRetry() {
+    fun aFailedSourceSaysWhyAndIsAskedAgain() {
         openTheFailedSource()
 
-        compose.onNodeWithTag(STREAMS_RETRY_TAG).assertIsFocused()
-        compose.onNodeWithText("Ask it again, or pick another source on the left.").assertExists()
+        compose
+            .onNodeWithTag(sourceTag(example.id))
+            .assertIsFocused()
+            .assert(hasText("Didn’t answer in 25 s. Press OK to ask again."))
         press(Key.DirectionCenter)
 
         assertEquals(listOf(example.id), retried)
@@ -328,23 +340,24 @@ class StreamsPageTest {
         state.value = failing.copy(sources = failing.sources.take(1) + SourceServers(example, SourceAnswer.Found(listOf(dub))))
         compose.waitForIdle()
 
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
-        compose.onNodeWithTag(serverTag(example.id, dub.id)).assertDoesNotExist()
+        compose.onNodeWithTag(serverTag(demo.id, sub.id)).assertIsFocused()
+        compose.onNodeWithTag(serverTag(example.id, dub.id)).assertExists()
     }
 
     @Test
-    fun aRateLimitedSourceCountsDownWithoutRetry() {
+    fun aRateLimitedSourceCountsDownAndIsntAskedAgain() {
         state.value =
             failing.copy(
                 sources =
                     failing.sources.take(1) + SourceServers(example, SourceAnswer.Failed(FailReason.RateLimited(30), waitSeconds = 12)),
             )
         openEpisodeTwo()
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
 
-        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("Too many requests. Try again in 12 s"))
-        compose.onNodeWithTag(STREAMS_RETRY_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(sourceTag(example.id)).assertIsFocused()
+        compose.onNodeWithTag(sourceTag(example.id)).assertIsFocused().assert(hasText("Too many requests. Try again in 12 s"))
+        press(Key.DirectionCenter)
+
+        assertEquals(emptyList<String>(), retried)
     }
 
     @Test
@@ -352,8 +365,7 @@ class StreamsPageTest {
         state.value = ServersState(emptyList(), ready = true)
         openEpisodeTwo()
 
-        compose.onNodeWithText("No sources installed yet").assertExists()
-        compose.onNodeWithText("Add one with a link or code in Settings\u00A0>\u00A0Sources", substring = true).assertExists()
+        compose.onNodeWithText("Add a source to watch").assertExists()
         compose.onNodeWithTag(STREAMS_ADD_SOURCE_TAG).assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -375,13 +387,13 @@ class StreamsPageTest {
         compose.waitForIdle()
         fromMain.value = 2
         compose.waitForIdle()
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
 
         compose.runOnIdle { focusManager.clearFocus(force = true) }
         press(Key.DirectionDown)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
     }
 
     @Test
@@ -396,31 +408,46 @@ class StreamsPageTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
     }
 
     @Test
-    fun whenNothingPlaysEachSourceSaysWhy() {
-        state.value =
-            ServersState(
-                listOf(
-                    SourceServers(demo, SourceAnswer.Failed(FailReason.NoAnswer)),
-                    SourceServers(example, SourceAnswer.Failed(FailReason.NotFound)),
-                    SourceServers(starter, SourceAnswer.Found(emptyList())),
-                ),
-                ready = true,
-            )
+    fun whenNothingPlaysItSaysSoAndAsksAgain() {
+        state.value = nothing
         openEpisodeTwo()
 
-        compose.onNodeWithText("No source could play this episode").assertExists()
-        compose.onNodeWithText("Didn’t answer in 25 s").assertExists()
-        compose.onNodeWithText("Couldn’t find Show 7. Try another source.").assertExists()
-        compose.onNodeWithText("No servers for this episode").assertExists()
+        compose.onNodeWithText("Episode 2 won’t play right now").assertExists()
+        compose.onNodeWithText("We asked all 3 sources", substring = true).assertExists()
         compose.onNodeWithTag(STREAMS_TRY_AGAIN_TAG).assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals(1, retries)
     }
+
+    @Test
+    fun seeWhyShowsWhatEachSourceSaid() {
+        state.value = nothing
+        openEpisodeTwo()
+
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(STREAMS_SEE_WHY_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(sourceTag(demo.id)).assertIsFocused().assert(hasText("Didn’t answer in 25 s", substring = true))
+        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("Couldn’t find Show 7. Try another source", substring = true))
+        compose.onNodeWithTag(sourceTag(starter.id)).assert(hasText("No servers for this episode", substring = true))
+    }
+
+    private val nothing =
+        ServersState(
+            listOf(
+                SourceServers(demo, SourceAnswer.Failed(FailReason.NoAnswer)),
+                SourceServers(example, SourceAnswer.Failed(FailReason.NotFound)),
+                SourceServers(starter, SourceAnswer.Found(emptyList())),
+            ),
+            ready = true,
+        )
 
     @Test
     fun comingBackToTheEpisodeAsksAgain() {
@@ -449,32 +476,29 @@ class StreamsPageTest {
     @Test
     fun aRateLimitSaysWhenToTryAgain() {
         state.value =
-            ServersState(
-                listOf(
-                    SourceServers(demo, SourceAnswer.Failed(FailReason.RateLimited(30))),
-                    SourceServers(example, SourceAnswer.Failed(FailReason.RateLimited(150))),
-                    SourceServers(starter, SourceAnswer.Failed(FailReason.RateLimited(null))),
-                ),
-                ready = true,
+            failing.copy(
+                sources =
+                    failing.sources.take(1) +
+                        SourceServers(example, SourceAnswer.Failed(FailReason.RateLimited(150), waitSeconds = 150)) +
+                        SourceServers(starter, SourceAnswer.Failed(FailReason.RateLimited(null))),
             )
         openEpisodeTwo()
 
-        compose.onNodeWithText("Too many requests. Try again in 30 s").assertExists()
-        compose.onNodeWithText("Too many requests. Try again in 3 min").assertExists()
-        compose.onNodeWithText("Too many requests. Try again later").assertExists()
+        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("Too many requests. Try again in 3 min"))
+        compose.onNodeWithTag(sourceTag(starter.id)).assert(hasText("Too many requests. Try again later", substring = true))
     }
 
     @Test
     fun backToEpisodesReturnsToTheEpisode() {
-        state.value = ServersState(listOf(SourceServers(demo, SourceAnswer.Failed(FailReason.Blocked))), ready = true)
+        state.value =
+            ServersState(listOf(SourceServers(demo, SourceAnswer.Found(listOf(sub)))), subOrDub = SubOrDub.DUB, ready = true)
         openEpisodeTwo()
 
-        press(Key.DirectionRight)
         compose.onNodeWithTag(STREAMS_BACK_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(STREAMS_BACK_TAG).assertDoesNotExist()
         compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
     }
 
@@ -487,7 +511,7 @@ class StreamsPageTest {
 
         compose.onNodeWithText("Episode 2 isn’t out yet").assertExists()
         compose.onNodeWithText("It airs 13 Dec 2026.", substring = true).assertExists()
-        compose.onNodeWithText("No source could play this episode").assertDoesNotExist()
+        compose.onNodeWithText("Episode 2 won’t play right now").assertDoesNotExist()
         compose.onNodeWithTag(STREAMS_TRY_AGAIN_TAG).assertDoesNotExist()
         compose.onNodeWithTag(REPORT_THIS_TAG).assertDoesNotExist()
         compose.onNodeWithTag(STREAMS_BACK_TAG).assertIsFocused()
@@ -519,7 +543,7 @@ class StreamsPageTest {
             )
         openEpisodeTwo()
 
-        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("The site blocked the request"))
+        compose.onNodeWithTag(sourceTag(example.id)).assert(hasText("The site blocked the request", substring = true))
         compose.onNodeWithTag(sourceTag(starter.id)).assert(hasText("Only Dub here"))
     }
 }

@@ -1,5 +1,6 @@
 package ani.saikou.neo.tv.details
 
+import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -89,7 +90,7 @@ class DetailsScreenLongListTest : DetailsScreenTestBase() {
     fun spoilersShowByDefault() {
         showEpisodes(seasonal())
 
-        compose.onNodeWithText("1 · Title 1", substring = true).assertExists()
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("Title 1"))
         compose.onNodeWithText("Summary 1").assertExists()
     }
 }

@@ -1,22 +1,18 @@
 package ani.saikou.neo.tv.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -36,9 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.shared.library.EditDraft
@@ -49,7 +42,6 @@ import ani.saikou.neo.tv.ui.NeoPanel
 import ani.saikou.neo.tv.ui.NeoRow
 import ani.saikou.neo.tv.ui.PanelDim
 import ani.saikou.neo.tv.ui.PanelHeading
-import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import ani.saikou.neo.tv.ui.statusName
 
@@ -77,15 +69,16 @@ internal fun EditEntryPanel(
     onSave: () -> Unit,
     onRemove: () -> Unit,
     onClose: () -> Unit,
+    startOnScore: Boolean = false,
 ) {
     BackHandler(onBack = onClose)
     val colors = NeoTheme.colors
     val save = remember { FocusRequester() }
-    val status = remember { FocusRequester() }
-    // Status is the first thing to change. The panel is on screen a frame later, and a focus request before that finds nothing.
+    val first = remember { FocusRequester() }
+    // Status is the first thing to change, unless the score was picked. The panel is on screen a frame later, and a focus request before that finds nothing.
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        val _ = runCatching { status.requestFocus() }
+        val _ = runCatching { first.requestFocus() }
     }
     Box(Modifier.fillMaxSize().testTag(EDIT_PANEL_TAG)) {
         PanelDim()
@@ -103,14 +96,14 @@ internal fun EditEntryPanel(
                 value = statusName(draft.status),
                 onStep = { onDraft(draft.statusMoved(it)) },
                 onPress = { onDraft(draft.statusMoved(1)) },
-                modifier = Modifier.focusRequester(status).testTag(EDIT_STATUS_TAG),
+                modifier = Modifier.then(if (startOnScore) Modifier else Modifier.focusRequester(first)).testTag(EDIT_STATUS_TAG),
             )
             Field(
                 label = stringResource(R.string.library_edit_score),
                 value = scoreText(draft),
                 onStep = { onDraft(draft.scoreMoved(it)) },
                 onPress = {},
-                modifier = Modifier.testTag(EDIT_SCORE_TAG),
+                modifier = Modifier.then(if (startOnScore) Modifier.focusRequester(first) else Modifier).testTag(EDIT_SCORE_TAG),
             )
             Field(
                 label = stringResource(R.string.library_edit_progress),

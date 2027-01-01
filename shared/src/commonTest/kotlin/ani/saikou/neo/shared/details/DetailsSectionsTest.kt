@@ -3,6 +3,7 @@ package ani.saikou.neo.shared.details
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.NextEpisode
 import ani.saikou.neo.shared.catalogue.RelatedAnime
 import ani.saikou.neo.shared.catalogue.Relation
 import kotlin.test.Test
@@ -46,4 +47,24 @@ class DetailsSectionsTest {
             studios = emptyList(),
             nextEpisode = null,
         )
+
+    @Test
+    fun theTimeLeftIsInWholeMinutesAndNeverNoneBeforeItAirs() {
+        assertEquals(TimeLeft(0, 4, 40), timeLeft(at = 4 * 3600 + 39 * 60 + 30, now = 0))
+        assertEquals(TimeLeft(3, 2, 0), timeLeft(at = 3 * 86_400 + 2 * 3600, now = 0))
+        assertEquals(TimeLeft(0, 0, 1), timeLeft(at = 10, now = 0))
+        assertEquals(TimeLeft(0, 0, 0), timeLeft(at = 0, now = 10))
+    }
+
+    // A show that's airing counts down to its next episode elsewhere, and a saved one's date may have passed.
+    @Test
+    fun onlyAShowThatHasntStartedHasAPremiere() {
+        val first = NextEpisode(1, 1_000)
+        val coming = details().copy(status = "NOT_YET_RELEASED", nextEpisode = first)
+
+        assertEquals(first, DetailsState.Loaded(coming).premiere)
+        assertEquals(null, DetailsState.Loaded(coming, saved = true).premiere)
+        assertEquals(null, DetailsState.Loaded(coming.copy(status = "RELEASING")).premiere)
+        assertEquals(null, DetailsState.Loaded(coming.copy(nextEpisode = NextEpisode(2, 1_000))).premiere)
+    }
 }

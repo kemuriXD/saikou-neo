@@ -1,12 +1,12 @@
 package ani.saikou.neo.tv.details
 
 import android.graphics.Color
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -19,36 +19,45 @@ import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniZipEpisode
 import ani.saikou.neo.shared.catalogue.AniZipEpisodes
 import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.catalogue.NextEpisode
 import ani.saikou.neo.shared.details.AniListWatched
 import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.WatchProgress
+import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.LibraryShow
+import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.home.card
 import ani.saikou.neo.tv.home.loaded
-import ani.saikou.neo.tv.theme.NeoColors
+import ani.saikou.neo.tv.library.EDIT_SAVE_TAG
+import ani.saikou.neo.tv.library.EDIT_SCORE_TAG
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
 import ani.saikou.neo.tv.ui.LIST_PANEL_TAG
-import ani.saikou.neo.tv.ui.LIST_REMOVE_TAG
+import ani.saikou.neo.tv.ui.LIST_SCORE_TAG
 import ani.saikou.neo.tv.ui.listStatusTag
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -157,7 +166,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionRight)
         press(Key.DirectionRight)
 
-        compose.onNodeWithTag(DETAILS_POSTER_ROW_TAG).assertLeftPositionInRootIsEqualTo(54.dp)
+        compose.onNodeWithTag(DETAILS_POSTER_ROW_TAG).assertLeftPositionInRootIsEqualTo(96.dp)
         compose.onNodeWithTag(detailsPosterTag(10)).assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
@@ -233,27 +242,33 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun watchOrderNumbersTheSeriesInReleaseOrderAndSaysWhereYouAre() {
-        showWatchOrder(DetailsState.Loaded(franchise, progress = WatchProgress(3, 10.minutes, 24.minutes, null)))
+    fun watchOrderListsTheSeriesInReleaseOrderAndSaysWhereYouAre() {
+        showWatchOrder(DetailsState.Loaded(franchise))
 
         compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected()
-        compose.onNodeWithText("Release order from relations. It only lists what AniList links to this show.").assertExists()
+        compose.onNodeWithText("3 entries, in release order").assertExists()
         // The prequel came out in 2025, before this show and its film in 2026.
         val left = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot().left }
         assertTrue(left(8) < left(7))
         assertTrue(left(7) < left(9))
-        compose.onNodeWithText("You are here").assertExists()
-        compose.onNodeWithText("E3 · TV · 12 eps").assertExists()
-        // A film gives its year rather than its one episode.
-        compose.onNodeWithText("Movie · 2026").assertExists()
-        // The others say how they're related to this show.
+        compose.onNodeWithText("You’re here").assertExists()
+        // The others say how they're related to this show while it isn't known which are watched.
         compose.onNodeWithText("Prequel").assertExists()
         compose.onNodeWithText("Side story").assertExists()
     }
 
+    @Test
+    fun signedInTheStepsSayWhichAreWatched() {
+        showWatchOrder(DetailsState.Loaded(franchise, seriesWatched = setOf(8)))
+
+        compose.onNodeWithText("Watched").assertExists()
+        compose.onNodeWithText("You’re here").assertExists()
+        compose.onNodeWithText("Not watched").assertExists()
+    }
+
     // A long title wraps to two lines, and every step's card is the same height, so the row stays level.
     @Test
-    fun aLongTitleTakesTwoLinesAndTheCardsStayLevel() {
+    fun aLongTitleLeavesThePostersLevel() {
         val long = card(9).copy(title = AnimeTitle(null, "Show 9: The Movie of the Long Title That Goes On", null), format = "MOVIE")
         showWatchOrder(
             DetailsState.Loaded(
@@ -261,22 +276,8 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
             ),
         )
 
-        val bounds = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot() }
-        assertEquals(bounds(8).bottom, bounds(9).bottom)
-        assertTrue(
-            compose.onNodeWithText(long.title.english!!, useUnmergedTree = true).getUnclippedBoundsInRoot().let { it.bottom - it.top } >
-                30.dp,
-        )
-    }
-
-    // How a step is related sits on its card, under the title, as in the design.
-    @Test
-    fun aStepsRelationSitsOnItsCard() {
-        showWatchOrder(DetailsState.Loaded(franchise))
-
-        val step = compose.onNodeWithTag(watchOrderTag(9)).getUnclippedBoundsInRoot()
-        val label = compose.onNodeWithText("Side story", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(label.top > step.top && label.bottom < step.bottom)
+        val top = { id: Int -> compose.onNodeWithTag(watchOrderTag(id)).getUnclippedBoundsInRoot().top }
+        assertEquals(top(8), top(9))
     }
 
     @Test
@@ -289,30 +290,6 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
 
         assertEquals(9, opened)
-    }
-
-    @Test
-    fun theLineFillsUpToTheStepFocusIsOn() {
-        showWatchOrder(DetailsState.Loaded(franchise))
-        val pink = NeoColors().pink
-
-        // A dot's colour just inside its ring, clear of its number.
-        fun dot(id: Int) =
-            compose
-                .onNodeWithTag(watchOrderDotTag(id))
-                .captureToImage()
-                .toPixelMap()
-                .let { it[it.width / 5, it.height / 2] }
-
-        fun filled(id: Int) = (dot(id).red - pink.red).let { it * it } < 0.01f && (dot(id).green - pink.green).let { it * it } < 0.01f
-        // From the tabs, the line runs up to this show.
-        assertTrue(filled(8))
-        assertTrue(filled(7))
-        assertTrue(!filled(9))
-        // On the film after it, it runs on to the film.
-        press(Key.DirectionDown)
-        compose.waitForIdle()
-        assertTrue(filled(9))
     }
 
     @Test
@@ -589,7 +566,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     fun aFailedLoadSaysSo() {
         show(DetailsState.Failed())
 
-        compose.onNodeWithText("Couldn’t load this anime.").assertExists()
+        compose.onNodeWithText("This show didn’t load").assertExists()
         compose.onNodeWithText("Trying again in 30 seconds").assertDoesNotExist()
     }
 
@@ -610,7 +587,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         var failed by mutableStateOf<DetailsState>(DetailsState.Failed(offline = true))
         compose.setContent { NeoTheme { DetailsScreen(failed, onFailedInView = { inView += it }) } }
 
-        compose.onNodeWithText("No internet connection, so this anime couldn’t load.").assertExists()
+        compose.onNodeWithText("This TV has no internet connection.").assertExists()
         compose.onNodeWithText("Trying again in 30 seconds").assertExists()
         compose.runOnIdle { assertEquals(listOf(true), inView) }
         failed = DetailsState.Loading
@@ -625,7 +602,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theListPanelOpensOnTheShowsStatusAndOffersToRemoveIt() {
+    fun theListPanelOpensOnTheShowsStatus() {
         val loaded = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today))
         compose.setContent { NeoTheme { DetailsScreen(loaded, list = ListButtonState.Shown(ListStatus.PAUSED, 37)) } }
         compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasContentDescription("Paused"))
@@ -635,8 +612,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(listStatusTag(ListStatus.PAUSED)).assertIsFocused()
-        compose.onNodeWithTag(listStatusTag(ListStatus.COMPLETED)).assert(hasText("Marks all 37 episodes watched"))
-        compose.onNodeWithTag(LIST_REMOVE_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Saves to AniList").assertExists()
     }
 
     // One with no episodes out yet can still be planned: focus starts on the list button, as nothing plays.
@@ -654,7 +630,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
 
         compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
         press(Key.DirectionCenter)
-        compose.onNodeWithTag(LIST_REMOVE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_SCORE_TAG).assertDoesNotExist()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
 
@@ -708,19 +684,163 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
     fun signedInTheEpisodesUpToAniListsProgressAreWatched() {
         showMarks(AniListWatched(userId = 1, progress = 2))
 
-        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched"))
-        compose.onNodeWithTag(episodeTag(3)).assert(!hasText("Watched"))
-        compose.onNodeWithText("to mark watched").assertExists()
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched", substring = true))
+        compose.onNodeWithTag(episodeTag(3)).assert(!hasText("Watched", substring = true))
+        compose.onNodeWithText("for more").assertExists()
     }
 
     @Test
-    fun signedOutThereIsNoHintOrMenu() {
+    fun signedOutTheMenuPlaysButMarksNothing() {
         showMarks(aniList = null)
 
         press(Key.Menu)
 
-        compose.onNodeWithText("to mark watched").assertDoesNotExist()
+        compose.onNodeWithTag(EPISODE_PLAY_TAG).assertIsFocused()
+        compose.onNodeWithTag(EPISODE_SERVER_TAG).assertExists()
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(EPISODE_RESET_TAG).assertDoesNotExist()
+    }
+
+    /** Details signed in with [progress] on AniList, with its episode menu's calls in [calls]. */
+    private fun showMenu(
+        calls: MutableList<String>,
+        progress: WatchProgress? = null,
+        aniList: Int = 0,
+    ) {
+        val loaded =
+            DetailsState.Loaded(
+                details,
+                episodes = episodeList(details, deathNote, today),
+                progress = progress,
+                aniList = AniListWatched(1, aniList),
+            )
+        compose.setContent {
+            NeoTheme {
+                DetailsScreen(
+                    loaded,
+                    streams = { episode, _, _ -> Text("Servers for $episode") },
+                    onPlayEpisode = { calls += "play $it" },
+                    onReset = { calls += "reset $it" },
+                )
+            }
+        }
+        toTheEpisodes()
+        press(Key.Menu)
+    }
+
+    @Test
+    fun theMenuPlaysItsEpisodeAndGivesFocusBack() {
+        val calls = mutableListOf<String>()
+        showMenu(calls)
+
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("play 1"), calls)
         compose.onNodeWithTag(EPISODE_MENU_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theMenuOpensTheEpisodesServers() {
+        showMenu(mutableListOf())
+
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Servers for 1").assertExists()
+        back()
+        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+    }
+
+    @Test
+    fun theMenuForgetsAnEpisodesPlace() {
+        val calls = mutableListOf<String>()
+        showMenu(calls, WatchProgress(1, 12.minutes, 24.minutes, null))
+
+        repeat(3) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(EPISODE_RESET_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("reset 1"), calls)
+        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+    }
+
+    @Test
+    fun anEpisodePastTheNextIsMarkedUpToThere() {
+        showMenu(mutableListOf())
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assert(hasText("Mark watched"))
+        back()
+        press(Key.DirectionDown)
+        press(Key.Menu)
+
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assert(hasText("Mark watched up to here"))
+    }
+
+    // OK on the score opens the edit panel on it, and Back comes back to the row it was opened from.
+    @Test
+    fun theScoreOpensInTheEditPanel() {
+        val show = LibraryShow(7, details.card.title, null, ListStatus.WATCHING, 3, 8.0, 12, true, null, null, null)
+        val list = ListButtonState.Shown(ListStatus.WATCHING, 12, EditDraft(show, ScoreFormat.POINT_10))
+        val saved = mutableListOf<Double>()
+        compose.setContent {
+            NeoTheme { DetailsScreen(DetailsState.Loaded(details), list = list, onListSave = { saved += it.score }, malConnected = true) }
+        }
+        repeat(2) { press(Key.DirectionRight) }
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("Saves to AniList and MyAnimeList").assertExists()
+        compose.onNodeWithTag(LIST_SCORE_TAG).assert(hasText("8"))
+
+        repeat(6) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(LIST_SCORE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+        compose.onNodeWithTag(EDIT_SCORE_TAG).assertIsFocused()
+
+        back()
+        compose.onNodeWithTag(LIST_SCORE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(EDIT_SAVE_TAG).requestFocus()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(9.0), saved)
+        compose.onNodeWithTag(LIST_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun whatTheStudioMadeIsUnderTheRecommendations() {
+        var asked = 0
+        val state = DetailsState.Loaded(recommended, fromStudio = listOf(card(20), card(21)))
+        compose.setContent { NeoTheme { DetailsScreen(state, onRecommendationsShown = { asked++ }) } }
+        assertEquals(0, asked)
+        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionRight) }
+        assertEquals(1, asked)
+        compose.onNodeWithText("People who liked this also watched").assertExists()
+        compose.onNodeWithText("From the same studio").assertExists()
+
+        repeat(2) { press(Key.DirectionDown) }
+        compose.waitForIdle()
+
+        compose.onNode(isFocused() and hasAnyAncestor(hasTestTag(DETAILS_STUDIO_ROW_TAG))).assertIsDisplayed()
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(detailsPosterTag(10)).assertIsFocused()
+    }
+
+    // A show that hasn't started opens on when it does, with adding it to the list as the main button.
+    @Test
+    fun aShowThatHasntStartedCountsDown() {
+        val airs = System.currentTimeMillis() / 1000 + 4 * 3600 + 39 * 60 + 30
+        val soon = details.copy(status = "NOT_YET_RELEASED", nextEpisode = NextEpisode(1, airs))
+        compose.setContent {
+            NeoTheme { DetailsScreen(DetailsState.Loaded(soon), list = ListButtonState.Shown(null, 12)) }
+        }
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertIsSelected()
+        compose.onNodeWithTag(DETAILS_COUNTDOWN_TAG).assert(hasText("4 h 40 min") and hasText("Until episode 1"))
     }
 
     @Test
@@ -729,7 +849,8 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         showMarks(AniListWatched(userId = 1, progress = 0)) { episode, watched -> marked += episode to watched }
 
         press(Key.Menu)
-        compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused().assert(hasText("AniList moves to episode 1"))
+        repeat(2) { press(Key.DirectionDown) }
+        compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals(listOf(1 to true), marked)
@@ -744,6 +865,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
 
         // Focus lands on the first episode, watched.
         press(Key.Menu)
+        repeat(2) { press(Key.DirectionDown) }
         compose.onNodeWithTag(MARK_UNWATCHED_TAG).assertIsFocused().assert(hasText("AniList goes back to none watched"))
         press(Key.DirectionCenter)
 
@@ -762,10 +884,11 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
             keyUp(Key.DirectionCenter)
         }
 
-        compose.onNodeWithTag(MARK_WATCHED_TAG).assertIsFocused()
+        compose.onNodeWithTag(EPISODE_PLAY_TAG).assertIsFocused()
         assertEquals(emptyList<Pair<Int, Boolean>>(), marked)
         // The page stays lifted under the menu, so the row it opened beside stays put.
         compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(84.dp)
+        repeat(2) { press(Key.DirectionDown) }
         press(Key.DirectionCenter)
         assertEquals(listOf(1 to true), marked)
     }

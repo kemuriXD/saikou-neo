@@ -3,6 +3,7 @@ package ani.saikou.neo.tv.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,7 @@ import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.home.Spotlight
 import ani.saikou.neo.shared.home.WatchProgress
+import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.KeylineScrolling
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -169,7 +171,8 @@ private data class CardKey(
  * while seen. [onRest] gets the card focus is on, or null off the cards, so resting on one can find its art.
  * Back in the rows first returns to the top; Back there leaves. When the TV is offline, Home says so instead: Try again calls [onRetry], Network settings calls [onNetworkSettings],
  * and [onOfflineInView] says whether that's showing. [onSavedInView] says whether the saved copy's sign is showing (#319). Signed in, [list] gives a show's status on your list, and picking
- * one in the list panel calls [onListChange] with it, or null to remove the show. Opening the panel stops the spotlight
+ * one in the list panel calls [onListChange] with it, or null to remove the show, and what its edit panel changes goes to
+ * [onListSave]. Opening the panel stops the spotlight
  * moving on.
  */
 @Composable
@@ -187,6 +190,8 @@ fun HomeScreen(
     onSavedInView: (inView: Boolean) -> Unit = {},
     list: (animeId: Int) -> ListButtonState = { ListButtonState.Hidden },
     onListChange: (animeId: Int, status: ListStatus?) -> Unit = { _, _ -> },
+    onListSave: (animeId: Int, draft: EditDraft) -> Unit = { _, _ -> },
+    malConnected: Boolean = false,
     privateMode: Boolean = false,
     update: String? = null,
     onOpenUpdate: () -> Unit = {},
@@ -430,10 +435,19 @@ fun HomeScreen(
                 listFor = null
                 listFocus.requestFocus()
             }
-            YourListPanel(listing.displayTitle(), listed, onChange = { status ->
-                onListChange(listing.id, status)
-                close()
-            }, onClose = ::close)
+            YourListPanel(
+                listed,
+                onChange = { status ->
+                    onListChange(listing.id, status)
+                    close()
+                },
+                onSave = { draft ->
+                    onListSave(listing.id, draft)
+                    close()
+                },
+                malConnected = malConnected,
+                onClose = ::close,
+            )
         }
     }
 }

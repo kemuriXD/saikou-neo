@@ -106,6 +106,8 @@ public data class AnimeDetails(
     val source: String? = null,
     /** Who's in it, the main ones first, six at most. */
     val characters: List<ShowCharacter> = emptyList(),
+    /** AniList's id for the first of [studios]. */
+    val studioId: Int? = null,
 )
 
 /** Someone in a show. */

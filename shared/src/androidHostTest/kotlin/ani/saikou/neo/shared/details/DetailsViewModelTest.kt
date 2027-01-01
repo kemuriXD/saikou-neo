@@ -514,6 +514,50 @@ class DetailsViewModelTest {
         }
 
     @Test
+    fun anEpisodesMenuPlaysThatEpisode() =
+        runTest(main) {
+            val here = WatchProgress(1, 12.minutes, 24.minutes, null, 300)
+            val viewModel = detailsViewModel(progress = flowOf(here), lastServer = lastDub, installed = listOf(demo))
+            val loaded = assertIs<DetailsState.Loaded>(viewModel.settled())
+
+            assertEquals(playing(3, here, loaded), viewModel.play(3))
+            assertEquals(NextPlay.Choose(3), detailsViewModel(installed = listOf(demo)).also { it.settled() }.play(3))
+        }
+
+    @Test
+    fun resettingAnEpisodeStartsItAgainAndKeepsTheOnesBefore() =
+        runTest(main) {
+            val sides = RecordedSides()
+            val viewModel = detailsViewModel(progress = flowOf(WatchProgress(3, 12.minutes, 24.minutes, null, 300)), sides = sides)
+            viewModel.settled()
+
+            // Nothing of episode 2 was left part way.
+            viewModel.resetProgress(2)
+            assertEquals(emptyList(), sides.saved)
+            viewModel.resetProgress(3)
+
+            val place = assertIs<DetailsState.Loaded>(viewModel.state.value).progress
+            assertEquals(WatchProgress(3, Duration.ZERO, 24.minutes, null, 300), place)
+            assertEquals(listOf(195516 to place), sides.saved.toList())
+        }
+
+    @Test
+    fun theStudiosOtherShowsAreAskedForOnceRecommendationsShow() =
+        runTest(main) {
+            val engine = QueryEngine("details", mapOf("query StudioAnime" to "studio"))
+            val viewModel = detailsViewModel(engine)
+            viewModel.settled()
+            assertEquals(0, engine.requestBodies.count { "query StudioAnime" in it })
+
+            viewModel.showRecommendations()
+            viewModel.showRecommendations()
+            advanceUntilIdle()
+
+            assertEquals(listOf(1575), assertIs<DetailsState.Loaded>(viewModel.state.value).fromStudio.map { it.id })
+            assertEquals(1, engine.requestBodies.count { "query StudioAnime" in it })
+        }
+
+    @Test
     fun itSaysWhatItPlaysFromOnceAServerHasPlayedTheShow() =
         runTest(main) {
             suspend fun playsFrom(viewModel: DetailsViewModel) = assertIs<DetailsState.Loaded>(viewModel.settled()).playsFrom
@@ -622,6 +666,18 @@ class DetailsViewModelTest {
             to: ListStatus,
             forUser: Int,
         ) = error("Not used here")
+
+        override suspend fun changeProgress(
+            animeId: Int,
+            to: Int,
+            forUser: Int,
+        ) = true
+
+        override suspend fun changeScore(
+            animeId: Int,
+            score: Int,
+            forUser: Int,
+        ) = true
 
         override suspend fun remove(
             animeId: Int,

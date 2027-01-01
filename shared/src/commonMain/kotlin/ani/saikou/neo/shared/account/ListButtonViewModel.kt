@@ -2,6 +2,10 @@ package ani.saikou.neo.shared.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ani.saikou.neo.shared.catalogue.AnimeTitle
+import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.EntryEdits
+import ani.saikou.neo.shared.library.LibraryShow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,22 +17,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** The AniList calls behind the list button, which [AniListSync] makes. */
-public interface YourListEntries {
+public interface YourListEntries : EntryEdits {
     /** Each change made from this TV, so every button for the show agrees. */
     public val changes: Flow<ListChange>
 
     public suspend fun entry(animeId: Int): OnYourList?
-
-    public suspend fun changeStatus(
-        animeId: Int,
-        to: ListStatus,
-        forUser: Int,
-    ): Boolean
-
-    public suspend fun remove(
-        animeId: Int,
-        forUser: Int,
-    ): Boolean
 }
 
 public sealed interface ListButtonState {
@@ -39,6 +32,8 @@ public sealed interface ListButtonState {
     public data class Shown(
         val status: ListStatus?,
         val episodes: Int?,
+        /** The entry as the edit panel takes it, for its score and progress, while the show is on the list. */
+        val entry: EditDraft? = null,
     ) : ListButtonState
 }
 
@@ -56,16 +51,24 @@ public class ListButtonViewModel(
 
     // The user whose entry is shown. Changes are only sent for them.
     private var userId: Int? = null
+    private var show: ShowEntry? = null
     private val lock = Mutex()
 
     init {
         viewModelScope.launch {
             val read = entries.entry(animeId) ?: return@launch
             userId = read.userId
-            mutableState.value = ListButtonState.Shown(read.show.entry?.status, read.show.episodes)
+            show = read.show
+            val entry = read.show.entry
+            mutableState.value =
+                ListButtonState.Shown(null, read.show.episodes).with(
+                    entry?.status,
+                    entry?.progress,
+                    read.show.scoreFormat.fromRaw(entry?.score ?: 0),
+                )
             entries.changes
                 .filter { it.animeId == animeId && it.userId == read.userId }
-                .collect { change -> mutableState.update { (it as? ListButtonState.Shown)?.copy(status = change.status) ?: it } }
+                .collect { change -> mutableState.update { (it as? ListButtonState.Shown)?.with(change.status, change.progress) ?: it } }
         }
     }
 
@@ -76,19 +79,54 @@ public class ListButtonViewModel(
     /** Picks [status], or removes the show with null, as the list panel says. */
     public fun change(status: ListStatus?): Unit = if (status == null) remove() else pick(status)
 
+    /** Saves what the edit panel changed, which shows straight away as a status does. */
+    public fun save(draft: EditDraft) {
+        if (draft.changed) change(draft.status, draft.progress, draft.score) { draft.save(entries, it) }
+    }
+
     private fun change(
         to: ListStatus?,
+        progress: Int? = null,
+        score: Double? = null,
         send: suspend (userId: Int) -> Boolean,
     ) {
         val user = userId ?: return
         val before = mutableState.value as? ListButtonState.Shown ?: return
-        if (before.status == to) return
-        mutableState.value = before.copy(status = to)
+        val after = before.with(to, progress, score)
+        if (before == after) return
+        mutableState.value = after
         viewModelScope.launch {
             lock.withLock {
                 // Unless another pick has shown since.
                 if (!send(user)) mutableState.update { if ((it as? ListButtonState.Shown)?.status == to) before else it }
             }
         }
+    }
+
+    // The button with the show at [status], and its entry to match. What isn't given stays as it was.
+    private fun ListButtonState.Shown.with(
+        status: ListStatus?,
+        progress: Int? = null,
+        score: Double? = null,
+    ): ListButtonState.Shown {
+        val read = show ?: return copy(status = status)
+        val now = entry?.show
+        val entry =
+            status?.let {
+                LibraryShow(
+                    id = animeId,
+                    title = read.title ?: AnimeTitle(null, null, null),
+                    coverImageUrl = read.coverImageUrl,
+                    status = it,
+                    progress = progress ?: now?.progress ?: 0,
+                    score = score ?: now?.score ?: 0.0,
+                    episodes = read.episodes,
+                    airing = !read.finished,
+                    nextEpisode = null,
+                    nextAiringAt = null,
+                    updatedAt = null,
+                )
+            }
+        return copy(status = status, entry = entry?.let { EditDraft(it, read.scoreFormat) })
     }
 }

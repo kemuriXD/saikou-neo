@@ -5,6 +5,7 @@ import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.preferred
+import kotlin.math.abs
 
 /** The lists Library shows, in its order. Rewatching shows are on Watching. */
 public enum class LibraryList {
@@ -93,6 +94,19 @@ public enum class ScoreFormat {
             POINT_5 -> score.toInt() * 20
             POINT_3 -> THREE_POINT_RAW.getOrElse(score.toInt()) { 0 }
         }.coerceIn(0, 100)
+
+    /** AniList's 0 to 100 score [raw] in this format. */
+    public fun fromRaw(raw: Int): Double =
+        when (this) {
+            POINT_100 -> raw.toDouble()
+
+            POINT_10_DECIMAL -> raw / 10.0
+
+            POINT_10 -> kotlin.math.round(raw / 10.0)
+
+            // Each is the one whose own 0 to 100 score is nearest, but a score is never shown as none.
+            POINT_5, POINT_3 -> if (raw <= 0) 0.0 else (1..max.toInt()).minBy { kotlin.math.abs(toRaw(it.toDouble()) - raw) }.toDouble()
+        }
 
     /** [score] as the user sees it on AniList, or null when it's 0, which means unscored. */
     public fun show(score: Double): String? =

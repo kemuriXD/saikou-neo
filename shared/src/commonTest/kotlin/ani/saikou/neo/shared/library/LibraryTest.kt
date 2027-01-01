@@ -161,4 +161,22 @@ class LibraryTest {
         assertEquals(21, profile.copy(minutesWatched = 21 * 1440 + 700).daysWatched)
         assertEquals(0, profile.daysWatched)
     }
+
+    // AniList keeps each score out of 100, and shows it back as it was given.
+    @Test
+    fun aRawScoreComesBackInTheUsersFormat() {
+        for (format in ScoreFormat.entries) {
+            for (score in listOf(0.0, 1.0, 2.0, 3.0)) assertEquals(score, format.fromRaw(format.toRaw(score)), "$score in $format")
+        }
+        assertEquals(8.5, ScoreFormat.POINT_10_DECIMAL.fromRaw(85))
+        assertEquals(87.0, ScoreFormat.POINT_100.fromRaw(87))
+    }
+
+    // One given in another format goes to the nearest, but never to no score.
+    @Test
+    fun aScoreBetweenTwoGoesToTheNearest() {
+        assertEquals(4.0, ScoreFormat.POINT_5.fromRaw(75))
+        assertEquals(1.0, ScoreFormat.POINT_5.fromRaw(3))
+        assertEquals(1.0, ScoreFormat.POINT_3.fromRaw(10))
+    }
 }

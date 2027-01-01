@@ -194,7 +194,7 @@ fun LibraryScreen(
                 modifier = Modifier.padding(top = 14.dp),
             )
             if (actions.canEdit && !ready?.shows.isNullOrEmpty()) {
-                MarkHint(Modifier.padding(top = 4.dp), after = stringResource(R.string.library_edit_hold_hint))
+                MarkHint(after = stringResource(R.string.library_edit_hold_hint), Modifier.padding(top = 4.dp))
             }
         }
         Column(

@@ -9,6 +9,7 @@ import ani.saikou.neo.shared.catalogue.AniListClient
 import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AniZipClient
+import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.ChiakiEntry
@@ -85,6 +86,10 @@ public sealed interface DetailsState {
         val chiaki: List<ChiakiStep>? = null,
         /** What the main button plays on. Null until a server has played the show, or when its source is gone. */
         val playsFrom: PlaysFrom? = null,
+        /** What the show's studio also made, its best known first. Empty until Recommendations is shown. */
+        val fromStudio: List<AnimeCard> = emptyList(),
+        /** The shows in the watch order the signed-in user has watched. Null while that isn't known, as when signed out. */
+        val seriesWatched: Set<Int>? = null,
     ) : DetailsState {
         /** Whether [episode] is watched, or how much of it is (ADR 0052). */
         public fun markFor(episode: Int): EpisodeMark? = episodeMark(episode, place, aniList?.progress, aniList?.sendsWatching == false)
@@ -334,9 +339,37 @@ public class DetailsViewModel(
         val loaded = state.value as? DetailsState.Loaded ?: return
         if (seriesAsked) return
         seriesAsked = true
+        viewModelScope.launch { addWatched(loaded.details.watchOrder().map { it.card.id }) }
         viewModelScope.launch {
             val series = chiakiOrder(loaded.details) ?: return@launch
+            launch { addWatched(series.filter { it.openable }.map { it.card.id }) }
             mutableState.update { (it as? DetailsState.Loaded)?.copy(chiaki = series) ?: it }
+        }
+    }
+
+    // Asks which of [ids] the signed-in user has watched, for the dots on the watch order.
+    private suspend fun addWatched(ids: List<Int>) {
+        for (some in ids.distinct().chunked(CARDS_PER_ASK)) {
+            val watched = client.completed(some) ?: return
+            mutableState.update { (it as? DetailsState.Loaded)?.run { copy(seriesWatched = seriesWatched.orEmpty() + watched) } ?: it }
+        }
+    }
+
+    private var studioAsked = false
+
+    /** Asks what else the show's studio made, the first time Recommendations is shown. */
+    public fun showRecommendations() {
+        val details = (state.value as? DetailsState.Loaded)?.details ?: return
+        val studio = details.studioId ?: return
+        if (studioAsked) return
+        studioAsked = true
+        viewModelScope.launch {
+            val made = client.studioAnime(studio)
+            // Showing Recommendations again asks again.
+            if (made !is AniListResult.Success) studioAsked = false
+            val recommended = details.recommendations.mapTo(mutableSetOf(details.card.id)) { it.id }
+            val others = (made as? AniListResult.Success)?.value.orEmpty().filter { it.id !in recommended }
+            mutableState.update { (it as? DetailsState.Loaded)?.copy(fromStudio = others) ?: it }
         }
     }
 
@@ -373,12 +406,12 @@ public class DetailsViewModel(
 
     /**
      * What the main button does: play the episode it names on the show's last server, from where this TV stopped, or
-     * open that episode's servers page when there's no server to play on (#499). After "where to pick up", it's the
-     * place picked.
+     * open that episode's servers when there's no server to play on (#499). After "where to pick up", it's the place
+     * picked. Play in an episode's menu does the same for that [episode].
      */
-    public fun play(): NextPlay? {
+    public fun play(episode: Int? = null): NextPlay? {
         val loaded = state.value as? DetailsState.Loaded ?: return null
-        val episode = loaded.playsEpisode
+        val episode = episode ?: loaded.playsEpisode
         val (server, audio) = playsOn.value ?: return NextPlay.Choose(episode)
         val title =
             loaded.episodes
@@ -419,6 +452,15 @@ public class DetailsViewModel(
         val watched = asked.thisTv.picksUpAt - 1
         mutableState.update { (it as? DetailsState.Loaded)?.withAniList(watched)?.copy(listed = listed.copy(progress = watched)) ?: it }
         viewModelScope.launch { sides?.moveAniList(animeId, watched, listed) }
+    }
+
+    /** Forgets how far this TV got in [episode], so it plays from its start. What's watched before it stays. */
+    public fun resetProgress(episode: Int) {
+        val here = (state.value as? DetailsState.Loaded)?.progress ?: return
+        if (here.resumeAtMs(episode) == null) return
+        val reset = here.copy(watched = Duration.ZERO)
+        mutableState.update { (it as? DetailsState.Loaded)?.copy(progress = reset) ?: it }
+        sides?.saveHere(animeId, reset)
     }
 
     /** Mark watched up to here: AniList, and this TV's place, move to [episode] (ADR 0052). */

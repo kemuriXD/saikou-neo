@@ -1,25 +1,18 @@
 package ani.saikou.neo.tv.details
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -35,57 +27,47 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.Relation
 import ani.saikou.neo.shared.details.ChiakiStep
 import ani.saikou.neo.shared.details.watchOrder
-import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.home.displayTitle
-import ani.saikou.neo.tv.home.formatName
+import ani.saikou.neo.tv.home.PosterCard
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
-import ani.saikou.neo.tv.ui.NeoTab
-import ani.saikou.neo.tv.ui.focusLift
+import ani.saikou.neo.tv.ui.NeoPill
+import ani.saikou.neo.tv.ui.PillText
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
-import ani.saikou.neo.tv.ui.placeholder
-import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
-import coil3.compose.AsyncImage
 
 internal fun watchOrderTag(animeId: Int) = "watch-order-$animeId"
-
-internal fun watchOrderDotTag(animeId: Int) = "watch-order-dot-$animeId"
 
 /** The pill that picks [list]. */
 internal fun watchOrderListTag(list: WatchOrderList) = "watch-order-list-${list.name.lowercase()}"
 
 /** Whose order Watch order shows. */
-internal enum class WatchOrderList { CHIAKI, ANILIST }
+internal enum class WatchOrderList { ANILIST, CHIAKI }
 
-// Each step is a numbered dot on a line, over a card, as in the design.
-private val DotSize = 28.dp
-private val StepWidth = 156.dp
-private val StepCardHeight = 184.dp
-private val StepGap = 16.dp
-private val ArtHeight = 84.dp
-private val LineWidth = 2.dp
-private val PillHeight = 30.dp
+// From the design: each step is a dot on a line with where it stands under it, over its poster.
+private val DotSize = 15.dp
+private val DotInset = 2.dp
+private val DotRing = 2.dp
+private val LineWidth = 3.dp
+private val LabelGap = 7.dp
+private val PosterTop = 13.dp
+private val PillGap = 8.dp
+private val OrderGap = 16.dp
+
+// How far left of the first poster the path runs, and how much room it has above, so nothing focused is cut off.
+private val PathInset = 16.dp
 
 /** One step on the path, from either list. */
 private data class PathStep(
@@ -98,23 +80,24 @@ private data class PathStep(
 )
 
 /**
- * The series in order along a numbered line, each step a poster, as on Recommendations. With [chiaki] there are two
- * lists, picked by a pill each: Chiaki's whole series by air date, which comes first, and AniList's, the show and what
- * AniList relates to it in the order they came out (ADR 0088). Without it, AniList's shows with no pills. Moving along
- * the pills picks their list. The show on this page says "You are here", with the episode this TV got to. AniList's
- * other steps say how they're related to it, and Chiaki's say when they're optional. The line fills in pink up to the
- * step focus is on, or up to this show while focus is elsewhere. Up or down into the path lands on the step after this
- * show. Selecting another step that AniList has calls [onOpen].
+ * The series in order along a line, each step a poster with a dot over it that says where the viewer is with it. With
+ * [chiaki] there are two lists, picked by a pill each: AniList's, the show and what AniList relates to it in the order
+ * they came out, and Chiaki's whole series by air date, which shows first (ADR 0088). Without it, AniList's shows with no
+ * pills. Moving along the pills picks their list. The line is in the accent up to this show, and so are the dots of the
+ * shows in [watched], which is null while that's not known, as when signed out. Those then say how they're related. Up or
+ * down into the path lands on the step after this show. Selecting another step that AniList has calls [onOpen].
  */
 @Composable
 internal fun WatchOrderSection(
     details: AnimeDetails,
     chiaki: List<ChiakiStep>?,
-    progress: WatchProgress?,
+    watched: Set<Int>?,
     onOpen: (animeId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dimensions = NeoTheme.dimensions
+    val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
     // Chiaki's list opens first when it's there, even if it comes after the tab does.
     var list by remember(chiaki != null) { mutableStateOf(if (chiaki != null) WatchOrderList.CHIAKI else WatchOrderList.ANILIST) }
     val steps =
@@ -123,81 +106,61 @@ internal fun WatchOrderSection(
                 chiaki.map { PathStep(it.card, it.here, it.relation, it.optional, it.openable) }
             } else {
                 details.watchOrder().map {
-                    PathStep(
-                        it.card,
-                        it.relation == null,
-                        it.relation,
-                        optional = false,
-                        openable =
-                            it.relation != null,
-                    )
+                    PathStep(it.card, here = it.relation == null, it.relation, optional = false, openable = it.relation != null)
                 }
             }
         }
     val here = steps.indexOfFirst { it.here }
-    var focused by remember { mutableStateOf<Int?>(null) }
-    val reached = focused ?: here
     val landing = remember { FocusRequester() }
     val landsOn = (here + 1).takeIf { it in 1..steps.lastIndex } ?: here.coerceAtLeast(0)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(dimensions.space2)) {
-        if (chiaki != null) {
-            val pills = remember { WatchOrderList.entries.associateWith { FocusRequester() } }
-            // Coming into the pills lands on the list shown, so arriving doesn't swap it for another.
-            Row(
-                Modifier.focusProperties { onEnter = { pills.getValue(list).requestFocus() } }.focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for ((choice, label) in listOf(
-                    WatchOrderList.CHIAKI to R.string.details_watch_order_chiaki,
-                    WatchOrderList.ANILIST to R.string.details_watch_order_anilist,
-                )) {
-                    NeoTab(
-                        text = stringResource(label),
-                        selected = list == choice,
-                        onClick = { list = choice },
-                        modifier =
-                            Modifier
-                                .focusRequester(pills.getValue(choice))
-                                .onFocusChanged { if (it.isFocused) list = choice }
-                                .testTag(watchOrderListTag(choice)),
-                        height = PillHeight,
-                    )
+    Column(modifier) {
+        Row(
+            // The page has no margin on the right, so this row keeps its own.
+            Modifier.fillMaxWidth().padding(end = dimensions.safeX),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (chiaki != null) {
+                Text(
+                    stringResource(R.string.details_watch_order_from),
+                    style = typography.body,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(end = OrderGap),
+                )
+                val pills = remember { WatchOrderList.entries.associateWith { FocusRequester() } }
+                // Coming into the pills lands on the list shown, so arriving doesn't swap it for another.
+                Row(
+                    Modifier.focusProperties { onEnter = { pills.getValue(list).requestFocus() } }.focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(PillGap),
+                ) {
+                    for ((choice, label) in listOf(
+                        WatchOrderList.ANILIST to R.string.details_watch_order_anilist,
+                        WatchOrderList.CHIAKI to R.string.details_watch_order_chiaki,
+                    )) {
+                        NeoPill(
+                            onClick = { list = choice },
+                            selected = list == choice,
+                            modifier =
+                                Modifier
+                                    .focusRequester(pills.getValue(choice))
+                                    .onFocusChanged { if (it.isFocused) list = choice }
+                                    .testTag(watchOrderListTag(choice)),
+                        ) { Text(stringResource(label), style = PillText) }
+                    }
                 }
+                Spacer(Modifier.weight(1f))
             }
-        }
-        // The page has no margin on the right, so the note row keeps its own.
-        Row(Modifier.padding(end = dimensions.gridMargin), horizontalArrangement = Arrangement.spacedBy(dimensions.space4)) {
             Text(
-                text =
-                    stringResource(
-                        if (list == WatchOrderList.CHIAKI &&
-                            chiaki != null
-                        ) {
-                            R.string.details_watch_order_chiaki_note
-                        } else {
-                            R.string.details_watch_order_note
-                        },
-                    ),
-                style = NeoTheme.typography.caption,
-                color = NeoTheme.colors.textMuted,
-                modifier = Modifier.weight(1f),
-            )
-            // Where focus is in a long list, or how long it is.
-            Text(
-                text =
-                    focused?.let { stringResource(R.string.details_watch_order_position, it + 1, steps.size) }
-                        ?: pluralStringResource(R.plurals.details_watch_order_entries, steps.size, steps.size),
-                style = NeoTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
-                color = NeoTheme.colors.textMuted,
+                pluralStringResource(R.plurals.details_watch_order_entries, steps.size, steps.size),
+                style = typography.body,
+                color = colors.textSecondary,
             )
         }
         // Focus scrolls the path only as far as it must to keep the step inside the margins.
-        WindowScrolling(leading = dimensions.gridMargin, trailing = dimensions.gridMargin) {
+        WindowScrolling(leading = PathInset, trailing = dimensions.safeX) {
             LazyRow(
                 modifier =
                     Modifier
-                        .outToTheScreenEdge(dimensions.gridMargin)
-                        .onFocusChanged { if (!it.hasFocus) focused = null }
+                        .outToTheScreenEdge(PathInset)
                         .focusProperties {
                             onEnter = {
                                 if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
@@ -205,23 +168,20 @@ internal fun WatchOrderSection(
                                 }
                             }
                         }.focusGroup(),
-                contentPadding = PaddingValues(horizontal = dimensions.gridMargin, vertical = dimensions.space4),
-                horizontalArrangement = Arrangement.spacedBy(StepGap),
+                contentPadding = PaddingValues(start = PathInset, top = OrderGap, end = dimensions.safeX, bottom = OrderGap),
+                horizontalArrangement = Arrangement.spacedBy(dimensions.cardPosterGap),
             ) {
                 // Chiaki can list two entries that AniList has as one, so the place counts too.
                 itemsIndexed(steps, key = { index, step -> "$list-$index-${step.card.id}" }) { index, step ->
                     Step(
-                        number = index + 1,
                         step = step,
-                        progress = progress,
-                        reached = index <= reached,
-                        lineReached = index < reached,
+                        watched = watched?.let { step.card.id in it },
+                        passed = index < here,
                         last = index == steps.lastIndex,
                         onClick = { if (step.openable) onOpen(step.card.id) },
-                        modifier =
+                        cardModifier =
                             Modifier
                                 .then(if (index == landsOn) Modifier.focusRequester(landing) else Modifier)
-                                .onFocusChanged { if (it.isFocused) focused = index }
                                 .remembersFocus("step-$list-$index")
                                 .testTag(watchOrderTag(step.card.id)),
                     )
@@ -232,149 +192,58 @@ internal fun WatchOrderSection(
 }
 
 /**
- * One step: its number on the line, pink once [reached], then a card with its art, title and format, and a pink line
- * saying how it's related, from the "Watch order step" in the design. The line on to the next step is pink once
- * [lineReached].
+ * One step: its dot, in the accent once [watched] and white for this show, where the viewer is with it, then its poster.
+ * The line on to the next step is in the accent once [passed].
  */
 @Composable
 private fun Step(
-    number: Int,
     step: PathStep,
-    progress: WatchProgress?,
-    reached: Boolean,
-    lineReached: Boolean,
+    watched: Boolean?,
+    passed: Boolean,
     last: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    cardModifier: Modifier,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val card = step.card
-    val fill = tween<Color>(dimensions.durationFocusMillis, easing = dimensions.easeStandard)
-    val dot by animateColorAsState(if (reached) colors.pink else colors.ink, fill, label = "dot")
-    val ring by animateColorAsState(if (reached) colors.pink else colors.line, fill, label = "ring")
-    val line by animateColorAsState(if (lineReached) colors.pink else colors.line, fill, label = "line")
-    Column(Modifier.width(StepWidth), verticalArrangement = Arrangement.spacedBy(dimensions.space3)) {
-        // The line runs on from each dot to the next one's middle.
+    Column(Modifier.width(dimensions.cardPosterWidth)) {
+        val line = if (passed) colors.accentFill else colors.glassHigh
+        val ring = colors.textSecondary
+        val fill =
+            when {
+                step.here -> colors.textPrimary
+                watched == true -> colors.accentFill
+                else -> null
+            }
+        val page = colors.bgBase
         Box(
             Modifier.fillMaxWidth().height(DotSize).drawBehind {
-                if (last) return@drawBehind
-                val y = size.height / 2
-                drawLine(line, Offset(DotSize.toPx() / 2, y), Offset(size.width + StepGap.toPx() + DotSize.toPx() / 2, y), LineWidth.toPx())
+                val middle = size.height / 2
+                val end = if (last) size.width else size.width + dimensions.cardPosterGap.toPx()
+                drawLine(line, Offset(0f, middle), Offset(end, middle), LineWidth.toPx())
+                val centre = Offset(DotInset.toPx() + middle, middle)
+                drawCircle(fill ?: page, middle, centre)
+                if (fill == null) drawCircle(ring, middle - DotRing.toPx() / 2, centre, style = Stroke(DotRing.toPx()))
             },
-        ) {
-            Box(
-                Modifier
-                    .size(DotSize)
-                    .testTag(watchOrderDotTag(card.id))
-                    .background(dot, CircleShape)
-                    .border(LineWidth, ring, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = number.toString(),
-                    style = NeoTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
-                    color = if (reached) colors.ink else colors.textMuted,
-                )
-            }
-        }
+        )
         val relation = step.relation
-        val episodes = card.episodes?.let { pluralStringResource(R.plurals.details_header_episodes, it, it) }
-        StepCard(
-            card = card,
-            onClick = onClick,
-            modifier = modifier,
-            // The episode this TV got to leads the line under this show's title. A film gives its year, not "1 ep".
-            caption =
-                listOfNotNull(
-                    progress?.takeIf { step.here }?.let { stringResource(R.string.details_on_episode, it.episode) },
-                    card.formatName(),
-                    if (card.format == "MOVIE") card.seasonYear?.toString() else episodes,
-                    if (step.optional) stringResource(R.string.details_watch_order_optional) else null,
-                ).joinToString(" · "),
-            status =
+        Text(
+            text =
                 when {
                     step.here -> stringResource(R.string.details_you_are_here)
+                    watched == true -> stringResource(R.string.details_episode_watched)
+                    step.optional -> stringResource(R.string.details_watch_order_optional)
+                    step.card.seasonYear == null -> stringResource(R.string.details_watch_order_undated)
+                    watched == false -> stringResource(R.string.details_watch_order_not_watched)
                     relation != null -> stringResource(relationNames.getValue(relation))
-                    else -> null
+                    else -> ""
                 },
+            style = NeoTheme.typography.caption,
+            color = if (step.here) colors.textPrimary else colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = LabelGap, bottom = PosterTop),
         )
+        PosterCard(step.card, onClick, cardModifier)
     }
 }
-
-/** The card under a step's dot: [card]'s art across the top, its title, [caption], and a pink [status] if there is one. */
-@Composable
-private fun StepCard(
-    card: AnimeCard,
-    caption: String,
-    status: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = NeoTheme.colors
-    val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusCard)
-    var focused by remember { mutableStateOf(false) }
-    // Wide art suits the card, so a banner comes first. The art pulses until its picture is in, or can't come.
-    val art = card.bannerImageUrl ?: card.coverImageUrl
-    var loading by remember(art) { mutableStateOf(art != null) }
-    Card(
-        onClick = onClick,
-        modifier = modifier.size(StepWidth, StepCardHeight).onFocusChanged { focused = it.isFocused },
-        shape = CardDefaults.shape(shape),
-        colors = CardDefaults.colors(containerColor = colors.surface, focusedContainerColor = colors.focus),
-        scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
-        border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
-        glow = CardDefaults.glow(focusedGlow = focusLift()),
-    ) {
-        Column(
-            Modifier.padding(start = dimensions.space2, top = dimensions.space2, end = dimensions.space2, bottom = dimensions.space3),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = if (card.bannerImageUrl != null) Alignment.Center else Alignment.TopCenter,
-                onSuccess = { loading = false },
-                onError = { loading = false },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(ArtHeight)
-                        .clip(RoundedCornerShape(dimensions.radiusSm))
-                        .placeholder(if (focused) colors.onFocusTonal else colors.surfaceRaised, RectangleShape, rememberPulse(loading)),
-            )
-            Text(
-                text = card.displayTitle(),
-                style = StepTitle,
-                color = if (focused) colors.onFocus else colors.paper,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = caption,
-                style = StepCaption,
-                color = if (focused) colors.onFocusMuted else colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            status?.let {
-                Text(
-                    text = it,
-                    style = StepCaption.copy(fontWeight = FontWeight.Bold),
-                    color = if (focused) colors.onFocus else colors.accentText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-// The design's lines on a step's card.
-private val StepTitle
-    @Composable get() = NeoTheme.typography.label.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
-
-private val StepCaption
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
