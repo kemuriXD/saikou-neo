@@ -101,16 +101,16 @@ class SearchScreenTest {
         // "Search anime" is a heading like the results', so the field lines up with the first row of results.
         compose
             .onNodeWithText("Search anime")
-            .assertLeftPositionInRootIsEqualTo(64.dp)
+            .assertLeftPositionInRootIsEqualTo(112.dp)
             .assertTopPositionInRootIsEqualTo(27.dp)
             .assertHeightIsEqualTo(28.dp)
-        compose.onNodeWithTag(keyTag('a')).assertLeftPositionInRootIsEqualTo(64.dp).assertTopPositionInRootIsEqualTo(127.dp)
-        compose.onNodeWithText("Results for “fri”").assertLeftPositionInRootIsEqualTo(336.dp).assertTopPositionInRootIsEqualTo(27.dp)
+        compose.onNodeWithTag(keyTag('a')).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(127.dp)
+        compose.onNodeWithText("Results for “fri”").assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(27.dp)
         // The chips sit under the heading, the posters under them.
-        compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertLeftPositionInRootIsEqualTo(336.dp).assertTopPositionInRootIsEqualTo(69.dp)
-        compose.onNodeWithTag(posterTag(0)).assertLeftPositionInRootIsEqualTo(336.dp).assertTopPositionInRootIsEqualTo(119.dp)
+        compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(69.dp)
+        compose.onNodeWithTag(posterTag(0)).assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(119.dp)
         // Four posters a row, spread over the width.
-        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(771.dp)
+        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(786.dp)
     }
 
     // A focused poster grows, rings and glows, so the results leave room for it on every side.
@@ -118,7 +118,7 @@ class SearchScreenTest {
     fun resultsLeaveRoomForAFocusedPoster() {
         show(found)
 
-        compose.onNodeWithTag(RESULTS_TAG).assertLeftPositionInRootIsEqualTo(322.dp).assertTopPositionInRootIsEqualTo(105.dp)
+        compose.onNodeWithTag(RESULTS_TAG).assertLeftPositionInRootIsEqualTo(358.dp).assertTopPositionInRootIsEqualTo(105.dp)
     }
 
     // Rows scrolled up fade out under the chips, and the focused row rests below the fade.
@@ -357,10 +357,10 @@ class SearchScreenTest {
 
         compose
             .onNodeWithText("Recent searches")
-            .assertLeftPositionInRootIsEqualTo(64.dp)
+            .assertLeftPositionInRootIsEqualTo(112.dp)
             .assertTopPositionInRootIsEqualTo(417.dp)
             .assertHeightIsEqualTo(18.dp)
-        compose.onNodeWithTag(recentTag(0)).assertLeftPositionInRootIsEqualTo(64.dp).assertTopPositionInRootIsEqualTo(441.dp)
+        compose.onNodeWithTag(recentTag(0)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(441.dp)
         compose.onNodeWithText("frieren").assertExists()
         compose.onNodeWithText("one piece").assertExists()
     }

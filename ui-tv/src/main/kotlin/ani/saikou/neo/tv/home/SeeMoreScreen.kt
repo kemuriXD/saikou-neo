@@ -61,6 +61,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.PreloadLogo
+import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.ReportThisButton
 
 internal const val POSTER_SKELETON_TAG = "poster-skeleton"
@@ -73,17 +74,16 @@ private const val COLUMNS = 6
 private const val LOAD_AHEAD = COLUMNS * 2
 
 // From the design: the heading sits on the safe area, its last line ending 79 dp down, and the focused row rests at
-// 96 dp, under it. Posters are 108 dp wide with 24 dp between them, so the six take 768 dp, centred with the heading
-// over their left edge.
+// 96 dp, under it. Posters are 108 dp wide with 24 dp between them, so the six take 768 dp beside the sidebar.
 private val HeadingHeight = 52.dp
 private val GridTop = 96.dp
 private val ColumnGap = 24.dp
 private val RowGap = 12.dp
 private val GridWidth = 768.dp
 
-// Continue watching keeps the row's wide cards, four to a row: 4 * 196 + 3 * 24 dp, inside the safe area.
-private const val WIDE_COLUMNS = 4
-private val WideGridWidth = 856.dp
+// Continue watching keeps the row's wide cards, three to a row: 3 * 196 + 2 * 24 dp, inside the safe area.
+private const val WIDE_COLUMNS = 3
+private val WideGridWidth = 636.dp
 
 // Rows scrolled up pass under the heading, which keeps the backdrop behind it.
 private val TitleBand = 80.dp
@@ -145,6 +145,7 @@ fun SeeMoreScreen(
     onClearFilters: () -> Unit = {},
 ) {
     val dimensions = NeoTheme.dimensions
+    val inset = dimensions.contentStart - RailWidth
     val gridWidth = if (wide) WideGridWidth else GridWidth
     val ink = NeoTheme.colors.ink
     // The show with focus, so Back from Details and recreation return to it.
@@ -181,23 +182,23 @@ fun SeeMoreScreen(
                 state.problem,
                 !onFilters,
                 { startOver(onRetry) },
-                Modifier.align(Alignment.TopCenter).padding(top = GridTop).width(gridWidth),
+                Modifier.padding(start = dimensions.contentStart, top = GridTop).width(gridWidth),
             )
         } else if (items.isEmpty() && state.more == More.Done && !state.filter.isEmpty) {
             NothingMatches(
                 !onFilters,
                 { startOver(onClearFilters) },
-                Modifier.align(Alignment.TopCenter).padding(top = GridTop).width(gridWidth),
+                Modifier.padding(start = dimensions.contentStart, top = GridTop).width(gridWidth),
             )
         } else {
             KeylineScrolling(keyline = GridTop) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(if (wide) WIDE_COLUMNS else COLUMNS),
                     state = gridState,
-                    modifier = Modifier.align(Alignment.TopCenter).fillMaxHeight().width(dimensions.safeX + gridWidth + dimensions.safeX),
+                    modifier = Modifier.padding(start = RailWidth).fillMaxHeight().width(inset + gridWidth + dimensions.safeX),
                     contentPadding =
                         PaddingValues(
-                            start = dimensions.safeX,
+                            start = inset,
                             end = dimensions.safeX,
                             top = GridTop,
                             bottom = 40.dp,
@@ -270,8 +271,7 @@ fun SeeMoreScreen(
         // The title keeps its place whether or not an eyebrow sits above it.
         Column(
             Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = dimensions.safeY)
+                .padding(start = dimensions.contentStart, top = dimensions.safeY)
                 .width(gridWidth)
                 .height(HeadingHeight),
             verticalArrangement = Arrangement.spacedBy(EyebrowGap, Alignment.Bottom),
@@ -284,8 +284,7 @@ fun SeeMoreScreen(
         filters?.let {
             Box(
                 Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = dimensions.safeY)
+                    .padding(start = dimensions.contentStart, top = dimensions.safeY)
                     .width(gridWidth)
                     .height(HeadingHeight)
                     .onPreviewKeyEvent { event ->

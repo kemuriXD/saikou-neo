@@ -82,7 +82,6 @@ class LibraryActions(
     val onOpen: (animeId: Int) -> Unit,
     val onRetry: () -> Unit,
     val onBrowse: () -> Unit,
-    val onHome: () -> Unit,
     val onSignIn: () -> Unit,
     /** Whether shows can be edited: off in private mode, where nothing is sent to AniList. */
     val canEdit: Boolean = true,
@@ -131,7 +130,7 @@ fun LibraryScreen(
 ) {
     val content = state.content
     if (content is LibraryContent.SignedOut) {
-        ProfileSignedOutScreen(onSignIn = actions.onSignIn, onHome = actions.onHome)
+        ProfileSignedOutScreen(onSignIn = actions.onSignIn)
         return
     }
     val colors = NeoTheme.colors
@@ -552,7 +551,6 @@ private fun Failed(actions: LibraryActions) {
         Text(stringResource(R.string.library_failed_body), style = NeoTheme.typography.bodyLarge, color = colors.textMuted)
         NeoButtonRow(Modifier.padding(top = 6.dp)) {
             NeoButton(stringResource(R.string.try_again), onClick = actions.onRetry, modifier = Modifier.focusRequester(retry))
-            NeoButton(stringResource(R.string.profile_signed_out_home), onClick = actions.onHome)
         }
     }
 }

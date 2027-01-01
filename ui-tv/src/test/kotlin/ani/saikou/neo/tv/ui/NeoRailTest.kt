@@ -31,6 +31,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -61,6 +62,8 @@ class NeoRailTest {
 
     private val chosen = mutableListOf<Section>()
     private var closes = 0
+    private var section = Section.HOME
+    private var top = true
 
     // The AniList account signed in on the TV, or null while signed out.
     private var account by mutableStateOf<AniListProfile?>(null)
@@ -79,12 +82,14 @@ class NeoRailTest {
                             modifier = Modifier.padding(start = 300.dp, top = 200.dp).focusRequester(content).testTag(CONTENT_TAG),
                         )
                         NeoRail(
+                            section = section,
                             onSelect = { chosen += it },
                             onClose = {
                                 closes++
                                 content.requestFocus()
                             },
                             profile = account,
+                            top = top,
                         )
                     }
                 }
@@ -114,29 +119,31 @@ class NeoRailTest {
         assertEquals(tops.sorted(), tops)
     }
 
-    // The logo and the profile are centred the same way in from each end, with the sections centred between them.
+    // From the design: the logo 47 dp down, Search 146 dp down and the picture 50 dp up, all centred 38 dp in.
     @Test
-    fun theSectionsSitCentredBetweenTheLogoAndTheProfile() {
+    fun theLogoSectionsAndPictureSitWhereTheDesignHasThem() {
         show()
 
-        val logo = compose.onNodeWithTag(RAIL_LOGO_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val avatar = compose.onNodeWithTag(RAIL_AVATAR_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(((logo.left + logo.right) / 2).value, ((avatar.left + avatar.right) / 2).value, 0.5f)
-        assertEquals(((logo.top + logo.bottom) / 2).value, (540.dp - (avatar.top + avatar.bottom) / 2).value, 0.5f)
-        val above = item(Section.SEARCH).getUnclippedBoundsInRoot().top - (logo.top + logo.bottom) / 2
-        val below = (avatar.top + avatar.bottom) / 2 - item(Section.SETTINGS).getUnclippedBoundsInRoot().bottom
-        assertEquals(above.value, below.value, 0.5f)
+        fun centre(tag: String) =
+            compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().run {
+                (left + right) / 2 to
+                    (top + bottom) / 2
+            }
+        assertEquals(38.dp to 47.dp, centre(RAIL_LOGO_TAG))
+        assertEquals(38.dp to 490.dp, centre(RAIL_AVATAR_TAG))
+        assertEquals(146f, item(Section.SEARCH).getUnclippedBoundsInRoot().top.value, 0.5f)
+        assertEquals(390f, item(Section.SETTINGS).getUnclippedBoundsInRoot().bottom.value, 0.5f)
     }
 
-    // The round mark fills the design's 36 dp logo box, the same size as the picture at the other end.
+    // The round mark is a little larger than the picture at the other end.
     @Test
-    fun theLogoIsRoundAndAsBigAsThePicture() {
+    fun theLogoIsRound() {
         show()
 
         compose
             .onNodeWithTag(RAIL_LOGO_TAG, useUnmergedTree = true)
-            .assertHeightIsEqualTo(36.dp)
-            .assertWidthIsEqualTo(36.dp)
+            .assertHeightIsEqualTo(38.dp)
+            .assertWidthIsEqualTo(38.dp)
         compose.onNodeWithTag(RAIL_AVATAR_TAG, useUnmergedTree = true).assertHeightIsEqualTo(36.dp)
     }
 
@@ -155,7 +162,7 @@ class NeoRailTest {
     fun theClosedRailIsSlimWithoutLabels() {
         show()
 
-        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(72.dp)
+        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(88.dp)
         compose.onNodeWithText("Discover").assertDoesNotExist()
         compose.onNodeWithTag(RAIL_SCRIM_TAG).assertDoesNotExist()
     }
@@ -200,7 +207,7 @@ class NeoRailTest {
         press(Key.DirectionLeft)
 
         item(Section.HOME).assertIsFocused()
-        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(240.dp)
+        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(224.dp)
         compose.onNodeWithText("Discover").assertExists()
         compose.onNodeWithTag(RAIL_SCRIM_TAG).assertExists()
     }
@@ -232,7 +239,7 @@ class NeoRailTest {
         press(Key.DirectionRight)
 
         compose.onNodeWithTag(CONTENT_TAG).assertIsFocused()
-        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(72.dp)
+        compose.onNodeWithTag(RAIL_TAG).assertWidthIsEqualTo(88.dp)
         assertEquals(1, closes)
     }
 
@@ -283,7 +290,7 @@ class NeoRailTest {
     }
 
     @Test
-    fun signedInTheOpenRailShowsTheAniListNameAndLogo() {
+    fun signedInTheOpenRailShowsTheAniListName() {
         account = kemuri
         show()
 
@@ -291,16 +298,38 @@ class NeoRailTest {
 
         compose.onNodeWithText("Kemuri", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Profile").assertDoesNotExist()
-        compose.onNodeWithTag(RAIL_ANILIST_TAG, useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun signedOutTheOpenRailHasNoAniListLogo() {
+    fun itOpensOnTheSectionOnShow() {
+        section = Section.SCHEDULE
+        show()
+        item(Section.SCHEDULE).assertIsSelected()
+        item(Section.HOME).assertIsNotSelected()
+
+        press(Key.DirectionLeft)
+
+        item(Section.SCHEDULE).assertIsFocused()
+    }
+
+    // See more is part of Home, so Home there goes back to it.
+    @Test
+    fun selectingTheSectionFromAPageFurtherInGoesBackToIt() {
+        top = false
         show()
 
-        openOnProfile()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
 
-        compose.onNodeWithTag(RAIL_ANILIST_TAG, useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(listOf(Section.HOME), chosen)
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun theClosedRailNamesItsIconsForTalkBack() {
+        show()
+
+        compose.onNodeWithContentDescription("Discover").assertExists()
     }
 
     @Test

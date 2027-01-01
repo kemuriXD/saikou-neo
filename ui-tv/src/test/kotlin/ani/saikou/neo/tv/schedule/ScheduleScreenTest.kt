@@ -106,7 +106,6 @@ class ScheduleScreenTest {
     private val filters = mutableListOf<ScheduleFilter>()
     private val opened = mutableListOf<ScheduleRow>()
     private var retried = 0
-    private var wentHome = 0
 
     private fun show(
         state: ScheduleState = week(),
@@ -123,7 +122,6 @@ class ScheduleScreenTest {
                             onFilter = { filters += it },
                             onOpen = { opened += it },
                             onRetry = { retried++ },
-                            onHome = { wentHome++ },
                         ),
                     cantOpen = cantOpen,
                     clock = { now },
@@ -371,12 +369,6 @@ class ScheduleScreenTest {
         compose.onNodeWithText("Check the TV’s connection, then try again.").assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1, retried) }
-
-        compose.onRoot().performKeyInput {
-            pressKey(Key.DirectionRight)
-            pressKey(Key.DirectionCenter)
-        }
-        compose.runOnIdle { assertEquals(1, wentHome) }
     }
 
     @Test

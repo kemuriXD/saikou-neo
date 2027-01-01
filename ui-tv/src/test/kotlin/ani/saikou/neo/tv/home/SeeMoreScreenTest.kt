@@ -120,17 +120,17 @@ class SeeMoreScreenTest {
     fun showsTheRowsTitleOverSixPostersARow() {
         show()
 
-        compose.onNodeWithText("Trending").assertLeftPositionInRootIsEqualTo(96.dp).assertTopPositionInRootIsEqualTo(45.dp)
+        compose.onNodeWithText("Trending").assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(45.dp)
         compose
             .onNodeWithTag(posterTag(0))
-            .assertLeftPositionInRootIsEqualTo(96.dp)
+            .assertLeftPositionInRootIsEqualTo(112.dp)
             .assertTopPositionInRootIsEqualTo(96.dp)
             .assertWidthIsEqualTo(108.dp)
             .assertHeightIsEqualTo(162.dp)
-        // Centred: as far from the right edge as the first is from the left.
-        compose.onNodeWithTag(posterTag(5)).assertLeftPositionInRootIsEqualTo(756.dp)
+        // The sixth ends clear of the right edge.
+        compose.onNodeWithTag(posterTag(5)).assertLeftPositionInRootIsEqualTo(772.dp)
         // The second row's titles end above the bottom of the screen, so two whole rows show.
-        compose.onNodeWithTag(posterTag(6)).assertLeftPositionInRootIsEqualTo(96.dp).assertTopPositionInRootIsEqualTo(317.dp)
+        compose.onNodeWithTag(posterTag(6)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(317.dp)
     }
 
     @Test
@@ -240,22 +240,22 @@ class SeeMoreScreenTest {
         }
     }
 
-    // The row's wide cards, four to a row, centred under the heading.
+    // The row's wide cards, three to a row, under the heading.
     @Test
     fun continueWatchingShowsEveryShowOnTheRowsCards() {
         showWatching()
 
-        compose.onNodeWithText("Continue watching").assertLeftPositionInRootIsEqualTo(52.dp)
+        compose.onNodeWithText("Continue watching").assertLeftPositionInRootIsEqualTo(112.dp)
         compose.onNodeWithText("E1 · 14 min left").assertExists()
         compose
             .onNodeWithTag(posterTag(0))
             .assertIsFocused()
-            .assertLeftPositionInRootIsEqualTo(52.dp)
+            .assertLeftPositionInRootIsEqualTo(112.dp)
             .assertTopPositionInRootIsEqualTo(96.dp)
             .assertWidthIsEqualTo(196.dp)
             .assertHeightIsEqualTo(110.dp)
-        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(712.dp)
-        compose.onNodeWithTag(posterTag(4)).assertLeftPositionInRootIsEqualTo(52.dp).assertTopPositionInRootIsEqualTo(218.dp)
+        compose.onNodeWithTag(posterTag(2)).assertLeftPositionInRootIsEqualTo(552.dp)
+        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(218.dp)
     }
 
     @Test
@@ -271,8 +271,8 @@ class SeeMoreScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        assertEquals(listOf(5), opened)
-        compose.onNodeWithTag(posterTag(5)).assertIsFocused()
+        assertEquals(listOf(4), opened)
+        compose.onNodeWithTag(posterTag(4)).assertIsFocused()
     }
 
     private val pulsing = SemanticsMatcher.expectValue(Pulsing, true)

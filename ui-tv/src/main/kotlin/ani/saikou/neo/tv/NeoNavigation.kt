@@ -35,7 +35,7 @@ import ani.saikou.neo.shared.playback.PlayRequest
 import ani.saikou.neo.shared.search.SearchGenre
 import ani.saikou.neo.tv.signin.SignInPurpose
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.NeoRail
+import ani.saikou.neo.tv.ui.BesideRail
 import ani.saikou.neo.tv.ui.Section
 import ani.saikou.neo.tv.ui.SectionPlaceholder
 
@@ -50,7 +50,7 @@ sealed interface Screen {
         val row: HomeRow,
     ) : Screen
 
-    /** One of the rail's sections other than Home, opened from Home. */
+    /** One of the sidebar's sections other than Home. */
     data class Section(
         val section: ani.saikou.neo.tv.ui.Section,
     ) : Screen
@@ -174,9 +174,8 @@ class NavigationActions {
 /**
  * Moves between [home], a row's [seeMore] page and [details], which can open another show's Details or all of its
  * [recommendations], your [library] lists, Settings on [sources], or the [player] for an episode. Home opens Settings on [updates] through [actions]. Settings opens [signIn], which leaves to where it was opened
- * from or goes Home. The rail down the left of Home opens each [section]; Back from a section goes to
- * Home. [search]
- * opens Details or a [genre]'s page, [discover] opens Details, a genre's page or this season's, and [schedule] opens Details. Schedule can also go Home. Each screen
+ * from or goes Home. The sidebar down the left opens each [section]; Back from a section goes to Home. [search]
+ * opens Details or a [genre]'s page, [discover] opens Details, a genre's page or this season's, and [schedule] opens Details. Each screen
  * keeps its saved state and ViewModels while it's on the back stack, so Back finds Home as it was left. Back on Home
  * leaves the app.
  */
@@ -198,7 +197,7 @@ fun NeoNavigation(
     discover: @Composable (openDetails: (animeId: Int) -> Unit, openSeeMore: (row: DiscoverRow) -> Unit) -> Unit = { _, _ ->
         SectionPlaceholder(Section.DISCOVER)
     },
-    schedule: @Composable (openDetails: (animeId: Int) -> Unit, goHome: () -> Unit) -> Unit = { _, _ ->
+    schedule: @Composable (openDetails: (animeId: Int) -> Unit) -> Unit = {
         SectionPlaceholder(Section.SCHEDULE)
     },
     sources: @Composable (openSignIn: () -> Unit) -> Unit = { section(Section.SETTINGS, it) },
@@ -208,14 +207,13 @@ fun NeoNavigation(
     signedIn: () -> Boolean = { true },
     // The AniList account signed in on this TV, for the rail's profile. Null while signed out.
     profile: AniListProfile? = null,
-    signedOutProfile: @Composable (openSignIn: () -> Unit, back: () -> Unit) -> Unit = { _, _ -> },
-    // Your lists, as Profile opens them while signed in. Browse opens Discover; goHome goes back to Home.
+    signedOutProfile: @Composable (openSignIn: () -> Unit) -> Unit = {},
+    // Your lists, as Profile opens them while signed in. Browse opens Discover.
     library: @Composable (
         openDetails: (animeId: Int) -> Unit,
         browse: () -> Unit,
-        goHome: () -> Unit,
         openSignIn: () -> Unit,
-    ) -> Unit = { _, _, _, _ -> SectionPlaceholder(Section.PROFILE) },
+    ) -> Unit = { _, _, _ -> SectionPlaceholder(Section.PROFILE) },
     player: @Composable (request: PlayRequest, back: () -> Unit, playNext: (PlayRequest) -> Unit) -> Unit = { _, _, _ -> },
     // Takes focus back to what last had it on Home, or Home's first button. Given by the caller to bring focus back after
     // something over the screens closes.
@@ -258,6 +256,17 @@ fun NeoNavigation(
                 val openDetails: (Int) -> Unit = { animeId -> backStack.add(Screen.Details(animeId, nextVisit(backStack))) }
                 val openSignIn: () -> Unit = { backStack.add(Screen.SignIn()) }
 
+                fun openSection(section: Section) {
+                    if (section == Section.SETTINGS) beforeSettings()
+                    backStack.goTo(
+                        when {
+                            section == Section.HOME -> Screen.Home
+                            section == Section.PROFILE && !signedIn() -> Screen.SignedOutProfile
+                            else -> Screen.Section(section)
+                        },
+                    )
+                }
+
                 // A screen fading out keeps its focus until the next one takes it, which can wait for that screen to load.
                 // Only the top screen takes the remote's keys, so a quick press can't move focus on the one left behind.
                 // Nor can it take focus back: a screen that places focus when it has none would take it from the next one.
@@ -271,36 +280,39 @@ fun NeoNavigation(
                             .focusGroup(),
                     ) { content() }
                 }
+
+                // The sidebar is part of each screen, so it fades in and out with it, marking the section the screen is in.
+                @Composable
+                fun Screen.WithRail(
+                    onReturn: (() -> Unit)? = null,
+                    content: @Composable () -> Unit,
+                ) {
+                    // Not read again as the stack changes, or the mark would move on a screen that's on its way out.
+                    val section = remember { backStack.take(backStack.indexOf(this) + 1).railSection() }
+                    TakesKeysOnTop {
+                        BesideRail(
+                            section = section,
+                            onSelect = ::openSection,
+                            profile = profile,
+                            top = ownSection() != null,
+                            hidden = section == Section.SETTINGS,
+                            onReturn = onReturn,
+                            content = content,
+                        )
+                    }
+                }
                 entry<Screen.Home> {
-                    // Home remembers what had focus, for the rail to send it back to. The restorer sets how focus
-                    // enters the group after it. The rail is part of Home, so it fades in and out with it. When a section that
-                    // had focus closes, focus enters Home again from the top left, which is the rail's corner, so it's sent past.
-                    it.TakesKeysOnTop {
-                        Box(Modifier.focusProperties { onEnter = { homeFocus.requestFocus() } }.focusGroup()) {
-                            Box(Modifier.focusRequester(homeFocus).focusRestorer().focusGroup()) {
-                                home(openDetails) { row -> backStack.add(Screen.SeeMore(row)) }
-                            }
-                            NeoRail(
-                                onSelect = { section ->
-                                    if (section == Section.SETTINGS) beforeSettings()
-                                    backStack.add(
-                                        if (section == Section.PROFILE &&
-                                            !signedIn()
-                                        ) {
-                                            Screen.SignedOutProfile
-                                        } else {
-                                            Screen.Section(section)
-                                        },
-                                    )
-                                },
-                                onClose = { homeFocus.requestFocus() },
-                                profile = profile,
-                            )
+                    // Home remembers what had focus, for the sidebar to send it back to. The restorer sets how focus
+                    // enters the group after it. When a section that had focus closes, focus enters Home again from the top
+                    // left, which is the sidebar's corner, so it's sent past.
+                    it.WithRail(onReturn = { homeFocus.requestFocus() }) {
+                        Box(Modifier.focusRequester(homeFocus).focusRestorer().focusGroup()) {
+                            home(openDetails) { row -> backStack.add(Screen.SeeMore(row)) }
                         }
                     }
                 }
                 entry<Screen.Section> {
-                    it.TakesKeysOnTop {
+                    it.WithRail {
                         when (it.section) {
                             Section.SEARCH -> {
                                 search(openDetails) { genre -> backStack.add(Screen.Genre(genre)) }
@@ -318,14 +330,13 @@ fun NeoNavigation(
                             }
 
                             Section.SCHEDULE -> {
-                                schedule(openDetails) { backStack.retainAll(listOf(Screen.Home)) }
+                                schedule(openDetails)
                             }
 
                             Section.PROFILE -> {
                                 library(
                                     openDetails,
                                     { backStack.add(Screen.Section(Section.DISCOVER)) },
-                                    { backStack.retainAll(listOf(Screen.Home)) },
                                     openSignIn,
                                 )
                             }
@@ -336,8 +347,8 @@ fun NeoNavigation(
                         }
                     }
                 }
-                entry<Screen.Genre> { it.TakesKeysOnTop { genre(it.genre, it.order, openDetails) } }
-                entry<Screen.SeeMore> { it.TakesKeysOnTop { seeMore(it.row, openDetails) } }
+                entry<Screen.Genre> { it.WithRail { genre(it.genre, it.order, openDetails) } }
+                entry<Screen.SeeMore> { it.WithRail { seeMore(it.row, openDetails) } }
                 entry<Screen.Details> {
                     it.TakesKeysOnTop {
                         details(
@@ -352,10 +363,10 @@ fun NeoNavigation(
                         )
                     }
                 }
-                entry<Screen.Sources> { it.TakesKeysOnTop { sources(openSignIn) } }
-                entry<Screen.Updates> { it.TakesKeysOnTop { updates(openSignIn) } }
+                entry<Screen.Sources> { it.WithRail { sources(openSignIn) } }
+                entry<Screen.Updates> { it.WithRail { updates(openSignIn) } }
                 entry<Screen.SignedOutProfile> {
-                    it.TakesKeysOnTop { signedOutProfile(openSignIn) { backStack.removeLastOrNull() } }
+                    it.WithRail { signedOutProfile(openSignIn) }
                 }
                 entry<Screen.SignIn> {
                     it.TakesKeysOnTop {
@@ -372,7 +383,7 @@ fun NeoNavigation(
                         }
                     }
                 }
-                entry<Screen.Recommendations> { it.TakesKeysOnTop { recommendations(it.animeId, openDetails) } }
+                entry<Screen.Recommendations> { it.WithRail { recommendations(it.animeId, openDetails) } }
             },
     )
 }

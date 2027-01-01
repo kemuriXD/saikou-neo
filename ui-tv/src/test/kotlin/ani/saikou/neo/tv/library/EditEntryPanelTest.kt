@@ -73,7 +73,6 @@ class EditEntryPanelTest {
                     {},
                     {},
                     {},
-                    {},
                     canEdit = canEdit,
                     malConnected = mal,
                     onSave = {

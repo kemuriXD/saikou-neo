@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.PosterCard
@@ -47,6 +48,8 @@ internal fun PosterRowSection(
     modifier: Modifier = Modifier,
     seeMore: (() -> Unit)? = null,
     focusKey: String = "poster",
+    // How far left of the first poster the row runs. Beside the sidebar it stops there, so nothing shows under it.
+    inset: Dp = NeoTheme.dimensions.gridMargin,
 ) {
     val dimensions = NeoTheme.dimensions
     val requesters = remember(cards) { cards.associate { it.id to FocusRequester() } }
@@ -54,7 +57,7 @@ internal fun PosterRowSection(
     LazyRow(
         // Up or down into the row lands on its first poster, not the one nearest the tab above.
         modifier
-            .outToTheScreenEdge(dimensions.gridMargin)
+            .outToTheScreenEdge(inset)
             .testTag(DETAILS_POSTER_ROW_TAG)
             .focusProperties {
                 onEnter = {
@@ -65,7 +68,7 @@ internal fun PosterRowSection(
             }.focusGroup(),
         contentPadding =
             PaddingValues(
-                start = dimensions.gridMargin,
+                start = inset,
                 top = dimensions.space4,
                 end = dimensions.gridMargin,
                 bottom = dimensions.space4,
