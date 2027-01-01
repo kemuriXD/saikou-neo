@@ -62,6 +62,7 @@ import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoOptionRow
 import ani.saikou.neo.tv.ui.PanelDivider
 import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.TightPanelGap
 import ani.saikou.neo.tv.ui.onPhoneText
 import ani.saikou.neo.tv.ui.shown
 import kotlinx.coroutines.launch
@@ -209,7 +210,7 @@ private fun BoxScope.PickPanel(
         PanelHeading(title, stringResource(R.string.report_intro))
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(ChoicePanelGap),
+            verticalArrangement = Arrangement.spacedBy(TightPanelGap),
         ) {
             ReportCategory.entries.forEach { category ->
                 val text = category.text()

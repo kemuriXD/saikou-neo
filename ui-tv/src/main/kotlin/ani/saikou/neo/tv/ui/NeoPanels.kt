@@ -35,9 +35,15 @@ internal val PanelWidth = 372.dp
 private val PanelInsetX = 16.dp
 private val PanelInsetY = 19.dp
 private val PanelGap = 6.dp
+
+/** Between the rows of a panel with so many that they only just fit on the screen. */
+internal val TightPanelGap = 4.dp
 private val PanelPadding = 18.dp
 private val PanelPaddingTop = 22.dp
 private val PanelHeadingPadding = 14.dp
+
+// On top of the gap between a panel's rows.
+private val DividerRoom = 6.dp
 
 // The screen is darkest on the left, where the panel leaves it showing.
 private const val DIM_START = 0.9f
@@ -105,7 +111,7 @@ internal fun PanelHeading(
     val typography = NeoTheme.typography
     Column {
         Column(
-            Modifier.padding(start = PanelHeadingPadding, end = PanelHeadingPadding, bottom = PanelHeadingPadding),
+            Modifier.padding(start = PanelHeadingPadding, end = PanelHeadingPadding, bottom = PanelGap),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             eyebrow?.let {
@@ -119,9 +125,13 @@ internal fun PanelHeading(
     }
 }
 
-/** The line under a panel's heading and between its groups of rows. */
+/** The line under a panel's heading and between its groups of rows, with room above and below it. */
 @Composable
-internal fun PanelDivider() = Box(Modifier.fillMaxWidth().height(1.dp).background(NeoTheme.colors.glassHigh))
+internal fun PanelDivider() = ThinLine(Modifier.padding(vertical = DividerRoom))
+
+/** Only the line, for rows that carry their own room. */
+@Composable
+internal fun ThinLine(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(NeoTheme.colors.glassHigh))
 
 /**
  * A dialog in the middle of the dimmed screen: an [icon] in a tile, a [title], a line on what happens, then its

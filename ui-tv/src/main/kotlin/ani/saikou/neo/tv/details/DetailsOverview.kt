@@ -52,7 +52,7 @@ import ani.saikou.neo.shared.library.Library
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoIcons
-import ani.saikou.neo.tv.ui.PanelDivider
+import ani.saikou.neo.tv.ui.ThinLine
 import ani.saikou.neo.tv.ui.remembersFocus
 import ani.saikou.neo.tv.ui.statusName
 import coil3.compose.AsyncImage
@@ -313,7 +313,7 @@ private fun Facts(
             .padding(horizontal = FactsPaddingX, vertical = FactsPaddingY),
     ) {
         facts.forEachIndexed { index, (name, value) ->
-            if (index > 0) PanelDivider()
+            if (index > 0) ThinLine()
             Fact(stringResource(name), Modifier.testTag(factTag(name)).semantics(mergeDescendants = true) {}) {
                 Text(
                     value,
@@ -325,7 +325,7 @@ private fun Facts(
             }
         }
         if (sites.isNotEmpty()) {
-            if (facts.isNotEmpty()) PanelDivider()
+            if (facts.isNotEmpty()) ThinLine()
             Fact(stringResource(R.string.details_fact_score), Modifier.testTag(DETAILS_RATINGS_TAG)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(SitesGap), verticalAlignment = Alignment.CenterVertically) {
                     for (site in sites) SiteRating(site)
@@ -333,7 +333,7 @@ private fun Facts(
             }
         }
         if (tomatoes != null) {
-            if (facts.isNotEmpty() || sites.isNotEmpty()) PanelDivider()
+            if (facts.isNotEmpty() || sites.isNotEmpty()) ThinLine()
             Fact(stringResource(tomatoes.name), Modifier.testTag(DETAILS_TOMATOES_TAG)) { SiteRating(tomatoes) }
         }
     }

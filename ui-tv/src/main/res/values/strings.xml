@@ -1323,6 +1323,8 @@
     <string name="library_empty_rewatching_title">Nothing to rewatch</string>
     <string name="library_empty_rewatching_body">Shows you watch again land here.</string>
     <string name="library_empty_hold">%1$s Hold OK on any poster to move it.</string>
+    <string name="list_saves_both">Saves to AniList and MyAnimeList</string>
+    <string name="list_saves_anilist">Saves to AniList</string>
     <string name="library_edit_saves_both">Changes save to AniList and MyAnimeList as you make them. MyAnimeList doesn’t get your score.</string>
     <string name="library_edit_saves_anilist">Changes save to AniList as you make them</string>
     <string name="library_edit_list">List</string>
