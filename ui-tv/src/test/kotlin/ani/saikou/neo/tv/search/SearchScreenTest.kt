@@ -1,5 +1,7 @@
 package ani.saikou.neo.tv.search
 
+import android.view.inputmethod.InputMethodInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
@@ -22,7 +24,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.catalogue.LoadProblem
@@ -47,6 +52,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
@@ -61,6 +67,7 @@ class SearchScreenTest {
 
     private val found = SearchState("fri", SearchResults.Found("fri", List(8) { card(it) }))
     private val typed = mutableListOf<String>()
+    private val texts = mutableListOf<String>()
     private val opened = mutableListOf<Int>()
     private val genres = mutableListOf<SearchGenre>()
     private val filters = mutableListOf<SearchFilter>()
@@ -70,10 +77,13 @@ class SearchScreenTest {
     private fun show(
         state: SearchState = SearchState(),
         canReport: Boolean = false,
-    ) = show(canReport) { state }
+        onKeys: Boolean = true,
+    ) = show(canReport, onKeys) { state }
 
+    /** Shows Search, and moves down from the field to the first of our keys unless told not to. */
     private fun show(
         canReport: Boolean = false,
+        onKeys: Boolean = true,
         state: () -> SearchState,
     ) {
         compose.setContent {
@@ -82,6 +92,8 @@ class SearchScreenTest {
                 CompositionLocalProvider(LocalReportThis provides report) {
                     SearchScreen(
                         state = state(),
+                        onText = { texts += it },
+                        onSearch = { typed += "search" },
                         onType = { typed += it.toString() },
                         onDelete = { typed += "delete" },
                         onClear = { typed += "clear" },
@@ -94,6 +106,7 @@ class SearchScreenTest {
                 }
             }
         }
+        if (onKeys) press(Key.DirectionDown)
     }
 
     private fun press(
@@ -165,21 +178,21 @@ class SearchScreenTest {
     }
 
     @Test
-    fun upFromTheTopKeysStaysOnTheKeys() {
+    fun upFromTheTopKeysGoesToTheField() {
         show(found)
         compose.onNodeWithTag(keyTag('a')).assertIsFocused()
 
         // It jumped across to the filters (#364).
         press(Key.DirectionRight, times = 5)
         press(Key.DirectionUp)
-        compose.onNodeWithTag(keyTag('f')).assertIsFocused()
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused()
 
         press(Key.DirectionRight)
-        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
+        compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertIsFocused()
     }
 
     @Test
-    fun startsOnTheFirstKeyAndTypesWithTheRemote() {
+    fun ourKeysAreOneDownAndTypeWithTheRemote() {
         show()
 
         compose.onNodeWithTag(keyTag('a')).assertIsFocused()
@@ -413,7 +426,7 @@ class SearchScreenTest {
         assertEquals(listOf("one piece"), recentChosen)
     }
 
-    // The pill goes once it's pressed, so focus waits on the keys and then goes to what the search found.
+    // The pill goes once it's pressed, so focus waits on the field and then goes to what the search found.
     @Test
     fun aRecentSearchLeadsToItsBestMatch() {
         var state by mutableStateOf(SearchState(recent = listOf("fri")))
@@ -423,7 +436,7 @@ class SearchScreenTest {
 
         state = SearchState("fri", SearchResults.Loading)
         compose.waitForIdle()
-        compose.onNodeWithTag(keyTag('a')).assertIsFocused()
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused()
         state = found
         compose.waitForIdle()
 
@@ -437,12 +450,12 @@ class SearchScreenTest {
         press(Key.DirectionRight, times = 6)
         press(Key.DirectionCenter)
         state = SearchState("fri", SearchResults.Loading)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
 
         state = found
         compose.waitForIdle()
 
-        compose.onNodeWithTag(keyTag('b')).assertIsFocused()
+        compose.onNodeWithTag(keyTag('a')).assertIsFocused()
     }
 
     @Test
@@ -465,5 +478,121 @@ class SearchScreenTest {
                 assertTrue("Recent search $index ends at ${bounds.right}", bounds.right <= with(compose.density) { 912.dp.toPx() })
             }
         }
+    }
+
+    private val imm get() = compose.activity.getSystemService(InputMethodManager::class.java)
+
+    private fun giveTheTvAKeyboard() =
+        shadowOf(imm).setEnabledInputMethodInfoList(listOf(InputMethodInfo("com.example.keyboard", "Keyboard", "Keyboard", null)))
+
+    @Test
+    @Config(sdk = [29])
+    fun okOnTheFieldOpensTheTvsKeyboard() {
+        giveTheTvAKeyboard()
+        show(onKeys = false)
+
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused()
+        assertEquals(false, shadowOf(imm).isSoftInputVisible)
+        press(Key.DirectionCenter)
+
+        assertEquals(true, shadowOf(imm).isSoftInputVisible)
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused()
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun withNoKeyboardOnTheTvOkGoesToOurKeys() {
+        shadowOf(imm).setEnabledInputMethodInfoList(emptyList())
+        show(onKeys = false)
+
+        press(Key.DirectionCenter)
+
+        assertEquals(false, shadowOf(imm).isSoftInputVisible)
+        compose.onNodeWithTag(keyTag('a')).assertIsFocused()
+    }
+
+    @Test
+    fun whatTheTvsKeyboardTypesIsSentAsItChanges() {
+        show(onKeys = false)
+
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput("fri")
+        compose.waitForIdle()
+        assertEquals("fri", texts.last())
+
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("frieren")
+        compose.waitForIdle()
+        assertEquals("frieren", texts.last())
+    }
+
+    @Test
+    fun spacesAloneAreNotTyped() {
+        show(onKeys = false)
+
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput("  ")
+        compose.waitForIdle()
+
+        assertEquals("", texts.last())
+    }
+
+    // Both ways of typing work on the same text.
+    @Test
+    fun theFieldGoesOnFromWhatOurKeysTyped() {
+        var state by mutableStateOf(SearchState())
+        show { state }
+        state = SearchState("fri", SearchResults.Loading)
+        compose.waitForIdle()
+
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused().performTextInput("eren")
+        compose.waitForIdle()
+
+        assertEquals("frieren", texts.last())
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun theKeyboardsSearchKeyClosesItAndGoesToTheFirstResult() {
+        giveTheTvAKeyboard()
+        var state by mutableStateOf(SearchState("frie", SearchResults.Found("fri", listOf(card(3)))))
+        show(onKeys = false) { state }
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performImeAction()
+        compose.waitForIdle()
+        assertEquals(false, shadowOf(imm).isSoftInputVisible)
+        assertEquals(listOf("search"), typed)
+        // What's there is for an earlier search, so focus waits.
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertIsFocused()
+
+        state = SearchState("frie", SearchResults.Found("frie", List(3) { card(it) }))
+        compose.waitForIdle()
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
+    }
+
+    // Letters from a connected keyboard go to the search wherever focus is, and Enter after them searches.
+    @Test
+    fun aConnectedKeyboardTypesFromAnywhere() {
+        show(found)
+        compose.onNodeWithTag(keyTag('a')).assertIsFocused()
+
+        press(Key.F)
+        press(Key.Backspace)
+        press(Key.Spacebar)
+        press(Key.Enter)
+
+        assertEquals(listOf("f", "delete", " ", "search"), typed)
+    }
+
+    // Some remotes send Enter for OK.
+    @Test
+    fun enterPressesAKeyWhenNothingWasTyped() {
+        show()
+
+        press(Key.Enter)
+        press(Key.F)
+        press(Key.DirectionRight)
+        press(Key.Enter)
+
+        assertEquals(listOf("a", "f", "b"), typed)
     }
 }

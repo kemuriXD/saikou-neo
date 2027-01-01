@@ -131,12 +131,25 @@ public class SearchViewModel(
         change(state.value.query + letter)
     }
 
+    /** Takes the whole [text] from a keyboard that isn't ours, which can change any part of it at once. */
+    public fun edit(text: String) {
+        if (text != state.value.query) change(text)
+    }
+
     public fun delete() {
         change(state.value.query.dropLast(1))
     }
 
     public fun clear() {
         change("")
+    }
+
+    /** Searches for what's typed without waiting for a pause. What's already found for it stays. */
+    public fun searchNow() {
+        val query = state.value.query
+        if (query.isEmpty() || (state.value.results as? SearchResults.Found)?.query == query.trim()) return
+        search?.cancel()
+        find(query, pause = false)
     }
 
     /** Narrows the search to [filter] and searches again for what's typed. */

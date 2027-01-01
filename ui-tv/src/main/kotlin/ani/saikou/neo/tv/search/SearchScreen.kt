@@ -36,15 +36,19 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selectableGroup
@@ -181,7 +185,7 @@ private val genreFills =
     )
 
 /**
- * Search with the remote: on-screen keys down the left, and what they find on the right, the best match first and the
+ * Search with the remote: a field for the TV's own keyboard over keys of our own down the left, and what they find on the right, the best match first and the
  * rest in a row. Before you type there are recent searches, genres and what's popular. When nothing matches there's the
  * show you may have meant, and genres again. Choosing a recent search calls [onRecent], and its best match gets focus
  * once it's in. So does trying again after a search that failed.
@@ -189,6 +193,8 @@ private val genreFills =
 @Composable
 fun SearchScreen(
     state: SearchState,
+    onText: (text: String) -> Unit,
+    onSearch: () -> Unit,
     onType: (key: Char) -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit,
@@ -201,17 +207,27 @@ fun SearchScreen(
 ) = RememberFocus { focus ->
     val keys = remember { FocusRequester() }
     val answer = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.restoreOr { keys.requestFocus() } }
-    // Set by a button that goes once it's pressed. Focus waits on the keys and then goes to what the search finds,
-    // unless the remote is used first.
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.restoreOr { field.requestFocus() } }
+    // Set by a button that goes once it's pressed, and by a keyboard's Search key. Focus waits on the field and then goes
+    // to what the search finds, unless the remote is used first.
     var follows by remember { mutableStateOf(false) }
     val follow = {
-        keys.requestFocus()
+        field.requestFocus()
         follows = true
     }
+    val searchFromField = {
+        follows = true
+        onSearch()
+    }
+    var inField by remember { mutableStateOf(false) }
+    val passing = remember { PassingKeys() }
+    val keyboard = remember { ConnectedKeyboard() }
     val results = state.results
-    LaunchedEffect(results, follows) {
+    LaunchedEffect(results, state.query, follows) {
         if (!follows || results == SearchResults.Loading || results == SearchResults.Idle) return@LaunchedEffect
+        // What an earlier query found stays up while this one loads.
+        if (results is SearchResults.Found && results.query != state.query.trim()) return@LaunchedEffect
         withFrameNanos {}
         val _ = runCatching { answer.requestFocus() }
         // Last, as it starts this effect again.
@@ -220,20 +236,35 @@ fun SearchScreen(
     val best = state.best?.takeIf { results is SearchResults.Found && results.items.firstOrNull()?.id == it.card.id }
 
     Box(
-        modifier.fillMaxSize().onPreviewKeyEvent {
-            if (it.type == KeyEventType.KeyDown) follows = false
-            false
+        modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown) follows = false
+            keyboard.take(event, inField, onType, onDelete, searchFromField)
         },
     ) {
         AmbientBackdrop(best?.backdrop)
         SearchKeys(
-            state.query,
             first = keys,
+            up = field,
             onType = onType,
             onDelete = onDelete,
             onClear = onClear,
+            passing = passing,
             modifier = Modifier.padding(start = NeoTheme.dimensions.contentStart, top = KeysTop).width(KeysWidth),
-        )
+        ) {
+            SearchField(
+                state.query,
+                onText = onText,
+                onSearch = searchFromField,
+                onNoKeyboard = { keys.requestFocus() },
+                modifier =
+                    Modifier
+                        .focusRequester(field)
+                        .onFocusChanged { inField = it.isFocused }
+                        // Otherwise it would be the key under the cursor.
+                        .focusProperties { down = keys }
+                        .sideways(passing),
+            )
+        }
         when (results) {
             SearchResults.Idle -> {
                 BeforeTyping(
@@ -261,6 +292,68 @@ fun SearchScreen(
 
             is SearchResults.Found, SearchResults.Loading -> {
                 Findings(results as? SearchResults.Found, state.filter, best, answer, onFilter, onGenre, onOpen)
+            }
+        }
+    }
+}
+
+/** Left and Right leave the field as they do a key. The TV's keyboard takes them itself while it's open. */
+@Composable
+private fun Modifier.sideways(keys: PassingKeys): Modifier {
+    val focus = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        val to =
+            when (event.key) {
+                Key.DirectionLeft -> FocusDirection.Left
+                Key.DirectionRight -> FocusDirection.Right
+                else -> return@onPreviewKeyEvent false
+            }
+        if (event.type == KeyEventType.KeyDown) keys.pass { focus.moveFocus(to) }
+        true
+    }
+}
+
+/** A keyboard plugged in or paired with the TV. What's typed on it goes to the search from anywhere on the screen. */
+private class ConnectedKeyboard {
+    // Enter also presses what has focus, as some remotes send it for OK. It searches only straight after typing.
+    private var typed = false
+
+    /** Acts on [event] and returns true, or leaves it to what has focus. The field, when [inField], types for itself. */
+    fun take(
+        event: KeyEvent,
+        inField: Boolean,
+        onType: (key: Char) -> Unit,
+        onDelete: () -> Unit,
+        onSearch: () -> Unit,
+    ): Boolean {
+        val native = event.nativeKeyEvent
+        val letter = native.unicodeChar.toChar().takeIf { native.unicodeChar in 1..Char.MAX_VALUE.code && !it.isISOControl() }
+        val down = event.type == KeyEventType.KeyDown
+        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+        return when {
+            event.key == Key.Search || (enter && typed) -> {
+                if (!down) {
+                    typed = false
+                    onSearch()
+                }
+                true
+            }
+
+            letter != null && !native.isCtrlPressed && !native.isAltPressed -> {
+                typed = true
+                if (down && !inField) onType(letter)
+                !inField
+            }
+
+            event.key == Key.Backspace -> {
+                typed = true
+                if (down && !inField) onDelete()
+                !inField
+            }
+
+            else -> {
+                if (down) typed = false
+                false
             }
         }
     }
