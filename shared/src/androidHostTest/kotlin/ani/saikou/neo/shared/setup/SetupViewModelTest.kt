@@ -70,14 +70,14 @@ class SetupViewModelTest {
     private suspend fun SetupViewModel.await(wanted: (SetupState) -> Boolean = { true }): SetupState = state.filterNotNull().first(wanted)
 
     @Test
-    fun startsAtHowYouWatchWithTheCurrentSettings() =
+    fun startsAtTheWelcomeWithTheCurrentSettings() =
         withinSeconds {
             store.update { it.copy(subOrDub = SubOrDub.DUB, nextEpisode = NextEpisode.AFTER_10) }
 
             val state = viewModel().await()
 
             assertFalse(state.done)
-            assertEquals(SetupStep.HOW_YOU_WATCH, state.step)
+            assertEquals(SetupStep.WELCOME, state.step)
             assertEquals(SubOrDub.DUB, state.settings.subOrDub)
             assertEquals(OpeningsAndEndings.Both(SkipChoice.Ask), state.openingsAndEndings)
             assertEquals(SkipChoice.entries.map(OpeningsAndEndings::Both), state.openingsAndEndingsChoices)
@@ -113,7 +113,7 @@ class SetupViewModelTest {
             assertEquals(custom, state.openingsAndEndings)
             assertEquals(listOf(custom) + SkipChoice.entries.map(OpeningsAndEndings::Both), state.openingsAndEndingsChoices)
             viewModel.chooseOpeningsAndEndings(custom)
-            repeat(3) { viewModel.next() }
+            repeat(4) { viewModel.next() }
             viewModel.await { it.done }
 
             val wanted = Settings(skipOpenings = SkipChoice.SkipOnItsOwn, skipEndings = SkipChoice.Ask)
@@ -178,9 +178,11 @@ class SetupViewModelTest {
             viewModel.await()
 
             viewModel.next()
-            assertFalse(viewModel.await { it.step == SetupStep.YOUR_LIST }.done)
+            assertFalse(viewModel.await { it.step == SetupStep.HOW_YOU_WATCH }.done)
             viewModel.next()
             assertFalse(viewModel.await { it.step == SetupStep.ADD_A_SOURCE }.done)
+            viewModel.next()
+            assertFalse(viewModel.await { it.step == SetupStep.ALL_SET }.done)
             viewModel.next()
 
             viewModel.await { it.done }
@@ -194,8 +196,25 @@ class SetupViewModelTest {
             viewModel.next()
 
             assertTrue(viewModel.back())
-            viewModel.await { it.step == SetupStep.HOW_YOU_WATCH }
+            viewModel.await { it.step == SetupStep.WELCOME }
             assertFalse(viewModel.back())
+        }
+
+    @Test
+    fun signInOpensYourListAndGoesOnToHowYouWatch() =
+        withinSeconds {
+            val viewModel = viewModel()
+
+            viewModel.signIn()
+            viewModel.await { it.step == SetupStep.YOUR_LIST }
+            assertTrue(viewModel.back())
+            viewModel.await { it.step == SetupStep.WELCOME }
+            viewModel.signIn()
+            viewModel.next()
+
+            viewModel.await { it.step == SetupStep.HOW_YOU_WATCH }
+            viewModel.back()
+            viewModel.await { it.step == SetupStep.WELCOME }
         }
 
     @Test
@@ -214,13 +233,13 @@ class SetupViewModelTest {
         withinSeconds {
             store.update { it.copy(subOrDub = SubOrDub.SUB, privateMode = true) }
             val viewModel = viewModel()
-            repeat(3) { viewModel.next() }
+            repeat(4) { viewModel.next() }
             viewModel.await { it.done }
 
             viewModel.runAgain()
 
             val state = viewModel.await { !it.done }
-            assertEquals(SetupStep.HOW_YOU_WATCH, state.step)
+            assertEquals(SetupStep.WELCOME, state.step)
             assertEquals(Settings(subOrDub = SubOrDub.SUB, privateMode = true), store.settings.first())
         }
 

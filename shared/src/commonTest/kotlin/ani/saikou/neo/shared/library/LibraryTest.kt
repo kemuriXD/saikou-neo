@@ -49,20 +49,21 @@ class LibraryTest {
     private fun ids(choice: LibraryChoice) = library.shown(choice).map { it.id }
 
     @Test
-    fun rewatchingShowsAreOnWatching() {
+    fun rewatchingShowsHaveTheirOwnList() {
         assertEquals(ListStatus.REWATCHING, shows[3].status)
-        assertEquals(LibraryList.WATCHING, shows[3].list)
+        assertEquals(LibraryList.REWATCHING, shows[3].list)
     }
 
     @Test
     fun eachListIsCounted() {
         assertEquals(
             mapOf(
-                LibraryList.WATCHING to 4,
+                LibraryList.WATCHING to 3,
                 LibraryList.PLANNING to 1,
                 LibraryList.COMPLETED to 1,
                 LibraryList.PAUSED to 1,
                 LibraryList.DROPPED to 1,
+                LibraryList.REWATCHING to 1,
             ),
             library.counts,
         )
@@ -70,22 +71,22 @@ class LibraryTest {
 
     @Test
     fun lastWatchedIsNewestFirstWithUnknownTimesLast() {
-        assertEquals(listOf(1, 4, 2, 3), ids(LibraryChoice(sort = LibrarySort.LAST_WATCHED)))
+        assertEquals(listOf(1, 2, 3), ids(LibraryChoice(sort = LibrarySort.LAST_WATCHED)))
     }
 
     @Test
     fun titleIsAToZIgnoringCase() {
-        assertEquals(listOf(2, 1, 4, 3), ids(LibraryChoice(sort = LibrarySort.TITLE)))
+        assertEquals(listOf(2, 1, 3), ids(LibraryChoice(sort = LibrarySort.TITLE)))
     }
 
     @Test
     fun scoreIsHighestFirstAndTiesGoByTitle() {
-        assertEquals(listOf(2, 1, 3, 4), ids(LibraryChoice(sort = LibrarySort.SCORE)))
+        assertEquals(listOf(2, 1, 3), ids(LibraryChoice(sort = LibrarySort.SCORE)))
     }
 
     @Test
     fun progressIsMostWatchedFirst() {
-        assertEquals(listOf(2, 4, 1, 3), ids(LibraryChoice(sort = LibrarySort.PROGRESS)))
+        assertEquals(listOf(2, 1, 3), ids(LibraryChoice(sort = LibrarySort.PROGRESS)))
     }
 
     @Test
@@ -96,6 +97,8 @@ class LibraryTest {
     @Test
     fun newEpisodeKeepsShowsWithAnAiredEpisodeNotWatched() {
         assertTrue(shows[1].newEpisode)
+        assertEquals(1, shows[1].newEpisodes)
+        assertEquals(0, shows[2].newEpisodes)
         assertFalse(shows[2].newEpisode)
         assertEquals(listOf(2), ids(LibraryChoice(filter = LibraryFilter.NEW_EPISODE)))
     }
@@ -133,16 +136,6 @@ class LibraryTest {
         assertEquals(35, ScoreFormat.POINT_3.toRaw(1.0))
         assertEquals(84, ScoreFormat.POINT_3.toRaw(3.0))
         assertEquals(0, ScoreFormat.POINT_10.toRaw(0.0))
-    }
-
-    @Test
-    fun `episodes left count down to the last episode`() {
-        assertEquals(3, show(1, "a", progress = 9).episodesLeft)
-        assertEquals(null, show(1, "a", progress = 12).episodesLeft)
-        assertEquals(
-            null,
-            LibraryShow(1, AnimeTitle(null, "a", null), null, ListStatus.WATCHING, 2, 0.0, null, true, null, null, null).episodesLeft,
-        )
     }
 
     @Test

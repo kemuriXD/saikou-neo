@@ -53,6 +53,9 @@ import ani.saikou.neo.shared.catalogue.AniZipEpisode
 import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.catalogue.Relation
 import ani.saikou.neo.shared.details.DetailsSection
+import ani.saikou.neo.shared.details.DetailsSection.EPISODES
+import ani.saikou.neo.shared.details.DetailsSection.OVERVIEW
+import ani.saikou.neo.shared.details.DetailsSection.WATCH_ORDER
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
 import ani.saikou.neo.shared.details.EpisodeNews
@@ -508,10 +511,7 @@ private fun DetailsPage(
                     onListChange(status)
                     close()
                 },
-                onSave = { draft ->
-                    onListSave(draft)
-                    close()
-                },
+                onSave = onListSave,
                 malConnected = malConnected,
                 onClose = ::close,
             )
@@ -604,7 +604,7 @@ private fun Skeleton(
     width: Dp,
     height: Dp,
     shape: Shape = RoundedCornerShape(6.dp),
-) = Box(Modifier.size(width, height).background(NeoTheme.colors.surfaceRaised, shape))
+) = Box(Modifier.size(width, height).background(NeoTheme.colors.bgHigh, shape))
 
 /** How an anime is related to the show on Details, in words, such as "Sequel". */
 internal val relationNames =

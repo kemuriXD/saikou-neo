@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The screens of first-run setup, in the order they show. */
-public enum class SetupStep { HOW_YOU_WATCH, YOUR_LIST, ADD_A_SOURCE }
+/**
+ * The screens of first-run setup, in the order they show. Your list is beside that order: only Sign in on the welcome
+ * opens it, and it goes on to How you watch (ADR 0106).
+ */
+public enum class SetupStep { WELCOME, YOUR_LIST, HOW_YOU_WATCH, ADD_A_SOURCE, ALL_SET }
 
 /** A value of setup's one row for openings and endings. */
 public sealed interface OpeningsAndEndings {
@@ -74,7 +77,7 @@ public class SetupViewModel(
     sources: StateFlow<List<InstalledSource>?>,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val step = MutableStateFlow(SetupStep.HOW_YOU_WATCH)
+    private val step = MutableStateFlow(SetupStep.WELCOME)
     private val account = MutableStateFlow<AniListProfile?>(null)
 
     private val custom = MutableStateFlow<OpeningsAndEndings.Custom?>(null)
@@ -109,13 +112,19 @@ public class SetupViewModel(
 
     /** Goes to the next step. On the last one, it finishes setup. */
     public fun next() {
-        val after = SetupStep.entries.getOrNull(step.value.ordinal + 1)
+        val after = if (step.value == SetupStep.YOUR_LIST) SetupStep.HOW_YOU_WATCH else Steps.getOrNull(Steps.indexOf(step.value) + 1)
         if (after == null) setDone(true) else step.value = after
+    }
+
+    /** Opens Your list, to sign in from a phone. */
+    public fun signIn() {
+        step.value = SetupStep.YOUR_LIST
     }
 
     /** Goes back a step. False on the first one, where there's nowhere to go back to. */
     public fun back(): Boolean {
-        val before = SetupStep.entries.getOrNull(step.value.ordinal - 1) ?: return false
+        val before = if (step.value == SetupStep.YOUR_LIST) SetupStep.WELCOME else Steps.getOrNull(Steps.indexOf(step.value) - 1)
+        if (before == null) return false
         step.value = before
         return true
     }
@@ -125,7 +134,7 @@ public class SetupViewModel(
 
     /** Run setup again, from the first step. Every setting stays as it is. */
     public fun runAgain() {
-        step.value = SetupStep.HOW_YOU_WATCH
+        step.value = SetupStep.WELCOME
         // The settings may not change again, so Custom is offered now if they already differ.
         custom.value = state.value?.settings?.custom()
         refresh()
@@ -140,3 +149,6 @@ public class SetupViewModel(
         viewModelScope.launch { store.update(change) }
     }
 }
+
+// Without Your list, which only Sign in opens.
+private val Steps = SetupStep.entries - SetupStep.YOUR_LIST

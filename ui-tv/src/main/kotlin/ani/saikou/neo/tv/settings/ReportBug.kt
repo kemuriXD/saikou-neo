@@ -54,7 +54,6 @@ import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.report.ReportStep
 import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.signin.CodeCharacter
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoDialog
@@ -566,6 +565,15 @@ private fun Code(code: String) {
             }
         }
     }
+}
+
+@Composable
+private fun CodeCharacter(character: Char) {
+    val colors = NeoTheme.colors
+    Box(
+        Modifier.size(44.dp, 56.dp).background(colors.glassMid, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) { Text(character.toString(), style = NeoTheme.typography.code, color = colors.textPrimary) }
 }
 
 private fun ReportCategory.text(): Pair<Int, Int> =

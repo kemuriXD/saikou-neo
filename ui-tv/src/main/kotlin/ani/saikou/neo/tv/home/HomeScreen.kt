@@ -441,10 +441,7 @@ fun HomeScreen(
                     onListChange(listing.id, status)
                     close()
                 },
-                onSave = { draft ->
-                    onListSave(listing.id, draft)
-                    close()
-                },
+                onSave = { onListSave(listing.id, it) },
                 malConnected = malConnected,
                 onClose = ::close,
             )

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,7 +27,6 @@ import ani.saikou.neo.shared.sources.ListedSource
 import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.SourceProblem
 import ani.saikou.neo.shared.sources.SourcesState
-import ani.saikou.neo.tv.setup.SetupChrome
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -185,7 +185,7 @@ class FromPhoneTest {
         show()
         set(FromPhoneState.Waiting("qr", "K74Q9M", 590))
 
-        text("Choose Send a source on Home or in this TV’s options, then scan this code.").assertIsDisplayed()
+        text("Choose Send a source on Home or in this TV’s options, then scan this code").assertIsDisplayed()
     }
 
     @Test
@@ -214,7 +214,7 @@ class FromPhoneTest {
         show()
         set(FromPhoneState.CheckCode("482913"))
 
-        text("482 913").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Check code 4 8 2 9 1 3").assertExists()
         text("Choose It matches on your phone too").assertIsDisplayed()
         press(Key.DirectionCenter)
 
@@ -275,7 +275,7 @@ class FromPhoneTest {
     }
 
     @Test
-    fun cancelOnTheCodeTellsThePhoneItDoesNotMatch() {
+    fun differentNumbersTellThePhoneTheyDontMatch() {
         show()
         set(FromPhoneState.CheckCode("482913"))
 
@@ -363,21 +363,5 @@ class FromPhoneTest {
         press(Key.DirectionCenter)
 
         assertEquals(1, closed)
-    }
-
-    @Test
-    fun withinSetupTheCheckCodeKeepsSetupsEyebrow() {
-        compose.setContent {
-            NeoTheme {
-                FromPhoneBoard(
-                    FromPhone(FromPhoneState.CheckCode("482913")),
-                    SetupChrome("Setup · 3 of 3", "Add a source to start watching") {},
-                )
-            }
-        }
-
-        text("SETUP · 3 OF 3").assertIsDisplayed()
-        text("482 913").assertIsDisplayed()
-        compose.onAllNodesWithText("Add a source to start watching").assertCountEquals(0)
     }
 }

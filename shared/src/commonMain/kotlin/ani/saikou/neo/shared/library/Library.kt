@@ -7,13 +7,14 @@ import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.preferred
 import kotlin.math.abs
 
-/** The lists Library shows, in its order. Rewatching shows are on Watching. */
+/** The lists Library shows, in its order. */
 public enum class LibraryList {
     WATCHING,
     PLANNING,
     COMPLETED,
     PAUSED,
     DROPPED,
+    REWATCHING,
 }
 
 /** Which shows of a list are shown. */
@@ -162,20 +163,20 @@ public data class LibraryShow(
     val list: LibraryList
         get() =
             when (status) {
-                ListStatus.WATCHING, ListStatus.REWATCHING -> LibraryList.WATCHING
+                ListStatus.WATCHING -> LibraryList.WATCHING
                 ListStatus.PLANNING -> LibraryList.PLANNING
                 ListStatus.COMPLETED -> LibraryList.COMPLETED
                 ListStatus.PAUSED -> LibraryList.PAUSED
                 ListStatus.DROPPED -> LibraryList.DROPPED
+                ListStatus.REWATCHING -> LibraryList.REWATCHING
             }
 
-    /** Episodes still to watch, where the total is known and some are left. */
-    val episodesLeft: Int?
-        get() = episodes?.minus(progress)?.takeIf { it > 0 }
+    /** How many episodes before [nextEpisode] have aired and aren't watched yet. */
+    val newEpisodes: Int
+        get() = if (airing && nextEpisode != null) (nextEpisode - 1 - progress).coerceAtLeast(0) else 0
 
-    /** An episode before [nextEpisode] has aired and isn't watched yet. */
     val newEpisode: Boolean
-        get() = airing && nextEpisode != null && progress < nextEpisode - 1
+        get() = newEpisodes > 0
 }
 
 /** Everything Library shows: the user and the shows on all their lists. */

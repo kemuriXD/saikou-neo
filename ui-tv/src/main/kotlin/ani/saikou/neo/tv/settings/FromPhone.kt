@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,7 +25,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,16 +37,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.sources.ChoiceStatus
@@ -59,30 +50,24 @@ import ani.saikou.neo.shared.sources.InstallOutcome
 import ani.saikou.neo.shared.sources.PickedSources
 import ani.saikou.neo.shared.sources.size
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.setup.SetupChrome
-import ani.saikou.neo.tv.signin.CheckCode
-import ani.saikou.neo.tv.signin.CodeCharacter
-import ani.saikou.neo.tv.signin.CodeOverline
-import ani.saikou.neo.tv.signin.Eyebrow
+import ani.saikou.neo.tv.signin.BoardCode
+import ani.saikou.neo.tv.signin.BoardTile
+import ani.saikou.neo.tv.signin.CheckCodeBoard
+import ani.saikou.neo.tv.signin.CodeBoard
 import ani.saikou.neo.tv.signin.Note
-import ani.saikou.neo.tv.signin.Problem
-import ani.saikou.neo.tv.signin.Qr
-import ani.saikou.neo.tv.signin.SignInBoard
-import ani.saikou.neo.tv.signin.Spinner
+import ani.saikou.neo.tv.signin.ProblemTile
 import ani.saikou.neo.tv.signin.Status
-import ani.saikou.neo.tv.signin.StepNumber
-import ani.saikou.neo.tv.signin.Title
+import ani.saikou.neo.tv.signin.StatusBoard
+import ani.saikou.neo.tv.signin.WorkingBar
+import ani.saikou.neo.tv.signin.withBold
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import kotlinx.coroutines.delay
 import java.net.IDN
 import java.net.URI
-import ani.saikou.neo.tv.signin.Body as BoardBody
-import ani.saikou.neo.tv.signin.Small as BoardSmall
 
 internal const val FROM_PHONE_TAG = "from-phone"
 internal const val FROM_PHONE_PANEL_TAG = "from-phone-panel"
@@ -143,210 +128,144 @@ internal val FromPhoneState.onBoard: Boolean
     get() = this !is FromPhoneState.Confirm && this !is FromPhoneState.Installing
 
 /**
- * The board a phone connects to, over the whole screen like Sign in: what to do on the left, and the code, the check
- * code or what went wrong on the right. Focus stays on it, and Back leaves. Within first-run [setup], its eyebrow shows
- * throughout, and its title and buttons while the code waits for a phone; setup keeps focus in and takes Back then.
+ * The board a phone connects to, over the whole screen like Sign in: the code to scan, then the check code, then what the
+ * TV is waiting for or what went wrong. Focus stays on it, and Back leaves.
  */
 @Composable
-internal fun FromPhoneBoard(
-    fromPhone: FromPhone,
-    setup: SetupChrome? = null,
-) {
+internal fun FromPhoneBoard(fromPhone: FromPhone) {
     val state = fromPhone.state ?: return
-    val chromed = setup != null && (state == FromPhoneState.Starting || state is FromPhoneState.Waiting)
-    if (!chromed) BackHandler(onBack = fromPhone.onClose)
-    val presses = remember(state::class, (state as? FromPhoneState.CheckCode)?.confirmed) { OwnPresses() }
+    BackHandler(onBack = fromPhone.onClose)
+    val confirmed = (state as? FromPhoneState.CheckCode)?.confirmed
+    val presses = remember(state::class, confirmed) { OwnPresses() }
     Box(
         Modifier
             .testTag(FROM_PHONE_TAG)
             .fillMaxSize()
             .onPreviewKeyEvent(presses::filter)
-            .then(if (setup == null) Modifier.focusProperties { onExit = { cancelFocusChange() } } else Modifier)
+            .focusProperties { onExit = { cancelFocusChange() } }
             .focusGroup(),
     ) {
-        val first = remember { FocusRequester() }
-        SignInBoard(
-            message = { BoardMessage(state, first, fromPhone, setup?.eyebrow, setup.takeIf { chromed }) },
-            panel = if (state == FromPhoneState.Starting) null else ({ BoardPanel(state) }),
-            panelHeight = 336.dp.takeIf { state !is FromPhoneState.Waiting },
-        )
+        // As on Sign in: each board's buttons are new, and the first takes focus.
+        key(state::class, confirmed) { Board(state, fromPhone) }
     }
 }
 
 @Composable
-private fun ColumnScope.BoardMessage(
+private fun Board(
     state: FromPhoneState,
-    first: FocusRequester,
     fromPhone: FromPhone,
-    // Setup's, which shows throughout, while [setup] is only while the code waits for a phone.
-    eyebrow: String?,
-    setup: SetupChrome?,
 ) {
-    val colors = NeoTheme.colors
-    Text((eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.accentText)
-    val (title, body) =
-        when (state) {
-            is FromPhoneState.CheckCode -> R.string.sign_in_check_title to R.string.from_phone_check_body
-            FromPhoneState.Connecting -> R.string.sign_in_connecting_title to R.string.sign_in_connecting_body
-            is FromPhoneState.Picking -> R.string.from_phone_picking_title to R.string.from_phone_picking_body
-            is FromPhoneState.Expired -> R.string.sign_in_expired_title to R.string.sign_in_expired_body
-            FromPhoneState.Stopped -> R.string.from_phone_stopped_title to R.string.from_phone_stopped_body
-            FromPhoneState.NoNetwork -> R.string.from_phone_no_network_title to R.string.sign_in_no_network_body
-            else -> R.string.from_phone_title to null
-        }
-    Text(setup?.title ?: stringResource(title), style = Title, color = colors.textPrimary)
-    body?.let { Text(stringResource(it), style = BoardBody, color = colors.textSecondary) }
-    if (body == null) Steps()
-    // As on Sign in: each board's buttons are new, so focus is let go and taken by the first a frame later.
-    val focusManager = LocalFocusManager.current
-    key(state::class, (state as? FromPhoneState.CheckCode)?.confirmed) {
-        NeoButtonRow(Modifier.padding(top = 14.dp)) {
-            val focused = Modifier.focusRequester(first)
-            val cancel = stringResource(R.string.sign_in_cancel)
-            if (setup != null) setup.buttons(focused) else Buttons(state, cancel, fromPhone, focused)
-        }
-        LaunchedEffect(Unit) {
-            focusManager.clearFocus()
-            withFrameNanos {}
-            first.requestFocus()
-        }
+    val cancel: @Composable (Modifier) -> Unit = {
+        NeoButton(stringResource(R.string.sign_in_cancel), onClick = fromPhone.onClose, modifier = it)
     }
-}
-
-@Composable
-private fun Buttons(
-    state: FromPhoneState,
-    cancel: String,
-    fromPhone: FromPhone,
-    // On the button that takes focus first.
-    modifier: Modifier,
-) {
+    val back: @Composable () -> Unit = { NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose) }
+    val again: @Composable (Int, Modifier) -> Unit = { text, first ->
+        NeoButton(stringResource(text), onClick = fromPhone.onNewCode, modifier = first, icon = NeoIcons.Reset)
+    }
     when (state) {
         is FromPhoneState.CheckCode -> {
-            if (state.confirmed) {
-                NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
-            } else {
-                NeoButton(
-                    stringResource(R.string.from_phone_it_matches),
-                    onClick = { fromPhone.onMatch(state.checkCode) },
-                    modifier = modifier,
-                )
-                // Cancel here means the codes don't match, so the phone hears that someone else may be listening.
-                NeoButton(
-                    cancel,
-                    onClick = {
-                        fromPhone.onNoMatch()
-                        fromPhone.onClose()
-                    },
-                )
-            }
+            CheckCode(state, fromPhone, cancel)
         }
 
-        FromPhoneState.Connecting, is FromPhoneState.Picking -> {
-            NeoButton(cancel, onClick = fromPhone.onClose, modifier = modifier)
+        FromPhoneState.Connecting -> {
+            StatusBoard(
+                stringResource(R.string.sign_in_connecting_title),
+                stringResource(R.string.from_phone_connecting_body),
+                above = { BoardTile(NeoIcons.Phone) },
+                below = { WorkingBar() },
+            ) { cancel(it) }
         }
 
-        FromPhoneState.NoNetwork -> {
-            NeoButton(stringResource(R.string.sign_in_try_again), onClick = fromPhone.onNewCode, modifier = modifier)
-            NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
-        }
-
-        else -> {
-            NeoButton(stringResource(R.string.sign_in_new_code), onClick = fromPhone.onNewCode, modifier = modifier)
-            NeoButton(stringResource(R.string.from_phone_back), onClick = fromPhone.onClose)
-        }
-    }
-}
-
-/** The three steps, with the phone's button named in bold. */
-@Composable
-private fun Steps() {
-    val colors = NeoTheme.colors
-    val button = stringResource(R.string.from_phone_send_a_source)
-    val step2 = stringResource(R.string.from_phone_step_2, button)
-    val steps =
-        listOf(
-            AnnotatedString(stringResource(R.string.sign_in_step_1)),
-            buildAnnotatedString {
-                append(step2)
-                val at = step2.indexOf(button)
-                if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + button.length)
-            },
-            AnnotatedString(stringResource(R.string.from_phone_step_3)),
-        )
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        steps.forEachIndexed { index, step ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(28.dp).background(colors.glassMid, CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", style = StepNumber, color = colors.textPrimary)
-                }
-                Text(step, style = BoardBody, color = colors.textPrimary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoardPanel(state: FromPhoneState) {
-    val colors = NeoTheme.colors
-    val typography = NeoTheme.typography
-    when (state) {
-        is FromPhoneState.Waiting -> {
-            Qr(state.qrText)
-            val spoken = stringResource(R.string.sign_in_code_label, state.code.toList().joinToString(" "))
-            Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.code.forEach { CodeCharacter(it) }
-            }
-            val time = "%d:%02d".format(state.secondsLeft / 60, state.secondsLeft % 60)
-            Status(stringResource(R.string.sign_in_waiting, time), 12.dp)
-            state.note?.let { FromPhoneNoteLine(it) }
-        }
-
-        FromPhoneState.Connecting, is FromPhoneState.Picking -> {
-            Spinner(56.dp, colors.accentText)
-            val picking = state is FromPhoneState.Picking
-            Text(
-                stringResource(if (picking) R.string.from_phone_waiting_sources else R.string.sign_in_connecting_status),
-                style = typography.panelTitle,
-                color = colors.textPrimary,
-            )
-            Text(
-                stringResource(if (picking) R.string.from_phone_keep_open else R.string.sign_in_connecting_detail),
-                style = BoardSmall,
-                color = colors.textSecondary,
-            )
-        }
-
-        is FromPhoneState.CheckCode -> {
-            val code = state.checkCode
-            val spoken = stringResource(R.string.sign_in_check_label, code.toList().joinToString(" "))
-            Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.sign_in_check_overline), style = CodeOverline, color = colors.textSecondary)
-                Text("${code.take(3)} ${code.drop(3)}", style = CheckCode, color = colors.textPrimary)
-            }
-            Status(
-                stringResource(if (state.confirmed) R.string.from_phone_waiting_confirm else R.string.from_phone_check_phone),
-                14.dp,
-            )
+        is FromPhoneState.Picking -> {
+            StatusBoard(
+                stringResource(R.string.from_phone_picking_title),
+                stringResource(R.string.from_phone_picking_body),
+                above = { BoardTile(NeoIcons.Phone) },
+                below = { Status(stringResource(R.string.from_phone_waiting_sources)) },
+            ) { cancel(it) }
         }
 
         is FromPhoneState.Expired -> {
-            Problem(stringResource(R.string.sign_in_expired_status), stringResource(R.string.sign_in_expired_detail, state.code))
+            StatusBoard(
+                stringResource(R.string.sign_in_expired_title),
+                stringResource(R.string.sign_in_expired_body),
+                above = { ProblemTile(NeoIcons.Waiting) },
+            ) {
+                again(R.string.sign_in_new_code, it)
+                back()
+            }
         }
 
         FromPhoneState.Stopped -> {
-            Problem(stringResource(R.string.from_phone_stopped_status), stringResource(R.string.from_phone_nothing_installed))
+            StatusBoard(
+                stringResource(R.string.from_phone_stopped_title),
+                stringResource(R.string.from_phone_stopped_body),
+                above = { ProblemTile(NeoIcons.Warning) },
+            ) {
+                again(R.string.sign_in_new_code, it)
+                back()
+            }
         }
 
         FromPhoneState.NoNetwork -> {
-            Problem(
-                stringResource(R.string.sign_in_no_network_status),
-                stringResource(R.string.sign_in_no_network_detail),
-                NeoIcons.WifiOff,
-            )
+            StatusBoard(
+                stringResource(R.string.sign_in_no_network_title),
+                stringResource(R.string.from_phone_no_network_body),
+                above = { ProblemTile(NeoIcons.WifiOff) },
+            ) {
+                again(R.string.sign_in_try_again, it)
+                back()
+            }
         }
 
-        else -> {}
+        else -> {
+            val waiting = state as? FromPhoneState.Waiting
+            CodeBoard(
+                stringResource(R.string.from_phone_title),
+                listOf(
+                    AnnotatedString(stringResource(R.string.sign_in_step_1)),
+                    withBold(R.string.from_phone_step_2, stringResource(R.string.from_phone_send_a_source)),
+                    AnnotatedString(stringResource(R.string.from_phone_step_3)),
+                ),
+                waiting?.let { BoardCode(it.qrText, it.code, it.secondsLeft) },
+                note = { waiting?.note?.let { FromPhoneNoteLine(it) } },
+            ) {
+                again(R.string.sign_in_new_code, it)
+                back()
+            }
+        }
+    }
+}
+
+/** The numbers to check, which have to be matched here and on the phone. */
+@Composable
+private fun CheckCode(
+    state: FromPhoneState.CheckCode,
+    fromPhone: FromPhone,
+    cancel: @Composable (Modifier) -> Unit,
+) = CheckCodeBoard(
+    state.checkCode,
+    stringResource(R.string.from_phone_check_body),
+    stringResource(if (state.confirmed) R.string.from_phone_waiting_confirm else R.string.from_phone_check_phone),
+) {
+    if (state.confirmed) {
+        cancel(it)
+    } else {
+        NeoButton(
+            stringResource(R.string.from_phone_it_matches),
+            onClick = { fromPhone.onMatch(state.checkCode) },
+            modifier = it,
+            icon = NeoIcons.Tick,
+        )
+        // Different numbers mean someone else may be listening, so the phone hears it.
+        NeoButton(
+            stringResource(R.string.from_phone_different),
+            onClick = {
+                fromPhone.onNoMatch()
+                fromPhone.onClose()
+            },
+            icon = NeoIcons.Cross,
+        )
     }
 }
 

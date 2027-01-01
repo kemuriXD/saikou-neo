@@ -1,7 +1,6 @@
 package ani.saikou.neo.tv.setup
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
@@ -17,6 +16,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -61,6 +61,7 @@ class SetupScreenTest {
             ),
         )
     private val adding = mutableStateOf(false)
+    private val board = mutableStateOf(false)
     private val setupFocus = FocusRequester()
     private lateinit var focus: FocusManager
     private val calls = mutableListOf<String>()
@@ -70,11 +71,14 @@ class SetupScreenTest {
             onOpeningsAndEndings = { calls += "openings $it" },
             onNextEpisode = { calls += "next-episode $it" },
             onNext = { calls += "next" },
+            onSignIn = { calls += "sign-in" },
             onBack = {
                 calls += "back"
                 false
             },
             onSkip = { calls += "skip" },
+            onFromPhone = { calls += "from-phone" },
+            onTypeCode = { calls += "type-code" },
         )
 
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
@@ -86,16 +90,10 @@ class SetupScreenTest {
                 SetupScreen(
                     state.value,
                     actions,
-                    signIn = { chrome ->
-                        Text(chrome.title)
-                        chrome.buttons(Modifier)
-                    },
-                    addSource = { chrome ->
-                        DisposableEffect(Unit) { onDispose { calls += "board gone" } }
-                        Text(chrome.title)
-                        chrome.buttons(Modifier)
-                    },
+                    signIn = { Text("Sign-in board") },
+                    addSource = { if (board.value) Text("Phone board") },
                     addingSource = adding.value,
+                    boardOpen = board.value,
                     modifier = Modifier.focusRequester(setupFocus),
                 )
             }
@@ -104,7 +102,8 @@ class SetupScreenTest {
     @Test
     fun howYouWatchShowsTheChoicesWithContinueFocused() {
         show()
-        compose.onNodeWithText("Setup · 1 of 3".uppercase()).assertExists()
+        compose.onNodeWithText("How do you like to watch?").assertExists()
+        compose.onNodeWithContentDescription("Step 2 of 4").assertExists()
         compose.onNodeWithText("‹  Both  ›").assertExists()
         compose.onNodeWithText("‹  Ask  ›").assertExists()
         compose.onNodeWithText("‹  After 10 s  ›").assertExists()
@@ -173,7 +172,7 @@ class SetupScreenTest {
     }
 
     @Test
-    fun backOnTheFirstScreenAsksAndSkipSetupSkips() {
+    fun backAsksAndSkipSetupSkips() {
         show()
         compose.waitForIdle()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -184,19 +183,86 @@ class SetupScreenTest {
     }
 
     @Test
-    fun signedOutYourListShowsTheBoardWithLaterFirst() {
+    fun theWelcomeSetsUpSignsInOrSkips() {
+        state.value = state.value.copy(step = SetupStep.WELCOME)
+        show()
+        compose.onNodeWithText("Watch anime on your TV").assertExists()
+        compose.onNodeWithContentDescription("Step 1 of 4").assertExists()
+        compose.waitForIdle()
+        compose.onNodeWithText("Set up this TV").assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("next", "sign-in", "skip"), calls)
+    }
+
+    @Test
+    fun allSetStartsWatching() {
+        state.value = state.value.copy(step = SetupStep.ALL_SET)
+        show()
+        compose.onNodeWithText("You’re all set").assertExists()
+        compose.waitForIdle()
+        compose.onNodeWithText("Start watching").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(listOf("next"), calls)
+    }
+
+    @Test
+    fun eachScreenFocusesItsFirstButton() {
+        state.value = state.value.copy(step = SetupStep.WELCOME)
+        show()
+        mapOf(
+            SetupStep.HOW_YOU_WATCH to "Continue",
+            SetupStep.ADD_A_SOURCE to "Add with my phone",
+            SetupStep.ALL_SET to "Start watching",
+            SetupStep.WELCOME to "Set up this TV",
+        ).forEach { (step, button) ->
+            state.value = state.value.copy(step = step)
+            compose.waitForIdle()
+            compose.onNodeWithText(button).assertIsFocused()
+        }
+    }
+
+    @Test
+    fun aSourceComesFromThePhoneOrATypedCodeOrLater() {
+        state.value = state.value.copy(step = SetupStep.ADD_A_SOURCE)
+        show()
+        compose.waitForIdle()
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("from-phone", "type-code", "next"), calls)
+    }
+
+    @Test
+    fun thePhonesBoardHasNothingUnderItAndLeavingItGoesBack() {
+        state.value = state.value.copy(step = SetupStep.ADD_A_SOURCE)
+        board.value = true
+        show()
+        compose.onNodeWithText("Phone board").assertExists()
+        compose.onNodeWithText("Add a source to start watching").assertDoesNotExist()
+
+        board.value = false
+        compose.waitForIdle()
+        compose.onNodeWithText("Add with my phone").assertIsFocused()
+    }
+
+    @Test
+    fun signedOutYourListIsTheSignInBoard() {
         state.value = state.value.copy(step = SetupStep.YOUR_LIST)
         show()
-        compose.onNodeWithText("Sign in to sync your AniList").assertExists()
-        compose.onNodeWithText("Later").assertExists()
-        compose.onNodeWithText("Skip setup").assertExists()
+        compose.onNodeWithText("Sign-in board").assertExists()
     }
 
     @Test
     fun signedInYourListSaysSoWithContinueFocused() {
         state.value = state.value.copy(step = SetupStep.YOUR_LIST, account = AniListProfile(1, "Hikari", null))
         show()
-        compose.onNodeWithText("You’re signed in to AniList").assertExists()
+        compose.onNodeWithText("Welcome back, Hikari").assertExists()
         compose.onNodeWithText("Hikari").assertExists()
         compose.waitForIdle()
         compose.onNodeWithText("Continue").assertIsFocused()
@@ -243,7 +309,6 @@ class SetupScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Your sources are ready").assertExists()
         compose.onNodeWithText("Continue").assertIsFocused()
-        assertEquals(listOf("board gone"), calls)
     }
 
     @Test
@@ -272,9 +337,8 @@ class SetupScreenTest {
         compose.waitForIdle()
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
-        compose.onNodeWithText("Later").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Do this later").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Your sources are ready").assertExists()
-        assertEquals(listOf("board gone"), calls)
     }
 
     @Test

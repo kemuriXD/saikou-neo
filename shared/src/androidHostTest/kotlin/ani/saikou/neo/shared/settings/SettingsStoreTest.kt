@@ -186,7 +186,7 @@ class SettingsStoreTest {
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
             val dataStore = PreferenceDataStoreFactory.createWithPath(scope = scope) { file.absolutePath.toPath() }
             dataStore.edit {
-                it[stringPreferencesKey("library_list")] = "REWATCHING"
+                it[stringPreferencesKey("library_list")] = "FAVOURITES"
                 it[stringPreferencesKey("library_filter")] = "AIRING"
                 it[stringPreferencesKey("library_sort")] = "RANDOM"
             }

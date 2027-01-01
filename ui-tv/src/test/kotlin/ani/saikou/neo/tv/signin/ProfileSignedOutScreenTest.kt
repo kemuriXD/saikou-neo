@@ -31,11 +31,11 @@ class ProfileSignedOutScreenTest {
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
     @Test
-    fun signInWithAniListHasFocusAndIsTheOnlyButton() {
+    fun signInHasFocusAndIsTheOnlyButton() {
         compose.setContent { NeoTheme { ProfileSignedOutScreen(onSignIn = { signIns++ }) } }
 
-        compose.onNodeWithText("Your anime lists, on the big screen").assertExists()
-        compose.onNodeWithText("Sign in with AniList").assertIsFocused()
+        compose.onNodeWithText("Bring your list to the TV").assertExists()
+        compose.onNodeWithText("Sign in").assertIsFocused()
         press(Key.DirectionCenter)
 
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)

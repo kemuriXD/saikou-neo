@@ -2,6 +2,7 @@ package ani.saikou.neo.tv.library
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,16 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -45,7 +42,7 @@ import coil3.compose.AsyncImage
 import java.text.SimpleDateFormat
 import java.util.Date
 
-/** A poster on one of your lists: your progress in a badge, a pink New when an episode is waiting, and what's next under the title. */
+/** A poster on one of your lists: how many new episodes are waiting in its corner, and the one to watch next under its title. */
 @Composable
 internal fun LibraryPoster(
     show: LibraryShow,
@@ -55,18 +52,19 @@ internal fun LibraryPoster(
     onLongClick: (() -> Unit)? = null,
 ) {
     val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
     val dimensions = NeoTheme.dimensions
     val shape = RoundedCornerShape(dimensions.radiusCard)
     var focused by remember { mutableStateOf(false) }
     var loading by remember(show.coverImageUrl) { mutableStateOf(show.coverImageUrl != null) }
-    Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.width(dimensions.cardPosterWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(
             onClick = onClick,
             onLongClick = onLongClick,
-            modifier = modifier.size(112.dp, 168.dp).onFocusChanged { focused = it.isFocused },
+            modifier = modifier.size(dimensions.cardPosterWidth, dimensions.cardPosterHeight).onFocusChanged { focused = it.isFocused },
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
-            border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focusFill), shape = shape)),
             glow = CardDefaults.glow(focusedGlow = focusLift()),
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -77,36 +75,36 @@ internal fun LibraryPoster(
                     alignment = Alignment.TopCenter,
                     onSuccess = { loading = false },
                     onError = { loading = false },
-                    modifier = Modifier.fillMaxSize().placeholder(colors.surfaceRaised, RectangleShape, rememberPulse(loading)),
-                )
-                Badge(
-                    progressText(show),
-                    background = colors.bgBase.copy(alpha = 0.85f),
-                    color = colors.paper,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    modifier = Modifier.fillMaxSize().placeholder(colors.bgHigh, RectangleShape, rememberPulse(loading)),
                 )
                 if (show.newEpisode) {
-                    Badge(
-                        stringResource(R.string.library_new),
-                        background = colors.accentFill,
+                    Text(
+                        pluralStringResource(R.plurals.library_new, show.newEpisodes, show.newEpisodes),
+                        style = typography.captionStrong,
                         color = colors.onAccent,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        maxLines = 1,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp)
+                                .background(colors.accentFill, RoundedCornerShape(dimensions.radiusSm))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column {
             Text(
                 show.title.preferred().orEmpty(),
-                style = NeoTheme.typography.label.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold),
-                color = if (focused) colors.paper else colors.textMuted,
+                style = typography.label,
+                color = if (focused) colors.textPrimary else colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 caption(show, scoreFormat).orEmpty(),
-                style = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = colors.textFaint,
+                style = typography.caption,
+                color = colors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -114,56 +112,33 @@ internal fun LibraryPoster(
     }
 }
 
-@Composable
-private fun Badge(
-    text: String,
-    background: Color,
-    color: Color,
-    modifier: Modifier,
-) {
-    Text(
-        text,
-        style = NeoTheme.typography.label.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-        color = color,
-        maxLines = 1,
-        modifier = modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-    )
-}
-
-@Composable
-private fun progressText(show: LibraryShow): String =
-    show.episodes?.let { stringResource(R.string.library_progress, show.progress, it) } ?: show.progress.toString()
-
-/** What's next for the show: an episode waiting, when the next one airs, how many are left, or your score. */
+/** The episode to watch next, when it airs once you've seen them all, or your score for a show you've finished. */
 @Composable
 private fun caption(
     show: LibraryShow,
     scoreFormat: ScoreFormat,
 ): String? {
-    val nextEpisode = show.nextEpisode
+    val upcoming = show.nextEpisode
     val airsAt = show.nextAiringAt
-    val left = show.episodesLeft
+    val total = show.episodes
+    val next = show.progress + 1
     return when {
-        show.newEpisode -> {
-            stringResource(R.string.library_episode_out, "E${show.progress + 1}")
+        upcoming != null && airsAt != null && next >= upcoming -> {
+            val day = SimpleDateFormat("EEEE", LocalLocale.current.platformLocale).format(Date(airsAt * 1000))
+            stringResource(R.string.library_episode_airs, upcoming, day)
         }
 
-        nextEpisode != null && airsAt != null -> {
-            stringResource(
-                R.string.library_episode_airs,
-                nextEpisode,
-                SimpleDateFormat("EEEE", LocalLocale.current.platformLocale).format(
-                    Date(airsAt * 1000),
-                ),
-            )
+        total != null && next > total -> {
+            scoreFormat.show(show.score)?.let { stringResource(R.string.library_score, it) }
+                ?: pluralStringResource(R.plurals.library_total, total, total)
         }
 
-        left != null -> {
-            pluralStringResource(R.plurals.library_left, left, left)
+        total != null -> {
+            stringResource(R.string.library_episode_of, next, total)
         }
 
         else -> {
-            scoreFormat.show(show.score)?.let { stringResource(R.string.library_score, it) }
+            stringResource(R.string.library_episode, next)
         }
     }
 }
