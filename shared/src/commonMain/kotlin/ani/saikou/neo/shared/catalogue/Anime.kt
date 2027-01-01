@@ -1,5 +1,7 @@
 package ani.saikou.neo.shared.catalogue
 
+import ani.saikou.neo.shared.details.parseSynopsis
+
 /** An anime's names. AniList fills in whichever it knows. */
 public data class AnimeTitle(
     val romaji: String?,
@@ -36,6 +38,10 @@ public data class AnimeCard(
     val seasonYear: Int?,
     /** Where the show was made, as AniList's country code, such as `JP` or `CN`. */
     val country: String? = null,
+    /** AniList's genres, the best fit first as AniList has them. */
+    val genres: List<String> = emptyList(),
+    /** AniList's synopsis as it sends it. See [story]. */
+    val description: String? = null,
 )
 
 /** A card, with how many of its episodes are out. See [ani.saikou.neo.shared.home.airedEpisodes]. */
@@ -43,6 +49,17 @@ public data class AiredCard(
     val card: AnimeCard,
     val aired: Int?,
 )
+
+private val paragraphBreak = Regex("""\s*\n\s*""")
+
+/**
+ * The show's story as one paragraph, or null without one. Screens that browse show only a few lines of it, so paragraph
+ * breaks would leave them half empty.
+ */
+public fun AnimeCard.story(): String? = storyParagraph(description)
+
+/** The story in [description], AniList's synopsis, as one paragraph. */
+internal fun storyParagraph(description: String?): String? = parseSynopsis(description).story?.replace(paragraphBreak, " ")
 
 /** The banner, or the cover where there's none. */
 public val AnimeCard.art: String? get() = bannerImageUrl ?: coverImageUrl

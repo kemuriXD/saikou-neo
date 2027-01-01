@@ -212,7 +212,7 @@ class PlayerScreenTest {
         showUpNext(UpNext(secondsLeft = 8))
 
         compose.onNodeWithTag(NOTICE_TAG).assertIsDisplayed()
-        compose.onNodeWithText("Death Note · episode 7 on AniList").assertExists()
+        compose.onNodeWithText("Death Note · Episode 7 on AniList").assertExists()
         compose.onNodeWithText("It was episode 6").assertExists()
         compose.onNodeWithTag(UP_NEXT_PLAY_TAG).assertIsFocused()
 
@@ -231,7 +231,7 @@ class PlayerScreenTest {
         notice.value = ShownNotice(watched.copy(change = NoticeChange.SavedForLater(pending, null), before = null))
         showUpNext(UpNext(secondsLeft = 8))
 
-        compose.onNodeWithText("Death Note · episode 7 saved for later").assertExists()
+        compose.onNodeWithText("Death Note · Episode 7 saved for later").assertExists()
         compose.onNodeWithText("Sent to AniList when this TV is back online").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertExists()
     }
@@ -241,7 +241,7 @@ class PlayerScreenTest {
         notice.value = ShownNotice(watched.copy(change = NoticeChange.CatchingUp(Service.MYANIMELIST, 3), before = null))
         showUpNext(UpNext(secondsLeft = 8))
 
-        compose.onNodeWithText("MyAnimeList is back · sending 3 changes").assertExists()
+        compose.onNodeWithText("MyAnimeList is back · Sending 3 changes").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
     }
 
@@ -452,7 +452,7 @@ class PlayerScreenTest {
         state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.Offline, null, 724_000, two))
         show()
 
-        compose.onNodeWithText("No internet connection").assertExists()
+        compose.onNodeWithText("You’re offline").assertExists()
         compose.onNodeWithText("This TV isn’t online. Check its Wi-Fi or cable. E7 stopped at 12:04.").assertExists()
         compose.onNodeWithText("Server 1 stopped answering").assertDoesNotExist()
         compose.onNodeWithText("Try Server 1 again").assertExists()

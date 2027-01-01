@@ -21,10 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.art
@@ -35,12 +33,11 @@ import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
 
-private const val TRACK_ALPHA = 0.2f
+private val Inset = 12.dp
 private val ProgressHeight = 4.dp
-private val ProgressBottom = 10.dp
 
-// The title and time left sit 8 dp above the progress line.
-private val TextBottom = ProgressBottom + ProgressHeight + 8.dp
+// The title and time left sit 5 dp above the progress line.
+private val TextBottom = Inset + ProgressHeight + 5.dp
 
 /** What a [ContinueCard] shows: the episode's still, or the show's art for one from your AniList list, which has none. */
 internal fun continueArt(
@@ -61,7 +58,7 @@ internal fun ContinueCard(
     val art = continueArt(card, progress)
     var loading by remember(art) { mutableStateOf(art != null) }
     WideCard(onClick, modifier) {
-        Box(Modifier.fillMaxSize().placeholder(colors.surfaceRaised, RectangleShape, rememberPulse(loading))) {
+        Box(Modifier.fillMaxSize().placeholder(colors.bgHigh, RectangleShape, rememberPulse(loading))) {
             AsyncImage(
                 model = art,
                 onSuccess = { loading = false },
@@ -72,23 +69,21 @@ internal fun ContinueCard(
             )
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(0f to colors.ink.copy(alpha = 0.85f), 0.7f to colors.ink.copy(alpha = 0.2f)),
+                    Brush.verticalGradient(listOf(Color.Transparent, colors.bgBase.copy(alpha = 0.5f), colors.bgBase.copy(alpha = 0.94f))),
                 ),
             )
-            // Darkens the bottom too, so the text stays readable over bright art.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to colors.ink.copy(alpha = 0.9f))))
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 60.dp, bottom = TextBottom)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(start = Inset, end = Inset, bottom = TextBottom)) {
                 Text(
                     text = card.displayTitle(),
-                    style = NeoTheme.typography.label.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
-                    color = colors.paper,
+                    style = NeoTheme.typography.label,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.home_continue_meta, progress.episode, progress.minutesLeft),
                     style = NeoTheme.typography.caption,
-                    color = colors.textMuted,
+                    color = colors.textSecondary,
                     maxLines = 1,
                 )
             }
@@ -96,12 +91,12 @@ internal fun ContinueCard(
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, end = 12.dp, bottom = ProgressBottom)
+                    .padding(Inset)
                     .fillMaxWidth()
                     .height(ProgressHeight)
-                    .background(colors.paper.copy(alpha = TRACK_ALPHA), CircleShape),
+                    .background(colors.glassHigh, CircleShape),
             ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.fraction).background(colors.pink, CircleShape))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.fraction).background(colors.accentFill, CircleShape))
             }
         }
     }

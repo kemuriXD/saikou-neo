@@ -109,6 +109,8 @@ public data class ListNotice(
     val change: NoticeChange,
     val before: ListEntry?,
     val fromWatching: Boolean = false,
+    /** The show's cover, where AniList was asked about it. */
+    val coverImageUrl: String? = null,
 )
 
 /** Marking episodes watched or unwatched from Details (ADR 0052), for the user whose entry was read. */
@@ -893,7 +895,10 @@ public class AniListSync(
                 val score = rest.filterIsInstance<MalChange.Scored>().lastOrNull()?.raw
                 NoticeChange.Updated(after.status, after.progress, told.spec.byEpisode, score)
             }
-        notify(ListNotice(told.pending.animeId, told.pending.userId, title, change, show.entry, told.spec.fromWatching))
+        val pending = told.pending
+        notify(
+            ListNotice(pending.animeId, pending.userId, title, change, show.entry, told.spec.fromWatching, show.coverImageUrl),
+        )
     }
 
     private suspend fun removeEntry(

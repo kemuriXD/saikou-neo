@@ -49,6 +49,20 @@ class ListNoticesTest {
             assertNull(notices.shown.value)
         }
 
+    // There's only something to read, so it goes sooner.
+    @Test
+    fun aNoticeWithoutUndoShowsForFiveSeconds() =
+        runTest {
+            val notices = notices()
+            val notSaved = marked.copy(change = NoticeChange.NotSaved(4, watched = true))
+
+            tell(notSaved)
+            advanceTimeBy(4_999)
+            assertEquals(ShownNotice(notSaved), notices.shown.value)
+            advanceTimeBy(2)
+            assertNull(notices.shown.value)
+        }
+
     @Test
     fun aWatchingNoticeWaitsWhileThePlayerIsFullScreen() =
         runTest {
@@ -205,7 +219,7 @@ class ListNoticesTest {
 
             advanceTimeBy(1_001)
             assertEquals(ShownNotice(marked, failed = true), notices.shown.value)
-            advanceTimeBy(7_999)
+            advanceTimeBy(4_999)
             assertEquals(ShownNotice(marked, failed = true), notices.shown.value)
             advanceTimeBy(2)
             assertNull(notices.shown.value)

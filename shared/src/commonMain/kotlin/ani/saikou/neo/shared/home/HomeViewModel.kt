@@ -10,7 +10,7 @@ import ani.saikou.neo.shared.catalogue.AnimePage
 import ani.saikou.neo.shared.catalogue.AnimeSeason
 import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.art
-import ani.saikou.neo.shared.details.parseSynopsis
+import ani.saikou.neo.shared.catalogue.storyParagraph
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,14 +19,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private const val FEATURED_SHOWS = 6
 
 // Continue watching holds the shows watched most recently, as many as AniList sends at once. See more has the rest.
 private const val CONTINUE_WATCHING_SHOWS = 50
-private val paragraphBreak = Regex("""\s*\n\s*""")
-private val ROTATE_EVERY = 10.seconds
+
+/** How long the spotlight stays on a show. */
+public val SPOTLIGHT_TURN: Duration = 8.seconds
 internal val RETRY_EVERY = 30.seconds
 
 // Not an AniList user ID, which start at 1.
@@ -55,8 +57,8 @@ public data class HomeState(
     val rows: Map<HomeRow, RowState>,
     /** Null until the rows it comes from have loaded, and if none did. */
     val spotlight: Spotlight? = null,
-    /** The logo of the card focus rests on, once found, for the screen to start loading. */
-    val restingLogo: Logo.Image? = null,
+    /** The show focus rests on in the rows. */
+    val rested: RestedShow? = null,
     /** Where to carry on with each show in Continue watching, by anime id: the next episode once one is watched to the end. */
     val progress: Map<Int, WatchProgress> = emptyMap(),
     /** True when every AniList row failed because AniList couldn't be reached. */
@@ -109,7 +111,7 @@ public sealed interface Logo {
 
 /**
  * Loads Home's rows from AniList. This season is [season] of [year]. The spotlight features the first shows of the
- * first row that loads, with logos and backdrops from [library]. While it's in view it moves on every 10 seconds,
+ * first row that loads, with logos and backdrops from [library]. While it's in view it moves on every 8 seconds,
  * until the viewer picks a show. [now] is the time in seconds, for how soon a show's next episode is out.
  * When the rows fail for the network, Home is offline and tries again every 30 seconds while that's on screen.
  * Continue watching lists the shows in [history] and [yourList] that aren't finished, most recently watched first, with
@@ -147,7 +149,7 @@ public class HomeViewModel(
     // Who the screen last said is signed in, so your list is read again when that changes. Unknown at first.
     private val signedIn = MutableStateFlow<Int?>(UNKNOWN_USER)
 
-    private val resting = Resting(viewModelScope, library) { logo -> mutableState.update { it.copy(restingLogo = logo) } }
+    private val resting = Resting(viewModelScope, library) { rested -> mutableState.update { it.copy(rested = rested) } }
 
     init {
         history?.let { history ->
@@ -272,13 +274,7 @@ public class HomeViewModel(
         val shows = spotlight.shows
         viewModelScope.launch {
             val facts = (client.spotlightFacts(shows.map { it.id }) as? AniListResult.Success)?.value.orEmpty()
-            val stories =
-                facts.mapNotNull { (id, show) ->
-                    show.description
-                        ?.let(::parseSynopsis)
-                        ?.story
-                        ?.let { id to it.replace(paragraphBreak, " ") }
-                }
+            val stories = facts.mapNotNull { (id, show) -> storyParagraph(show.description)?.let { id to it } }
             // Trending's own order still says something when the rest doesn't load.
             val reasons =
                 shows.withIndex().mapNotNull { (index, show) ->
@@ -302,7 +298,7 @@ public class HomeViewModel(
         rotate()
     }
 
-    /** Starts the 10 second timer over, if the spotlight should be moving on. */
+    /** Starts the 8 second timer over, if the spotlight should be moving on. */
     private fun rotate() {
         rotation?.cancel()
         val spotlight = state.value.spotlight
@@ -310,7 +306,7 @@ public class HomeViewModel(
         rotation =
             viewModelScope.launch {
                 while (true) {
-                    delay(ROTATE_EVERY)
+                    delay(SPOTLIGHT_TURN)
                     updateSpotlight { it.copy(index = (it.index + 1) % it.shows.size) }
                 }
             }

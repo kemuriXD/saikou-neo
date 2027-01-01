@@ -63,6 +63,7 @@ public data class ShowEntry(
     val finished: Boolean = false,
     val title: AnimeTitle? = null,
     val malId: Int? = null,
+    val coverImageUrl: String? = null,
 )
 
 /**

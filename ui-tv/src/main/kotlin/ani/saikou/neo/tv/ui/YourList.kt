@@ -59,21 +59,28 @@ fun ListButton(
     state: ListButtonState.Shown,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    iconOnly: Boolean = false,
 ) {
+    val status = state.status
+    val icon = if (status != null) NeoIcons.Tick else NeoIcons.Add
+    val name = status?.let { statusName(it) } ?: stringResource(R.string.home_add_to_list)
+    if (iconOnly) {
+        NeoIconButton(icon, name, onClick = onClick, modifier = modifier.testTag(LIST_BUTTON_TAG))
+        return
+    }
     NeoSurface(onClick, CircleShape, NeoTheme.dimensions.focusScale, modifier.height(44.dp).testTag(LIST_BUTTON_TAG)) {
         Row(
             Modifier.fillMaxHeight().padding(start = 16.dp, end = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val status = state.status
             Icon(
-                if (status != null) NeoIcons.Tick else NeoIcons.Add,
+                icon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = status?.let { statusName(it) } ?: stringResource(R.string.home_add_to_list),
+                text = name,
                 style = NeoTheme.typography.labelLarge,
                 maxLines = 1,
             )

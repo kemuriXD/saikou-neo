@@ -71,6 +71,9 @@ query ListEntry($mediaId: Int!) {
       english
       native
     }
+    coverImage {
+      large
+    }
     mediaListEntry {
       id
       status

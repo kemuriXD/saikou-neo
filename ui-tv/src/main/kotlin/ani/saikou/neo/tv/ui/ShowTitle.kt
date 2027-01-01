@@ -30,18 +30,20 @@ import kotlin.math.roundToInt
 // From the design: the logo fits a 360 × 80 box.
 internal val LogoWidth = 360.dp
 internal val LogoHeight = 80.dp
+private val LogoBox = DpSize(LogoWidth, LogoHeight)
 
 /**
- * The size a [width] × [height] logo is drawn at, as big as fits the logo box. Its space is just that big, so the lines
+ * The size a [width] × [height] logo is drawn at, as big as fits the [box]. Its space is just that big, so the lines
  * above and below sit as close to a short, wide logo as to a title in words.
  */
 internal fun logoSize(
     width: Int,
     height: Int,
+    box: DpSize = LogoBox,
 ): DpSize {
-    if (width <= 0 || height <= 0) return DpSize(LogoWidth, LogoHeight)
+    if (width <= 0 || height <= 0) return box
     val aspect = width.toFloat() / height
-    return if (aspect >= LogoWidth / LogoHeight) DpSize(LogoWidth, LogoWidth / aspect) else DpSize(LogoHeight * aspect, LogoHeight)
+    return if (aspect >= box.width / box.height) DpSize(box.width, box.width / aspect) else DpSize(box.height * aspect, box.height)
 }
 
 /**
@@ -49,7 +51,7 @@ internal fun logoSize(
  * won't load, or when it hasn't loaded within [waitMillis], [text] shows the title in words. A logo too late stays
  * words until the show changes, so the title never swaps in front of the viewer. [onSettled] is called once it's one
  * or the other. `:shared` has already picked the logo
- * by its size, so any shape it sends is shown.
+ * by its size, so any shape it sends is shown, as big as fits the [box].
  */
 @Composable
 internal fun ShowTitle(
@@ -59,6 +61,7 @@ internal fun ShowTitle(
     waitMillis: Long,
     placeholder: @Composable () -> Unit,
     onSettled: () -> Unit = {},
+    box: DpSize = LogoBox,
     text: @Composable () -> Unit,
 ) {
     var failed by remember(logo) { mutableStateOf(false) }
@@ -93,7 +96,7 @@ internal fun ShowTitle(
                     model = remember(logo.url) { logoRequest(context, logo.url) },
                     contentDescription = title,
                     contentScale = ContentScale.Fit,
-                    onSuccess = { drawn = it.result.image.run { logoSize(width, height) } },
+                    onSuccess = { drawn = it.result.image.run { logoSize(width, height, box) } },
                     onError = { failed = true },
                     modifier = Modifier.size(drawn ?: DpSize.Zero).alpha(shown).testTag(logoTag),
                 )

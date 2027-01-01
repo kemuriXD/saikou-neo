@@ -199,6 +199,6 @@ class DiscoverScreenTest {
     fun offlineDiscoverSaysSoAsHomeDoes() {
         show(loaded.copy(offline = true))
 
-        compose.onNodeWithText("No internet connection").assertExists()
+        compose.onNodeWithText("You’re offline").assertExists()
     }
 }

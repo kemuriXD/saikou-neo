@@ -634,7 +634,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         show(DetailsState.Failed())
 
         compose.onNodeWithText("Couldn’t load this anime.").assertExists()
-        compose.onNodeWithText("Tries again by itself every 30 s.").assertDoesNotExist()
+        compose.onNodeWithText("Trying again in 30 seconds").assertDoesNotExist()
     }
 
     @Test
@@ -655,7 +655,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.setContent { NeoTheme { DetailsScreen(failed, onFailedInView = { inView += it }) } }
 
         compose.onNodeWithText("No internet connection, so this anime couldn’t load.").assertExists()
-        compose.onNodeWithText("Tries again by itself every 30 s.").assertExists()
+        compose.onNodeWithText("Trying again in 30 seconds").assertExists()
         compose.runOnIdle { assertEquals(listOf(true), inView) }
         failed = DetailsState.Loading
         compose.runOnIdle { assertEquals(listOf(true, false), inView) }

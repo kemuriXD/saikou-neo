@@ -21,11 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -40,21 +37,8 @@ import coil3.compose.AsyncImage
 // With the column's gap, 16 dp from the poster to a label above the title.
 private val OverlineDrop = 8.dp
 
-// The font asks for more than the design's small line heights, so the lines hold to them.
-private val TightLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
-
-/** How big a [PosterCard] is: the poster and the gap down to its title. */
-internal enum class PosterSize(
-    val width: Dp,
-    val height: Dp,
-    val titleGap: Dp,
-) {
-    /** In rows on Home and Details. */
-    Regular(126.dp, 189.dp, 9.dp),
-
-    /** In See more's grid, where two whole rows fit with their titles. */
-    Small(108.dp, 162.dp, 12.dp),
-}
+// From the poster down to its title.
+private val TitleGap = 9.dp
 
 /**
  * A 2:3 poster for one anime, with its title and, under that, its format and year or a [caption] in their place. An
@@ -70,26 +54,24 @@ internal fun PosterCard(
     overline: String? = null,
     overlineColor: Color = NeoTheme.colors.accentText,
     titleLines: Int = 1,
-    size: PosterSize = PosterSize.Regular,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val small = size == PosterSize.Small
     val shape = RoundedCornerShape(dimensions.radiusCard)
     var focused by remember { mutableStateOf(false) }
     // The poster pulses until its picture is in, or until it can't come.
     var loading by remember(card.coverImageUrl) { mutableStateOf(card.coverImageUrl != null) }
 
-    Column(Modifier.width(size.width), verticalArrangement = Arrangement.spacedBy(size.titleGap)) {
+    Column(Modifier.width(dimensions.cardPosterWidth), verticalArrangement = Arrangement.spacedBy(TitleGap)) {
         Card(
             onClick = onClick,
             modifier =
                 modifier
-                    .size(size.width, size.height)
+                    .size(dimensions.cardPosterWidth, dimensions.cardPosterHeight)
                     .onFocusChanged { focused = it.isFocused },
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
-            border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focusFill), shape = shape)),
             glow = CardDefaults.glow(focusedGlow = focusLift()),
         ) {
             AsyncImage(
@@ -99,7 +81,7 @@ internal fun PosterCard(
                 alignment = Alignment.TopCenter,
                 onSuccess = { loading = false },
                 onError = { loading = false },
-                modifier = Modifier.fillMaxSize().placeholder(colors.surfaceRaised, RectangleShape, rememberPulse(loading)),
+                modifier = Modifier.fillMaxSize().placeholder(colors.bgHigh, RectangleShape, rememberPulse(loading)),
             )
         }
         // From the design: a label sits further from the poster, clear of the poster's growth on focus.
@@ -117,8 +99,8 @@ internal fun PosterCard(
             }
             Text(
                 text = card.displayTitle(),
-                style = if (small) SmallTitle else NeoTheme.typography.label,
-                color = if (focused) colors.paper else colors.textMuted,
+                style = NeoTheme.typography.label,
+                color = if (focused) colors.textPrimary else colors.textSecondary,
                 // Always as tall as its lines, so the lines under titles in a row stay level.
                 minLines = titleLines,
                 maxLines = titleLines,
@@ -127,19 +109,11 @@ internal fun PosterCard(
             Text(
                 // The episode count wouldn't fit under a poster.
                 text = caption ?: listOfNotNull(card.formatName(), card.seasonYear?.toString()).joinToString(" · "),
-                style = if (small) SmallCaption else NeoTheme.typography.caption,
-                color = colors.textFaint,
+                style = NeoTheme.typography.caption,
+                color = colors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
-
-// The design's smaller lines under See more's posters, each its full height so the rows keep their spacing.
-private val SmallTitle
-    @Composable get() =
-        NeoTheme.typography.label.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, lineHeightStyle = TightLine)
-
-private val SmallCaption
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = TightLine)

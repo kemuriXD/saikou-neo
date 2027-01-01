@@ -30,13 +30,14 @@ public data class ShownNotice(
 
 /**
  * The AniList notice with Undo (ADR 0056), for as long as the app runs, so it outlives the player that made it. One shows
- * at a time, for [showFor], or while Up next's Undo has focus. One from watching waits while the player is full screen. [undo] puts a
- * change back, and says whether it did.
+ * at a time, for [showFor], or [showWithUndoFor] with an Undo to reach, or while Up next's Undo has focus. One from
+ * watching waits while the player is full screen. [undo] puts a change back, and says whether it did.
  */
 public class ListNotices(
     scope: CoroutineScope,
     notices: Flow<ListNotice>,
     private val showFor: Duration = SHOW_FOR,
+    private val showWithUndoFor: Duration = SHOW_WITH_UNDO_FOR,
     private val undo: suspend (ListNotice) -> Boolean,
 ) {
     private val events = Channel<Event>(Channel.UNLIMITED)
@@ -132,7 +133,7 @@ public class ListNotices(
     }
 
     private suspend fun expireAfter(at: Int) {
-        delay(showFor)
+        delay(if (showing.value?.canUndo == true) showWithUndoFor else showFor)
         events.send(Event.Expired(at))
     }
 
@@ -171,4 +172,5 @@ public class ListNotices(
     }
 }
 
-private val SHOW_FOR = 8.seconds
+private val SHOW_FOR = 5.seconds
+private val SHOW_WITH_UNDO_FOR = 8.seconds

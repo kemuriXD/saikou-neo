@@ -341,9 +341,9 @@ class SeeMoreViewModelTest {
                 Logo.Image("https://assets.fanart.tv/fanart/sakamoto-days-66866dc54d0e7.png"),
                 viewModel.state
                     .first {
-                        it.restingLogo !=
-                            null
-                    }.restingLogo,
+                        it.rested?.logo is Logo.Image
+                    }.rested
+                    ?.logo,
             )
             assertEquals(1, aniZip.urls.count { "=424242" in it })
         }

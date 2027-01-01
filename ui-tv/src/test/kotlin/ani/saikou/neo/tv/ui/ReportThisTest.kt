@@ -67,18 +67,6 @@ class ReportThisTest {
     }
 
     @Test
-    fun beingOfflineHasReportThisAfterItsOtherButtons() {
-        show { HomeOffline({}, {}, {}) }
-
-        val settings = compose.onNodeWithText("Network settings").getBoundsInRoot()
-        val report = compose.onNodeWithTag(REPORT_THIS_TAG).getBoundsInRoot()
-        assertTrue(report.left > settings.right)
-        choose(REPORT_THIS_TAG)
-
-        assertEquals(listOf(ReportCategory.OTHER), opened)
-    }
-
-    @Test
     fun whenNothingPlaysReportThisIsAboutPlayback() {
         val source = InstalledSource("com.example.demo", "Demo source", "1.0.0")
         val state = ServersState(listOf(SourceServers(source, SourceAnswer.Failed(FailReason.NoAnswer))), ready = true)

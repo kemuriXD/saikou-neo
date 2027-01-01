@@ -110,7 +110,6 @@ fun GenreScreen(
         onLoadMore = onLoadMore,
         onRetry = onRetry,
         onRest = onRest,
-        eyebrow = stringResource(R.string.genre_eyebrow),
         filters = { keepFocus ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterPart.entries.forEach { part ->

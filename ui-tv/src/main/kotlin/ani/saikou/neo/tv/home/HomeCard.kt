@@ -51,7 +51,7 @@ internal fun HomeCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = NeoTheme.colors
-    val placeholder = remember(card.coverColor) { parseColour(card.coverColor) ?: colors.surfaceRaised }
+    val placeholder = remember(card.coverColor) { parseColour(card.coverColor) ?: colors.bgHigh }
 
     val picture = card.bannerImageUrl ?: card.coverImageUrl
     // The card pulses until its picture is in, or until it can't come.
@@ -86,14 +86,14 @@ internal fun HomeCard(
                 Text(
                     text = card.displayTitle(),
                     style = NeoTheme.typography.label,
-                    color = colors.paper,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = card.meta(),
                     style = NeoTheme.typography.caption,
-                    color = colors.textMuted,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -118,7 +118,7 @@ internal fun WideCard(
         scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
         border =
             CardDefaults.border(
-                focusedBorder = Border(BorderStroke(dimensions.focusRing, NeoTheme.colors.focus), shape = shape),
+                focusedBorder = Border(BorderStroke(dimensions.focusRing, NeoTheme.colors.focusFill), shape = shape),
             ),
         glow = CardDefaults.glow(focusedGlow = focusLift()),
     ) { content() }

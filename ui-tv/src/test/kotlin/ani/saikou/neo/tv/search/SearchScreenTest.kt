@@ -324,7 +324,7 @@ class SearchScreenTest {
         var problem by mutableStateOf(LoadProblem.NO_NETWORK)
         show { SearchState("fri", SearchResults.Failed(problem)) }
 
-        compose.onNodeWithText("No internet connection").assertExists()
+        compose.onNodeWithText("You’re offline").assertExists()
         compose.onNodeWithText("Check the TV’s Wi-Fi or cable, then try again.").assertExists()
 
         problem = LoadProblem.RATE_LIMITED

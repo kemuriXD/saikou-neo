@@ -80,7 +80,7 @@ class GenreScreenTest {
 
     /** From the first poster to the season pill, then [right] more. */
     private fun toPill(right: Int = 0) {
-        press(Key.DirectionRight, times = 5)
+        press(Key.DirectionRight, times = 2)
         press(Key.DirectionUp)
         press(Key.DirectionLeft, times = 3)
         press(Key.DirectionRight, times = right)
@@ -106,12 +106,12 @@ class GenreScreenTest {
     @Test
     fun downFromAPillReturnsToThePosterLeft() {
         show()
-        press(Key.DirectionRight, times = 5)
+        press(Key.DirectionRight, times = 2)
         press(Key.DirectionUp)
 
         press(Key.DirectionDown)
 
-        compose.onNodeWithTag(posterTag(5)).assertIsFocused()
+        compose.onNodeWithTag(posterTag(2)).assertIsFocused()
     }
 
     @Test
@@ -149,6 +149,7 @@ class GenreScreenTest {
     fun downFromAPillReachesClearFilters() {
         show(SeeMoreState(emptyList(), More.Done, filter = GenreFilter(year = 1974)))
         press(Key.DirectionUp)
+        press(Key.DirectionLeft, times = 2)
         assertFocusOn("Any season")
 
         press(Key.DirectionDown)

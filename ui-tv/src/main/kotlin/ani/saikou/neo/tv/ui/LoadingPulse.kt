@@ -22,8 +22,8 @@ import kotlin.math.cos
 /** How long a placeholder takes to fade down and back while it waits. */
 internal const val PULSE_PERIOD_MILLIS = 1200
 
-// At its lowest, a placeholder shows at half strength: two greys on the dark screen.
-private const val PULSE_LOW = 0.5f
+// How strong a placeholder is at its lowest.
+private const val PULSE_LOW = 0.55f
 
 /**
  * How far into its fade a placeholder is at [frameMillis]: 0 at full strength, 1 at its lowest. Every placeholder

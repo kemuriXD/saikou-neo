@@ -50,7 +50,9 @@ import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.NoticeCard
+import ani.saikou.neo.tv.ui.NoticeDrop
 import ani.saikou.neo.tv.ui.NoticeKeys
+import ani.saikou.neo.tv.ui.NoticeLook
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -265,7 +267,7 @@ private fun spacedOut(code: String) = code.toList().joinToString(" ")
 
 /** "Report SN-4K7Q deleted", with Undo, as other removals have. [keys] takes the remote's keys while Undo shows focused. */
 @Composable
-internal fun BoxScope.PastReportNotice(
+internal fun PastReportNotice(
     deleted: PastReport?,
     onUndo: () -> Unit,
     keys: NoticeKeys,
@@ -273,18 +275,18 @@ internal fun BoxScope.PastReportNotice(
     keys.onUndo = onUndo
     LaunchedEffect(deleted) { keys.focused = deleted != null }
     DisposableEffect(keys) { onDispose { keys.focused = false } }
-    deleted ?: return
-    NoticeCard(
-        NeoIcons.Passed,
-        NeoTheme.colors.accentText,
-        stringResource(R.string.report_past_deleted, deleted.code),
-        stringResource(R.string.report_past_deleted_detail),
-        canUndo = true,
-        actions = NoticeActions(onUndo),
-        undo = null,
-        tag = PAST_NOTICE_TAG,
-        undoFocused = keys.focused,
-    )
+    NoticeDrop(deleted) {
+        NoticeCard(
+            NoticeLook.Done(),
+            stringResource(R.string.report_past_deleted, it.code),
+            stringResource(R.string.report_past_deleted_detail),
+            canUndo = true,
+            actions = NoticeActions(onUndo),
+            undo = null,
+            tag = PAST_NOTICE_TAG,
+            undoFocused = keys.focused,
+        )
+    }
 }
 
 /** Such as "Sent 26 Nov · Won’t play or keeps stopping · Player", or "Expired · Sent 20 Aug · …" once expired. */

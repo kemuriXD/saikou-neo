@@ -164,7 +164,14 @@ internal fun BoxScope.UpNextScreen(
             undoFocused = it
             noticeActions.onUndoFocused(it)
         }
-        AniListNotice(notice, noticeActions.copy(onUndoFocused = focused), undo, Modifier.focusProperties { up = play })
+        // In the corner under its buttons, as the next episode's picture fills the right.
+        AniListNotice(
+            notice,
+            noticeActions.copy(onUndoFocused = focused),
+            undo,
+            Modifier.focusProperties { up = play },
+            corner = Alignment.BottomStart,
+        )
     }
 }
 
