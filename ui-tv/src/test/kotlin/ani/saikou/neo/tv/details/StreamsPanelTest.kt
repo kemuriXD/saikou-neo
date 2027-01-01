@@ -103,7 +103,7 @@ class StreamsPanelTest {
     private var askedFor: Int? = null
     private var retries = 0
     private var opens = 0
-    private var addedSource = false
+    private val added = mutableListOf<String>()
     private val fromMain = mutableStateOf<Int?>(null)
     private val failed = mutableStateOf(emptySet<PlayServer>())
 
@@ -125,7 +125,8 @@ class StreamsPanelTest {
                                 StreamsActions(
                                     onRetry = { retries++ },
                                     onBack = back,
-                                    onAddSource = { addedSource = true },
+                                    onAddFromPhone = { added += "phone" },
+                                    onTypeLink = { added += "link" },
                                     onOpen = { opens++ },
                                 ),
                             focus = focus,
@@ -366,10 +367,13 @@ class StreamsPanelTest {
         openEpisodeTwo()
 
         compose.onNodeWithText("Add a source to watch").assertExists()
-        compose.onNodeWithTag(STREAMS_ADD_SOURCE_TAG).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_FROM_PHONE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(STREAMS_TYPE_LINK_TAG).assertIsFocused()
         press(Key.DirectionCenter)
 
-        assertEquals(true, addedSource)
+        assertEquals(listOf("phone", "link"), added)
     }
 
     @Test
@@ -402,7 +406,7 @@ class StreamsPanelTest {
         state.value = ServersState(emptyList(), ready = true)
         val restoration = StateRestorationTester(compose)
         openEpisodeTwo(restoration::setContent)
-        compose.onNodeWithTag(STREAMS_ADD_SOURCE_TAG).assertIsFocused()
+        compose.onNodeWithTag(STREAMS_FROM_PHONE_TAG).assertIsFocused()
 
         state.value = servers
         restoration.emulateSavedInstanceStateRestore()

@@ -35,14 +35,14 @@ internal fun List<AppRelease>.releaseOf(
 
 private val Item = Regex("^[-*•]\\s+")
 private val Commit = Regex("^\\[[0-9a-f]+]\\([^)]*\\):\\s+")
-private val PullRequest = Regex("\\s+\\(\\[#\\d+]\\([^)]*\\)\\)$")
+private val PullRequest = Regex("\\s+\\((\\[#\\d+]\\([^)]*\\)|#\\d+)\\)$")
 private val Link = Regex("\\[([^]]*)]\\([^)]*\\)")
 
 // The notes' own name for changes to both apps means nothing on a TV.
 private val Names = mapOf("Shared" to "TV and phone")
 
 /** A release's [notes] in pieces, without the links to commits and pull requests or the commit it was built from. */
-internal fun noteBlocks(notes: String): List<TextBlock> =
+public fun noteBlocks(notes: String): List<TextBlock> =
     notes.lines().map { it.trim() }.filterNot { it.isEmpty() || it.startsWith("Built from commit") }.map { line ->
         val item = Item.find(line)
         when {

@@ -105,7 +105,7 @@ internal fun StreamsPanel(
         val inside = Modifier.focusRequester(focus).keepsArrowsIn()
         when (val outcome = state.outcome.takeUnless { reasons && it == StreamsOutcome.NothingPlays }) {
             StreamsOutcome.NoSources -> {
-                NoSources(actions.onAddSource, inside)
+                NoSources(actions.onAddFromPhone, actions.onTypeLink, inside)
             }
 
             StreamsOutcome.NothingPlays -> {

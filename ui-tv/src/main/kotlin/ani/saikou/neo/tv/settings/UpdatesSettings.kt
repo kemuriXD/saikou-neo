@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.about.noteBlocks
 import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.shared.update.AppRelease
 import ani.saikou.neo.shared.update.AppUpdateState
@@ -284,11 +286,15 @@ private fun BoxScope.ReleaseDialog(
     BackHandler(enabled = active, onBack = onClose)
     val look = stepLook(step, name, separateApp)
     val failed = step == UpdateStep.Mismatch || step == UpdateStep.Failed
+    // What changed, which Up and Down scroll while the buttons keep focus.
+    val notes = remember(release) { noteBlocks(release.notes) }
+    val scroll = rememberScrollState()
     NeoDialog(
         look.title,
         Modifier
             .testTag(UPDATE_DIALOG_TAG)
             .focusProperties { onExit = { if (active) cancelFocusChange() } }
+            .then(if (step == UpdateStep.Idle && !separateApp) Modifier.remoteScrolls(scroll) else Modifier)
             .focusGroup(),
         body = look.body ?: stringResource(R.string.updates_released, date(release.publishedAt), size(release.apkSize)),
         icon = if (failed) NeoIcons.Warning else NeoIcons.Download,
@@ -300,7 +306,7 @@ private fun BoxScope.ReleaseDialog(
             if (separateApp) {
                 StartsAgain()
             } else {
-                Notes(release)
+                if (notes.isNotEmpty()) NotesList(scroll, NotesHeight) { notes.forEach { NoteBlock(it) } }
             }
         }
         NeoDialogButtons(Modifier.padding(top = NeoTheme.dimensions.space3)) {
@@ -399,21 +405,6 @@ private fun Progress(part: Float) {
     }
 }
 
-/** What changed in [release], when it says. */
-@Composable
-private fun Notes(release: AppRelease) {
-    val notes = plainNotes(release.notes)
-    if (notes.isEmpty()) return
-    Text(
-        notes,
-        style = NeoTheme.typography.body,
-        color = NeoTheme.colors.textPrimary,
-        maxLines = NOTES_LINES,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-}
-
 /** What the stable app starts without, as it's an app of its own. */
 @Composable
 private fun StartsAgain() {
@@ -438,7 +429,7 @@ private fun StartsAgain() {
 
 private val ReleaseDialogWidth = 500.dp
 private val ProgressHeight = 6.dp
-private const val NOTES_LINES = 6
+private val NotesHeight = 220.dp
 private const val PERCENT = 100
 
 /** How long ago [seconds] since 1970 was, such as "2 hours ago". */

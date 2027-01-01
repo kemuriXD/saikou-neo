@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -51,8 +55,10 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.about.AboutBuild
 import ani.saikou.neo.shared.about.AboutLink
@@ -61,13 +67,16 @@ import ani.saikou.neo.shared.about.TextBlock
 import ani.saikou.neo.shared.about.WhatsNew
 import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.player.PanelList
 import ani.saikou.neo.tv.signin.Qr
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoRow
 import ani.saikou.neo.tv.ui.PanelDivider
 import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.SourceLogo
 import ani.saikou.neo.tv.ui.panelSurface
 import kotlinx.coroutines.launch
 
@@ -83,6 +92,7 @@ internal const val ABOUT_WHATS_NEW_DIALOG_TAG = "about-whats-new-dialog"
 internal const val ABOUT_WHATS_NEW_DONE_TAG = "about-whats-new-done"
 internal const val ABOUT_CREDITS_TAG = "about-credits"
 internal const val ABOUT_CREDITS_LIST_TAG = "about-credits-list"
+internal const val ABOUT_LICENCES_TAG = "about-licences"
 internal const val ABOUT_CODE_DONE_TAG = "about-code-done"
 internal const val ABOUT_REPORT_TAG = "about-report"
 
@@ -306,10 +316,18 @@ internal fun BoxScope.AboutPanels(
         }
     }
     SlidingPanel(Unit.takeIf { ui.creditsOpen }) { _, active, motion ->
-        CreditsPanel(active, motion) {
-            ui.creditsOpen = false
-            ui.back = ui.credits
-        }
+        CreditsPanel(
+            active,
+            motion,
+            onLicences = {
+                ui.creditsOpen = false
+                ui.open = AboutLink.GITHUB
+            },
+            onClose = {
+                ui.creditsOpen = false
+                ui.back = ui.credits
+            },
+        )
     }
 }
 
@@ -384,34 +402,15 @@ private fun BoxScope.WhatsNewDialog(
         val about = (whatsNew as? WhatsNew.Shown)?.let { stringResource(R.string.about_version_date, version, date(it.publishedAt)) }
         Text(about ?: version, style = typography.body, color = colors.textSecondary)
         PanelDivider()
-        Box {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = NotesHeight)
-                    .verticalScroll(scroll)
-                    .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val say: @Composable (
-                    Int,
-                ) -> Unit = { Text(stringResource(it), style = typography.bodyLarge, color = colors.textSecondary) }
-                when (whatsNew) {
-                    WhatsNew.Loading -> say(R.string.about_whats_new_loading)
-                    WhatsNew.None -> say(R.string.about_whats_new_none)
-                    WhatsNew.Failed -> say(R.string.about_whats_new_failed)
-                    is WhatsNew.Shown -> whatsNew.notes.forEach { Block(it) }
-                }
-            }
-            // The notes fade out at the bottom while there are more, so a cut-off line reads as more to come.
-            if (scroll.canScrollForward) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(FadeHeight)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.dialog.copy(alpha = 1f)))),
-                )
+        NotesList(scroll, NotesHeight) {
+            val say: @Composable (
+                Int,
+            ) -> Unit = { Text(stringResource(it), style = typography.bodyLarge, color = colors.textSecondary) }
+            when (whatsNew) {
+                WhatsNew.Loading -> say(R.string.about_whats_new_loading)
+                WhatsNew.None -> say(R.string.about_whats_new_none)
+                WhatsNew.Failed -> say(R.string.about_whats_new_failed)
+                is WhatsNew.Shown -> whatsNew.notes.forEach { NoteBlock(it) }
             }
         }
         NeoButton(
@@ -423,8 +422,38 @@ private fun BoxScope.WhatsNewDialog(
     }
 }
 
+/** A release's notes, up to [height] tall. They fade out at the foot while there are more, so a cut-off line reads as more to come. */
 @Composable
-private fun Block(block: TextBlock) {
+internal fun NotesList(
+    scroll: ScrollState,
+    height: Dp,
+    notes: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = NeoTheme.colors
+    Box {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = height)
+                .verticalScroll(scroll)
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = notes,
+        )
+        if (scroll.canScrollForward) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(FadeHeight)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, colors.dialog.copy(alpha = 1f)))),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun NoteBlock(block: TextBlock) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val text = typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp)
@@ -447,65 +476,116 @@ private fun Block(block: TextBlock) {
     }
 }
 
-/** Who the information, artwork and ratings come from, in a panel. TMDB asks for its logo and notice here. */
+/** A service the app uses: what for, and its logo, or else its initial. */
+private enum class Credit(
+    @StringRes val service: Int,
+    @StringRes val about: Int,
+    @DrawableRes val logo: Int? = null,
+) {
+    ANILIST(R.string.credits_anilist, R.string.credits_anilist_about, R.drawable.ic_anilist_tile),
+    MAL(R.string.credits_mal, R.string.credits_mal_about, R.drawable.ic_mal_tile),
+    ANIZIP(R.string.credits_anizip, R.string.credits_anizip_about),
+    SCHEDULE(R.string.credits_schedule, R.string.credits_schedule_about),
+    ANISKIP(R.string.credits_aniskip, R.string.credits_aniskip_about),
+    CHIAKI(R.string.credits_chiaki, R.string.credits_chiaki_about),
+    TMDB(R.string.credits_tmdb, R.string.credits_tmdb_about),
+    FANART(R.string.credits_fanart, R.string.credits_fanart_about),
+    OMDB(R.string.credits_omdb, R.string.credits_omdb_about),
+    DARTOTSU(R.string.credits_dartotsu, R.string.credits_dartotsu_about),
+}
+
+/** Who the information, artwork and ratings come from, in a panel, then [onLicences]. TMDB asks for its logo and notice here. */
 @Composable
 private fun BoxScope.CreditsPanel(
     active: Boolean,
     modifier: Modifier,
+    onLicences: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val scroll = rememberScrollState()
-    val list = remember { FocusRequester() }
-    LaunchedEffect(Unit) { list.requestFocus() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
     val title = stringResource(R.string.about_credits)
     SidePanel(title, active, onClose, modifier, width = CreditsWidth) {
         PanelHeading(title, stringResource(R.string.credits_intro))
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .testTag(ABOUT_CREDITS_LIST_TAG)
-                .remoteScrolls(scroll)
-                .focusRequester(list)
-                .focusable()
-                .verticalScroll(scroll)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            CreditsHeading(R.string.credits_information, first = true)
-            stringArrayResource(R.array.credits_information).forEach { Credit(it) }
-            CreditsHeading(R.string.credits_ratings)
-            stringArrayResource(R.array.credits_ratings).forEach { Credit(it) }
-            CreditsHeading(R.string.credits_artwork)
-            Image(
-                painterResource(R.drawable.logo_tmdb),
-                contentDescription = stringResource(R.string.credits_tmdb),
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-            Credit(stringResource(R.string.credits_tmdb_notice))
-            stringArrayResource(R.array.credits_artwork).forEach { Credit(it) }
-            CreditsHeading(R.string.credits_code)
-            Credit(stringResource(R.string.credits_dartotsu))
+        PanelList(Modifier.testTag(ABOUT_CREDITS_LIST_TAG)) {
+            items(Credit.entries) { credit ->
+                // Nothing opens. Focus is for reading down the list.
+                CreditRow(
+                    stringResource(credit.service),
+                    stringResource(credit.about),
+                    onClick = {},
+                    modifier = if (credit == Credit.entries.first()) Modifier.focusRequester(first) else Modifier,
+                    logo = if (credit == Credit.TMDB) R.drawable.logo_tmdb else null,
+                ) {
+                    val tile = credit.logo
+                    if (tile == null) {
+                        SourceLogo(stringResource(credit.service), null, CreditTile, CreditTileRadius, NeoTheme.colors.bgRaised)
+                    } else {
+                        Image(
+                            painterResource(tile),
+                            contentDescription = null,
+                            modifier = Modifier.size(CreditTile).clip(RoundedCornerShape(CreditTileRadius)),
+                        )
+                    }
+                }
+            }
+            item {
+                CreditRow(
+                    stringResource(R.string.credits_licences),
+                    stringResource(R.string.credits_licences_about),
+                    onLicences,
+                    Modifier.testTag(ABOUT_LICENCES_TAG),
+                ) {
+                    Box(Modifier.size(CreditTile), contentAlignment = Alignment.Center) {
+                        Icon(NeoIcons.Info, contentDescription = null, modifier = Modifier.size(CreditIcon))
+                    }
+                }
+            }
         }
     }
 }
 
+/** A [tile] with a [name] and what it's [about]. [logo] is one too wide for a tile, on its own dark strip. */
 @Composable
-private fun CreditsHeading(
-    @StringRes text: Int,
-    first: Boolean = false,
-) = Text(
-    stringResource(text),
-    style = NeoTheme.typography.captionStrong,
-    color = NeoTheme.colors.textSecondary,
-    modifier = Modifier.padding(top = if (first) 0.dp else 12.dp),
-)
-
-@Composable
-private fun Credit(text: String) = Text(text, style = NeoTheme.typography.bodyLarge, color = NeoTheme.colors.textPrimary)
+private fun CreditRow(
+    name: String,
+    about: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes logo: Int? = null,
+    tile: @Composable () -> Unit,
+) {
+    val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
+    NeoRow(onClick, modifier) { focused ->
+        Row(
+            Modifier.padding(CreditPadding),
+            horizontalArrangement = Arrangement.spacedBy(CreditPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tile()
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = typography.label)
+                Text(about, style = typography.caption, color = if (focused) colors.focusTextMuted else colors.textSecondary)
+                logo?.let {
+                    Image(
+                        painterResource(it),
+                        contentDescription = name,
+                        modifier =
+                            Modifier
+                                .padding(top = 6.dp)
+                                .background(colors.bgBase, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** Up and Down move [scroll] by about a third of what shows, whatever has focus in here. */
 @Composable
-private fun Modifier.remoteScrolls(scroll: ScrollState): Modifier {
+internal fun Modifier.remoteScrolls(scroll: ScrollState): Modifier {
     val scope = rememberCoroutineScope()
     return onPreviewKeyEvent { event ->
         val by =
@@ -531,4 +611,8 @@ private val WhatsNewWidth = 560.dp
 private val NotesHeight = 270.dp
 private val FadeHeight = 36.dp
 private val CreditsWidth = 440.dp
+private val CreditTile = 38.dp
+private val CreditTileRadius = 10.dp
+private val CreditIcon = 20.dp
+private val CreditPadding = 14.dp
 private const val SCROLL_PART = 3f

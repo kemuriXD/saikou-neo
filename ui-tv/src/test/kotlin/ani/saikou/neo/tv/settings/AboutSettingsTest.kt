@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -170,8 +171,22 @@ class AboutSettingsTest {
         show()
 
         press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionCenter))
-        compose.onNodeWithText("This product uses the TMDB API but is not endorsed or certified by TMDB.").assertExists()
-        compose.onNodeWithContentDescription("TMDB").assertExists()
+        val said =
+            listOf(
+                "Shows, lists, scores and artwork",
+                "Powered by AnimeSchedule.net",
+                "Opening and ending times",
+                "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                "CC BY-NC 4.0",
+                "used with permission",
+            )
+        for (line in said) {
+            repeat(10) {
+                if (compose.onAllNodesWithText(line, substring = true).fetchSemanticsNodes().isEmpty()) press(listOf(Key.DirectionDown))
+            }
+            compose.onNodeWithText(line, substring = true).assertExists()
+            if ("TMDB" in line) compose.onNodeWithContentDescription("TMDB", substring = true).assertExists()
+        }
 
         back()
         compose.onNodeWithTag(ABOUT_CREDITS_TAG).assertIsFocused()
@@ -204,4 +219,20 @@ class AboutSettingsTest {
         runCatching {
             compose.onNodeWithTag(tag).assertIsFocused()
         }.isSuccess
+
+    // The licences are with the code, so their row shows its address.
+    @Test
+    fun creditsEndWithTheLicences() {
+        show()
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionCenter))
+
+        repeat(10) { press(listOf(Key.DirectionDown)) }
+        compose.onNodeWithTag(ABOUT_LICENCES_TAG).assertIsFocused()
+        press(listOf(Key.DirectionCenter))
+
+        compose.onNodeWithText("github.com/kemuriXD/saikou-neo").assertExists()
+        compose.onNodeWithTag(ABOUT_CODE_DONE_TAG).assertIsFocused()
+        back()
+        compose.onNodeWithTag(aboutLinkTag(AboutLink.GITHUB)).assertIsFocused()
+    }
 }

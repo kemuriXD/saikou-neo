@@ -151,6 +151,7 @@ import ani.saikou.neo.tv.schedule.ScheduleScreen
 import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.settings.AboutSettings
 import ani.saikou.neo.tv.settings.AccountSettings
+import ani.saikou.neo.tv.settings.AddBy
 import ani.saikou.neo.tv.settings.AppUpdates
 import ani.saikou.neo.tv.settings.FromPhone
 import ani.saikou.neo.tv.settings.OfferedSourcesHost
@@ -274,6 +275,9 @@ class MainActivity :
     // What the app knew on the screen Settings opened over, for Report a bug, as Settings would only name itself.
     private var beforeSettings: Map<String, String>? = null
 
+    // The way to add a source picked on an episode with none to play it, for Settings to start as it opens.
+    private var addBy by mutableStateOf<AddBy?>(null)
+
     private fun keepScreenBeforeSettings() {
         beforeSettings = CrashContext.snapshot()
     }
@@ -295,6 +299,7 @@ class MainActivity :
             val settings = app.settings.collectAsStateWithLifecycle().value ?: return@setContent
             // An episode picked in the player, for the Details under it to open as the player goes.
             var episodeFromPlayer by remember { mutableStateOf<Int?>(null) }
+            var showFromPlayer by remember { mutableStateOf(false) }
             // The show, episode and server the player played last, for that episode's servers page to focus the server.
             var played by remember { mutableStateOf<Triple<Int, Int, PlayServer>?>(null) }
             // The servers that stopped answering in the player, by show and episode, for the servers page to mark (#760).
@@ -570,7 +575,14 @@ class MainActivity :
                                                 StreamsActions(
                                                     onRetry = servers::retry,
                                                     onBack = back,
-                                                    onAddSource = openSources,
+                                                    onAddFromPhone = {
+                                                        addBy = AddBy.PHONE
+                                                        openSources()
+                                                    },
+                                                    onTypeLink = {
+                                                        addBy = AddBy.LINK
+                                                        openSources()
+                                                    },
                                                     // The answers outlive the page, so reopening it gives a failed source another chance.
                                                     onOpen = servers::retry,
                                                 ),
@@ -583,7 +595,11 @@ class MainActivity :
                                     onPlay = { play(details.play()) },
                                     onPlayEpisode = { play(details.play(it)) },
                                     openStreams = episodeFromPlayer,
-                                    onStreamsOpened = { episodeFromPlayer = null },
+                                    closeStreams = showFromPlayer,
+                                    onStreamsOpened = {
+                                        episodeFromPlayer = null
+                                        showFromPlayer = false
+                                    },
                                     onKeepAniList = details::keepAniList,
                                     onKeepThisTv = details::keepThisTv,
                                     list = listState,
@@ -872,6 +888,12 @@ class MainActivity :
                                             episodeFromPlayer = request.episode
                                             back()
                                         },
+                                        onBackToShow = {
+                                            leaveThen {
+                                                showFromPlayer = true
+                                                back()
+                                            }
+                                        },
                                         onQuality = player::changeQuality,
                                         onAudio = player::changeAudio,
                                         onServer = player::changeServer,
@@ -930,6 +952,8 @@ class MainActivity :
                                                 subtitles::changePosition,
                                                 subtitles::useMyLook,
                                             ),
+                                            settings.audio,
+                                            settings.subtitleLanguage,
                                         ),
                                     notice = notice,
                                     noticeActions = noticeActions,
@@ -1124,6 +1148,8 @@ class MainActivity :
                         onCheckUpdates = updates::check,
                         onUpdate = updates::update,
                         onUpdateAll = updates::updateAll,
+                        adding = addBy,
+                        onAdding = { addBy = null },
                     ),
                 start = start,
                 checks = checks,

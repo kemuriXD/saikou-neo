@@ -480,7 +480,7 @@ class PlayerScreenTest {
 
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertDoesNotExist()
         compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
-        compose.onNodeWithText("Didn’t answer in 25 s.").assertExists()
+        compose.onNodeWithText("Didn’t answer in 25 s. No other server has it right now.").assertExists()
         compose.onNodeWithText("Demo source · Server 1").assertExists()
     }
 
@@ -547,5 +547,26 @@ class PlayerScreenTest {
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertIsFocused()
         press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
+    }
+
+    // With no other server to try, the way on is the show itself (#866).
+    @Test
+    fun stoppedWithNoOtherServerOffersTheShow() {
+        state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.NoAnswer, null, 724_000, null))
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(state.value, request, PlayerActions(onBackToShow = { pressed += "show" }), playback, controls, video = {})
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("No other server has it right now. Your place at 12:04 is saved.", substring = true).assertExists()
+        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
+        press(Key.DirectionRight)
+        compose.onNodeWithText("Back to the show").assertExists()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("show"), pressed)
     }
 }

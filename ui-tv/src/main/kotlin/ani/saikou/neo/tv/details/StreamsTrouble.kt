@@ -32,7 +32,8 @@ import ani.saikou.neo.tv.ui.ReportThisButton
 
 internal const val STREAMS_TRY_AGAIN_TAG = "streams-try-again"
 internal const val STREAMS_BACK_TAG = "streams-back"
-internal const val STREAMS_ADD_SOURCE_TAG = "streams-add-source"
+internal const val STREAMS_TYPE_LINK_TAG = "streams-type-link"
+internal const val STREAMS_FROM_PHONE_TAG = "streams-add-source"
 internal const val STREAMS_SEE_WHY_TAG = "streams-see-why"
 
 /**
@@ -42,7 +43,8 @@ internal const val STREAMS_SEE_WHY_TAG = "streams-see-why"
 internal data class StreamsActions(
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
-    val onAddSource: () -> Unit = {},
+    val onAddFromPhone: () -> Unit = {},
+    val onTypeLink: () -> Unit = {},
     val onOpen: () -> Unit = {},
 )
 
@@ -50,10 +52,11 @@ internal data class StreamsActions(
 private val TroubleWidth = 560.dp
 private val ButtonsGap = 8.dp
 
-/** No usable source is installed: what that means, and Add a source. */
+/** No usable source is installed: what that means, and the two ways to add one. */
 @Composable
 internal fun BoxScope.NoSources(
-    onAddSource: () -> Unit,
+    onAddFromPhone: () -> Unit,
+    onTypeLink: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Trouble(
     stringResource(R.string.streams_no_sources_title),
@@ -62,10 +65,16 @@ internal fun BoxScope.NoSources(
     modifier,
 ) { first ->
     NeoButton(
-        stringResource(R.string.streams_add_source),
-        onAddSource,
-        Modifier.focusRequester(first).testTag(STREAMS_ADD_SOURCE_TAG),
-        icon = NeoIcons.Add,
+        stringResource(R.string.from_phone_card),
+        onAddFromPhone,
+        Modifier.focusRequester(first).testTag(STREAMS_FROM_PHONE_TAG),
+        icon = NeoIcons.Phone,
+    )
+    NeoButton(
+        stringResource(R.string.sources_type_link),
+        onTypeLink,
+        Modifier.testTag(STREAMS_TYPE_LINK_TAG),
+        icon = NeoIcons.Link,
     )
 }
 

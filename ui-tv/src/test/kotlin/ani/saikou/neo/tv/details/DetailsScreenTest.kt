@@ -550,7 +550,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onPick = { _, _ -> openPlayer(PlayRequest(details, episode, null, emptyList(), picked = 0)) },
                                     onEdition = {},
                                     onRetry = {},
-                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
+                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddFromPhone = {}),
                                     focus = focus,
                                 )
                             },
@@ -618,7 +618,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onPick = { _, _ -> openPlayer(PlayRequest(details, episode, null, emptyList(), picked = 0)) },
                                     onEdition = {},
                                     onRetry = {},
-                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
+                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddFromPhone = {}),
                                     focus = focus,
                                 )
                             },
@@ -720,7 +720,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     },
                                     onEdition = {},
                                     onRetry = {},
-                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
+                                    actions = StreamsActions(onRetry = {}, onBack = back, onAddFromPhone = {}),
                                     focus = focus,
                                     played = played?.takeIf { it.first == episode }?.second,
                                 )
@@ -1204,5 +1204,42 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onAllNodesWithText("Film · 2 h 5 min · Released July 20, 2001").assertCountEquals(2)
         compose.onNodeWithText("Extras").assertExists()
         compose.onNodeWithText("Behind the microphone").assertExists()
+    }
+
+    // #866: Back to the show in the player closes the servers it was opened from.
+    @Test
+    fun backToTheShowClosesTheServers() {
+        var back by mutableStateOf(false)
+        val opened = mutableStateOf<Int?>(null)
+        val state = DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today))
+        compose.setContent {
+            NeoTheme {
+                DetailsScreen(
+                    state,
+                    streams = {
+                        episode,
+                        _,
+                        focus,
+                        ->
+                        Button(onClick = {}, modifier = Modifier.focusRequester(focus)) { Text("Servers for $episode") }
+                    },
+                    openStreams = opened.value,
+                    closeStreams = back,
+                    onStreamsOpened = {
+                        opened.value = null
+                        back = false
+                    },
+                )
+            }
+        }
+        opened.value = 2
+        compose.waitForIdle()
+        compose.onNodeWithText("Servers for 2").assertExists()
+
+        back = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Servers for 2").assertDoesNotExist()
+        compose.onNodeWithTag(episodeTag(2)).assertIsFocused()
     }
 }

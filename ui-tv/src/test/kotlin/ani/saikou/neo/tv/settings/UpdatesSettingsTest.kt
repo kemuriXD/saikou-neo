@@ -180,7 +180,7 @@ class UpdatesSettingsTest {
         compose.onNodeWithText("0.2.0 Alpha is out", useUnmergedTree = true).assertExists()
         openUpdate()
         compose.onNodeWithText("Update to 0.2.0 Alpha").assertExists()
-        compose.onNodeWithText("Faster start (#621)", substring = true).assertExists()
+        compose.onNodeWithText("Faster start").assertExists()
         compose.onNodeWithText("Built from", substring = true).assertDoesNotExist()
         press(listOf(Key.DirectionCenter))
 

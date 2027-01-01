@@ -124,7 +124,8 @@ internal val seasonNames =
  * One anime over its dimmed art: what it is at the top, and an Overview with a short synopsis and the facts below.
  * Selecting the synopsis opens all of it, notes included. With [streams], selecting an episode shows its servers over the
  * lifted page, and Back, or their own way back, returns to the episode. [openStreams] is an episode picked in the
- * player's drawer, which opens the same way, and [onStreamsOpened] says it has. Resume or Play calls [onPlay], which plays
+ * player's drawer, which opens the same way, and [closeStreams] closes them for the
+ * player's way back to the show. [onStreamsOpened] says either has happened. Resume or Play calls [onPlay], which plays
  * the episode it names or opens its streams (#499). When AniList and this TV disagree, it first asks where to pick up,
  * and [onKeepAniList] or [onKeepThisTv] says which was picked before [onPlay]. Signed in, the list button
  * shows the show's [list] status, and picking one in its panel calls [onListChange] with it, or null to remove the show.
@@ -141,6 +142,7 @@ fun DetailsScreen(
     onRecommendations: () -> Unit = {},
     streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)? = null,
     openStreams: Int? = null,
+    closeStreams: Boolean = false,
     onStreamsOpened: () -> Unit = {},
     onPlay: () -> Unit = {},
     onPlayEpisode: (episode: Int) -> Unit = {},
@@ -166,6 +168,7 @@ fun DetailsScreen(
         onRecommendations,
         streams,
         openStreams,
+        closeStreams,
         onStreamsOpened,
         onPlay,
         onPlayEpisode,
@@ -194,6 +197,7 @@ private fun DetailsPage(
     onRecommendations: () -> Unit,
     streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)?,
     openStreams: Int?,
+    closeStreams: Boolean,
     onStreamsOpened: () -> Unit,
     onPlay: () -> Unit,
     onPlayEpisode: (episode: Int) -> Unit,
@@ -233,6 +237,11 @@ private fun DetailsPage(
         lifted = true
         picked = episode
         streamsFor = episode
+        onStreamsOpened()
+    }
+    LaunchedEffect(closeStreams) {
+        if (!closeStreams) return@LaunchedEffect
+        streamsFor = null
         onStreamsOpened()
     }
     val loaded = state as? DetailsState.Loaded
