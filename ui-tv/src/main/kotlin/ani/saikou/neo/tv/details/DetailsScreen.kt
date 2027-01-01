@@ -132,7 +132,7 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     onOpen: (animeId: Int) -> Unit = {},
     onRecommendations: () -> Unit = {},
-    streams: (@Composable (episode: Int, back: () -> Unit, modifier: Modifier) -> Unit)? = null,
+    streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)? = null,
     openStreams: Int? = null,
     onStreamsOpened: () -> Unit = {},
     onPlay: () -> Unit = {},
@@ -185,7 +185,7 @@ private fun DetailsPage(
     modifier: Modifier,
     onOpen: (animeId: Int) -> Unit,
     onRecommendations: () -> Unit,
-    streams: (@Composable (episode: Int, back: () -> Unit, modifier: Modifier) -> Unit)?,
+    streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)?,
     openStreams: Int?,
     onStreamsOpened: () -> Unit,
     onPlay: () -> Unit,
@@ -443,7 +443,7 @@ private fun DetailsPage(
         val streaming = streamsFor
         if (loaded != null && streaming != null && streams != null) {
             // Its own for each episode, as coming back from the player can change it in place.
-            key(streaming) { streams(streaming, { streamsFor = null }, Modifier.focusRequester(streamsFocus)) }
+            key(streaming) { streams(streaming, { streamsFor = null }, streamsFocus) }
         }
         val menu = menuFor
         if (menu != null && loaded != null) {

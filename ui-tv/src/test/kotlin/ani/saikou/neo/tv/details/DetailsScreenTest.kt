@@ -533,7 +533,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                         DetailsScreen(
                             state,
                             // The sources are known as the page opens, as they are coming back from the player.
-                            streams = { episode, back, _ ->
+                            streams = { episode, back, focus ->
                                 StreamsPanel(
                                     ServersState(listOf(SourceServers(source, SourceAnswer.Found(listOf(server)))), SubOrDub.BOTH),
                                     episode,
@@ -542,6 +542,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
+                                    focus = focus,
                                 )
                             },
                             openStreams = fromPlayer,
@@ -600,7 +601,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                     details = { _, _, _, _, openPlayer ->
                         DetailsScreen(
                             state.value,
-                            streams = { episode, back, modifier ->
+                            streams = { episode, back, focus ->
                                 StreamsPanel(
                                     ServersState(listOf(SourceServers(demoSource, SourceAnswer.Found(servers.value))), SubOrDub.BOTH),
                                     episode,
@@ -609,7 +610,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
-                                    focusModifier = modifier,
+                                    focus = focus,
                                 )
                             },
                         )
@@ -699,7 +700,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                     details = { _, _, _, _, openPlayer ->
                         DetailsScreen(
                             state,
-                            streams = { episode, back, modifier ->
+                            streams = { episode, back, focus ->
                                 val answer = if (episode == 1) SourceAnswer.Found(listOf(subServer, dubServer)) else episode2
                                 StreamsPanel(
                                     ServersState(listOf(SourceServers(demoSource, answer)), SubOrDub.BOTH),
@@ -711,7 +712,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
-                                    focusModifier = modifier,
+                                    focus = focus,
                                     played = played?.takeIf { it.first == episode }?.second,
                                 )
                             },
