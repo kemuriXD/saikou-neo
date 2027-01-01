@@ -586,6 +586,8 @@ class MainActivity :
                                 LaunchedEffect(nothingTyped) { if (nothingTyped) search.showStart() }
                                 SearchScreen(
                                     state,
+                                    onText = search::edit,
+                                    onSearch = search::searchNow,
                                     onType = search::type,
                                     onDelete = search::delete,
                                     onClear = search::clear,

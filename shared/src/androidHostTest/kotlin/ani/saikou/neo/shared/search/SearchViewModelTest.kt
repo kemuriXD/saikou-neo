@@ -549,6 +549,50 @@ class SearchViewModelTest {
 
             assertEquals(1, asked)
         }
+
+    // A keyboard of the TV's own changes the text as it likes, such as by picking a suggested word.
+    @Test
+    fun theWholeTextCanChangeAtOnce() =
+        runTest(main) {
+            val engine = RecordedEngine("search")
+            val viewModel = search(engine)
+
+            viewModel.typeEach("fr")
+            viewModel.edit("frieren")
+            advanceUntilIdle()
+
+            assertEquals("frieren", viewModel.state.value.query)
+            assertTrue("\"search\":\"frieren\"" in engine.requestBodies.single())
+
+            viewModel.edit("frieren")
+            advanceUntilIdle()
+            assertEquals(1, engine.requestBodies.size)
+
+            viewModel.delete()
+            assertEquals("friere", viewModel.state.value.query)
+            viewModel.edit("")
+            assertEquals(SearchResults.Idle, viewModel.state.value.results)
+        }
+
+    @Test
+    fun theKeyboardsSearchKeyDoesntWaitForAPause() =
+        runTest(main) {
+            val engine = RecordedEngine("search")
+            val viewModel = search(engine)
+            viewModel.searchNow()
+            viewModel.edit("frieren")
+
+            viewModel.searchNow()
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(1, engine.requestBodies.size)
+            advanceUntilIdle()
+
+            // It's found already.
+            viewModel.searchNow()
+            advanceUntilIdle()
+            assertEquals(1, engine.requestBodies.size)
+        }
 }
 
 /** Keeps recent searches in memory, as the store keeps them in a file. */

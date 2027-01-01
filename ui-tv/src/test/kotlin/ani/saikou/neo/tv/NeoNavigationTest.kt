@@ -153,6 +153,8 @@ class NeoNavigationTest {
                 search = { openDetails, openGenre ->
                     SearchScreen(
                         searchState,
+                        onText = {},
+                        onSearch = {},
                         onType = {},
                         onDelete = {},
                         onClear = {},
@@ -567,12 +569,12 @@ class NeoNavigationTest {
         compose.onNodeWithTag("second-from-schedule").assertIsFocused()
     }
 
-    // Search puts focus on its first key whenever it has none, which would take it from the sidebar.
+    // Search puts focus on its field whenever it has none, which would take it from the sidebar.
     @Test
     fun searchLeavesFocusInTheSidebarAndGetsItsKeyBack() {
         show()
         openSection(Section.SEARCH)
-        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionDown, times = 3)
         compose.onNodeWithTag(keyTag('m')).assertIsFocused()
 
         press(Key.DirectionLeft)
@@ -816,8 +818,8 @@ class NeoNavigationTest {
         show()
         openSection(Section.SEARCH)
 
+        press(Key.DirectionDown)
         press(Key.DirectionRight, times = 6)
-        press(Key.DirectionUp)
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("POPULAR Action").assertExists()
