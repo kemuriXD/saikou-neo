@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.sources.ChoiceStatus
@@ -77,9 +75,9 @@ import ani.saikou.neo.tv.signin.Title
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
+import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
-import ani.saikou.neo.tv.ui.PanelHeading
 import kotlinx.coroutines.delay
 import java.net.IDN
 import java.net.URI
@@ -196,8 +194,8 @@ private fun ColumnScope.BoardMessage(
             FromPhoneState.NoNetwork -> R.string.from_phone_no_network_title to R.string.sign_in_no_network_body
             else -> R.string.from_phone_title to null
         }
-    Text(setup?.title ?: stringResource(title), style = Title, color = colors.paper)
-    body?.let { Text(stringResource(it), style = BoardBody, color = colors.textMuted) }
+    Text(setup?.title ?: stringResource(title), style = Title, color = colors.textPrimary)
+    body?.let { Text(stringResource(it), style = BoardBody, color = colors.textSecondary) }
     if (body == null) Steps()
     // As on Sign in: each board's buttons are new, so focus is let go and taken by the first a frame later.
     val focusManager = LocalFocusManager.current
@@ -279,10 +277,10 @@ private fun Steps() {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         steps.forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(28.dp).background(colors.fillTonal, CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", style = StepNumber, color = colors.paper)
+                Box(Modifier.size(28.dp).background(colors.glassMid, CircleShape), contentAlignment = Alignment.Center) {
+                    Text("${index + 1}", style = StepNumber, color = colors.textPrimary)
                 }
-                Text(step, style = BoardBody, color = colors.paper)
+                Text(step, style = BoardBody, color = colors.textPrimary)
             }
         }
     }
@@ -309,13 +307,13 @@ private fun BoardPanel(state: FromPhoneState) {
             val picking = state is FromPhoneState.Picking
             Text(
                 stringResource(if (picking) R.string.from_phone_waiting_sources else R.string.sign_in_connecting_status),
-                style = typography.titleLarge,
-                color = colors.paper,
+                style = typography.panelTitle,
+                color = colors.textPrimary,
             )
             Text(
                 stringResource(if (picking) R.string.from_phone_keep_open else R.string.sign_in_connecting_detail),
                 style = BoardSmall,
-                color = colors.textMuted,
+                color = colors.textSecondary,
             )
         }
 
@@ -323,8 +321,8 @@ private fun BoardPanel(state: FromPhoneState) {
             val code = state.checkCode
             val spoken = stringResource(R.string.sign_in_check_label, code.toList().joinToString(" "))
             Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.sign_in_check_overline), style = CodeOverline, color = colors.textMuted)
-                Text("${code.take(3)} ${code.drop(3)}", style = CheckCode, color = colors.paper)
+                Text(stringResource(R.string.sign_in_check_overline), style = CodeOverline, color = colors.textSecondary)
+                Text("${code.take(3)} ${code.drop(3)}", style = CheckCode, color = colors.textPrimary)
             }
             Status(
                 stringResource(if (state.confirmed) R.string.from_phone_waiting_confirm else R.string.from_phone_check_phone),
@@ -353,12 +351,12 @@ private fun BoardPanel(state: FromPhoneState) {
 }
 
 /**
- * What the phone sent, over Sources: each source as the TV sees it, new, an update, already installed or not for this
- * app, and Install for the ones that can be, with Cancel. While they install, each says how it went, one at a time,
+ * What the phone sent, in the middle of the dimmed screen: each source as the TV sees it, new, an update, already installed or not for this
+ * app, and Install for the ones that can be, with No thanks. While they install, each says how it went, one at a time,
  * and once all have been tried, Done.
  *
  * From a [pairedPhone], named in the title, it opens over any screen without being asked for (#773). So it starts on
- * Cancel and ignores the remote until it's been still for a moment, as presses may be on their way to that screen.
+ * No thanks and ignores the remote until it's been still for a moment, as presses may be on their way to that screen.
  */
 @Composable
 internal fun BoxScope.FromPhonePanel(
@@ -366,7 +364,7 @@ internal fun BoxScope.FromPhonePanel(
     pairedPhone: String? = null,
 ) {
     val state = fromPhone.state?.takeUnless { it.onBoard }
-    SlidingPanel(state) { shown, active, motion ->
+    SlidingPanel(state) { shown, active, _ ->
         val picked =
             when (shown) {
                 is FromPhoneState.Confirm -> shown.picked
@@ -385,26 +383,29 @@ internal fun BoxScope.FromPhonePanel(
             delay(SETTLE_MILLIS)
             settling.settled = true
         }
+        val only = (picked as? PickedSources.FromList)?.sources?.singleOrNull()
         val title =
-            if (pairedPhone == null) {
-                stringResource(R.string.from_phone_panel_title)
-            } else {
-                stringResource(R.string.from_phone_panel_from, pairedPhone)
+            when {
+                pairedPhone == null -> stringResource(R.string.from_phone_panel_title)
+                only != null -> stringResource(R.string.from_phone_panel_from_one, pairedPhone, only.name)
+                else -> stringResource(R.string.from_phone_panel_from, pairedPhone)
             }
-        SidePanel(
+        // Ahead of the navigation's own. Back cancels before Install and closes once all are tried. While they install,
+        // it waits. It gets here past the keys' filter when it's pressed before a button has focus.
+        BackHandler(enabled = active) { if (!going && !settling.filter()) fromPhone.onClose() }
+        NeoDialog(
             title,
-            active,
-            // Back cancels before Install and closes once all are tried. While they install, it waits. It gets here past
-            // the keys' filter when it's pressed before a button has focus.
-            onClose = { if (!going && !settling.filter()) fromPhone.onClose() },
-            modifier = motion.onPreviewKeyEvent { settling.filter() || presses.filter(it) },
-            tag = FROM_PHONE_PANEL_TAG,
+            Modifier
+                .testTag(FROM_PHONE_PANEL_TAG)
+                .onPreviewKeyEvent { settling.filter() || presses.filter(it) }
+                .focusProperties { onExit = { if (active) cancelFocusChange() } }
+                .focusGroup(),
+            body = panelBody(picked, outcomes, toInstall),
+            icon = NeoIcons.Puzzle,
         ) {
-            val colors = NeoTheme.colors
-            PanelHeading(title, panelBody(picked, outcomes, toInstall))
             // The list scrolls under the buttons, and Up goes through each source, so all of them can be read.
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                Modifier.padding(top = 4.dp).heightIn(max = SentListHeight).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rows(picked).forEachIndexed { index, (name, version) ->
@@ -417,17 +418,18 @@ internal fun BoxScope.FromPhonePanel(
                 }
             }
             key(outcomes == null, going) {
-                NeoDialogButtons {
+                NeoDialogButtons(Modifier.padding(top = NeoTheme.dimensions.space3)) {
                     val focused = Modifier.focusRequester(first)
                     when {
                         outcomes == null && toInstall > 0 -> {
                             NeoButton(
                                 pluralStringResource(R.plurals.from_phone_install, toInstall, toInstall),
                                 onClick = fromPhone.onInstall,
+                                icon = NeoIcons.Add,
                                 modifier = if (pairedPhone == null) focused else Modifier,
                             )
                             NeoButton(
-                                stringResource(R.string.sign_in_cancel),
+                                stringResource(R.string.from_phone_no_thanks),
                                 onClick = fromPhone.onClose,
                                 modifier = if (pairedPhone == null) Modifier else focused,
                             )
@@ -499,6 +501,9 @@ private fun pathEnd(link: String): String =
         .substringAfterLast('/')
         .filterNot { it.isISOControl() || it.category in HIDDEN }
         .take(MAX_FILE_NAME)
+
+// Room for three sources. More than that scroll.
+private val SentListHeight = 184.dp
 
 private val HIDDEN = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR)
 private const val MAX_FILE_NAME = 40
@@ -580,15 +585,15 @@ private fun PhoneRow(
             .heightIn(min = 56.dp)
             .onFocusChanged { focused = it.isFocused }
             .focusable()
-            .background(if (focused) colors.line else colors.surfaceRaised, RoundedCornerShape(12.dp))
+            .background(if (focused) colors.lineSoft else colors.bgHigh, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SourceBadge(name, null, colors.surface)
+        SourceBadge(name, null, colors.bgRaised)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = RowTitle, color = colors.paper, maxLines = 1)
-            Text(meta, style = Small, color = if (warn) colors.warning else colors.textMuted)
+            Text(name, style = RowTitle, color = colors.textPrimary, maxLines = 1)
+            Text(meta, style = Small, color = if (warn) colors.warning else colors.textSecondary)
         }
     }
 }

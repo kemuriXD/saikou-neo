@@ -33,7 +33,7 @@ private val NoteHeight = 34.dp
 
 /**
  * What a screen says in place of its shows when it has none: an [icon], a [title], what to do about it in [body] and the
- * buttons for that. A [note] says what happens by itself.
+ * buttons for that. A [note] says what happens by itself, in a pill with [noteIcon], or what to take care over, with no icon.
  */
 @Composable
 internal fun NeoMessage(
@@ -43,6 +43,7 @@ internal fun NeoMessage(
     modifier: Modifier = Modifier,
     tint: Color = NeoTheme.colors.textPrimary,
     note: String? = null,
+    noteIcon: ImageVector? = NeoIcons.Reset,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -54,14 +55,15 @@ internal fun NeoMessage(
         Text(title, style = typography.headline, color = colors.textPrimary)
         Text(body, style = typography.body.copy(fontSize = 19.sp, lineHeight = 26.sp), color = colors.textSecondary)
         NeoButtonRow(Modifier.padding(top = ActionsGap - LineGap), content = actions)
-        note?.let {
+        if (note != null && noteIcon == null) Text(note, style = typography.caption, color = colors.textTertiary)
+        if (note != null && noteIcon != null) {
             Row(
                 Modifier.height(NoteHeight).background(colors.glassLow, CircleShape).padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(NeoIcons.Reset, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(15.dp))
-                Text(it, style = typography.label, color = colors.textSecondary)
+                Icon(noteIcon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(15.dp))
+                Text(note, style = typography.label, color = colors.textSecondary)
             }
         }
     }

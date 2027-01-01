@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import ani.saikou.neo.shared.pairing.PairedPhoneRow
+import ani.saikou.neo.shared.pairing.PairedPhonesState
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.sources.ChoiceStatus
 import ani.saikou.neo.shared.sources.FromPhoneNote
@@ -54,6 +56,7 @@ class FromPhoneTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val state = mutableStateOf<FromPhoneState?>(null)
+    private val installedSources = mutableStateOf(emptyList<InstalledSource>())
     private var opened = 0
     private var matched = 0
     private var installed = 0
@@ -61,15 +64,18 @@ class FromPhoneTest {
     private var noMatch = 0
 
     private fun show(
-        installedSources: List<InstalledSource> = listOf(demo),
+        sources: List<InstalledSource> = listOf(demo),
         intoSources: Boolean = true,
+        phones: PairedPhones = PairedPhones(),
     ) {
+        installedSources.value = sources
         compose.setContent {
             NeoTheme {
                 SettingsScreen(
                     Settings(),
                     onChoose = { _, _ -> },
-                    sources = SourcesState(installedSources),
+                    sources = SourcesState(installedSources.value),
+                    phones = phones,
                     sourceActions = SourceActions(onFromPhone = { opened++ }),
                     fromPhone =
                         FromPhone(
@@ -100,6 +106,14 @@ class FromPhoneTest {
         compose.waitForIdle()
     }
 
+    private fun openFromPhone() {
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(ADD_SOURCE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
     private fun set(next: FromPhoneState?) {
         state.value = next
         compose.waitForIdle()
@@ -108,21 +122,46 @@ class FromPhoneTest {
     private fun text(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
 
     @Test
-    fun addFromMyPhoneSitsUnderAddASourceAndOpensTheBoard() {
+    fun sendFromMyPhoneIsFirstInAddASourceAndOpensTheBoard() {
         show()
-        press(Key.DirectionDown)
-
-        compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG).assertIsFocused()
-        text("Pick sources on your phone and send them here").assertIsDisplayed()
-        press(Key.DirectionCenter)
+        openFromPhone()
 
         assertEquals(1, opened)
     }
 
+    // A paired phone can send a source as it is, so there's no code to scan.
     @Test
-    fun withNoSourcesItIsAButtonBesideAddASource() {
-        show(installedSources = emptyList())
-        press(Key.DirectionRight)
+    fun withAPairedPhoneItWaitsForItAndLeavesOnceASourceArrives() {
+        show(phones = PairedPhones(PairedPhonesState(listOf(PairedPhoneRow("phone-1", "Pixel 9", 1_795_000_000)))))
+        openFromPhone()
+
+        compose.onNodeWithTag(WAITING_FOR_PHONE_TAG).assertIsDisplayed()
+        text("Use a code instead").assertIsDisplayed()
+        assertEquals(0, opened)
+
+        installedSources.value = listOf(demo, demo.copy(id = "ani.saikou.neo.sample"))
+        compose.waitForIdle()
+        compose.onNodeWithTag(WAITING_FOR_PHONE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ADD_SOURCE_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun backStopsWaitingForThePhoneAndACodeStillWorks() {
+        show(phones = PairedPhones(PairedPhonesState(listOf(PairedPhoneRow("phone-1", "Pixel 9", 1_795_000_000)))))
+        openFromPhone()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(WAITING_FOR_PHONE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ADD_SOURCE_TAG).assertIsFocused()
+
+        press(Key.DirectionCenter, times = 2)
+        press(Key.DirectionCenter)
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun withNoSourcesItIsTheFirstButton() {
+        show(sources = emptyList())
 
         compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG).assertIsFocused()
     }
@@ -196,7 +235,9 @@ class FromPhoneTest {
         set(FromPhoneState.Confirm(picked, arriving))
 
         text("From your phone").assertIsDisplayed()
-        text("Your phone sent 2 sources from example.com. Nothing installs until you press Install.").assertIsDisplayed()
+        text(
+            "Your phone sent 2 sources from example.com. Sources can go online and supply video, so add them only if you know where they came from.",
+        ).assertIsDisplayed()
         text("New, version 2.1.0").assertIsDisplayed()
         text("Update from 0.9.0 to 1.0.0").assertIsDisplayed()
         press(Key.DirectionCenter)
@@ -255,8 +296,8 @@ class FromPhoneTest {
         show()
         set(FromPhoneState.Confirm(many, List(50) { ChoiceStatus.New }))
 
-        text("Install 50 sources").assertIsDisplayed()
-        text("Cancel").assertIsDisplayed()
+        text("Add 50 sources").assertIsDisplayed()
+        text("No thanks").assertIsDisplayed()
         // Up into the list, then down through it: every source scrolls into view.
         press(Key.DirectionUp)
         press(Key.DirectionDown, times = 49)
@@ -295,7 +336,7 @@ class FromPhoneTest {
         show()
         set(FromPhoneState.Confirm(picked, listOf(ChoiceStatus.New, ChoiceStatus.Installed)))
 
-        text("Install 1 source").assertIsDisplayed()
+        text("Add it").assertIsDisplayed()
     }
 
     @Test

@@ -151,7 +151,7 @@ private fun SetupAddSource(
         if (boardState.onBoard) FromPhoneBoard(fromPhone, chrome)
         FromPhonePanel(fromPhone)
         val actions = SourceActions(sources::add, sources::dismiss, onToggle = sources::toggle, onAddTicked = sources::addTicked)
-        SourcesPanels(sourcesState, ui, actions, emptyMap())
+        SourcesPanels(sourcesState, ui, actions)
     }
     val busy = !boardState.onBoard || ui.panel != null || sourcesState.adding is Adding.Choosing
     val reportBusy by rememberUpdatedState(onBusy)

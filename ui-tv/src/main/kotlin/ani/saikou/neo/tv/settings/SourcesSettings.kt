@@ -1,7 +1,6 @@
 package ani.saikou.neo.tv.settings
 
-import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,15 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -41,7 +37,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -55,17 +50,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.sources.AddError
 import ani.saikou.neo.shared.sources.Adding
@@ -82,13 +72,19 @@ import ani.saikou.neo.shared.sources.canPick
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.IconTile
+import ani.saikou.neo.tv.ui.ListTileRadius
+import ani.saikou.neo.tv.ui.ListTileSize
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoConfirmButtons
+import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoListRow
+import ani.saikou.neo.tv.ui.NeoMessage
+import ani.saikou.neo.tv.ui.NeoOptionRow
+import ani.saikou.neo.tv.ui.NeoRow
+import ani.saikou.neo.tv.ui.NeoRowState
 import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.SourceLogo
 import ani.saikou.neo.tv.ui.TvTextField
-import ani.saikou.neo.tv.ui.focusLift
 import java.io.File
 
 internal const val ADD_SOURCE_TAG = "add-source"
@@ -103,6 +99,12 @@ internal fun choiceTag(id: String) = "choice-$id"
 internal const val FROM_PHONE_ENTRY_TAG = "add-from-phone"
 
 internal fun updateTag(id: String) = "update-$id"
+
+internal const val TYPE_LINK_TAG = "type-link"
+
+internal const val REMOVE_SOURCE_DIALOG_TAG = "remove-source-dialog"
+
+internal const val WAITING_FOR_PHONE_TAG = "waiting-for-phone"
 
 internal const val UPDATE_ALL_TAG = "update-all"
 
@@ -128,9 +130,15 @@ class SourceActions(
     val onUpdateAll: () -> Unit = {},
 )
 
-/** The panels Sources opens: adding a source, or asking before one is removed. */
+/** What Sources opens: how to add one, typing a link, what can be done with one, or asking before one is removed. */
 internal sealed interface SourcePanel {
+    data object How : SourcePanel
+
     data object Add : SourcePanel
+
+    data class One(
+        val source: InstalledSource,
+    ) : SourcePanel
 
     data class Remove(
         val source: InstalledSource,
@@ -140,85 +148,109 @@ internal sealed interface SourcePanel {
 /** What the Sources pane and its panels share: the open panel, and where focus goes once one closes. */
 internal class SourcesUi {
     var panel by mutableStateOf<SourcePanel?>(null)
+
+    /** Add a source, or with no sources yet, Add from my phone. */
     val addSource = FocusRequester()
-    val fromPhone = FocusRequester()
+
+    /** Type a link, which only has a button of its own with no sources yet. */
+    val typeLink = FocusRequester()
     val checkAll = FocusRequester()
 
-    /** Whether Add a source is to take focus once it shows, until it has. */
+    /** The button that started adding a source, which focus goes back to. */
+    var addedFrom = addSource
+
+    /** Whether adding a source is to take focus once it shows, until it has. */
     var toAdd by mutableStateOf(false)
 
-    /** Sends focus to Add a source while it's still to take it. Whether it did. */
+    /** Sends focus to adding a source while it's still to take it. Whether it did. */
     fun enterAdd(): Boolean = toAdd && runCatching { addSource.requestFocus() }.getOrDefault(false)
 
-    val checks = mutableStateMapOf<String, FocusRequester>()
-
-    /** The source whose check is open, and the one whose Check takes focus once it closes. */
+    /** The source whose check is open, and the one whose row takes focus once it closes. */
     var checking by mutableStateOf<InstalledSource?>(null)
     var focusCheck by mutableStateOf<String?>(null)
     val rows = mutableStateMapOf<String, FocusRequester>()
 
-    /** The source to focus next, or "" for Add a source, once [waitingFor] has left the list. */
+    /** The source to focus next, or "" for where adding started, once [waitingFor] has left the list. */
     var focusNext by mutableStateOf<String?>(null)
     var waitingFor by mutableStateOf<String?>(null)
 
+    /** Whether the pane waits for a source from a paired phone, and the button that has focus then. */
+    var waiting by mutableStateOf(false)
+    val showCode = FocusRequester()
+
+    /** Add from my phone: a [paired] phone can send a source as it is, and any other needs the code. */
+    fun fromPhone(
+        paired: Boolean,
+        actions: SourceActions,
+    ) {
+        panel = null
+        if (paired) waiting = true else actions.onFromPhone()
+    }
+
     fun row(id: String) = rows.getOrPut(id) { FocusRequester() }
 
-    fun check(id: String) = checks.getOrPut(id) { FocusRequester() }
-
-    val updates = mutableStateMapOf<String, FocusRequester>()
-
-    fun update(id: String) = updates.getOrPut(id) { FocusRequester() }
-
-    /** The heading's progress while updates install, where focus waits as the rows rest. */
+    /** The button's progress while updates install, where focus waits as the rows rest. */
     val progress = FocusRequester()
     var progressFocused by mutableStateOf(false)
+
+    /** Where Right from the category goes: the first source, or what's running while the sources rest. */
+    fun entry(
+        state: SourcesState,
+        checks: Map<String, SourceCheck>,
+        updates: UpdatesState,
+    ): FocusRequester =
+        when {
+            waiting -> {
+                showCode
+            }
+
+            state.installed.isNullOrEmpty() -> {
+                addSource
+            }
+
+            updates.progress != null -> {
+                progress
+            }
+
+            checks.values.any { it.going } -> {
+                checkAll
+            }
+
+            else -> {
+                row(
+                    state.installed
+                        .orEmpty()
+                        .first()
+                        .id,
+                )
+            }
+        }
 }
 
-// From the design: Add a source is 60 dp tall, each source 68 dp with a 40 dp logo or letter. The add panel is 376 dp.
-private val AddRowHeight = 60.dp
-private val SourceRowHeight = 68.dp
-private val RowPadding = 18.dp
-private val RowRadius = 14.dp
-private val RowSpacing = 14.dp
-private val Badge = 40.dp
-private val BadgeRadius = 10.dp
-private val RowPillHeight = 36.dp
 private val FieldHeight = 52.dp
-private val EmptyIcon = 72.dp
-internal val EmptyHeight = 400.dp
-internal val ButtonHeight = 52.dp
-private val ButtonPadding = 26.dp
-private val EmptyTextWidth = 430.dp
-private val ChoiceHeight = 56.dp
+private val ChoiceHeight = 60.dp
 private val ChoiceBadge = 36.dp
 
 internal val Overline
-    @Composable get() =
-        NeoTheme.typography.caption.copy(
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.6.sp,
-        )
+    @Composable get() = NeoTheme.typography.captionStrong
 
 internal val Small
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    @Composable get() = NeoTheme.typography.caption
 
 internal val Body
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 14.sp, lineHeight = 20.sp)
+    @Composable get() = NeoTheme.typography.body
 
 private val FieldText
-    @Composable get() = NeoTheme.typography.body.copy(fontSize = 16.sp)
+    @Composable get() = NeoTheme.typography.bodyLarge
 
 internal val RowTitle
-    @Composable get() = NeoTheme.typography.label.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    @Composable get() = NeoTheme.typography.labelLarge
 
 /**
- * The installed sources, under a line on what sources are and Add a source. With none, a short explanation and Add a
- * source on their own. Left goes back to [category]. Each source can be checked, or all at once; while [checks] run,
- * the rows rest and focus stays on Stop checks. Leaving Sources stops them. Opening Sources checks for [updates], and
- * a source with one gets Update, with Update all on the heading. While updates install the rows rest too, and focus
- * waits on the heading's progress.
+ * Your sources, where OK on one opens what can be done with it, and under them Add a source, Check all and Update all.
+ * With none, a short explanation with Add from my phone and Type a link. Left goes back to [category]. While [checks]
+ * run, the sources rest and focus stays on Stop checking. Leaving Sources stops them. Opening Sources checks for
+ * [updates]. While updates install the sources rest too, and focus waits on how far it's got.
  */
 @Composable
 internal fun SourcesPane(
@@ -228,16 +260,22 @@ internal fun SourcesPane(
     checks: Map<String, SourceCheck>,
     actions: SourceActions,
     updates: UpdatesState = UpdatesState(),
+    paired: Boolean = false,
 ) {
-    DisposableEffect(Unit) { onDispose(actions.onStopChecks) }
+    DisposableEffect(Unit) {
+        onDispose {
+            ui.waiting = false
+            actions.onStopChecks()
+        }
+    }
     LaunchedEffect(Unit) { actions.onCheckUpdates() }
     val progress = updates.progress
     val updating = progress != null
-    // Read before the progress leaves the heading, which takes its focus with it.
+    // Read before the progress leaves the buttons, which takes its focus with it.
     val onProgress = ui.progressFocused
     var wasUpdating by remember { mutableStateOf(updating) }
-    // Update and Update all go once updates start and the rows rest, so focus waits on the progress. Once updates finish
-    // it goes to Check all, where the progress was. Showing Sources while updates install doesn't take focus.
+    // The sources rest once updates start and Update all goes, so focus waits on the progress. Once updates finish it
+    // goes to Check all, where the progress was. Showing Sources while updates install doesn't take focus.
     LaunchedEffect(updating) {
         if (updating == wasUpdating) return@LaunchedEffect
         wasUpdating = updating
@@ -250,7 +288,7 @@ internal fun SourcesPane(
     val going = checks.values.any { it.going }
     LaunchedEffect(ui.focusCheck) {
         val id = ui.focusCheck ?: return@LaunchedEffect
-        (if (going) ui.checkAll else ui.check(id)).requestFocus()
+        (if (going) ui.checkAll else ui.row(id)).requestFocus()
         ui.focusCheck = null
     }
     val installed = state.installed ?: return
@@ -258,125 +296,187 @@ internal fun SourcesPane(
     // Focus moves at once, so it never falls back to the categories, and again once a removed source has gone.
     LaunchedEffect(ui.focusNext, installed) {
         val next = ui.focusNext ?: return@LaunchedEffect
-        (if (next.isEmpty()) ui.addSource else ui.row(next)).requestFocus()
+        (if (next.isEmpty()) ui.addedFrom else ui.row(next)).requestFocus()
         if (installed.none { it.id == ui.waitingFor }) {
             ui.focusNext = null
             ui.waitingFor = null
         }
     }
     val toCategory = Modifier.focusProperties { left = category }
-    val empty = installed.isEmpty()
-    val colors = NeoTheme.colors
-    // One column for both looks, so Add a source stays the same node and keeps focus when the last source goes.
-    Column(
-        if (empty) Modifier.fillMaxWidth().height(EmptyHeight) else Modifier,
-        verticalArrangement = if (empty) Arrangement.spacedBy(16.dp, Alignment.CenterVertically) else Arrangement.spacedBy(12.dp),
-        horizontalAlignment = if (empty) Alignment.CenterHorizontally else Alignment.Start,
-    ) {
-        if (empty) {
-            EmptyHeader(NeoIcons.Puzzle, R.string.sources_empty_title, R.string.sources_empty_body)
-        } else {
-            Text(stringResource(R.string.settings_sources_intro), style = Body, color = colors.textMuted)
+    // While the sources rest there's nothing above the button that's left, so Up stays on it rather than the categories.
+    val alone =
+        Modifier.focusProperties {
+            left = category
+            up = FocusRequester.Cancel
         }
-        val openAdd = { ui.panel = SourcePanel.Add }
-        val added = Modifier.onFocusChanged { if (it.isFocused) ui.toAdd = false }
-        if (empty) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AddSource(true, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
-                FromPhoneEntry(true, actions.onFromPhone, Modifier.focusRequester(ui.fromPhone))
-            }
-        } else {
-            AddSource(false, onClick = openAdd, modifier = toCategory.focusRequester(ui.addSource).then(added))
-            FromPhoneEntry(false, actions.onFromPhone, toCategory.focusRequester(ui.fromPhone))
+    if (ui.waiting) {
+        WaitingForPhone(installed, ui, actions, category)
+        return
+    }
+    val add = toCategory.focusRequester(ui.addSource).onFocusChanged { if (it.isFocused) ui.toAdd = false }
+    if (installed.isEmpty()) {
+        NeoMessage(
+            NeoIcons.Puzzle,
+            stringResource(R.string.sources_empty_title),
+            stringResource(R.string.sources_empty_body),
+            Modifier.padding(top = EmptyTop),
+            note = stringResource(R.string.sources_trust),
+            noteIcon = null,
+        ) {
+            NeoButton(
+                stringResource(R.string.from_phone_card),
+                onClick = {
+                    ui.addedFrom = ui.addSource
+                    ui.fromPhone(paired, actions)
+                },
+                icon = NeoIcons.Phone,
+                modifier = add.testTag(FROM_PHONE_ENTRY_TAG),
+            )
+            NeoButton(
+                stringResource(R.string.sources_type_link),
+                onClick = {
+                    ui.addedFrom = ui.typeLink
+                    ui.panel = SourcePanel.Add
+                },
+                icon = NeoIcons.Link,
+                modifier = Modifier.focusRequester(ui.typeLink).testTag(TYPE_LINK_TAG),
+            )
         }
-        if (empty) {
-            EmptyNote(R.string.sources_trust)
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(end = RowPadding),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.sources_installed).uppercase(),
-                    style = Overline,
-                    color = colors.textFaint,
-                    modifier = Modifier.weight(1f),
-                )
-                if (updating) {
-                    // A pill that does nothing when pressed, so focus waiting here shows like it does anywhere else.
-                    val text = stringResource(R.string.sources_updating, progress.done + 1, progress.total)
-                    RowPill(
-                        text,
-                        NeoIcons.Busy,
-                        text,
-                        onClick = {},
-                        toCategory
-                            .testTag(UPDATE_PROGRESS_TAG)
-                            .focusRequester(ui.progress)
-                            .onFocusChanged { ui.progressFocused = it.isFocused },
-                    )
-                } else {
-                    if (updates.updates > 0) {
-                        val text = stringResource(R.string.sources_update_all, updates.updates)
-                        // Down goes to the first Update, not the Check under it.
-                        val first =
-                            updates.sources
-                                .firstOrNull { it.status is UpdateStatus.Available }
-                                ?.source
-                                ?.id
-                        val down = Modifier.focusProperties { first?.let { down = ui.update(it) } }
-                        // It rests while sources are checked.
-                        val idle = Modifier.focusProperties { canFocus = !going }
-                        RowPill(
-                            text,
-                            NeoIcons.Download,
-                            text,
-                            actions.onUpdateAll,
-                            toCategory.then(down).then(idle).testTag(UPDATE_ALL_TAG),
+        return
+    }
+    val found = updates.sources.associateBy { it.source.id }
+    SettingsGroups {
+        SettingsListGroup(
+            stringResource(R.string.sources_yours),
+            buttons = {
+                NeoDialogButtons(Modifier.padding(top = 11.dp)) {
+                    if (progress != null) {
+                        // A button that does nothing when pressed, so focus waiting here shows like it does anywhere else.
+                        NeoButton(
+                            stringResource(R.string.sources_updating, progress.done + 1, progress.total),
+                            onClick = {},
+                            icon = NeoIcons.Busy,
+                            modifier =
+                                alone
+                                    .testTag(UPDATE_PROGRESS_TAG)
+                                    .focusRequester(ui.progress)
+                                    .onFocusChanged { ui.progressFocused = it.isFocused },
+                        )
+                        return@NeoDialogButtons
+                    }
+                    if (!going) {
+                        NeoButton(
+                            stringResource(R.string.sources_add),
+                            onClick = {
+                                ui.addedFrom = ui.addSource
+                                ui.panel = SourcePanel.How
+                            },
+                            icon = NeoIcons.Add,
+                            modifier = add.testTag(ADD_SOURCE_TAG),
                         )
                     }
-                    CheckAllPill(
-                        going,
-                        onCheckAll = actions.onCheckAll,
-                        onStop = actions.onStopChecks,
-                        modifier = toCategory.testTag(CHECK_ALL_TAG).focusRequester(ui.checkAll),
+                    NeoButton(
+                        stringResource(if (going) R.string.checks_stop_all else R.string.checks_check_all),
+                        onClick = if (going) actions.onStopChecks else actions.onCheckAll,
+                        icon = if (going) NeoIcons.Stop else NeoIcons.Reset,
+                        modifier =
+                            (if (going) alone else Modifier).testTag(CHECK_ALL_TAG).focusRequester(ui.checkAll),
                     )
+                    if (!going && updates.updates > 0) {
+                        NeoButton(
+                            stringResource(R.string.sources_update_all, updates.updates),
+                            onClick = actions.onUpdateAll,
+                            icon = NeoIcons.Download,
+                            modifier = Modifier.testTag(UPDATE_ALL_TAG),
+                        )
+                    }
                 }
-            }
-        }
-        // The rows rest while sources are checked or updates install.
-        val resting = Modifier.focusProperties { canFocus = !going && !updating }
-        val found = updates.sources.associateBy { it.source.id }
-        installed.forEach { source ->
-            key(source.id) {
-                SourceRow(
-                    source,
-                    checks[source.id],
-                    found[source.id],
-                    canUpdate = !updating,
-                    onUpdate = { actions.onUpdate(source.id) },
-                    updateModifier = toCategory.then(resting).focusRequester(ui.update(source.id)),
-                    onCheck = {
-                        ui.checking = source
-                        actions.onCheck(source)
-                    },
-                    onRemove = { ui.panel = SourcePanel.Remove(source) },
-                    modifier = toCategory.then(resting).focusRequester(ui.check(source.id)),
-                    removeModifier = resting.focusRequester(ui.row(source.id)),
-                )
+            },
+        ) {
+            // The sources rest while they're checked or updates install.
+            val resting = Modifier.focusProperties { canFocus = !going && !updating }
+            installed.forEach { source ->
+                key(source.id) {
+                    val status = rowStatus(source, checks[source.id], found[source.id])
+                    NeoListRow(
+                        source.name,
+                        status.first,
+                        onClick = { ui.panel = SourcePanel.One(source) },
+                        modifier =
+                            toCategory
+                                .then(resting)
+                                // Straight down from the wide row would land on Check all.
+                                .then(if (source == installed.last()) Modifier.focusProperties { down = ui.addSource } else Modifier)
+                                .focusRequester(ui.row(source.id))
+                                .testTag(sourceTag(source.id)),
+                        state = status.second,
+                    ) { focused ->
+                        SourceLogo(
+                            source.name,
+                            source.icon?.let(::File),
+                            ListTileSize,
+                            ListTileRadius,
+                            if (focused) NeoTheme.colors.focusSoft else NeoTheme.colors.glassMid,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** The add, remove and can't-use panels, over the whole screen. */
+/**
+ * What to do on a paired phone to send a source here. What it sends opens by itself (#773). Show a code is for a phone
+ * that isn't paired. It goes once a source arrives, or with Cancel or Back.
+ */
+@Composable
+private fun WaitingForPhone(
+    installed: List<InstalledSource>,
+    ui: SourcesUi,
+    actions: SourceActions,
+    category: FocusRequester,
+) {
+    val leave = {
+        ui.waiting = false
+        ui.focusNext = ""
+    }
+    val before = remember { installed }
+    LaunchedEffect(installed) {
+        if (installed != before) {
+            ui.addedFrom = ui.addSource
+            leave()
+        }
+    }
+    LaunchedEffect(Unit) { ui.showCode.requestFocus() }
+    BackHandler(onBack = leave)
+    NeoMessage(
+        NeoIcons.Phone,
+        stringResource(R.string.from_phone_waiting_title),
+        stringResource(R.string.from_phone_waiting_body),
+        Modifier.padding(top = EmptyTop).testTag(WAITING_FOR_PHONE_TAG),
+        tint = NeoTheme.colors.accentText,
+    ) {
+        NeoButton(
+            stringResource(R.string.from_phone_show_code),
+            onClick = {
+                ui.waiting = false
+                actions.onFromPhone()
+            },
+            modifier = Modifier.focusProperties { left = category }.focusRequester(ui.showCode),
+        )
+        NeoButton(stringResource(R.string.sign_in_cancel), onClick = leave)
+    }
+}
+
+/** What Sources opens, over the whole screen. */
 @Composable
 internal fun BoxScope.SourcesPanels(
     state: SourcesState,
     ui: SourcesUi,
     actions: SourceActions,
-    checks: Map<String, SourceCheck>,
+    checks: Map<String, SourceCheck> = emptyMap(),
+    updates: UpdatesState = UpdatesState(),
+    paired: Boolean = false,
 ) {
     SlidingPanel(ui.checking) { source, active, motion ->
         CheckPanel(
@@ -399,6 +499,8 @@ internal fun BoxScope.SourcesPanels(
         if (added || adding is Adding.CantUse) ui.panel = null
         if (added) {
             actions.onDismiss()
+            // Type a link's own button goes once there's a source.
+            ui.addedFrom = ui.addSource
             ui.focusNext = ""
         }
     }
@@ -411,33 +513,76 @@ internal fun BoxScope.SourcesPanels(
     // Closed in the same frame, so the next panel can take focus. A list gets its own panel, so focus moves straight
     // from the field to the list and never drops out to the categories.
     val open = ui.panel.takeUnless { added || adding is Adding.CantUse || choosing != null }
-    SlidingPanel(open) { panel, active, motion ->
+    SlidingPanel(open.takeUnless { it is SourcePanel.Remove }) { panel, active, motion ->
         when (panel) {
+            SourcePanel.How -> {
+                HowPanel(
+                    active,
+                    onPhone = { ui.fromPhone(paired, actions) },
+                    onType = { ui.panel = SourcePanel.Add },
+                    onClose = closeAdd,
+                    modifier = motion,
+                )
+            }
+
             SourcePanel.Add -> {
                 AddPanel(adding, active, onAdd = actions.onAdd, onClose = closeAdd, onReset = actions.onDismiss, modifier = motion)
             }
 
-            is SourcePanel.Remove -> {
-                val keep = {
+            is SourcePanel.One -> {
+                val source = panel.source
+                val close = {
                     ui.panel = null
-                    ui.focusNext = panel.source.id
+                    ui.focusNext = source.id
                 }
-                RemovePanel(
-                    panel.source,
+                OnePanel(
+                    source,
+                    checks[source.id],
+                    updates.sources.firstOrNull { it.source.id == source.id },
                     active,
-                    onRemove = {
-                        val installed = state.installed.orEmpty()
-                        val index = installed.indexOfFirst { it.id == panel.source.id }
-                        ui.panel = null
-                        ui.waitingFor = panel.source.id
-                        ui.focusNext = (installed.getOrNull(index + 1) ?: installed.getOrNull(index - 1))?.id ?: ""
-                        actions.onRemove(panel.source.id)
+                    onUpdate = {
+                        close()
+                        actions.onUpdate(source.id)
                     },
-                    onKeep = keep,
+                    onCheck = {
+                        ui.panel = null
+                        ui.checking = source
+                        actions.onCheck(source)
+                    },
+                    onRemove = { ui.panel = SourcePanel.Remove(source) },
+                    onClose = close,
                     modifier = motion,
                 )
             }
+
+            is SourcePanel.Remove -> {}
         }
+    }
+    SlidingPanel((open as? SourcePanel.Remove)?.source) { source, active, _ ->
+        ConfirmDialog(
+            title = stringResource(R.string.sources_remove_title, source.name),
+            body = stringResource(R.string.sources_remove_body),
+            stay = stringResource(R.string.sources_keep),
+            go = stringResource(R.string.sources_remove),
+            active = active,
+            onStay = {
+                ui.panel = null
+                ui.focusNext = source.id
+            },
+            onGo = {
+                val installed = state.installed.orEmpty()
+                val index = installed.indexOfFirst { it.id == source.id }
+                ui.panel = null
+                ui.waitingFor = source.id
+                ui.addedFrom = ui.addSource
+                ui.focusNext = (installed.getOrNull(index + 1) ?: installed.getOrNull(index - 1))?.id ?: ""
+                actions.onRemove(source.id)
+            },
+            tag = REMOVE_SOURCE_DIALOG_TAG,
+            icon = NeoIcons.Remove,
+            goIcon = NeoIcons.Remove,
+            iconTint = NeoTheme.colors.error,
+        )
     }
     // Closing it clears the panel at once, so focus can leave before the list does.
     SlidingPanel(choosing?.takeIf { ui.panel == SourcePanel.Add }) { list, active, motion ->
@@ -448,236 +593,109 @@ internal fun BoxScope.SourcesPanels(
     }
 }
 
-/** An empty pane's top: [icon] in a round tile, [title] and [body], centred. Sources with none, Account signed out. */
+/** Add a source: send it from a phone, which needs no typing, or type it here. */
 @Composable
-internal fun EmptyHeader(
-    icon: ImageVector,
-    @StringRes title: Int,
-    @StringRes body: Int,
-) {
-    val colors = NeoTheme.colors
-    Box(
-        Modifier
-            .size(EmptyIcon)
-            .background(colors.surface, CircleShape)
-            .border(1.dp, colors.line, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(34.dp))
-    }
-    Text(
-        stringResource(title),
-        style = NeoTheme.typography.headline.copy(fontSize = 24.sp, lineHeight = 32.sp),
-        color = colors.paper,
-    )
-    Text(
-        stringResource(body),
-        style = Body,
-        color = colors.textMuted,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.widthIn(max = EmptyTextWidth),
-    )
-}
-
-/** The faint note under an empty pane's button. */
-@Composable
-internal fun EmptyNote(
-    @StringRes note: Int,
-) {
-    Text(
-        stringResource(note),
-        style = Small,
-        color = NeoTheme.colors.textFaint,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.widthIn(max = EmptyTextWidth).padding(top = 10.dp),
-    )
-}
-
-/** A wide row that turns paper with a glow on focus, without growing. */
-@Composable
-internal fun WideRow(
-    onClick: () -> Unit,
-    height: Dp,
-    container: Color,
-    modifier: Modifier,
-    button: Boolean = false,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val colors = NeoTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier =
-            modifier
-                .then(if (button) Modifier else Modifier.fillMaxWidth())
-                .heightIn(min = height),
-        shape = ClickableSurfaceDefaults.shape(if (button) CircleShape else RoundedCornerShape(RowRadius)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (button) NeoTheme.dimensions.focusScale else 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-    ) {
-        Row(
-            Modifier
-                .heightIn(min = height)
-                .padding(horizontal = if (button) ButtonPadding else RowPadding, vertical = if (button) 0.dp else 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(RowSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            content()
-        }
-    }
-}
-
-/** Add a source: a wide row over the list, or with no sources, a button of its own. */
-@Composable
-private fun AddSource(
-    empty: Boolean,
-    onClick: () -> Unit,
+private fun BoxScope.HowPanel(
+    active: Boolean,
+    onPhone: () -> Unit,
+    onType: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier,
 ) {
-    val colors = NeoTheme.colors
-    WideRow(
-        onClick,
-        if (empty) ButtonHeight else AddRowHeight,
-        if (empty) colors.fillTonal else colors.surfaceRaised,
-        modifier.testTag(ADD_SOURCE_TAG).padding(top = if (empty) 4.dp else 0.dp),
-        button = empty,
-    ) {
-        Icon(NeoIcons.Add, contentDescription = null, modifier = Modifier.size(if (empty) 20.dp else 22.dp))
-        if (empty) {
-            Text(stringResource(R.string.sources_add), style = RowTitle.copy(fontSize = 16.sp))
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.sources_add), style = RowTitle)
-                Text(stringResource(R.string.sources_add_help), style = Small, color = LocalContentColor.current.copy(alpha = 0.72f))
-            }
-        }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    val title = stringResource(R.string.sources_add)
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title)
+        NeoOptionRow(
+            stringResource(R.string.sources_send_from_phone),
+            onPhone,
+            Modifier.focusRequester(first).testTag(FROM_PHONE_ENTRY_TAG),
+            help = stringResource(R.string.from_phone_card_help),
+            icon = NeoIcons.Phone,
+        )
+        NeoOptionRow(
+            stringResource(R.string.sources_type),
+            onType,
+            Modifier.testTag(TYPE_LINK_TAG),
+            help = stringResource(R.string.sources_type_help),
+            icon = NeoIcons.Keyboard,
+        )
     }
 }
 
-/** Add from my phone: a wide row under Add a source, or with no sources, a button beside it. */
+/** One [source]: its update, if there is one, checking it, and removing it. */
 @Composable
-private fun FromPhoneEntry(
-    empty: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
-    WideRow(
-        onClick,
-        if (empty) ButtonHeight else AddRowHeight,
-        if (empty) colors.fillTonal else colors.surfaceRaised,
-        modifier.testTag(FROM_PHONE_ENTRY_TAG).padding(top = if (empty) 4.dp else 0.dp),
-        button = empty,
-    ) {
-        Icon(NeoIcons.Phone, contentDescription = null, modifier = Modifier.size(if (empty) 20.dp else 22.dp))
-        if (empty) {
-            Text(stringResource(R.string.from_phone_card), style = RowTitle.copy(fontSize = 16.sp))
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.from_phone_card), style = RowTitle)
-                Text(stringResource(R.string.from_phone_card_help), style = Small, color = LocalContentColor.current.copy(alpha = 0.72f))
-            }
-        }
-    }
-}
-
-/**
- * A source: its letter, name, and version, why it can't be used, how its check went or what its [update] is, with
- * Update, when it has one and [canUpdate], Check and Remove pills at the end. The row is a card; focus goes to a pill,
- * which turns paper, and the row lifts to the raised surface around it. [modifier] is the Check pill's. TalkBack reads
- * the source with each pill.
- */
-@Composable
-private fun SourceRow(
+private fun BoxScope.OnePanel(
     source: InstalledSource,
-    sourceCheck: SourceCheck?,
+    check: SourceCheck?,
     update: SourceUpdate?,
-    canUpdate: Boolean,
+    active: Boolean,
     onUpdate: () -> Unit,
     onCheck: () -> Unit,
     onRemove: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier,
-    updateModifier: Modifier,
-    removeModifier: Modifier,
 ) {
-    val colors = NeoTheme.colors
-    val status = rowStatus(source, sourceCheck, update)
-    val detail = status.first
-    var focused by remember { mutableStateOf(false) }
-    val lift by animateColorAsState(if (focused) colors.surfaceRaised else colors.surface, label = "row")
-    Row(
-        Modifier
-            .testTag(sourceTag(source.id))
-            .fillMaxWidth()
-            .heightIn(min = SourceRowHeight)
-            .background(lift, RoundedCornerShape(RowRadius))
-            .padding(horizontal = RowPadding, vertical = 8.dp)
-            .onFocusChanged { focused = it.hasFocus },
-        horizontalArrangement = Arrangement.spacedBy(RowSpacing),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SourceBadge(source.name, source.icon?.let(::File), if (focused) colors.line else colors.surfaceRaised)
-        Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(source.name, style = RowTitle, color = colors.paper, maxLines = 1)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                status.second?.let { (icon, tint) ->
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                }
-                Text(detail, style = Small, color = colors.textMuted)
-            }
-        }
-        val out = (update?.status as? UpdateStatus.Available)?.version
-        if (out != null && canUpdate) {
-            val updateText = stringResource(R.string.sources_update_button)
-            RowPill(
-                updateText,
-                NeoIcons.Download,
-                "${source.name}, $detail. $updateText",
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    val out = (update?.status as? UpdateStatus.Available)?.version
+    SidePanel(source.name, active, onClose, modifier) {
+        PanelHeading(source.name, rowStatus(source, check, update).first)
+        if (out != null) {
+            NeoOptionRow(
+                stringResource(R.string.sources_update_to, out),
                 onUpdate,
-                updateModifier.testTag(updateTag(source.id)),
+                Modifier.focusRequester(first).testTag(updateTag(source.id)),
+                help = stringResource(R.string.sources_version, source.version),
+                icon = NeoIcons.Download,
             )
         }
-        val checkText = stringResource(R.string.checks_check)
-        val removeText = stringResource(R.string.sources_remove)
-        RowPill(checkText, NeoIcons.Pulse, "${source.name}, $detail. $checkText", onCheck, modifier.testTag(checkTag(source.id)))
-        RowPill(removeText, NeoIcons.Remove, "${source.name}, $detail. $removeText", onRemove, removeModifier.testTag(removeTag(source.id)))
+        NeoOptionRow(
+            stringResource(R.string.checks_check_now),
+            onCheck,
+            (if (out == null) Modifier.focusRequester(first) else Modifier).testTag(checkTag(source.id)),
+            help = stringResource(R.string.checks_check_help),
+            icon = NeoIcons.Reset,
+        )
+        NeoOptionRow(
+            stringResource(R.string.sources_remove),
+            onRemove,
+            Modifier.testTag(removeTag(source.id)),
+            icon = NeoIcons.Remove,
+        )
     }
 }
 
 /**
- * A source row's second line, with an icon in its colour or none: why it can't be used, then an update installing,
- * waiting or failed, then its check, then what the last update check found, and otherwise its version.
+ * A source's second line and how it stands, if that's known: why it can't be used, then an update installing, waiting
+ * or failed, then its check, then what the last update check found, and otherwise its version.
  */
 @Composable
 private fun rowStatus(
     source: InstalledSource,
     check: SourceCheck?,
     update: SourceUpdate?,
-): Pair<String, Pair<ImageVector, Color>?> {
+): Pair<String, NeoRowState?> {
     val colors = NeoTheme.colors
-    source.problem?.let { return stringResource(it.reason) to null }
+    source.problem?.let { return stringResource(it.reason) to NeoRowState(stringResource(R.string.sources_state_cant_use), colors.error) }
     val found = update?.status
     val out = (found as? UpdateStatus.Available)?.version
     val updatedTo = update?.updatedTo
     return when {
         update?.installing == true && out != null -> {
-            stringResource(R.string.sources_update_installing, out) to (NeoIcons.Busy to colors.accentText)
+            stringResource(R.string.sources_update_installing, out) to
+                NeoRowState(stringResource(R.string.sources_state_updating), colors.accentText)
         }
 
         update?.waiting == true && out != null -> {
-            stringResource(R.string.sources_update_waiting, out) to (NeoIcons.Waiting to colors.textMuted)
+            stringResource(R.string.sources_update_waiting, out) to
+                NeoRowState(stringResource(R.string.checks_waiting), colors.textSecondary)
         }
 
         update?.failed == true -> {
-            stringResource(R.string.sources_update_failed, source.version) to (NeoIcons.Warning to colors.warning)
+            stringResource(R.string.sources_update_failed, source.version) to
+                NeoRowState(stringResource(R.string.sources_state_not_updated), colors.warning)
         }
 
         check != null -> {
@@ -686,60 +704,24 @@ private fun rowStatus(
 
         // A version out after an update matters more than the update.
         out != null -> {
-            stringResource(R.string.sources_update_out, source.version, out) to (NeoIcons.UpdateOut to colors.accentText)
+            stringResource(R.string.sources_update_out, source.version, out) to
+                NeoRowState(stringResource(R.string.sources_state_update), colors.accentText)
         }
 
         updatedTo != null -> {
-            stringResource(R.string.sources_updated, updatedTo) to (NeoIcons.Passed to colors.paper)
+            stringResource(R.string.sources_updated, updatedTo) to NeoRowState(stringResource(R.string.sources_state_updated), colors.good)
         }
 
         found is UpdateStatus.NeedsNewerApp -> {
-            stringResource(R.string.sources_update_newer_app, source.version, found.version) to (NeoIcons.Info to colors.textMuted)
+            stringResource(R.string.sources_update_newer_app, source.version, found.version) to null
         }
 
         found == UpdateStatus.NotChecked -> {
-            stringResource(R.string.sources_update_no_list) to (NeoIcons.Info to colors.textMuted)
+            stringResource(R.string.sources_update_no_list) to null
         }
 
         else -> {
             stringResource(R.string.sources_version, source.version) to null
-        }
-    }
-}
-
-/** A small pill with an icon and words, read out as [description]. It turns paper and grows on focus. */
-@Composable
-internal fun RowPill(
-    text: String,
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(RowPillHeight).semantics { contentDescription = description },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surfaceRaised,
-                contentColor = colors.textMuted,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScale),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-    ) {
-        Row(
-            Modifier.height(RowPillHeight).padding(horizontal = 14.dp).clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Text(text, style = Body.copy(fontWeight = FontWeight.SemiBold))
         }
     }
 }
@@ -749,8 +731,8 @@ internal fun RowPill(
 internal fun SourceBadge(
     name: String,
     icon: Any?,
-    background: Color = NeoTheme.colors.surfaceRaised,
-    size: Dp = Badge,
+    background: Color = NeoTheme.colors.bgHigh,
+    size: Dp = 40.dp,
     dimmed: Boolean = false,
 ) = SourceLogo(name, icon, size, radius = size / 4, background = background, dimmed = dimmed)
 
@@ -785,7 +767,7 @@ private fun BoxScope.AddPanel(
         Text(
             stringResource(R.string.sources_field_label).uppercase(),
             style = Overline,
-            color = colors.textMuted,
+            color = colors.textSecondary,
             modifier = Modifier.padding(top = 4.dp),
         )
         val label = stringResource(R.string.sources_field_label)
@@ -794,21 +776,21 @@ private fun BoxScope.AddPanel(
             label = label,
             options = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
             onAction = add,
-            style = FieldText.copy(color = colors.paper),
-            cursor = colors.paper,
+            style = FieldText.copy(color = colors.textPrimary),
+            cursor = colors.textPrimary,
             modifier = Modifier.testTag(SOURCE_FIELD_TAG).focusRequester(field),
         ) { focused, inner ->
-            val ring = if (focused) BorderStroke(NeoTheme.dimensions.focusRing, colors.focus) else BorderStroke(1.dp, colors.line)
+            val ring = if (focused) BorderStroke(NeoTheme.dimensions.focusRing, colors.focusFill) else BorderStroke(1.dp, colors.lineSoft)
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(FieldHeight)
-                    .background(colors.ink, RoundedCornerShape(12.dp))
+                    .background(colors.bgBase, RoundedCornerShape(12.dp))
                     .border(ring, RoundedCornerShape(12.dp))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.text.isEmpty()) Text(label, style = FieldText, color = colors.textFaint)
+                if (text.text.isEmpty()) Text(label, style = FieldText, color = colors.textTertiary)
                 inner()
             }
         }
@@ -847,7 +829,7 @@ private fun BoxScope.ChoosePanel(
     LaunchedEffect(Unit) { first.requestFocus() }
     val ticked = choosing.choices.count { it.ticked }
     val progress = choosing.progress
-    val title = stringResource(R.string.sources_choose_title)
+    val title = pluralStringResource(R.plurals.sources_at_link, choosing.choices.size, choosing.choices.size)
     SidePanel(title, active, onClose = { if (progress == null) onClose() }, modifier) {
         PanelHeading(title, stringResource(R.string.sources_choose_body))
         Column(
@@ -915,51 +897,29 @@ private fun ChoiceRow(
     val warn = status is ChoiceStatus.CantUse || status == ChoiceStatus.Failed
     if (!status.canPick) {
         Row(
-            described.fillMaxWidth().height(ChoiceHeight).padding(horizontal = 14.dp),
+            described.fillMaxWidth().heightIn(min = ChoiceHeight).padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SourceBadge(source.name, icon, colors.surfaceRaised, ChoiceBadge, dimmed = true)
-            ChoiceText(source.name, detail, colors.textMuted, if (warn) colors.warning else colors.textMuted)
+            SourceBadge(source.name, icon, colors.bgHigh, ChoiceBadge, dimmed = true)
+            ChoiceText(source.name, detail, colors.textSecondary, if (warn) colors.warning else colors.textSecondary)
         }
         return
     }
-    var focused by remember { mutableStateOf(false) }
     // A tick box for TalkBack, though it's drawn as a row.
     val tick =
         Modifier.semantics {
             role = Role.Checkbox
             toggleableState = ToggleableState(choice.ticked)
         }
-    Surface(
-        onClick = onToggle,
-        modifier =
-            modifier
-                .then(described)
-                .then(tick)
-                .fillMaxWidth()
-                .height(ChoiceHeight)
-                .onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surfaceRaised,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-    ) {
+    NeoRow(onToggle, modifier.then(described).then(tick)) { focused ->
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp).clearAndSetSemantics {},
+            Modifier.heightIn(min = ChoiceHeight).padding(horizontal = 14.dp, vertical = 9.dp).clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val content = LocalContentColor.current
-            SourceBadge(source.name, icon, colors.line, ChoiceBadge)
+            SourceBadge(source.name, icon, colors.lineSoft, ChoiceBadge)
             ChoiceText(source.name, detail, content, if (warn && !focused) colors.warning else content.copy(alpha = 0.72f))
             TickBox(choice.ticked, outline = content.copy(alpha = if (focused) 1f else 0.6f))
         }
@@ -988,32 +948,10 @@ internal fun TickBox(
     Box(
         Modifier
             .size(24.dp)
-            .then(if (ticked) Modifier.background(colors.pink, shape) else Modifier.border(2.dp, outline, shape)),
+            .then(if (ticked) Modifier.background(colors.accentFill, shape) else Modifier.border(2.dp, outline, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (ticked) Icon(NeoIcons.Tick, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
-    }
-}
-
-/** Asks before [source] is removed, with Keep focused. */
-@Composable
-private fun BoxScope.RemovePanel(
-    source: InstalledSource,
-    active: Boolean,
-    onRemove: () -> Unit,
-    onKeep: () -> Unit,
-    modifier: Modifier,
-) {
-    val title = stringResource(R.string.sources_remove_title, source.name)
-    SidePanel(title, active, onKeep, modifier) {
-        PanelHeading(title)
-        NeoConfirmButtons(
-            stringResource(R.string.sources_keep),
-            onKeep,
-            stringResource(R.string.sources_remove),
-            onRemove,
-            riskyIcon = NeoIcons.Remove,
-        )
+        if (ticked) Icon(NeoIcons.Tick, contentDescription = null, tint = colors.bgBase, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -1042,13 +980,13 @@ private fun BoxScope.CantUsePanel(
                 // Not installed, so there's no logo saved for it.
                 SourceBadge(source.name, icon = null)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(source.name, style = RowTitle, color = colors.paper)
-                    Text(stringResource(R.string.sources_version, source.version), style = Small, color = colors.textMuted)
+                    Text(source.name, style = RowTitle, color = colors.textPrimary)
+                    Text(stringResource(R.string.sources_version, source.version), style = Small, color = colors.textSecondary)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.lineSoft))
         }
-        source.problem?.let { Text(stringResource(it.reason), style = Body, color = colors.textMuted) }
+        source.problem?.let { Text(stringResource(it.reason), style = Body, color = colors.textSecondary) }
         Spacer(Modifier.weight(1f))
         NeoButton(stringResource(R.string.sources_close), onClick = onClose, modifier = Modifier.focusRequester(close))
     }

@@ -58,7 +58,8 @@ class PastReportsTest {
                 SettingsScreen(
                     Settings(),
                     onChoose = { _, _ -> },
-                    start = SettingsCategory.REPORT,
+                    start = SettingsCategory.ABOUT,
+                    about = testAbout,
                     report =
                         ReportBug(
                             ReportBugState(),
@@ -109,16 +110,31 @@ class PastReportsTest {
         compose.waitForIdle()
     }
 
+    private fun openReport() {
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, 5)
+        compose.onNodeWithTag(ABOUT_REPORT_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    // OK on the first report opens its panel, with Delete focused.
+    private fun openFirst() {
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(pastDeleteTag("SN-4K7Q")).assertIsFocused()
+    }
+
     private fun back() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
 
     @Test
-    fun pastReportsSitsUnderSendReportAndOpensTheListOnTheFirstReport() {
+    fun reportABugLeadsToTheListAndItsFirstReport() {
         show()
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        openReport()
+        press(Key.DirectionDown, 6)
         compose.onNodeWithTag(REPORT_PAST_TAG).assertIsFocused()
 
         press(Key.DirectionCenter)
@@ -128,20 +144,18 @@ class PastReportsTest {
     }
 
     @Test
-    fun eachReportShowsItsCodeStatusWhatWentWrongAndScreen() {
+    fun eachReportShowsWhatWentWrongItsCodeAndScreen() {
         show(past.value.copy(open = true))
 
-        // The row is read out on its own, and Delete says which report it deletes.
         val first = description(pastRowTag("SN-4K7Q"))
-        assertTrue(first, first.startsWith("Report code S N - 4 K 7 Q, Sent "))
-        assertTrue(first, first.endsWith(" · Won’t play or keeps stopping · Player"))
-        assertTrue(description(pastRowTag("SN-T3MW")).endsWith(" · Closed unexpectedly · Home"))
+        assertTrue(first, first.startsWith("Won’t play or keeps stopping, Report code S N - 4 K 7 Q, Sent "))
+        assertTrue(first, first.endsWith(" · Player"))
+        assertTrue(description(pastRowTag("SN-T3MW")).startsWith("Closed unexpectedly, "))
         // A category this build doesn't know reads as Something else, and a missing screen is left out.
         val expired = description(pastRowTag("SN-H8PD"))
-        assertTrue(expired, expired.contains(", Expired · Sent "))
-        assertTrue(expired, expired.endsWith(" · Something else"))
-        assertEquals("Delete report S N - 4 K 7 Q", description(pastDeleteTag("SN-4K7Q")))
-        compose.onNodeWithText("Deleting one here only takes it off this list", substring = true).assertIsDisplayed()
+        assertTrue(expired, expired.startsWith("Something else, "))
+        assertTrue(expired, !expired.contains(" · "))
+        compose.onNodeWithText("Expired", useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun description(tag: String): String =
@@ -164,10 +178,8 @@ class PastReportsTest {
     @Test
     fun deleteTakesOneOffAndFocusMovesToTheNextReport() {
         show(past.value.copy(open = true))
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsFocused()
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(pastDeleteTag("SN-4K7Q")).assertIsFocused()
+        openFirst()
+        compose.onNodeWithText("Only taken off the list on this TV", useUnmergedTree = true).assertIsDisplayed()
 
         press(Key.DirectionCenter)
 
@@ -176,10 +188,21 @@ class PastReportsTest {
     }
 
     @Test
+    fun backFromAReportReturnsToItsRow() {
+        show(past.value.copy(open = true))
+        openFirst()
+
+        back()
+
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertIsFocused()
+        assertEquals(emptyList<String>(), deleted)
+    }
+
+    @Test
     fun deletingShowsUndoAndOkPutsItBack() {
         show(past.value.copy(open = true))
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        openFirst()
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(PAST_NOTICE_TAG).assertIsDisplayed()
@@ -195,8 +218,7 @@ class PastReportsTest {
     @Test
     fun aDPadKeyTakesFocusOffUndoAndLeavesTheReport() {
         show(past.value.copy(open = true))
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        openFirst()
         press(Key.DirectionCenter)
 
         press(Key.DirectionDown)
@@ -211,7 +233,7 @@ class PastReportsTest {
     fun clearAllAsksFirstWithKeepThemFocused() {
         show(past.value.copy(open = true))
         press(Key.DirectionRight)
-        press(Key.DirectionUp)
+        press(Key.DirectionDown, 3)
         compose.onNodeWithTag(PAST_CLEAR_TAG).assertIsFocused()
 
         press(Key.DirectionCenter)
@@ -246,13 +268,13 @@ class PastReportsTest {
     }
 
     @Test
-    fun backReturnsToReportABugOnPastReports() {
+    fun backReturnsToReportABug() {
         show(past.value.copy(open = true))
         press(Key.DirectionRight)
 
         back()
 
-        compose.onNodeWithText("Pick what went wrong. You’ll see what’s sent first.").assertIsDisplayed()
-        compose.onNodeWithTag(REPORT_PAST_TAG).assertIsFocused()
+        compose.onNodeWithTag(pastRowTag("SN-4K7Q")).assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_REPORT_TAG).assertIsFocused()
     }
 }

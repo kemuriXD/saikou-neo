@@ -3,7 +3,9 @@ package ani.saikou.neo.tv.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -11,28 +13,21 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,17 +45,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.about.AboutBuild
 import ani.saikou.neo.shared.about.AboutLink
 import ani.saikou.neo.shared.about.AboutState
 import ani.saikou.neo.shared.about.TextBlock
@@ -70,8 +64,11 @@ import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.Qr
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoDialog
+import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelDivider
+import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.panelSurface
-import ani.saikou.neo.tv.ui.remembersFocus
 import kotlinx.coroutines.launch
 
 /** Settings > About (#724): its [state], or null to hide it, and opening and closing What's new. */
@@ -81,21 +78,35 @@ class AboutSettings(
     val onCloseWhatsNew: () -> Unit = {},
 )
 
-internal const val ABOUT_PAGE_TAG = "about-page"
 internal const val ABOUT_WHATS_NEW_TAG = "about-whats-new"
+internal const val ABOUT_WHATS_NEW_DIALOG_TAG = "about-whats-new-dialog"
+internal const val ABOUT_WHATS_NEW_DONE_TAG = "about-whats-new-done"
 internal const val ABOUT_CREDITS_TAG = "about-credits"
+internal const val ABOUT_CREDITS_LIST_TAG = "about-credits-list"
 internal const val ABOUT_CODE_DONE_TAG = "about-code-done"
+internal const val ABOUT_REPORT_TAG = "about-report"
 
 internal fun aboutLinkTag(link: AboutLink) = "about-${link.name.lowercase()}"
 
-/** The code dialog's [open] link, and the rows focus goes back to once it closes. */
+/** What's open over About, and the row focus goes back to once it closes. */
 internal class AboutUi {
-    val entry = FocusRequester()
+    val whatsNew = FocusRequester()
+    val credits = FocusRequester()
+    val report = FocusRequester()
     val rows = AboutLink.entries.associateWith { FocusRequester() }
-    var open by mutableStateOf<AboutLink?>(null)
 
-    /** The link whose code just closed, for focus to go back to its row. */
-    var closed by mutableStateOf<AboutLink?>(null)
+    /** The link whose code is open. */
+    var open by mutableStateOf<AboutLink?>(null)
+    var creditsOpen by mutableStateOf(false)
+
+    /** The row that opened what just closed, for focus to go back to. */
+    var back by mutableStateOf<FocusRequester?>(null)
+
+    /** Where Right from the category goes: Check for updates, or What's new in a build that doesn't check. */
+    fun entry(
+        updates: AppUpdates,
+        updatesUi: UpdatesUi,
+    ): FocusRequester = if (updates.state != null) updatesUi.check else whatsNew
 }
 
 /** A link's name, the help line on its row, and what its dialog says to scan it for. */
@@ -103,66 +114,146 @@ internal class LinkText(
     @param:StringRes val title: Int,
     @param:StringRes val help: Int,
     @param:StringRes val scan: Int,
+    // What its row says on the right, or null for a chevron.
+    @param:StringRes val short: Int? = null,
 )
 
 private fun AboutLink.text() =
     when (this) {
-        AboutLink.WEBSITE -> LinkText(R.string.about_website, R.string.about_website_help, R.string.about_website_scan)
-        AboutLink.GITHUB -> LinkText(R.string.about_github, R.string.about_github_help, R.string.about_github_scan)
-        AboutLink.PRIVACY -> LinkText(R.string.about_privacy, R.string.about_privacy_help, R.string.about_privacy_scan)
+        AboutLink.WEBSITE -> {
+            LinkText(
+                R.string.about_website,
+                R.string.about_website_help,
+                R.string.about_website_scan,
+                R.string.about_website_short,
+            )
+        }
+
+        AboutLink.GITHUB -> {
+            LinkText(
+                R.string.about_github,
+                R.string.about_github_help,
+                R.string.about_github_scan,
+                R.string.about_github_short,
+            )
+        }
+
+        AboutLink.PRIVACY -> {
+            LinkText(R.string.about_privacy, R.string.about_privacy_help, R.string.about_privacy_scan)
+        }
     }
 
-/** The build and the TV it's on, then What's new, the links and Credits. Right from [category] lands on What's new. */
+/**
+ * The app's version with Check for updates, then its updates, and then the links, Credits and Report a bug. Builds that
+ * can't check for updates or send reports leave those out. Left goes back to [category].
+ */
 @Composable
 internal fun AboutPane(
     about: AboutSettings,
     ui: AboutUi,
+    updates: AppUpdates,
+    updatesUi: UpdatesUi,
+    report: ReportBug,
+    reportUi: ReportUi,
     category: FocusRequester,
-    onCredits: () -> Unit,
 ) {
     val build = about.state?.build ?: return
-    val colors = NeoTheme.colors
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = NeoTheme.dimensions.safeY),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.settings_about_intro), style = Intro, color = colors.textMuted)
-        UpdateCard(colors.surface) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.saikou_neo_mark), contentDescription = null, modifier = Modifier.size(MarkSize))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.about_version, appVersion(build.version, build.flavor)),
-                        style = Body.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.paper,
-                    )
-                    // Noon, so the day is the same in every time zone the app is used in.
-                    build.built?.let {
-                        Text(stringResource(R.string.about_built, date("${it}T12:00:00Z")), style = Small, color = colors.textMuted)
-                    }
-                    Text(stringResource(R.string.about_device, build.device, build.android), style = Small, color = colors.textMuted)
-                }
+    val toCategory = Modifier.focusProperties { left = category }
+    // Back from the reports you've sent, focus goes to the row that leads to them.
+    LaunchedEffect(Unit) {
+        if (reportUi.afterPast) {
+            reportUi.afterPast = false
+            val _ = runCatching { ui.report.requestFocus() }
+        }
+    }
+    SettingsGroups {
+        SettingsSection(stringResource(R.string.about_this_app)) { AppCard(build, updates, updatesUi, category) }
+        SettingsGroup(stringResource(R.string.settings_updates)) {
+            UpdateRows(updates, updatesUi, category)
+            NavRow(
+                stringResource(R.string.about_whats_new),
+                stringResource(R.string.about_whats_new_help, build.version),
+                "",
+                ABOUT_WHATS_NEW_TAG,
+                onClick = about.onOpenWhatsNew,
+                modifier = toCategory.focusRequester(ui.whatsNew),
+            )
+        }
+        SettingsGroup(stringResource(R.string.settings_about)) {
+            LinkRow(AboutLink.WEBSITE, ui, toCategory)
+            LinkRow(AboutLink.GITHUB, ui, toCategory)
+            NavRow(
+                stringResource(R.string.about_credits),
+                stringResource(R.string.about_credits_help),
+                "",
+                ABOUT_CREDITS_TAG,
+                onClick = { ui.creditsOpen = true },
+                modifier = toCategory.focusRequester(ui.credits),
+            )
+            LinkRow(AboutLink.PRIVACY, ui, toCategory)
+            if (report.state != null) {
+                NavRow(
+                    stringResource(R.string.settings_report),
+                    stringResource(R.string.report_intro),
+                    "",
+                    ABOUT_REPORT_TAG,
+                    onClick = { reportUi.stage = ReportStage.Pick },
+                    modifier = toCategory.focusRequester(ui.report),
+                )
             }
         }
-        val toCategory = Modifier.focusProperties { left = category }
-        NavRow(
-            stringResource(R.string.about_whats_new),
-            stringResource(R.string.about_whats_new_help, build.version),
-            "",
-            ABOUT_WHATS_NEW_TAG,
-            onClick = about.onOpenWhatsNew,
-            modifier = toCategory.focusRequester(ui.entry).remembersFocus(ABOUT_WHATS_NEW_TAG),
-        )
-        LinkRow(AboutLink.WEBSITE, ui, toCategory)
-        LinkRow(AboutLink.GITHUB, ui, toCategory)
-        NavRow(
-            stringResource(R.string.about_credits),
-            stringResource(R.string.about_credits_help),
-            "",
-            ABOUT_CREDITS_TAG,
-            onClick = onCredits,
-            modifier = toCategory.remembersFocus(ABOUT_CREDITS_TAG),
-        )
+    }
+}
+
+/** The app's mark, its version, and how its last check for updates went or when it was built. */
+@Composable
+private fun AppCard(
+    build: AboutBuild,
+    updates: AppUpdates,
+    ui: UpdatesUi,
+    category: FocusRequester,
+) {
+    val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
+    val shape = RoundedCornerShape(AppCardRadius)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppCardHeight)
+            .background(colors.row, shape)
+            .border(1.dp, colors.lineSoft, shape)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.saikou_neo_mark), contentDescription = null, modifier = Modifier.size(MarkSize))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.about_version, appVersion(build.version, build.flavor)),
+                style = typography.title.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                color = colors.textPrimary,
+            )
+            // Noon, so the day is the same in every time zone the app is used in.
+            val built = build.built?.let { stringResource(R.string.about_built, date("${it}T12:00:00Z")) }
+            val status = updates.state?.let { checkStatus(it) } ?: built
+            status?.let {
+                val warn = updates.state?.checkFailed == true && updates.state.checking.not()
+                Text(it, style = typography.body, color = if (warn) colors.warning else colors.textSecondary)
+            }
+            Text(
+                stringResource(R.string.about_device, build.device, build.android),
+                style = typography.caption,
+                color = colors.textTertiary,
+            )
+        }
+        if (updates.state != null) {
+            NeoButton(
+                stringResource(R.string.updates_check_now),
+                onClick = updates.onCheck,
+                icon = NeoIcons.Reset,
+                modifier = Modifier.focusProperties { left = category }.focusRequester(ui.check).testTag(UPDATE_CHECK_TAG),
+            )
+        }
     }
 }
 
@@ -174,210 +265,229 @@ internal fun LinkRow(
     modifier: Modifier,
 ) {
     val text = link.text()
-    val tag = aboutLinkTag(link)
     NavRow(
         stringResource(text.title),
         stringResource(text.help),
-        "",
-        tag,
+        text.short?.let { stringResource(it) }.orEmpty(),
+        aboutLinkTag(link),
         onClick = { ui.open = link },
-        modifier = modifier.focusRequester(ui.rows.getValue(link)).remembersFocus(tag),
+        modifier = modifier.focusRequester(ui.rows.getValue(link)),
     )
 }
 
-/**
- * The open link's code in the middle of the dimmed screen, with what it's for and Done beside it. Done and Back close
- * it, and focus goes back to its row.
- */
+/** What About opens over the screen: a link's code, What's new and Credits. Each goes back to its row. */
 @Composable
-internal fun AboutLinkDialog(ui: AboutUi) {
-    // Once the dialog has let go, as it keeps focus in while it's open.
-    LaunchedEffect(ui.closed) {
-        ui.closed?.let { ui.rows.getValue(it).requestFocus() }
-        ui.closed = null
+internal fun BoxScope.AboutPanels(
+    about: AboutSettings,
+    ui: AboutUi,
+) {
+    // Once what closed has let go, as it keeps focus in while it's open.
+    LaunchedEffect(ui.back) {
+        ui.back?.let { val _ = runCatching { it.requestFocus() } }
+        ui.back = null
     }
     SlidingPanel(ui.open) { link, active, _ ->
-        val colors = NeoTheme.colors
-        val text = link.text()
-        val title = stringResource(text.title)
-        val done = remember { FocusRequester() }
-        LaunchedEffect(Unit) { done.requestFocus() }
-        val close = {
+        LinkDialog(link, active) {
             ui.open = null
-            ui.closed = link
+            ui.back = ui.rows.getValue(link)
         }
-        BackHandler(enabled = active, onBack = close)
-        Box(Modifier.fillMaxSize().background(colors.scrim))
-        Row(
-            Modifier
-                .align(Alignment.Center)
-                .width(LinkDialogWidth)
-                .panelSurface(colors.dialog)
-                .padding(28.dp)
-                .semantics { paneTitle = title }
-                .focusProperties { onExit = { if (active) cancelFocusChange() } }
-                .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    }
+    SlidingPanel(about.state?.whatsNew) { whatsNew, active, _ ->
+        WhatsNewDialog(
+            about.state
+                ?.build
+                ?.version
+                .orEmpty(),
+            whatsNew,
+            active,
         ) {
-            Qr(link.url, LinkCodeSize)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, style = PaneTitle, color = colors.paper)
-                Text(stringResource(text.scan), style = Intro, color = colors.textMuted)
-                Text(link.address, style = Intro.copy(fontWeight = FontWeight.SemiBold), color = colors.paper)
-                NeoButton(
-                    stringResource(R.string.about_code_done),
-                    onClick = close,
-                    modifier = Modifier.padding(top = 12.dp).focusRequester(done).testTag(ABOUT_CODE_DONE_TAG),
+            about.onCloseWhatsNew()
+            ui.back = ui.whatsNew
+        }
+    }
+    SlidingPanel(Unit.takeIf { ui.creditsOpen }) { _, active, motion ->
+        CreditsPanel(active, motion) {
+            ui.creditsOpen = false
+            ui.back = ui.credits
+        }
+    }
+}
+
+/** [link]'s code in the middle of the dimmed screen, with what it's for and Done beside it. Done and Back close it. */
+@Composable
+private fun BoxScope.LinkDialog(
+    link: AboutLink,
+    active: Boolean,
+    onClose: () -> Unit,
+) {
+    val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
+    val text = link.text()
+    val title = stringResource(text.title)
+    val done = remember { FocusRequester() }
+    LaunchedEffect(Unit) { done.requestFocus() }
+    BackHandler(enabled = active, onBack = onClose)
+    Box(Modifier.fillMaxSize().background(colors.scrim))
+    Row(
+        Modifier
+            .align(Alignment.Center)
+            .width(LinkDialogWidth)
+            .panelSurface(colors.dialog)
+            .padding(28.dp)
+            .semantics { paneTitle = title }
+            .focusProperties { onExit = { if (active) cancelFocusChange() } }
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Qr(link.url, LinkCodeSize)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = typography.panelTitle, color = colors.textPrimary)
+            Text(stringResource(text.scan), style = typography.bodyLarge, color = colors.textSecondary)
+            Text(link.address, style = typography.rowTitle, color = colors.textPrimary)
+            NeoButton(
+                stringResource(R.string.about_code_done),
+                onClick = onClose,
+                icon = NeoIcons.Tick,
+                modifier = Modifier.padding(top = 12.dp).focusRequester(done).testTag(ABOUT_CODE_DONE_TAG),
+            )
+        }
+    }
+}
+
+/**
+ * What's new in [version] in the middle of the dimmed screen, once [whatsNew] is read. Done keeps focus while Up and
+ * Down scroll the notes, and it or Back closes it.
+ */
+@Composable
+private fun BoxScope.WhatsNewDialog(
+    version: String,
+    whatsNew: WhatsNew,
+    active: Boolean,
+    onClose: () -> Unit,
+) {
+    val colors = NeoTheme.colors
+    val typography = NeoTheme.typography
+    val scroll = rememberScrollState()
+    val done = remember { FocusRequester() }
+    LaunchedEffect(Unit) { done.requestFocus() }
+    BackHandler(enabled = active, onBack = onClose)
+    NeoDialog(
+        stringResource(R.string.about_whats_new),
+        Modifier
+            .testTag(ABOUT_WHATS_NEW_DIALOG_TAG)
+            .focusProperties { onExit = { if (active) cancelFocusChange() } }
+            .remoteScrolls(scroll)
+            .focusGroup(),
+        width = WhatsNewWidth,
+    ) {
+        val about = (whatsNew as? WhatsNew.Shown)?.let { stringResource(R.string.about_version_date, version, date(it.publishedAt)) }
+        Text(about ?: version, style = typography.body, color = colors.textSecondary)
+        PanelDivider()
+        Box {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = NotesHeight)
+                    .verticalScroll(scroll)
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val say: @Composable (
+                    Int,
+                ) -> Unit = { Text(stringResource(it), style = typography.bodyLarge, color = colors.textSecondary) }
+                when (whatsNew) {
+                    WhatsNew.Loading -> say(R.string.about_whats_new_loading)
+                    WhatsNew.None -> say(R.string.about_whats_new_none)
+                    WhatsNew.Failed -> say(R.string.about_whats_new_failed)
+                    is WhatsNew.Shown -> whatsNew.notes.forEach { Block(it) }
+                }
+            }
+            // The notes fade out at the bottom while there are more, so a cut-off line reads as more to come.
+            if (scroll.canScrollForward) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(FadeHeight)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.dialog.copy(alpha = 1f)))),
                 )
             }
         }
-    }
-}
-
-private val MarkSize = 52.dp
-private val LinkDialogWidth = 640.dp
-private val LinkCodeSize = 264.dp
-
-// The text keeps to a readable width, and Up and Down move it about a third of the screen.
-private val TextWidth = 680.dp
-private const val SCROLL_PART = 3f
-private val ScrollBarWidth = 4.dp
-private const val TRACK_ALPHA = 0.35f
-
-/** A page over Settings titled [title]. Back calls [onClose]. */
-@Composable
-private fun AboutPage(
-    title: String,
-    onClose: () -> Unit,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val colors = NeoTheme.colors
-    val dimensions = NeoTheme.dimensions
-    BackHandler(onBack = onClose)
-    Box(Modifier.fillMaxSize().background(colors.ink).semantics { paneTitle = title }) {
-        Text(
-            title,
-            style = ScreenTitle,
-            color = colors.paper,
-            modifier = Modifier.padding(start = dimensions.gridMargin, top = dimensions.safeY),
+        NeoButton(
+            stringResource(R.string.about_code_done),
+            onClick = onClose,
+            icon = NeoIcons.Tick,
+            modifier = Modifier.padding(top = 8.dp).focusRequester(done).testTag(ABOUT_WHATS_NEW_DONE_TAG),
         )
-        content()
     }
 }
 
-/**
- * What's new in [version], once [whatsNew] is read. Up and Down scroll it, and Back calls [onClose]. It takes focus as
- * it opens, so the remote moves the text straight away.
- */
 @Composable
-internal fun WhatsNewScreen(
-    version: String,
-    whatsNew: WhatsNew,
-    onClose: () -> Unit,
-) = AboutPage(stringResource(R.string.about_whats_new_title, version), onClose) {
+private fun Block(block: TextBlock) {
     val colors = NeoTheme.colors
-    val dimensions = NeoTheme.dimensions
-    val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val focus = remember { FocusRequester() }
-    val height = remember { intArrayOf(0) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    LazyColumn(
-        state = list,
-        contentPadding = PaddingValues(bottom = dimensions.safeY),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            Modifier
-                .testTag(ABOUT_PAGE_TAG)
-                .padding(start = dimensions.gridMargin, top = PaneTop)
-                .width(TextWidth)
-                .fillMaxHeight()
-                .onSizeChanged { height[0] = it.height }
-                .focusRequester(focus)
-                .onPreviewKeyEvent { event ->
-                    val by =
-                        when (event.key) {
-                            Key.DirectionDown -> height[0] / SCROLL_PART
-                            Key.DirectionUp -> -height[0] / SCROLL_PART
-                            else -> return@onPreviewKeyEvent false
-                        }
-                    if (event.type == KeyEventType.KeyDown) {
-                        // A held key moves at once, so the repeats don't cut each other's animation short.
-                        scope.launch { if (event.nativeKeyEvent.repeatCount > 0) list.scrollBy(by) else list.animateScrollBy(by) }
-                    }
-                    true
-                }.focusable(),
-    ) {
-        when (whatsNew) {
-            WhatsNew.Loading -> {
-                item { Text(stringResource(R.string.about_whats_new_loading), style = Paragraph, color = colors.textMuted) }
-            }
+    val typography = NeoTheme.typography
+    val text = typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp)
+    when (block) {
+        is TextBlock.Heading -> {
+            Text(block.text, style = typography.title, color = colors.textPrimary, modifier = Modifier.padding(top = 6.dp))
+        }
 
-            WhatsNew.None -> {
-                item { Text(stringResource(R.string.about_whats_new_none), style = Paragraph, color = colors.textMuted) }
-            }
+        is TextBlock.Paragraph -> {
+            Text(block.text, style = text, color = colors.textPrimary)
+        }
 
-            WhatsNew.Failed -> {
-                item { Text(stringResource(R.string.about_whats_new_failed), style = Paragraph, color = colors.textMuted) }
-            }
-
-            is WhatsNew.Shown -> {
-                item {
-                    Text(stringResource(R.string.about_released, date(whatsNew.publishedAt)), style = Intro, color = colors.textMuted)
-                }
-                items(whatsNew.notes) { Block(it) }
+        is TextBlock.Bullet -> {
+            // Wrapped lines line up under the text, not the dot.
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.padding(top = 10.dp).size(6.dp).background(colors.accentFill, CircleShape))
+                Text(block.text, style = text, color = colors.textPrimary)
             }
         }
     }
-    // The text fades out at the bottom of the screen, so a cut-off line reads as more to come.
-    Box(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(dimensions.safeY)
-            .background(Brush.verticalGradient(listOf(Color.Transparent, colors.ink))),
-    )
-    ScrollBar(list, Modifier.align(Alignment.TopEnd))
 }
 
-/** Who the information, artwork and ratings come from, on one page. TMDB asks for its logo and notice here. */
+/** Who the information, artwork and ratings come from, in a panel. TMDB asks for its logo and notice here. */
 @Composable
-internal fun CreditsScreen(onClose: () -> Unit) =
-    AboutPage(stringResource(R.string.about_credits), onClose) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+private fun BoxScope.CreditsPanel(
+    active: Boolean,
+    modifier: Modifier,
+    onClose: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val list = remember { FocusRequester() }
+    LaunchedEffect(Unit) { list.requestFocus() }
+    val title = stringResource(R.string.about_credits)
+    SidePanel(title, active, onClose, modifier, width = CreditsWidth) {
+        PanelHeading(title, stringResource(R.string.credits_intro))
         Column(
             Modifier
-                .testTag(ABOUT_PAGE_TAG)
-                .padding(start = NeoTheme.dimensions.gridMargin, end = NeoTheme.dimensions.safeX, top = PaneTop)
-                .focusRequester(focus)
-                .focusable(),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .weight(1f, fill = false)
+                .testTag(ABOUT_CREDITS_LIST_TAG)
+                .remoteScrolls(scroll)
+                .focusRequester(list)
+                .focusable()
+                .verticalScroll(scroll)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(stringResource(R.string.credits_intro), style = Intro, color = NeoTheme.colors.textMuted)
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CreditsHeading(R.string.credits_information, first = true)
-                    stringArrayResource(R.array.credits_information).forEach { Credit(it) }
-                    CreditsHeading(R.string.credits_ratings)
-                    stringArrayResource(R.array.credits_ratings).forEach { Credit(it) }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CreditsHeading(R.string.credits_artwork, first = true)
-                    Image(
-                        painterResource(R.drawable.logo_tmdb),
-                        contentDescription = stringResource(R.string.credits_tmdb),
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                    Credit(stringResource(R.string.credits_tmdb_notice))
-                    stringArrayResource(R.array.credits_artwork).forEach { Credit(it) }
-                    CreditsHeading(R.string.credits_code)
-                    Credit(stringResource(R.string.credits_dartotsu))
-                }
-            }
+            CreditsHeading(R.string.credits_information, first = true)
+            stringArrayResource(R.array.credits_information).forEach { Credit(it) }
+            CreditsHeading(R.string.credits_ratings)
+            stringArrayResource(R.array.credits_ratings).forEach { Credit(it) }
+            CreditsHeading(R.string.credits_artwork)
+            Image(
+                painterResource(R.drawable.logo_tmdb),
+                contentDescription = stringResource(R.string.credits_tmdb),
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+            Credit(stringResource(R.string.credits_tmdb_notice))
+            stringArrayResource(R.array.credits_artwork).forEach { Credit(it) }
+            CreditsHeading(R.string.credits_code)
+            Credit(stringResource(R.string.credits_dartotsu))
         }
     }
+}
 
 @Composable
 private fun CreditsHeading(
@@ -385,85 +495,40 @@ private fun CreditsHeading(
     first: Boolean = false,
 ) = Text(
     stringResource(text),
-    style = Heading,
-    color = NeoTheme.colors.paper,
+    style = NeoTheme.typography.captionStrong,
+    color = NeoTheme.colors.textSecondary,
     modifier = Modifier.padding(top = if (first) 0.dp else 12.dp),
 )
 
 @Composable
-private fun Credit(text: String) = Text(text, style = Paragraph, color = NeoTheme.colors.paper)
+private fun Credit(text: String) = Text(text, style = NeoTheme.typography.bodyLarge, color = NeoTheme.colors.textPrimary)
 
-private val PaneTop = 80.dp
-
-private val Paragraph
-    @Composable get() = NeoTheme.typography.body.copy(fontSize = 17.sp, lineHeight = 26.sp)
-
-private val Heading
-    @Composable get() = NeoTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 28.sp)
-
+/** Up and Down move [scroll] by about a third of what shows, whatever has focus in here. */
 @Composable
-private fun Block(block: TextBlock) {
-    val colors = NeoTheme.colors
-    when (block) {
-        is TextBlock.Heading -> {
-            Text(block.text, style = Heading, color = colors.paper, modifier = Modifier.padding(top = 12.dp))
-        }
-
-        is TextBlock.Paragraph -> {
-            Text(block.text, style = Paragraph, color = colors.paper)
-        }
-
-        is TextBlock.Bullet -> {
-            // Wrapped lines line up under the text, not the bullet.
-            Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("•", style = Paragraph, color = colors.paper)
-                Text(block.text, style = Paragraph, color = colors.paper)
+private fun Modifier.remoteScrolls(scroll: ScrollState): Modifier {
+    val scope = rememberCoroutineScope()
+    return onPreviewKeyEvent { event ->
+        val by =
+            when (event.key) {
+                Key.DirectionDown -> scroll.viewportSize / SCROLL_PART
+                Key.DirectionUp -> -scroll.viewportSize / SCROLL_PART
+                else -> return@onPreviewKeyEvent false
             }
+        if (event.type == KeyEventType.KeyDown) {
+            // A held key moves at once, so the repeats don't cut each other's animation short.
+            scope.launch { if (event.nativeKeyEvent.repeatCount > 0) scroll.scrollBy(by) else scroll.animateScrollBy(by) }
         }
+        true
     }
 }
 
-/** How far through the notes the screen is, as a thumb on a thin track at the right. */
-@Composable
-private fun ScrollBar(
-    list: LazyListState,
-    modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
-    val dimensions = NeoTheme.dimensions
-    // Measured in blocks, which is close enough for a guide.
-    val part by remember {
-        derivedStateOf {
-            val info = list.layoutInfo
-            val total = info.totalItemsCount.coerceAtLeast(1).toFloat()
-            val visible = info.visibleItemsInfo.size.coerceAtLeast(1)
-            val first =
-                list.firstVisibleItemIndex +
-                    (
-                        info.visibleItemsInfo
-                            .firstOrNull()
-                            ?.size
-                            ?.let { list.firstVisibleItemScrollOffset.toFloat() / it.coerceAtLeast(1) }
-                            ?: 0f
-                    )
-            (first / total).coerceIn(0f, 1f) to (visible / total).coerceIn(0f, 1f)
-        }
-    }
-    val (start, size) = part
-    if (size >= 1f) return
-    BoxWithConstraints(
-        modifier
-            .padding(top = PaneTop, bottom = dimensions.safeY, end = dimensions.safeX)
-            .width(ScrollBarWidth)
-            .fillMaxHeight()
-            .background(colors.textFaint.copy(alpha = TRACK_ALPHA), RoundedCornerShape(2.dp)),
-    ) {
-        Box(
-            Modifier
-                .offset(y = maxHeight * start.coerceAtMost(1f - size))
-                .fillMaxWidth()
-                .height(maxHeight * size)
-                .background(colors.paper, RoundedCornerShape(2.dp)),
-        )
-    }
-}
+private val MarkSize = 56.dp
+private val AppCardRadius = 20.dp
+private val AppCardHeight = 96.dp
+private val LinkDialogWidth = 640.dp
+private val LinkCodeSize = 264.dp
+private val WhatsNewWidth = 560.dp
+private val NotesHeight = 270.dp
+private val FadeHeight = 36.dp
+private val CreditsWidth = 440.dp
+private const val SCROLL_PART = 3f

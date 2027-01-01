@@ -205,9 +205,7 @@
     <string name="rating_rotten_tomatoes" translatable="false">Rotten Tomatoes</string>
     <!-- Settings -->
     <string name="settings_browsing">Browsing</string>
-    <string name="settings_browsing_intro">What shows up in rows, search and episode lists.</string>
     <string name="settings_schedule">Schedule</string>
-    <string name="settings_schedule_intro">What shows up in the Schedule each week.</string>
     <string name="settings_releases">Releases</string>
     <string name="settings_releases_help">Sub always shows. Add raw episodes or dubs</string>
     <string name="settings_releases_panel_help">Sub always shows. Tick what else to list.</string>
@@ -238,7 +236,7 @@
         <item quantity="other">Episodes under %1$d minutes</item>
     </plurals>
     <string name="settings_playback">Playback</string>
-    <string name="settings_playback_intro">How episodes start, skip and carry on.</string>
+    <string name="settings_playing">Playing</string>
     <string name="settings_unaired_anime">Anime that haven’t aired</string>
     <string name="settings_unaired_anime_help">Shows them in rows and search before their first episode is out</string>
     <string name="settings_hide_spoilers">Hide spoilers</string>
@@ -259,41 +257,46 @@
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_sources">Sources</string>
-    <string name="settings_sources_intro">Sources are extensions that find streams for the anime you pick. The app comes with none, so you add your own.</string>
+    <string name="sources_yours">Your sources</string>
     <string name="settings_account">Account</string>
-    <string name="settings_account_intro">Your AniList account on this TV. Sign in again with your phone to use a different one.</string>
-    <string name="settings_account_signed_out_title">Not signed in</string>
-    <string name="settings_account_signed_out_intro">Sign in to sync your AniList list and watch progress on this TV.</string>
+    <string name="settings_account_yours">Your accounts</string>
+    <string name="settings_account_anilist">AniList</string>
+    <string name="settings_account_detail">%1$s · %2$s</string>
+    <string name="settings_account_anilist_does">Your list and your place</string>
+    <string name="settings_account_connected">Connected</string>
+    <string name="settings_account_not_connected">Not connected</string>
+    <string name="settings_account_connect_again">Connect again</string>
+    <string name="settings_account_connect_from_phone">Connect it from your phone</string>
+    <string name="settings_account_connect_title">Connect %1$s from your phone</string>
+    <string name="settings_account_signed_out_title">Sign in with AniList</string>
+    <string name="settings_account_signed_out_intro">Your list, your place and your ratings, the same on every device.</string>
     <string name="settings_account_sign_in">Sign in with your phone</string>
     <string name="settings_account_sign_in_help">Shows a code to scan with Saikou Neo on your phone</string>
-    <string name="settings_account_signed_out_note">Shows a code to scan with Saikou Neo on your phone.</string>
-    <string name="settings_account_signed_in">Signed in</string>
-    <string name="settings_account_from_phone">Signed in from your phone</string>
+    <string name="settings_account_signed_out_note">Shows a code to scan with Saikou Neo on your phone. MyAnimeList and Discord connect from your phone after this.</string>
     <string name="settings_account_sign_out">Sign out</string>
-    <string name="settings_account_sign_out_title">Sign out on this TV?</string>
+    <string name="settings_account_sign_out_title">Sign out of AniList on this TV?</string>
     <string name="settings_account_sign_out_body">Your list stops syncing here, and MyAnimeList is removed from this TV. Discord stays connected. Your phone and any other TVs stay signed in.</string>
     <string name="settings_account_stay">Stay signed in</string>
     <string name="settings_account_mal">MyAnimeList</string>
-    <string name="settings_account_mal_from_phone">Connected from your phone</string>
-    <string name="settings_account_mal_none">MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Profile, MyAnimeList, Connect to a TV.</string>
+    <string name="settings_account_mal_does">Copies every change from AniList</string>
+    <string name="settings_account_mal_connect">Open Saikou Neo on your phone, then Profile, MyAnimeList, Connect to a TV.</string>
     <string name="settings_phones">Paired phones</string>
-    <string name="settings_phones_intro">Phones that can reach this TV while Saikou Neo is open on it. Remove one you no longer use.</string>
+    <string name="settings_phones_yours">Your phones</string>
     <string name="settings_phones_paired">Paired %1$s</string>
-    <string name="settings_phones_remove">Remove</string>
-    <string name="settings_phones_remove_title">Remove %1$s?</string>
-    <string name="settings_phones_remove_body">That phone can’t reach this TV any more. To use it again, pair it again.</string>
+    <string name="settings_phones_remove">Forget</string>
+    <string name="settings_phones_remove_title">Forget %1$s?</string>
+    <string name="settings_phones_remove_body">It won’t be able to control this TV until you pair it again.</string>
     <string name="settings_phones_keep">Keep it</string>
-    <string name="settings_phones_empty_title">No paired phones</string>
-    <string name="settings_phones_empty_body">When you sign in with your phone, that phone shows up here.</string>
+    <string name="settings_phones_empty_title">No phones paired yet</string>
+    <string name="settings_phones_empty_body">A paired phone can pick what to watch, add sources and work as the remote.</string>
     <string name="settings_account_mal_remove">Remove MyAnimeList</string>
     <string name="settings_account_mal_remove_title">Remove MyAnimeList?</string>
     <string name="settings_account_mal_remove_body">This TV stops sending your list changes to MyAnimeList. AniList stays signed in. You can connect again from your phone.</string>
     <string name="settings_account_mal_keep">Keep MyAnimeList</string>
     <string name="settings_account_discord">Discord</string>
-    <string name="settings_account_discord_from_phone">Connected from your phone</string>
-    <string name="settings_account_discord_none">Discord isn’t connected. To show what you’re watching as your Discord status, on your phone go to Profile &gt; Discord &gt; Connect to a TV.</string>
-    <string name="settings_account_discord_ended">Discord disconnected Saikou Neo, so your status stopped.</string>
-    <string name="settings_account_discord_ended_again">To show it again, on your phone go to Profile &gt; Discord &gt; Connect to a TV.</string>
+    <string name="settings_account_discord_does">Shows what you’re watching</string>
+    <string name="settings_account_discord_connect">To show what you’re watching as your Discord status, open Saikou Neo on your phone, then Profile, Discord, Connect to a TV.</string>
+    <string name="settings_account_discord_ended">Discord disconnected Saikou Neo, so your status stopped</string>
     <string name="settings_account_discord_disconnect">Disconnect Discord</string>
     <string name="settings_account_discord_disconnect_title">Disconnect Discord?</string>
     <string name="settings_account_discord_disconnect_body">This TV stops showing your status and deletes its Discord sign-in. You can connect it again from your phone.</string>
@@ -308,7 +311,7 @@
     <string name="discord_status_view_on_anilist">View on AniList</string>
     <!-- #777 The button every Discord status has, which opens saikou.tv. -->
     <string name="discord_status_watch_on_saikou_neo">Watch on Saikou Neo</string>
-    <string name="settings_account_watching">Watching on this TV</string>
+    <string name="settings_account_watching">When you watch</string>
     <string name="settings_account_this_app">This app</string>
     <string name="settings_update_anilist">Update AniList</string>
     <string name="settings_update_anilist_help">When you finish an episode here</string>
@@ -455,15 +458,18 @@
     <string name="sign_in_try_again">Try again</string>
     <!-- Settings > Sources -->
     <string name="sources_add">Add a source</string>
-    <string name="sources_add_help">With a link or a code</string>
-    <string name="sources_installed">Installed</string>
+    <string name="sources_send_from_phone">Send from my phone</string>
+    <string name="sources_type_link">Type a link</string>
+    <string name="sources_type">Type a link or code</string>
+    <string name="sources_type_help">With the TV’s keyboard</string>
     <string name="sources_version">Version %1$s</string>
     <string name="sources_remove">Remove</string>
     <string name="sources_remove_title">Remove %1$s?</string>
-    <string name="sources_keep">Keep</string>
-    <string name="sources_empty_title">No sources yet</string>
-    <string name="sources_empty_body">Sources are extensions that find streams for the anime you pick. Without one you can browse and keep your list, but not play.</string>
-    <string name="sources_trust">Only add sources you trust. They run with the app’s permissions.</string>
+    <string name="sources_remove_body">Shows you started with it stay on your list, and your place is kept. You can add it again later.</string>
+    <string name="sources_keep">Keep it</string>
+    <string name="sources_empty_title">Add your first source</string>
+    <string name="sources_empty_body">Saikou Neo finds shows and keeps your list. Sources are small add-ons that supply the video, and you choose them.</string>
+    <string name="sources_trust">Only add sources from people you trust.</string>
     <string name="sources_add_body">Enter the link or short code that came with the source.</string>
     <string name="sources_field_label">Link or code</string>
     <string name="sources_add_button">Add</string>
@@ -479,11 +485,14 @@
     <string name="sources_error_broken_list">Couldn’t read the list at that link. Check it and try again.</string>
     <string name="sources_error_nothing_in_list">None of the sources in that list work with this version of the app.</string>
     <string name="sources_error_all_installed">You already have every source in that list.</string>
-    <string name="sources_choose_title">Choose sources</string>
-    <string name="sources_choose_body">This link leads to a list. Tick the sources you want.</string>
+    <plurals name="sources_at_link">
+        <item quantity="one">%1$d source at this link</item>
+        <item quantity="other">%1$d sources at this link</item>
+    </plurals>
+    <string name="sources_choose_body">Choose the ones you want</string>
     <string name="sources_update">Update from %1$s to %2$s</string>
     <string name="sources_installed_version">Installed, version %1$s</string>
-    <string name="from_phone_card">Add from my phone</string>
+    <string name="from_phone_card">Add from phone</string>
     <string name="from_phone_card_help">Pick sources on your phone and send them here</string>
     <string name="from_phone_eyebrow">Sources</string>
     <string name="from_phone_title">Pick sources on your phone</string>
@@ -497,10 +506,10 @@
     <string name="from_phone_check_phone">Choose It matches on your phone too</string>
     <string name="from_phone_waiting_confirm">Waiting for your phone to confirm too</string>
     <string name="from_phone_picking_title">Your phone is connected</string>
-    <string name="from_phone_picking_body">Paste a link on your phone and tick the sources you want. They show up here, and nothing installs until you press Install.</string>
+    <string name="from_phone_picking_body">Paste a link on your phone and tick the sources you want. They show up here, and nothing installs until you choose Add.</string>
     <string name="from_phone_waiting_sources">Waiting for your sources…</string>
     <string name="from_phone_keep_open">Keep this screen open.</string>
-    <string name="from_phone_stopped_title">Add from my phone stopped</string>
+    <string name="from_phone_stopped_title">Add from phone stopped</string>
     <string name="from_phone_stopped_body">Nothing came from your phone. Get a new code and scan it again.</string>
     <string name="from_phone_stopped_status">Stopped</string>
     <string name="from_phone_nothing_installed">Nothing was installed.</string>
@@ -513,15 +522,20 @@
     <string name="from_phone_note_scan_again">Scan this code again to try once more.</string>
     <string name="from_phone_no_network_title">Can’t reach your phone yet</string>
     <string name="from_phone_panel_title">From your phone</string>
+    <string name="from_phone_waiting_title">Waiting for your phone</string>
+    <string name="from_phone_waiting_body">On your phone, open TVs, choose this TV and tap Send a source.</string>
+    <string name="from_phone_show_code">Use a code instead</string>
+    <string name="from_phone_no_thanks">No thanks</string>
     <!-- #773 A paired phone sent sources without a code. %1$s is its name, such as Pixel 9. -->
-    <string name="from_phone_panel_from">From %1$s</string>
+    <string name="from_phone_panel_from">%1$s sent sources</string>
+    <string name="from_phone_panel_from_one">%1$s sent %2$s</string>
     <plurals name="from_phone_sent">
-        <item quantity="one">Your phone sent %1$d source from %2$s. Nothing installs until you press Install.</item>
-        <item quantity="other">Your phone sent %1$d sources from %2$s. Nothing installs until you press Install.</item>
+        <item quantity="one">Your phone sent %1$d source from %2$s. Sources can go online and supply video, so add it only if you know where it came from.</item>
+        <item quantity="other">Your phone sent %1$d sources from %2$s. Sources can go online and supply video, so add them only if you know where they came from.</item>
     </plurals>
     <plurals name="from_phone_install">
-        <item quantity="one">Install %1$d source</item>
-        <item quantity="other">Install %1$d sources</item>
+        <item quantity="one">Add it</item>
+        <item quantity="other">Add %1$d sources</item>
     </plurals>
     <string name="from_phone_installing">Installing %1$d of %2$d. Keep this screen open.</string>
     <string name="from_phone_installing_button">Installing…</string>
@@ -542,8 +556,8 @@
     <string name="from_phone_already">Already installed</string>
     <string name="from_phone_not_downloaded">Couldn’t download it</string>
     <string name="from_phone_not_the_source">Its file isn’t the source the list names</string>
-    <string name="sources_update_button">Update</string>
     <string name="sources_update_all">Update all (%1$d)</string>
+    <string name="sources_update_to">Update to %1$s</string>
     <string name="sources_updating">Updating %1$d of %2$d</string>
     <string name="sources_update_out">Version %1$s · %2$s is out</string>
     <string name="sources_update_newer_app">Version %1$s · %2$s needs a newer app</string>
@@ -552,6 +566,15 @@
     <string name="sources_update_waiting">Waiting to update to %1$s</string>
     <string name="sources_update_failed">Didn’t update. Still on %1$s</string>
     <string name="sources_updated">Updated to %1$s</string>
+    <string name="sources_state_cant_use">Can’t use</string>
+    <string name="sources_state_updating">Updating</string>
+    <string name="sources_state_not_updated">Didn’t update</string>
+    <string name="sources_state_update">Update ready</string>
+    <string name="sources_state_updated">Updated</string>
+    <string name="sources_state_checking">Checking</string>
+    <string name="sources_state_working">Working</string>
+    <string name="sources_state_not_working">Not working</string>
+    <string name="sources_state_stopped">Stopped</string>
     <plurals name="sources_updates_count">
         <item quantity="one">%1$d update</item>
         <item quantity="other">%1$d updates</item>
@@ -568,13 +591,15 @@
         <item quantity="other">Add %d sources</item>
     </plurals>
     <string name="sources_adding">Adding %1$d of %2$d…</string>
-    <string name="checks_check">Check</string>
     <string name="checks_check_all">Check all</string>
-    <string name="checks_stop_all">Stop checks</string>
+    <string name="checks_check_now">Check it now</string>
+    <string name="checks_check_help">Looks for a test episode and a stream</string>
+    <string name="checks_stop_all">Stop checking</string>
     <string name="checks_stop">Stop</string>
     <string name="checks_again">Check again</string>
     <string name="checks_seconds">%1$.1f s</string>
     <string name="checks_waiting">Waiting</string>
+    <string name="checks_next">In the queue</string>
     <string name="checks_works">Works, checked in %1$s</string>
     <string name="checks_failed">Failed: %1$s</string>
     <string name="checks_stopped">Check stopped</string>
@@ -819,7 +844,7 @@
     <string name="player_nudge">%1$s%2$d s</string>
     <!-- Settings > Subtitles. -->
     <string name="settings_subtitles">Subtitles</string>
-    <string name="settings_subtitles_intro">Set up subtitles before you press play.</string>
+    <string name="subs_straight_away">Changes show straight away</string>
     <string name="settings_subtitle_language">Language</string>
     <string name="settings_subtitle_language_help">Episodes start on it when a server has it</string>
     <string name="settings_subtitle_language_server">As the server lists</string>
@@ -886,7 +911,7 @@
     <string name="subs_tile_in_use">In use. OK opens it to change.</string>
     <string name="subs_tile_built_in">A built-in look. OK uses it for every show.</string>
     <string name="subs_tile_mine">One of yours: once it’s in use, OK again opens it to edit or delete.</string>
-    <string name="subs_reset_look">Reset this look</string>
+    <string name="subs_start_again">Start again</string>
     <string name="subs_delete_look">Delete this look</string>
     <string name="subs_reset_look_about">Puts this look back to how it came.</string>
     <string name="subs_delete_look_about">Deletes this look. Shows that use it go back to Classic.</string>
@@ -1053,7 +1078,7 @@
     <string name="notice_undo">Undo</string>
 
     <!-- After the app closed unexpectedly (#546). -->
-    <string name="closed_unexpectedly_title">Saikou Neo closed unexpectedly</string>
+    <string name="closed_unexpectedly_title">Saikou Neo closed by itself</string>
     <string name="closed_unexpectedly_body">Send a report so we can fix it? It holds what the app was doing just before it closed, the device details and your AniList name.</string>
     <string name="closed_unexpectedly_send">Send report</string>
     <string name="closed_unexpectedly_sending">Sending…</string>
@@ -1070,31 +1095,32 @@
 
     <!-- Settings > About (#724). -->
     <string name="settings_about">About</string>
-    <string name="settings_about_intro">Which version of Saikou Neo this is, and where to find more.</string>
+    <string name="about_this_app">This app</string>
     <!-- %1$s is a version such as 0.9.0 Alpha. -->
     <string name="about_version">Saikou Neo %1$s</string>
     <string name="about_built">Built %1$s</string>
     <!-- The device's maker and model, then its Android version. -->
     <string name="about_device">This TV: %1$s, Android %2$s</string>
     <string name="about_whats_new">What’s new</string>
+    <string name="about_version_date">%1$s · %2$s</string>
     <string name="about_whats_new_help">What changed in %1$s</string>
-    <string name="about_whats_new_title">What’s new in %1$s</string>
-    <string name="about_released">Released %1$s</string>
     <string name="about_whats_new_loading">Loading the release notes…</string>
     <string name="about_whats_new_none">This version has no release notes.</string>
     <string name="about_whats_new_failed">Couldn’t load the release notes. Check your connection and try again.</string>
     <string name="about_website">Website</string>
+    <string name="about_website_short">saikou.tv</string>
     <string name="about_website_help">Features, installing and common questions</string>
     <string name="about_website_scan">Scan with your phone for features, installing and common questions.</string>
-    <string name="about_github">GitHub</string>
-    <string name="about_github_help">Source code, licences and the disclaimer</string>
+    <string name="about_github">Source code</string>
+    <string name="about_github_short">GitHub</string>
+    <string name="about_github_help">The code, licences and the disclaimer</string>
     <string name="about_github_scan">Scan with your phone for the source code, licences and disclaimer.</string>
     <!-- Under Send crash reports in Account. -->
-    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy">Privacy</string>
     <string name="about_privacy_help">What crash reports send, and where they go</string>
     <string name="about_privacy_scan">Scan with your phone to read what crash reports send and where they go.</string>
     <string name="about_code_done">Done</string>
-    <string name="about_credits">Credits</string>
+    <string name="about_credits">Credits and thanks</string>
     <string name="about_credits_help">Where information, artwork and ratings come from</string>
     <!-- The full list is in CREDITS.md. TMDB sets the wording of its notice. -->
     <string name="credits_intro">Saikou Neo gets its information, artwork and ratings from these services. None of them make or endorse the app.</string>
@@ -1123,24 +1149,28 @@
 
     <!-- Settings > Updates (#78). %1$s is a version such as 0.2.0 Alpha. -->
     <string name="settings_updates">Updates</string>
-    <string name="settings_updates_intro">Saikou Neo looks for a new build each time it opens, and again every 6 hours. Updates come from the app’s GitHub releases.</string>
-    <string name="updates_installed">Installed</string>
-    <string name="updates_new_version">New version</string>
     <!-- %1$s says how long ago, such as 2 hours ago. -->
     <string name="updates_checked">Checked %1$s</string>
     <string name="updates_just_now">just now</string>
     <string name="updates_checked_up_to_date">Up to date. Checked %1$s.</string>
     <string name="updates_checking">Checking for updates…</string>
     <string name="updates_check_failed">Couldn’t check for updates. Check your connection and try again.</string>
-    <string name="updates_check_now">Check now</string>
+    <string name="updates_check_now">Check for updates</string>
     <string name="updates_available">%1$s is out</string>
+    <string name="updates_update_to">Update to %1$s</string>
     <!-- %1$s is the date, %2$s the size, such as 10.8 MB. -->
     <string name="updates_released">Released %1$s · %2$s</string>
     <string name="updates_install">Install</string>
+    <string name="updates_update_now">Update now</string>
+    <string name="updates_not_now">Not now</string>
     <string name="updates_downloading">Downloading %1$s</string>
+    <string name="updates_row_downloading">Downloading %1$d%%</string>
+    <string name="updates_row_waiting">Waiting for you</string>
+    <string name="updates_row_failed">Didn’t install</string>
     <!-- %1$s and %2$s are sizes, such as 4.6 MB and 10.8 MB. -->
     <string name="updates_downloaded">%1$s of %2$s</string>
     <string name="updates_cancel">Cancel</string>
+    <string name="updates_carry_on">Carry on in the background</string>
     <string name="updates_allow_title">Allow Saikou Neo to install apps</string>
     <string name="updates_allow_body">Android asks once. Turn on Saikou Neo on the next screen, then come back and pick Install.</string>
     <string name="updates_allow_open">Open settings</string>
@@ -1153,17 +1183,25 @@
     <string name="updates_try_again">Try again</string>
     <string name="updates_channel">Update channel</string>
     <string name="updates_channel_help">Which test builds this TV is offered</string>
-    <string name="updates_channel_panel_help">Saikou Neo offers the newest build on this channel.</string>
-    <string name="updates_channel_alpha">Alpha and beta</string>
+    <string name="updates_channel_panel_help">How early you get new builds</string>
+    <string name="updates_channel_alpha">Alpha and Beta</string>
     <string name="updates_channel_alpha_detail">Every test build, as soon as it’s out</string>
     <string name="updates_channel_beta">Beta only</string>
     <string name="updates_channel_beta_detail">Fewer builds, once a release is nearly ready</string>
-    <string name="updates_other_versions">Other versions</string>
+    <string name="updates_channel_stable">Stable</string>
+    <string name="updates_channel_stable_detail">Finished releases, as a separate app</string>
     <string name="updates_stable_name">%1$s Stable</string>
-    <string name="updates_separate_app">A separate app. Sign-in and sources don’t carry over.</string>
+    <string name="updates_stable_title">Install the stable app?</string>
+    <string name="updates_install_stable">Install stable</string>
+    <string name="updates_stable_sign_in">Sign in to AniList again</string>
+    <string name="updates_stable_sources">Add your sources again</string>
+    <string name="updates_stable_settings">Choose your settings again</string>
+    <string name="updates_separate_app">Stable is a separate app that sits next to this one. It starts fresh, so none of your settings carry over. You’ll need to:</string>
     <!-- On Home, top right, when a newer build is out. -->
     <string name="home_update_available">Update %1$s</string>
-    <string name="report_intro">Pick what went wrong. You’ll see what’s sent first.</string>
+    <string name="report_intro">Pick the closest one. You’ll see what’s sent first.</string>
+    <string name="report_pick_title">What went wrong?</string>
+    <string name="report_check_title">Ready to send</string>
     <string name="report_playback">Won’t play or keeps stopping</string>
     <string name="report_playback_help">Loading, buffering or a server error</string>
     <string name="report_matching">Wrong show or episode</string>
@@ -1185,13 +1223,14 @@
     <string name="report_rest">Device details and the recent app log</string>
     <string name="report_nothing_leaves">Nothing leaves the TV until you send.</string>
     <string name="report_send">Send report</string>
+    <string name="report_cancel">Cancel</string>
     <string name="report_sending">Sending…</string>
-    <string name="report_sent_overline">Report sent</string>
-    <string name="report_sent_title">Thanks. Your report is in.</string>
+    <string name="report_sent_title">Thanks, that’s sent</string>
     <string name="report_sent_body">Quote this code if you contact us about it.</string>
     <!-- Read out for the report code, its characters spaced out. -->
     <string name="report_code_label">Report code %1$s</string>
     <string name="report_done">Done</string>
+    <string name="report_see_past">See past reports</string>
     <string name="report_add_on_phone">Add details on my phone</string>
     <string name="report_pair_phone">Pair a phone</string>
     <string name="report_phone_offer">Want to say what happened or add screenshots? Finish it on your phone, where typing is easier.</string>
@@ -1200,15 +1239,12 @@
     <string name="report_on_phone_body">We sent this report to %1$s. Open Saikou Neo there, then choose Finish report.</string>
     <string name="report_on_phones_body">We sent this report to your paired phones. Open Saikou Neo on one of them, then choose Finish report.</string>
     <string name="report_on_phone_more">You can add what happened, screenshots, and open it on GitHub.</string>
-    <string name="report_not_sent_overline">Not sent</string>
     <string name="report_not_sent_title">The report didn’t send</string>
     <string name="report_not_sent_offline">The TV couldn’t reach the internet. Check its connection, then try again. What you picked is kept.</string>
     <string name="report_not_sent_daily">You’ve sent 10 reports today. Try again tomorrow.</string>
     <string name="report_not_sent_minute">Wait a minute before sending another.</string>
     <string name="report_try_again">Try again</string>
-    <string name="report_past">Past reports</string>
-    <string name="report_past_intro">Reports sent from this TV, newest first. Deleting one here only takes it off this list.</string>
-    <string name="report_past_intro_empty">Reports sent from this TV, newest first.</string>
+    <string name="report_past">Reports you’ve sent</string>
     <string name="report_past_clear_all">Clear all</string>
     <string name="report_past_empty_title">No reports yet</string>
     <string name="report_past_empty_body">When you send a report from this TV, its code shows up here.</string>
@@ -1217,7 +1253,6 @@
     <string name="report_past_expired">Expired</string>
     <string name="report_past_delete">Delete</string>
     <!-- Read out on Delete. %1$s is the code, one character at a time. -->
-    <string name="report_past_delete_label">Delete report %1$s</string>
     <!-- The notice after deleting a past report, with Undo. -->
     <string name="report_past_deleted">Report %1$s deleted</string>
     <string name="report_past_deleted_detail">Only taken off the list on this TV</string>

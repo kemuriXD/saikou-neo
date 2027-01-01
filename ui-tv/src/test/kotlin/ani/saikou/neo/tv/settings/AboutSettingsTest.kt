@@ -4,7 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +22,7 @@ import ani.saikou.neo.shared.about.TextBlock
 import ani.saikou.neo.shared.about.WhatsNew
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.tv.theme.NeoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,16 +90,32 @@ class AboutSettingsTest {
         compose.onNodeWithText("Built", substring = true).assertDoesNotExist()
     }
 
+    // #839: a dialog in the middle of the dimmed screen.
     @Test
-    fun whatsNewOpensFromItsRowAndBackReturnsToIt() {
+    fun whatsNewIsADialogInTheMiddleAndBackReturnsToItsRow() {
         show()
 
         press(listOf(Key.DirectionRight, Key.DirectionCenter))
-        compose.onNodeWithText("What’s new in 0.9.0").assertExists()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val dialog = compose.onNodeWithTag(ABOUT_WHATS_NEW_DIALOG_TAG).getUnclippedBoundsInRoot()
+        assertEquals((screen.right / 2).value, ((dialog.left + dialog.right) / 2).value, 1f)
+        assertEquals((screen.bottom / 2).value, ((dialog.top + dialog.bottom) / 2).value, 1f)
+        compose.onNodeWithText("0.9.0 · ", substring = true).assertExists()
         compose.onNodeWithText("Change 1").assertExists()
-        compose.onNodeWithTag(ABOUT_PAGE_TAG).assertIsFocused()
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_DONE_TAG).assertIsFocused()
 
         back()
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun doneClosesWhatsNew() {
+        show()
+
+        press(listOf(Key.DirectionRight, Key.DirectionCenter, Key.DirectionCenter))
+
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_DIALOG_TAG).assertDoesNotExist()
         compose.onNodeWithTag(ABOUT_WHATS_NEW_TAG).assertIsFocused()
     }
 
@@ -106,9 +126,9 @@ class AboutSettingsTest {
 
         repeat(30) { press(listOf(Key.DirectionDown)) }
 
-        compose.onNodeWithText("Change 1").assertDoesNotExist()
-        compose.onNodeWithText("Change 60").assertExists()
-        compose.onNodeWithTag(ABOUT_PAGE_TAG).assertIsFocused()
+        compose.onNodeWithText("Change 1").assertIsNotDisplayed()
+        compose.onNodeWithText("Change 60").assertIsDisplayed()
+        compose.onNodeWithTag(ABOUT_WHATS_NEW_DONE_TAG).assertIsFocused()
     }
 
     @Test
@@ -141,7 +161,7 @@ class AboutSettingsTest {
         compose.onNodeWithTag(ABOUT_CODE_DONE_TAG).assertIsFocused()
 
         press(listOf(Key.DirectionCenter))
-        compose.onNodeWithText("saikou.tv").assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_CODE_DONE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(aboutLinkTag(AboutLink.WEBSITE)).assertIsFocused()
     }
 

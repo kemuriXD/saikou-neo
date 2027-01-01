@@ -20,7 +20,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.pairing.IdentityKey
 import ani.saikou.neo.shared.pairing.PairedPhone
 import ani.saikou.neo.shared.sources.ChoiceStatus
@@ -162,15 +161,15 @@ class OfferedSourcesTest {
         compose.runOnIdle { assertTrue(host.offer(phone, picked)) }
         compose.waitForIdle()
 
-        compose.onNodeWithText("From Pixel 9", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Cancel").assertIsFocused()
+        compose.onNodeWithText("Pixel 9 sent Fresh source", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("No thanks").assertIsFocused()
 
         settle()
         press(Key.DirectionCenter)
         settle()
 
         assertNull(host.open)
-        compose.onNodeWithText("From Pixel 9", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Pixel 9 sent Fresh source", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Second").assertIsFocused()
     }
 
@@ -181,16 +180,16 @@ class OfferedSourcesTest {
         compose.runOnIdle { host.offer(phone, picked) }
         compose.waitForIdle()
 
-        // Left is Install from Cancel.
+        // Left is Add it from No thanks.
         press(Key.DirectionLeft)
         press(Key.DirectionCenter)
         press(Key.Back)
-        compose.onNodeWithText("Cancel").assertIsFocused()
+        compose.onNodeWithText("No thanks").assertIsFocused()
         assertNotNull(host.open)
 
         settle()
         press(Key.DirectionLeft)
-        compose.onNodeWithText("Install 1 source").assertIsFocused()
+        compose.onNodeWithText("Add it").assertIsFocused()
     }
 
     @Test

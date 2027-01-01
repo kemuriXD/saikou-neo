@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,7 +54,8 @@ class UpdatesSettingsTest {
                 SettingsScreen(
                     Settings(),
                     onChoose = { _, _ -> },
-                    start = SettingsCategory.UPDATES,
+                    start = SettingsCategory.ABOUT,
+                    about = testAbout,
                     appUpdates =
                         AppUpdates(
                             state,
@@ -65,14 +69,14 @@ class UpdatesSettingsTest {
             }
         }
 
-    // Right goes from the category into Updates, and OK presses what has focus there, which must be [tag].
-    private fun pressFrom(tag: String) {
-        compose.waitForIdle()
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-        compose.waitForIdle()
-        compose.onNodeWithTag(tag).assertIsFocused()
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.waitForIdle()
+    // Right goes from the category to Check for updates, and Down to the newer build's row, which opens its dialog.
+    private fun openUpdate() {
+        press(listOf(Key.DirectionRight))
+        compose.onNodeWithTag(UPDATE_CHECK_TAG).assertIsFocused()
+        press(listOf(Key.DirectionDown))
+        compose.onNodeWithTag(UPDATE_ACTION_TAG).assertIsFocused()
+        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithTag(UPDATE_DIALOG_FIRST_TAG).assertIsFocused()
     }
 
     private fun state(
@@ -103,15 +107,21 @@ class UpdatesSettingsTest {
         }
     }
 
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     @Test
     fun aPreviewPicksItsUpdateChannel() {
         show(state(available = null))
-        compose.onNodeWithText("Alpha and beta").assertExists()
+        compose.onNodeWithText("Alpha and Beta", useUnmergedTree = true).assertExists()
 
         press(listOf(Key.DirectionRight, Key.DirectionDown))
         compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertIsFocused()
         press(listOf(Key.DirectionCenter))
         compose.onNodeWithTag(updateChannelChoiceTag(ReleaseChannel.ALPHA)).assertIsFocused()
+        compose.onNodeWithTag(updateChannelChoiceTag(ReleaseChannel.STABLE)).assertDoesNotExist()
         press(listOf(Key.DirectionDown, Key.DirectionCenter))
 
         assertEquals(listOf("follow BETA"), pressed)
@@ -119,43 +129,74 @@ class UpdatesSettingsTest {
     }
 
     @Test
-    fun stableHasNoChannelOrOtherVersions() {
+    fun stableHasNoChannel() {
         show(state(available = stable, channel = ReleaseChannel.STABLE))
 
         compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertDoesNotExist()
-        compose.onNodeWithText("Other versions", ignoreCase = true).assertDoesNotExist()
     }
 
     @Test
     fun otherVersionsInstallTheirOwnBuild() {
         show(state(others = listOf(beta, stable)))
 
-        compose.onNodeWithText("0.1.2 Beta").assertExists()
-        compose.onNodeWithText("Sign-in and sources don’t carry over", substring = true).assertExists()
-        press(listOf(Key.DirectionRight, Key.DirectionDown))
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown))
         compose.onNodeWithTag(otherVersionTag(beta)).assertIsFocused()
-        press(listOf(Key.DirectionDown, Key.DirectionCenter))
+        press(listOf(Key.DirectionCenter, Key.DirectionCenter))
+
+        assertEquals(listOf("install v0.1.2-beta"), pressed)
+    }
+
+    // Stable is a separate app, so it says what there is to do again before it installs.
+    @Test
+    fun theStableAppIsPickedFromTheChannelsAndSaysItStartsFresh() {
+        show(state(available = null, others = listOf(stable)))
+
+        press(listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionCenter, Key.DirectionDown, Key.DirectionDown))
+        compose.onNodeWithTag(updateChannelChoiceTag(ReleaseChannel.STABLE)).assertIsFocused()
+        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithText("Install the stable app?").assertExists()
+        compose.onNodeWithText("Add your sources again").assertExists()
+        assertEquals(emptyList<String>(), pressed)
+        press(listOf(Key.DirectionCenter))
 
         assertEquals(listOf("install v1.0.0"), pressed)
+        back()
+        compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertIsFocused()
     }
 
     @Test
-    fun anInstallShowsOnItsOwnCard() {
-        show(state(others = listOf(stable), step = UpdateStep.Downloading(1, 2), target = stable))
+    fun anInstallShowsOnItsOwnRow() {
+        show(state(others = listOf(beta), step = UpdateStep.Downloading(1, 2), target = beta))
 
-        compose.onNodeWithText("Downloading 1.0.0 Stable").assertExists()
-        compose.onNodeWithText("0.2.0 Alpha is out").assertExists()
+        val inRow = { tag: String -> hasText("Downloading 50%") and hasAnyAncestor(hasTestTag(tag)) }
+        compose.onNode(inRow(otherVersionTag(beta)), useUnmergedTree = true).assertExists()
+        compose.onNode(inRow(UPDATE_ACTION_TAG), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun anUpdateOffersInstallWithItsNotes() {
         show(state())
 
-        compose.onNodeWithText("0.2.0 Alpha is out").assertExists()
+        compose.onNodeWithText("0.2.0 Alpha is out", useUnmergedTree = true).assertExists()
+        openUpdate()
+        compose.onNodeWithText("Update to 0.2.0 Alpha").assertExists()
         compose.onNodeWithText("Faster start (#621)", substring = true).assertExists()
         compose.onNodeWithText("Built from", substring = true).assertDoesNotExist()
-        pressFrom(UPDATE_ACTION_TAG)
+        press(listOf(Key.DirectionCenter))
+
         assertEquals(listOf("install"), pressed)
+    }
+
+    @Test
+    fun backFromAnUpdateReturnsToItsRow() {
+        show(state())
+        openUpdate()
+
+        back()
+
+        compose.onNodeWithTag(UPDATE_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(UPDATE_ACTION_TAG).assertIsFocused()
+        assertEquals(emptyList<String>(), pressed)
     }
 
     @Test
@@ -164,7 +205,8 @@ class UpdatesSettingsTest {
 
         compose.onNodeWithText("Up to date", substring = true).assertExists()
         compose.onNodeWithTag(UPDATE_ACTION_TAG).assertDoesNotExist()
-        pressFrom(UPDATE_CHECK_TAG)
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+
         assertEquals(listOf("check"), pressed)
     }
 
@@ -176,11 +218,16 @@ class UpdatesSettingsTest {
     }
 
     @Test
-    fun aDownloadCanBeCancelled() {
+    fun aDownloadCarriesOnUnlessItsCancelled() {
         show(state(step = UpdateStep.Downloading(4_600_000, 10_800_000)))
 
+        openUpdate()
         compose.onNodeWithText("Downloading 0.2.0 Alpha").assertExists()
-        pressFrom(UPDATE_ACTION_TAG)
+        press(listOf(Key.DirectionCenter))
+        compose.onNodeWithTag(UPDATE_DIALOG_TAG).assertDoesNotExist()
+        assertEquals(emptyList<String>(), pressed)
+
+        press(listOf(Key.DirectionCenter, Key.DirectionRight, Key.DirectionCenter))
         assertEquals(listOf("cancel"), pressed)
     }
 
@@ -188,7 +235,9 @@ class UpdatesSettingsTest {
     fun withoutPermissionItOpensTheScreen() {
         show(state(step = UpdateStep.NeedsPermission(screenOpened = null)))
 
-        pressFrom(UPDATE_ACTION_TAG)
+        openUpdate()
+        press(listOf(Key.DirectionCenter))
+
         assertEquals(listOf("permission"), pressed)
     }
 
@@ -196,6 +245,7 @@ class UpdatesSettingsTest {
     fun withNoPermissionScreenItGivesTheSteps() {
         show(state(step = UpdateStep.NeedsPermission(screenOpened = false)))
 
+        openUpdate()
         compose.onNodeWithText("Install unknown apps", substring = true).assertExists()
     }
 
@@ -203,15 +253,27 @@ class UpdatesSettingsTest {
     fun aMismatchIsNeverQuiet() {
         show(state(step = UpdateStep.Mismatch))
 
+        compose.onNodeWithText("Didn’t install", useUnmergedTree = true).assertExists()
+        openUpdate()
         compose.onNodeWithText("didn’t match", substring = true).assertExists()
-        pressFrom(UPDATE_ACTION_TAG)
+        press(listOf(Key.DirectionCenter))
+
         assertEquals(listOf("install"), pressed)
     }
 
     @Test
-    fun updatesIsHiddenWithoutChecks() {
-        compose.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }) } }
+    fun updatesAreHiddenWithoutChecks() {
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = {
+                    _,
+                    _,
+                    ->
+                }, start = SettingsCategory.ABOUT, about = testAbout)
+            }
+        }
 
-        compose.onNodeWithText("Updates").assertDoesNotExist()
+        compose.onNodeWithTag(UPDATE_CHECK_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(UPDATE_CHANNEL_TAG).assertDoesNotExist()
     }
 }

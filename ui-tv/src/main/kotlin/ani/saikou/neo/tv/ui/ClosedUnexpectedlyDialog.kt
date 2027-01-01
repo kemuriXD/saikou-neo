@@ -1,20 +1,14 @@
 package ani.saikou.neo.tv.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -22,15 +16,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.ClosedPrompt
 import ani.saikou.neo.shared.report.PhoneHandOff
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.settings.Body
-import ani.saikou.neo.tv.settings.PaneTitle
 import ani.saikou.neo.tv.theme.NeoTheme
 import kotlinx.coroutines.launch
 
@@ -94,6 +82,8 @@ fun ClosedUnexpectedlyDialog(
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
             body = body,
+            icon = if (prompt is ClosedPrompt.Sent) NeoIcons.Tick else NeoIcons.Warning,
+            iconTint = if (prompt is ClosedPrompt.Sent) NeoTheme.colors.good else NeoTheme.colors.warning,
         ) {
             NeoDialogButtons(Modifier.padding(top = NeoTheme.dimensions.space3)) {
                 val firstButton = Modifier.focusRequester(first).testTag(CLOSED_UNEXPECTEDLY_FIRST_TAG)
@@ -134,6 +124,7 @@ fun ClosedUnexpectedlyDialog(
                         NeoButton(
                             stringResource(if (sending) R.string.closed_unexpectedly_sending else R.string.closed_unexpectedly_send),
                             onClick = onSend,
+                            icon = NeoIcons.Send,
                             modifier = firstButton,
                         )
                         NeoButton(stringResource(R.string.closed_unexpectedly_not_now), onClick = onClose)

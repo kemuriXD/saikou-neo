@@ -119,7 +119,7 @@ class SubtitlesSettingsTest {
         settings = settings.withLook(boxed)
         compose.waitForIdle()
         press(Key.DirectionCenter)
-        compose.onNodeWithText("Reset this look").assertIsDisplayed()
+        compose.onNodeWithText("Start again").assertExists()
     }
 
     @Test
@@ -134,7 +134,7 @@ class SubtitlesSettingsTest {
         compose.waitForIdle()
 
         assertEquals(listOf("add"), calls)
-        compose.onNodeWithText("Delete this look").assertIsDisplayed()
+        compose.onNodeWithText("Delete this look").assertExists()
     }
 
     @Test
@@ -168,22 +168,22 @@ class SubtitlesSettingsTest {
     }
 
     @Test
-    fun theHelpFollowsFocusUpToResetThisLook() {
+    fun theHelpFollowsFocusDownToResetThisLook() {
         show(SubtitleSettings(look = boxed))
         press(Key.DirectionCenter, 2)
 
-        press(Key.DirectionUp)
+        press(Key.DirectionDown, 12)
 
         row(SUBS_HEAD_TAG).assertIsFocused()
         compose.onNodeWithText("Puts this look back to how it came.").assertIsDisplayed()
     }
 
     @Test
-    fun theHelpFollowsFocusUpToDeleteThisLook() {
+    fun theHelpFollowsFocusDownToDeleteThisLook() {
         show(SubtitleSettings(look = LookId.Mine(1), myLooks = mapOf(1 to LookStyle())))
         press(Key.DirectionCenter, 2)
 
-        press(Key.DirectionUp)
+        press(Key.DirectionDown, 12)
 
         row(SUBS_HEAD_TAG).assertIsFocused()
         compose.onNodeWithText("Deletes this look.", substring = true).assertIsDisplayed()
@@ -194,7 +194,7 @@ class SubtitlesSettingsTest {
         show(SubtitleSettings(look = boxed))
         press(Key.DirectionCenter, 2)
 
-        press(Key.DirectionUp)
+        press(Key.DirectionDown, 12)
         press(Key.DirectionCenter)
         compose.onNodeWithText("Reset Boxed?").assertIsDisplayed()
         assertEquals(emptyList<Any>(), calls)
@@ -210,7 +210,7 @@ class SubtitlesSettingsTest {
         show(SubtitleSettings(look = LookId.Mine(1), myLooks = mapOf(1 to LookStyle())))
         press(Key.DirectionCenter, 2)
 
-        press(Key.DirectionUp)
+        press(Key.DirectionDown, 12)
         press(Key.DirectionCenter)
         compose.onNodeWithText("Delete My look 1?").assertIsDisplayed()
         // #609: the safe choice comes first, so the risky one is right of it.
@@ -271,6 +271,7 @@ class SubtitlesSettingsTest {
         compose.waitForIdle()
         press(Key.DirectionDown, 3)
         press(Key.DirectionRight)
+        press(Key.DirectionDown, 2)
 
         press(Key.DirectionCenter)
         row(subsRowTag(SubsRow.LOOK)).assertIsFocused()

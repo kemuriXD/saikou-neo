@@ -68,7 +68,7 @@ import ani.saikou.neo.tv.search.SUGGESTION_TAG
 import ani.saikou.neo.tv.search.SearchScreen
 import ani.saikou.neo.tv.search.genreTag
 import ani.saikou.neo.tv.search.keyTag
-import ani.saikou.neo.tv.settings.ADD_SOURCE_TAG
+import ani.saikou.neo.tv.settings.FROM_PHONE_ENTRY_TAG
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.settingsCategoryTag
@@ -723,9 +723,9 @@ class NeoNavigationTest {
         press(Key.DirectionCenter)
         compose.onNodeWithTag("open-sources").assertIsFocused()
         press(Key.DirectionCenter)
-        // It opens on Sources with Add a source focused (#606).
+        // It opens on Sources with adding one focused (#606).
         compose.onNodeWithTag(settingsCategoryTag(SettingsCategory.SOURCES)).assertIsSelected()
-        compose.onNodeWithTag(ADD_SOURCE_TAG).assertIsFocused()
+        compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG).assertIsFocused()
         // Settings opened from Details keeps Details for Report a bug too.
         assertEquals(1, beforeSettings.size)
         restoration.emulateSavedInstanceStateRestore()

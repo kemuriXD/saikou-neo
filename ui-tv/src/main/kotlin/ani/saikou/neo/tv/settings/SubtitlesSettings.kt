@@ -6,21 +6,17 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
@@ -58,12 +54,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -71,7 +66,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -105,12 +99,12 @@ import ani.saikou.neo.tv.player.lookLike
 import ani.saikou.neo.tv.player.lookName
 import ani.saikou.neo.tv.player.positionName
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoConfirmButtons
-import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoPanel
+import ani.saikou.neo.tv.ui.NeoRow
 import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.focusLift
+import ani.saikou.neo.tv.ui.staysInView
 
 internal const val SUBTITLES_ENTRY_TAG = "settings-subtitles"
 internal const val SUBS_NEW_LOOK_TAG = "subs-new-look"
@@ -181,12 +175,6 @@ private sealed interface Ask {
     data object ResetAll : Ask
 }
 
-/** The help under the preview for what has focus. */
-private data class About(
-    val title: String,
-    val text: String,
-)
-
 /** What the preview draws: the look in use, another look, or a show's own look. */
 private sealed interface Preview {
     data class Look(
@@ -198,26 +186,19 @@ private sealed interface Preview {
     ) : Preview
 }
 
-// From the design: the rows are 420 dp wide from the margin, and the preview 402 by 250 dp, 510 dp in.
-private val ListTop = 80.dp
-private val ListWidth = 420.dp
-private val PreviewLeft = 510.dp
-private val PreviewWidth = 402.dp
-private val PreviewHeight = 250.dp
-private val RowHeight = 38.dp
-private val EditorRowHeight = 34.dp
-private val RowRadius = 12.dp
+// From the design: the list is a panel on the right, over the preview, which fills the rest of the screen.
+private val PreviewWidth = 573.dp
+private val RowHeight = 42.dp
 private val RowPadding = 14.dp
-private val RowGap = 4.dp
+private val RowPaddingY = 10.dp
+private val RowGap = 6.dp
+private val TileRadius = 12.dp
 private val TileHeight = 84.dp
 private val TileSwatch = 56.dp
 private val TileName = 28.dp
 private val TileGap = 8.dp
 private val Swatch = 18.dp
-private val PanelWidth = 360.dp
-private const val ROW_SCALE = 1.02f
 private const val GREYED = 0.45f
-private const val GREY_FILL = 0.6f
 private const val LOOKS_A_ROW = 3
 private val PreviewSky = listOf(Color(0xFF1C2C3A), Color(0xFF3B2A55), Color(0xFF6A2E4E))
 private val PreviewGlow = Color(0xD9FFD68C)
@@ -226,8 +207,8 @@ private const val GLOW_Y = 0.92f
 private const val GLOW_RADIUS = 0.4f
 
 /**
- * Settings > Subtitles: the options with a preview at real size, the looks, the look editor and the shows with their
- * own look. Back goes up a page, and from the first page calls [onClose].
+ * Settings > Subtitles: the options in a panel over a preview that fills the screen, the looks, the look editor and the
+ * shows with their own look. Back goes up a page, and from the first page calls [onClose].
  */
 @Composable
 internal fun SubtitlesPage(
@@ -238,7 +219,6 @@ internal fun SubtitlesPage(
     val colors = NeoTheme.colors
     var page by remember { mutableStateOf<Page>(Page.Main(SubsRow.LOOK)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
-    var about by remember { mutableStateOf<About?>(null) }
     var preview by remember { mutableStateOf<Preview>(Preview.Look(null)) }
     // Where focus goes back to when a question is answered No.
     val asker = remember { FocusRequester() }
@@ -268,8 +248,14 @@ internal fun SubtitlesPage(
     val askFrom = { question: Ask ->
         ask = question
     }
-    Box(Modifier.fillMaxSize().background(colors.ink)) {
+    Box(Modifier.fillMaxSize().background(colors.bgBase)) {
         val now = page
+        PreviewPane(
+            when (val shown = preview) {
+                is Preview.Look -> settings.drawing(shown.look)
+                is Preview.Show -> settings.drawingFor(shown.showId)
+            },
+        )
         val (crumb, title) =
             when (now) {
                 is Page.Main -> stringResource(R.string.subs_crumb) to stringResource(R.string.settings_subtitles)
@@ -277,131 +263,60 @@ internal fun SubtitlesPage(
                 is Page.Editor -> stringResource(R.string.subs_crumb_look) to lookName(now.look)
                 Page.Shows -> stringResource(R.string.subs_crumb_subtitles) to stringResource(R.string.subs_shows)
             }
-        Column(
-            Modifier.padding(start = NeoTheme.dimensions.gridMargin, top = 22.dp).width(ListWidth),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                crumb,
-                style = NeoTheme.typography.caption.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.textMuted,
-            )
-            Row(
-                Modifier.height(32.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    title,
-                    style = ScreenTitle,
-                    color = colors.paper,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (now is Page.Editor) {
-                    when (val look = now.look) {
-                        is LookId.BuiltIn -> {
-                            HeadAction(
-                                stringResource(R.string.subs_reset_look),
-                                stringResource(R.string.subs_reset_look_about),
-                                NeoIcons.Reset,
-                                asker,
-                                onFocused = {
-                                    about = it
-                                    preview = Preview.Look(now.look)
-                                },
-                            ) { askFrom(Ask.ResetLook(look.look)) }
-                        }
+        NeoPanel(Modifier.fillMaxHeight()) {
+            PanelHeading(title, stringResource(R.string.subs_straight_away), eyebrow = crumb)
+            val pane = Modifier.weight(1f)
+            when (now) {
+                is Page.Main -> {
+                    MainPage(
+                        settings,
+                        actions,
+                        first = now.focus,
+                        open = { page = it },
+                        onFocus = { preview = Preview.Look(null) },
+                        askResetAll = { ask = Ask.ResetAll },
+                        asker = asker,
+                        modifier = pane,
+                    )
+                }
 
-                        is LookId.Mine -> {
-                            HeadAction(
-                                stringResource(R.string.subs_delete_look),
-                                stringResource(R.string.subs_delete_look_about),
-                                NeoIcons.Remove,
-                                asker,
-                                onFocused = {
-                                    about = it
-                                    preview = Preview.Look(now.look)
-                                },
-                            ) { askFrom(Ask.DeleteLook(look.number)) }
-                        }
+                is Page.Looks -> {
+                    LooksPage(
+                        settings,
+                        first = now.focus,
+                        onFocus = { look -> preview = Preview.Look(look) },
+                        onPick = { look -> if (look == settings.look) page = Page.Editor(look) else actions.use(look) },
+                        onNew = { actions.addLook()?.let { page = Page.Editor(it) } },
+                        modifier = pane,
+                    )
+                }
+
+                is Page.Editor -> {
+                    val style = settings.style(now.look)
+                    if (style != null) {
+                        EditorPage(
+                            now.look,
+                            style,
+                            actions,
+                            onFocus = { preview = Preview.Look(now.look) },
+                            onAsk = { ask = it },
+                            asker = asker,
+                            modifier = pane,
+                        )
                     }
                 }
-            }
-        }
-        val pane =
-            Modifier
-                .padding(start = NeoTheme.dimensions.gridMargin, top = ListTop, bottom = NeoTheme.dimensions.safeY)
-                .width(ListWidth)
-        val onAbout = { it: About -> about = it }
-        when (now) {
-            is Page.Main -> {
-                MainPage(
-                    settings,
-                    actions,
-                    first = now.focus,
-                    open = { page = it },
-                    onFocus = { text ->
-                        about = text
-                        preview = Preview.Look(null)
-                    },
-                    askResetAll = { askFrom(Ask.ResetAll) },
-                    asker = asker,
-                    modifier = pane,
-                )
-            }
 
-            is Page.Looks -> {
-                LooksPage(
-                    settings,
-                    first = now.focus,
-                    onFocus = { look, text ->
-                        about = text
-                        preview = Preview.Look(look)
-                    },
-                    onPick = { look -> if (look == settings.look) page = Page.Editor(look) else actions.use(look) },
-                    onNew = { actions.addLook()?.let { page = Page.Editor(it) } },
-                    modifier = pane,
-                )
-            }
-
-            is Page.Editor -> {
-                val style = settings.style(now.look)
-                if (style != null) {
-                    EditorPage(
-                        now.look,
-                        style,
-                        actions,
-                        onFocus = {
-                            onAbout(it)
-                            preview = Preview.Look(now.look)
-                        },
-                        head = asker,
+                Page.Shows -> {
+                    ShowsPage(
+                        settings,
+                        onFocus = { id -> preview = Preview.Show(id) },
+                        onClear = actions.clearShow,
                         modifier = pane,
                     )
                 }
             }
-
-            Page.Shows -> {
-                ShowsPage(
-                    settings,
-                    onFocus = { id, text ->
-                        about = text
-                        preview = Preview.Show(id)
-                    },
-                    onClear = actions.clearShow,
-                    modifier = pane,
-                )
-            }
         }
-        val drawing =
-            when (val shown = preview) {
-                is Preview.Look -> settings.drawing(shown.look)
-                is Preview.Show -> settings.drawingFor(shown.showId)
-            }
-        PreviewPane(drawing, about, Modifier.padding(start = PreviewLeft, top = ListTop).width(PreviewWidth))
-        SlidingPanel(ask) { question, active, motion ->
+        SlidingPanel(ask) { question, active, _ ->
             val close = { yes: Boolean ->
                 ask = null
                 if (!yes || question !is Ask.DeleteLook) answered = true
@@ -413,50 +328,7 @@ internal fun SubtitlesPage(
                     Ask.ResetAll -> actions.resetAll()
                 }
                 close(true)
-            }, onNo = { close(false) }, modifier = motion)
-        }
-    }
-}
-
-/** The pill beside an editor's title: Reset this look or Delete this look. */
-@Composable
-private fun HeadAction(
-    text: String,
-    help: String,
-    icon: ImageVector,
-    requester: FocusRequester,
-    onFocused: (About) -> Unit,
-    onClick: () -> Unit,
-) {
-    val colors = NeoTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier =
-            Modifier
-                .testTag(SUBS_HEAD_TAG)
-                .height(32.dp)
-                .focusRequester(requester)
-                .onFocusChanged { if (it.isFocused) onFocused(About(text, help)) },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.fillTonal,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-    ) {
-        Row(
-            Modifier.fillMaxHeight().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(text, style = NeoTheme.typography.label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+            }, onNo = { close(false) })
         }
     }
 }
@@ -468,7 +340,7 @@ private fun MainPage(
     actions: SubtitleActions,
     first: SubsRow,
     open: (Page) -> Unit,
-    onFocus: (About) -> Unit,
+    onFocus: () -> Unit,
     askResetAll: () -> Unit,
     asker: FocusRequester,
     modifier: Modifier,
@@ -485,18 +357,16 @@ private fun MainPage(
             kind: Kind,
             enabled: Boolean = true,
         ) {
-            val title = stringResource(name)
-            val text = stringResource(about)
             OptionRow(
-                title,
+                stringResource(name),
                 subsRowTag(row),
-                RowHeight,
                 kind,
-                onFocused = { onFocus(About(title, text)) },
+                onFocused = onFocus,
                 modifier =
                     Modifier
                         .focusRequester(rows.getValue(row))
                         .then(if (row == SubsRow.RESET) Modifier.focusRequester(asker) else Modifier),
+                help = stringResource(about),
                 enabled = enabled,
                 onClick = {
                     when (row) {
@@ -555,15 +425,15 @@ private fun ScrolledList(
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val hint = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    val hint = NeoTheme.typography.caption
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RowGap)) {
-        if (above != null && scroll.canScrollBackward) Text(above, style = hint, color = NeoTheme.colors.textMuted)
+        if (above != null && scroll.canScrollBackward) Text(above, style = hint, color = NeoTheme.colors.textSecondary)
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(RowGap),
             content = content,
         )
-        if (below != null && scroll.canScrollForward) Text(below, style = hint, color = NeoTheme.colors.textMuted)
+        if (below != null && scroll.canScrollForward) Text(below, style = hint, color = NeoTheme.colors.textSecondary)
     }
 }
 
@@ -572,32 +442,12 @@ private fun ScrolledList(
 private fun Group(
     @StringRes name: Int,
     first: Boolean = false,
-    tight: Boolean = false,
-) {
-    Text(
-        stringResource(name).uppercase(),
-        style =
-            NeoTheme.typography.caption.copy(
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-            ),
-        color = NeoTheme.colors.textMuted,
-        modifier =
-            Modifier.padding(
-                top =
-                    if (first) {
-                        0.dp
-                    } else if (tight) {
-                        4.dp
-                    } else {
-                        8.dp
-                    },
-                bottom = if (tight) 0.dp else 2.dp,
-            ),
-    )
-}
+) = Text(
+    stringResource(name),
+    style = NeoTheme.typography.captionStrong,
+    color = NeoTheme.colors.textSecondary,
+    modifier = Modifier.padding(start = RowPadding, top = if (first) 4.dp else 10.dp, bottom = 2.dp),
+)
 
 /** What a row shows on its right. */
 private sealed interface Kind {
@@ -609,6 +459,7 @@ private sealed interface Kind {
     /** OK opens another page or asks. */
     data class Nav(
         val value: String,
+        val opens: Boolean = true,
     ) : Kind
 
     /** OK flips it. */
@@ -616,14 +467,14 @@ private sealed interface Kind {
         val on: Boolean,
     ) : Kind
 
-    /** Left and Right step through colours, with the chosen one named and ringed. */
+    /** Left and Right step through colours. */
     data class Swatches(
         val value: String,
         val colours: List<Pair<String, Color>>,
         val chosen: Int,
     ) : Kind
 
-    /** Left and Right step through named choices, all in view. */
+    /** Left and Right step through named choices. */
     data class Chips(
         val labels: List<String>,
         val chosen: Int,
@@ -632,30 +483,30 @@ private sealed interface Kind {
 
 private val Kind.steps get() = this is Kind.Step || this is Kind.Swatches || this is Kind.Chips
 
-/** A row: its name on the left and its value, in the way [kind] shows it, on the right. Greyed out, it can't be focused. */
+/**
+ * A row: its name on the left and its value on the right. With focus it opens out to show its [help], and every choice
+ * when they can all be in view. Greyed out, it can't be focused.
+ */
 @Composable
 private fun OptionRow(
     name: String,
     tag: String,
-    height: Dp,
     kind: Kind,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
+    help: String? = null,
+    icon: ImageVector? = null,
     enabled: Boolean = true,
     onClick: () -> Unit = {},
     onStep: ((Int) -> Unit)? = null,
 ) {
     val colors = NeoTheme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
+    NeoRow(
+        onClick = { if (enabled) onClick() },
         modifier =
             modifier
                 .testTag(tag)
-                .fillMaxWidth()
-                .height(height)
+                .staysInView()
                 .focusProperties { canFocus = enabled }
                 .onFocusChanged { if (it.isFocused) onFocused() }
                 .onKeyEvent { event ->
@@ -669,6 +520,7 @@ private fun OptionRow(
                     if (event.type == KeyEventType.KeyDown) onStep(by)
                     true
                 }.semantics {
+                    if (!enabled) disabled()
                     when (kind) {
                         is Kind.Switch -> {
                             role = Role.Switch
@@ -691,151 +543,99 @@ private fun OptionRow(
                         is Kind.Nav -> {}
                     }
                 },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surface,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-                disabledContainerColor = colors.surface.copy(alpha = GREY_FILL),
-                disabledContentColor = colors.paper.copy(alpha = GREYED),
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-        interactionSource = interactions,
-    ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = RowPadding),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    ) { focused ->
+        Column(
+            Modifier
+                .heightIn(min = RowHeight)
+                .alpha(if (enabled) 1f else GREYED)
+                .padding(horizontal = RowPadding, vertical = RowPaddingY),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            Text(
-                name,
-                style =
-                    NeoTheme.typography.label.copy(
-                        fontSize = 15.sp,
-                        fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            val accent =
-                when {
-                    focused -> colors.onFocus
-                    !enabled -> colors.paper.copy(alpha = GREYED)
-                    else -> colors.accentText
-                }
-            RowValue(kind, focused, enabled, accent)
+            Row(horizontalArrangement = Arrangement.spacedBy(RowPadding), verticalAlignment = Alignment.CenterVertically) {
+                icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                Text(
+                    name,
+                    style = NeoTheme.typography.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                RowValue(kind, focused)
+            }
+            if (focused) {
+                help?.let { Text(it, style = NeoTheme.typography.caption, color = colors.focusTextMuted) }
+                if (kind is Kind.Swatches) Swatches(kind)
+                if (kind is Kind.Chips) Chips(kind)
+            }
         }
     }
 }
 
 @Composable
-private fun RowScope.RowValue(
+private fun RowValue(
     kind: Kind,
     focused: Boolean,
-    enabled: Boolean,
-    accent: Color,
 ) {
     val colors = NeoTheme.colors
-    val style = NeoTheme.typography.label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    when (kind) {
-        is Kind.Step -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(NeoIcons.Chevron, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp).rotate(180f))
-                Text(kind.value, style = style, color = accent, maxLines = 1)
-                Icon(NeoIcons.Chevron, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
-            }
+    val tint = if (focused) colors.focusTextMuted else colors.textSecondary
+    val text =
+        when (kind) {
+            is Kind.Step -> kind.value
+            is Kind.Nav -> kind.value
+            is Kind.Switch -> stringResource(if (kind.on) R.string.subs_on else R.string.subs_off)
+            is Kind.Swatches -> kind.value
+            is Kind.Chips -> kind.labels[kind.chosen]
         }
-
-        is Kind.Nav -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (kind.value.isNotEmpty()) Text(kind.value, style = style, color = accent, maxLines = 1)
-                Icon(NeoIcons.Chevron, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The arrows say Left and Right change it, so they only show where the remote is.
+        val steps = focused && kind.steps
+        if (steps) Icon(NeoIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp).rotate(180f))
+        if (text.isNotEmpty()) Text(text, style = NeoTheme.typography.label, color = tint, maxLines = 1)
+        if (steps || (kind is Kind.Nav && kind.opens)) {
+            Icon(NeoIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
         }
-
-        is Kind.Switch -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(if (kind.on) R.string.subs_on else R.string.subs_off), style = style, color = accent)
-                SwitchMark(kind.on, focused)
-            }
-        }
-
-        is Kind.Swatches -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(kind.value, style = style, color = accent, modifier = Modifier.padding(end = 4.dp))
-                kind.colours.forEachIndexed { index, (name, colour) ->
-                    val chosen = index == kind.chosen
-                    val label = if (chosen) stringResource(R.string.subs_chosen, name) else name
-                    Box(
-                        Modifier
-                            .size(Swatch)
-                            .then(
-                                if (chosen) {
-                                    Modifier.border(2.dp, accent, CircleShape).padding(3.dp)
-                                } else {
-                                    Modifier
-                                },
-                            ).background(colour.copy(alpha = if (enabled) 1f else GREYED), CircleShape)
-                            .border(1.5.dp, (if (focused) colors.onFocus else colors.paper).copy(alpha = 0.4f), CircleShape)
-                            .semantics { contentDescription = label },
-                    )
-                }
-            }
-        }
-
-        is Kind.Chips -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                kind.labels.forEachIndexed { index, label ->
-                    val on = index == kind.chosen
-                    val (fill, ink) =
-                        when {
-                            focused && on -> {
-                                colors.onFocus to colors.paper
-                            }
-
-                            focused -> {
-                                Color.Transparent to colors.onFocusMuted
-                            }
-
-                            !enabled -> {
-                                (if (on) colors.paper.copy(alpha = 0.08f) else Color.Transparent) to colors.paper.copy(alpha = GREYED)
-                            }
-
-                            on -> {
-                                colors.fillTonal to colors.paper
-                            }
-
-                            else -> {
-                                Color.Transparent to colors.textMuted
-                            }
-                        }
-                    Box(
-                        Modifier
-                            .height(24.dp)
-                            .clip(CircleShape)
-                            .background(fill)
-                            .drawBehind {
-                                // The chosen one is underlined in pink while its row doesn't have focus.
-                                if (on && !focused && enabled) {
-                                    val line = 2.dp.toPx()
-                                    drawRect(colors.pink, Offset(0f, size.height - line), Size(size.width, line))
-                                }
-                            }.padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, style = style.copy(fontSize = 12.sp), color = ink)
-                    }
-                }
-            }
-        }
+        if (kind is Kind.Switch) SwitchMark(kind.on, focused)
     }
 }
+
+/** Every colour, with the chosen one ringed. */
+@Composable
+private fun Swatches(kind: Kind.Swatches) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val colors = NeoTheme.colors
+        kind.colours.forEachIndexed { index, (name, colour) ->
+            val chosen = index == kind.chosen
+            val label = if (chosen) stringResource(R.string.subs_chosen, name) else name
+            Box(
+                Modifier
+                    .size(Swatch + 6.dp)
+                    .then(if (chosen) Modifier.border(2.dp, colors.focusText, CircleShape) else Modifier)
+                    .padding(4.dp)
+                    .background(colour, CircleShape)
+                    .border(1.dp, colors.focusText.copy(alpha = 0.3f), CircleShape)
+                    .semantics { contentDescription = label },
+            )
+        }
+    }
+
+/** Every named choice, with the chosen one filled. */
+@Composable
+private fun Chips(kind: Kind.Chips) =
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        val colors = NeoTheme.colors
+        kind.labels.forEachIndexed { index, label ->
+            val on = index == kind.chosen
+            Text(
+                label,
+                style = NeoTheme.typography.captionStrong,
+                color = if (on) colors.focusFill else colors.focusTextMuted,
+                modifier =
+                    Modifier
+                        .background(if (on) colors.focusText else Color.Transparent, CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+            )
+        }
+    }
 
 /** An on or off switch: a pink track with the knob right when on, an outline with it left when off. */
 @Composable
@@ -844,21 +644,32 @@ private fun SwitchMark(
     focused: Boolean,
 ) {
     val colors = NeoTheme.colors
-    val off = if (focused) colors.onFocusMuted else colors.paper.copy(alpha = 0.6f)
+    val off = if (focused) colors.onFocusMuted else colors.textPrimary.copy(alpha = 0.6f)
     Box(
         Modifier
             .width(34.dp)
             .height(20.dp)
             .then(
                 if (on) {
-                    Modifier.background(if (focused) colors.onFocus else colors.pink, CircleShape)
+                    Modifier.background(if (focused) colors.focusText else colors.accentFill, CircleShape)
                 } else {
                     Modifier.border(2.dp, off, CircleShape)
                 },
             ),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(horizontal = 4.dp).size(12.dp).background(if (on) colors.paper else off, CircleShape))
+        Box(
+            Modifier.padding(horizontal = 4.dp).size(12.dp).background(
+                if (!on) {
+                    off
+                } else if (focused) {
+                    colors.focusFill
+                } else {
+                    colors.onAccent
+                },
+                CircleShape,
+            ),
+        )
     }
 }
 
@@ -867,7 +678,7 @@ private fun SwitchMark(
 private fun LooksPage(
     settings: SubtitleSettings,
     first: LookId,
-    onFocus: (LookId?, About) -> Unit,
+    onFocus: (LookId?) -> Unit,
     onPick: (LookId) -> Unit,
     onNew: () -> Unit,
     modifier: Modifier,
@@ -878,8 +689,9 @@ private fun LooksPage(
     val inUseText = stringResource(R.string.subs_tile_in_use)
     val builtInText = stringResource(R.string.subs_tile_built_in)
     val mineText = stringResource(R.string.subs_tile_mine)
-    val newTitle = stringResource(R.string.subs_new_look)
     val newText = stringResource(R.string.subs_new_look_about)
+    // What the tile with focus is.
+    var about by remember { mutableStateOf("") }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val cells: List<LookId?> = settings.looks + if (settings.canAddLook) listOf(null) else emptyList()
         Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(TileGap)) {
@@ -887,9 +699,11 @@ private fun LooksPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                     row.forEach { id ->
                         if (id == null) {
-                            NewLookTile(onNew, { onFocus(null, About(newTitle, newText)) }, Modifier.weight(1f))
+                            NewLookTile(onNew, {
+                                onFocus(null)
+                                about = newText
+                            }, Modifier.weight(1f))
                         } else {
-                            val name = lookName(id)
                             val text =
                                 when {
                                     id == settings.look -> inUseText
@@ -902,7 +716,10 @@ private fun LooksPage(
                                 inUse = id == settings.look,
                                 greyed = false,
                                 Modifier.weight(1f).focusRequester(tiles.getValue(id)),
-                                onFocused = { onFocus(id, About(name, text)) },
+                                onFocused = {
+                                    onFocus(id)
+                                    about = text
+                                },
                                 onClick = { onPick(id) },
                                 swatch = TileSwatch,
                                 nameHeight = TileName,
@@ -913,17 +730,17 @@ private fun LooksPage(
                 }
             }
         }
-        val keys = NeoTheme.typography.caption.copy(fontSize = 14.sp, lineHeight = 20.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.padding(horizontal = RowPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(about, style = NeoTheme.typography.caption, color = colors.textSecondary)
+            val keys = NeoTheme.typography.caption
             val pairs = listOf(R.string.subs_key_ok to R.string.subs_key_use, R.string.subs_key_ok_again to R.string.subs_key_edit)
             pairs.forEach { (key, does) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(key), style = keys.copy(fontWeight = FontWeight.Bold), color = colors.paper)
-                    Text(stringResource(does), style = keys, color = colors.paper.copy(alpha = 0.85f))
+                    Text(stringResource(key), style = keys.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                    Text(stringResource(does), style = keys, color = colors.textSecondary)
                 }
             }
         }
-        Text(newText, style = NeoTheme.typography.caption.copy(fontSize = 13.sp, lineHeight = 19.sp), color = colors.textMuted)
     }
 }
 
@@ -938,20 +755,20 @@ private fun NewLookTile(
     Surface(
         onClick = onClick,
         modifier = modifier.testTag(SUBS_NEW_LOOK_TAG).height(TileHeight).onFocusChanged { if (it.isFocused) onFocused() },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TileRadius)),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
+                contentColor = colors.textPrimary,
+                focusedContainerColor = colors.focusFill,
+                focusedContentColor = colors.focusText,
+                pressedContainerColor = colors.focusFill,
+                pressedContentColor = colors.focusText,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
-        val dash = colors.paper.copy(alpha = 0.45f)
+        val dash = colors.textPrimary.copy(alpha = 0.45f)
         Column(
             Modifier.fillMaxSize().drawDashedOutline(dash),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
@@ -969,7 +786,7 @@ private fun NewLookTile(
 private fun Modifier.drawDashedOutline(color: Color) =
     drawBehind {
         val width = 2.dp.toPx()
-        val radius = RowRadius.toPx()
+        val radius = TileRadius.toPx()
         drawRoundRect(
             color,
             topLeft = Offset(width / 2, width / 2),
@@ -979,14 +796,15 @@ private fun Modifier.drawDashedOutline(color: Color) =
         )
     }
 
-/** Every part of [look] in three groups. Up from the first row goes to Reset or Delete at [head]. */
+/** Every part of [look] in three groups, then Start again for a built-in look or Delete for one of your own. */
 @Composable
 private fun EditorPage(
     look: LookId,
     style: LookStyle,
     actions: SubtitleActions,
-    onFocus: (About) -> Unit,
-    head: FocusRequester,
+    onFocus: () -> Unit,
+    onAsk: (Ask) -> Unit,
+    asker: FocusRequester,
     modifier: Modifier,
 ) {
     val first = remember { FocusRequester() }
@@ -1000,17 +818,16 @@ private fun EditorPage(
             @StringRes about: Int,
             kind: Kind,
         ) {
-            val title = stringResource(name)
             val noEdge = stringResource(R.string.subs_no_edge)
             val text = stringResource(about).let { if (part == LookPart.EDGE && style.edge == Edge.NONE) "$it $noEdge" else it }
             val enabled = style.canChange(part)
             OptionRow(
-                title,
+                stringResource(name),
                 lookPartTag(part),
-                EditorRowHeight,
                 kind,
-                onFocused = { onFocus(About(title, text)) },
-                modifier = if (part == LookPart.TEXT_COLOUR) Modifier.focusRequester(first).focusProperties { up = head } else Modifier,
+                onFocused = onFocus,
+                modifier = if (part == LookPart.TEXT_COLOUR) Modifier.focusRequester(first) else Modifier,
+                help = text,
                 enabled = enabled,
                 onClick = { if (kind is Kind.Switch) actions.edit(look, part, 1) },
                 onStep = if (kind.steps) ({ by: Int -> actions.edit(look, part, by) }) else null,
@@ -1032,7 +849,7 @@ private fun EditorPage(
         )
         part(LookPart.FONT, R.string.subs_font, R.string.subs_font_about, Kind.Step(stringResource(style.font.label)))
         part(LookPart.BOLD, R.string.subs_bold, R.string.subs_bold_about, Kind.Switch(style.bold))
-        Group(R.string.subs_group_edge, tight = true)
+        Group(R.string.subs_group_edge)
         part(
             LookPart.EDGE,
             R.string.subs_edge,
@@ -1052,11 +869,33 @@ private fun EditorPage(
             R.string.subs_edge_colour_about,
             Kind.Swatches(stringResource(style.edgeColour.label), edgeColours, style.edgeColour.ordinal),
         )
-        Group(R.string.subs_group_behind, tight = true)
+        Group(R.string.subs_group_behind)
         val box = style.box?.let { stringResource(R.string.subs_colour_strength, stringResource(it.colour.label), it.opacity.percent) }
         part(LookPart.BOX, R.string.subs_box, R.string.subs_box_about, Kind.Step(box ?: stringResource(R.string.subs_none)))
         val band = style.band?.let { stringResource(R.string.subs_colour_strength, stringResource(it.colour.label), it.opacity.percent) }
         part(LookPart.BAND, R.string.subs_band, R.string.subs_band_about, Kind.Step(band ?: stringResource(R.string.subs_off)))
+        val (action, about, icon) =
+            when (look) {
+                is LookId.BuiltIn -> Triple(R.string.subs_start_again, R.string.subs_reset_look_about, NeoIcons.Reset)
+                is LookId.Mine -> Triple(R.string.subs_delete_look, R.string.subs_delete_look_about, NeoIcons.Remove)
+            }
+        OptionRow(
+            stringResource(action),
+            SUBS_HEAD_TAG,
+            Kind.Nav("", opens = false),
+            onFocused = onFocus,
+            modifier = Modifier.focusRequester(asker),
+            help = stringResource(about),
+            icon = icon,
+            onClick = {
+                onAsk(
+                    when (look) {
+                        is LookId.BuiltIn -> Ask.ResetLook(look.look)
+                        is LookId.Mine -> Ask.DeleteLook(look.number)
+                    },
+                )
+            },
+        )
     }
 }
 
@@ -1064,7 +903,7 @@ private fun EditorPage(
 @Composable
 private fun ShowsPage(
     settings: SubtitleSettings,
-    onFocus: (Int, About) -> Unit,
+    onFocus: (Int) -> Unit,
     onClear: (Int) -> Unit,
     modifier: Modifier,
 ) {
@@ -1077,16 +916,15 @@ private fun ShowsPage(
         val _ = runCatching { rows.getValue(at.key).requestFocus() }
     }
     val about = stringResource(R.string.subs_shows_list_about)
-    val title = stringResource(R.string.subs_shows)
     ScrolledList(rememberScrollState(), null, null, modifier) {
         shows.forEachIndexed { index, (id, show) ->
             OptionRow(
                 show.title,
                 subsShowTag(id),
-                RowHeight,
-                Kind.Nav(stringResource(R.string.subs_summary, lookName(show.pick.look), show.pick.size.percent)),
-                onFocused = { onFocus(id, About(title, about)) },
+                Kind.Nav(stringResource(R.string.subs_summary, lookName(show.pick.look), show.pick.size.percent), opens = false),
+                onFocused = { onFocus(id) },
                 modifier = Modifier.focusRequester(rows.getValue(id)),
+                help = about,
                 onClick = {
                     cleared = index
                     onClear(id)
@@ -1096,96 +934,30 @@ private fun ShowsPage(
     }
 }
 
-/**
- * The preview at real size: the sample line in the look, over a picture, with a small screen in the corner that shows
- * where the line sits. What has focus is explained under it.
- */
+/** The sample line in the look being set up, as big and where it is on the whole screen, over a picture. */
 @Composable
-private fun PreviewPane(
-    drawing: SubtitleDrawing,
-    about: About?,
-    modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
+private fun PreviewPane(drawing: SubtitleDrawing) {
     val context = LocalContext.current
     val captioning = remember { context.getSystemService(CaptioningManager::class.java) }
-    // Text is as tall as it is on the whole screen, so the preview shows its real size.
-    val scale = LocalWindowInfo.current.containerSize.height / with(LocalDensity.current) { PreviewHeight.toPx() }
     val sample = stringResource(R.string.player_look_sample)
     val label = stringResource(R.string.subs_preview_label)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(PreviewHeight)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(PreviewSky))
-                .drawBehind {
-                    val glow = Offset(size.width * GLOW_X, size.height * GLOW_Y)
-                    drawRect(Brush.radialGradient(listOf(PreviewGlow, Color.Transparent), glow, size.width * GLOW_RADIUS))
-                }.semantics { contentDescription = label },
-        ) {
-            AndroidView(
-                factory = { LookSubtitles(it) },
-                update = {
-                    it.lookLike(drawing, captioning, scale = scale)
-                    it.show(listOf(sample))
-                },
-                modifier = Modifier.matchParentSize(),
-            )
-            Text(
-                label,
-                style = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.paper,
-                modifier =
-                    Modifier
-                        .padding(12.dp)
-                        .background(colors.ink.copy(alpha = 0.8f), CircleShape)
-                        .padding(horizontal = 10.dp),
-            )
-            ScreenMark(drawing, Modifier.align(Alignment.TopEnd).padding(12.dp))
-        }
-        if (about != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    about.title,
-                    style = NeoTheme.typography.label.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
-                    color = colors.paper,
-                )
-                Text(
-                    about.text,
-                    style = NeoTheme.typography.body.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                    color = colors.paper.copy(alpha = 0.8f),
-                )
-            }
-        }
-    }
-}
-
-/** A small screen with a line where subtitles sit. */
-@Composable
-private fun ScreenMark(
-    drawing: SubtitleDrawing,
-    modifier: Modifier,
-) {
-    val colors = NeoTheme.colors
-    val height = 26.dp
     Box(
-        modifier
-            .width(44.dp)
-            .height(height)
-            .background(colors.ink.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-            .border(1.5.dp, colors.paper.copy(alpha = 0.85f), RoundedCornerShape(4.dp)),
+        Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(PreviewSky))
+            .drawBehind {
+                val glow = Offset(size.width * GLOW_X, size.height * GLOW_Y)
+                drawRect(Brush.radialGradient(listOf(PreviewGlow, Color.Transparent), glow, size.width * GLOW_RADIUS))
+            }.semantics { contentDescription = label },
     ) {
-        val gap = (height * drawing.placement.fraction).coerceAtLeast(3.dp)
-        Box(
-            Modifier
-                .align(if (drawing.placement.fromTop) Alignment.TopCenter else Alignment.BottomCenter)
-                .offset(y = if (drawing.placement.fromTop) gap else -gap)
-                .padding(horizontal = 8.dp)
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(colors.paper, RoundedCornerShape(2.dp)),
+        // The line sits in the middle of what the panel leaves showing.
+        AndroidView(
+            factory = { LookSubtitles(it) },
+            update = {
+                it.lookLike(drawing, captioning, scale = 1f)
+                it.show(listOf(sample))
+            },
+            modifier = Modifier.width(PreviewWidth).fillMaxHeight(),
         )
     }
 }
@@ -1198,9 +970,7 @@ private fun BoxScope.AskPanel(
     active: Boolean,
     onYes: () -> Unit,
     onNo: () -> Unit,
-    modifier: Modifier,
 ) {
-    val colors = NeoTheme.colors
     val title: String
     val detail: String
     val yes: String
@@ -1227,10 +997,19 @@ private fun BoxScope.AskPanel(
             keep = stringResource(R.string.subs_cancel)
         }
     }
-    SidePanel(title, active, onNo, modifier) {
-        PanelHeading(title, detail)
-        NeoConfirmButtons(keep, onNo, yes, onYes, riskyIcon = if (question is Ask.DeleteLook) NeoIcons.Remove else NeoIcons.Reset)
-    }
+    val icon = if (question is Ask.DeleteLook) NeoIcons.Remove else NeoIcons.Reset
+    ConfirmDialog(
+        title = title,
+        body = detail,
+        stay = keep,
+        go = yes,
+        active = active,
+        onStay = onNo,
+        onGo = onYes,
+        tag = SETTINGS_PANEL_TAG,
+        icon = icon,
+        goIcon = icon,
+    )
 }
 
 @get:StringRes

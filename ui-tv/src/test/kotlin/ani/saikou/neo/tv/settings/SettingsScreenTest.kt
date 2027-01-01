@@ -7,7 +7,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,9 +16,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -50,7 +49,6 @@ import ani.saikou.neo.shared.settings.TickList
 import ani.saikou.neo.shared.settings.UpdateAniList
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,10 +161,29 @@ class SettingsScreenTest {
         press(Key.DirectionCenter)
         assertEquals(1, signIns)
 
-        account.value = AccountSettings(AniListProfile(7, "Hikari", null))
-        compose.onNodeWithText("Hikari", useUnmergedTree = true).assertExists()
-        // Like Add a source, Sign in stays on top to switch accounts.
-        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertExists()
+        account.value = AccountSettings(AniListProfile(7, "Hikari", null), onSignIn = { signIns++ })
+        compose.onNodeWithTag(accountTag(Service.ANILIST)).assertTextContains("Hikari", substring = true).assertTextContains("Connected")
+        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertDoesNotExist()
+    }
+
+    // Signing in again is how the TV changes to another account.
+    @Test
+    fun theAniListPanelSignsInAgainAndBackReturnsToItsRow() {
+        var signIns = 0
+        val account = AccountSettings(AniListProfile(7, "Hikari", null), onSignIn = { signIns++ })
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsFocused()
+
+        back()
+        panel().assertDoesNotExist()
+        compose.onNodeWithTag(accountTag(Service.ANILIST)).assertIsFocused()
+
+        press(Key.DirectionCenter, times = 2)
+        assertEquals(1, signIns)
     }
 
     // #458: Playback picks how many episodes play on before Up next asks if you're still watching (ADR 0055).
@@ -230,7 +247,7 @@ class SettingsScreenTest {
         press(Key.DirectionDown, times = 7)
 
         setting(Setting.QUALITY).assertIsFocused().assertIsDisplayed()
-        compose.onNodeWithText("WHEN AN EPISODE STARTS").assertIsDisplayed()
+        compose.onNodeWithText("When an episode starts").assertIsDisplayed()
         compose.onNodeWithText("720p", useUnmergedTree = true).assertIsDisplayed()
         press(Key.DirectionCenter)
         press(Key.DirectionUp)
@@ -254,9 +271,9 @@ class SettingsScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("WATCHING ON THIS TV").assertExists()
+        compose.onNodeWithText("When you watch").assertExists()
         // Crash reports follow the app, so they sit under their own heading, not the watching one.
-        compose.onNodeWithText("THIS APP").assertExists()
+        compose.onNodeWithText("This app").assertExists()
         press(Key.DirectionRight)
         press(Key.DirectionDown, times = 2)
         setting(Setting.UPDATE_ANILIST).assertIsFocused()
@@ -288,18 +305,14 @@ class SettingsScreenTest {
                 )
             }
         }
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, times = 3)
 
-        compose.onNodeWithText("Nothing goes to AniList until you turn it off", useUnmergedTree = true).assertExists()
-        compose
-            .onNode(
-                hasText("On") and hasAnyAncestor(hasTestTag(settingTag(Setting.PRIVATE_MODE))),
-                useUnmergedTree = true,
-            ).assertExists()
-        compose
-            .onNode(
-                hasText("Off") and hasAnyAncestor(hasTestTag(settingTag(Setting.UPDATE_ANILIST))),
-                useUnmergedTree = true,
-            ).assertExists()
+        setting(Setting.PRIVATE_MODE)
+            .assertIsFocused()
+            .assertTextContains("Nothing goes to AniList until you turn it off")
+            .assertTextContains("On")
+        setting(Setting.UPDATE_ANILIST).assertTextContains("Off")
     }
 
     @Test
@@ -317,11 +330,6 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Send crash reports", useUnmergedTree = true).assertExists()
         compose
-            .onNodeWithText(
-                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs",
-                useUnmergedTree = true,
-            ).assertExists()
-        compose
             .onNode(
                 hasText("On") and hasAnyAncestor(hasTestTag(settingTag(Setting.CRASH_REPORTS))),
                 useUnmergedTree = true,
@@ -329,6 +337,11 @@ class SettingsScreenTest {
         press(Key.DirectionRight)
         press(Key.DirectionDown, times = 4)
         setting(Setting.CRASH_REPORTS).assertIsFocused()
+        compose
+            .onNodeWithText(
+                "When the app crashes, send a report so it can be fixed. It includes your AniList name and ID, device details and recent app logs",
+                useUnmergedTree = true,
+            ).assertExists()
         press(Key.DirectionCenter)
 
         assertEquals(listOf(Setting.CRASH_REPORTS to false), chosen)
@@ -347,7 +360,7 @@ class SettingsScreenTest {
                 useUnmergedTree = true,
             ).assertExists()
         setting(Setting.UPDATE_ANILIST).assertDoesNotExist()
-        compose.onNodeWithText("THIS APP").assertExists()
+        compose.onNodeWithText("This app").assertExists()
 
         press(Key.DirectionRight)
         compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsFocused()
@@ -365,16 +378,22 @@ class SettingsScreenTest {
         setting(Setting.PRIVATE_MODE).assertDoesNotExist()
     }
 
+    /** Opens AniList's panel from the categories and picks Sign out, which asks first. */
+    private fun askSignOut() {
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(accountTag(Service.ANILIST)).assertIsFocused()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
     private fun signedIn(onSignOut: () -> Unit) {
         val account = AccountSettings(AniListProfile(7, "Hikari", null), onSignOut = onSignOut)
         compose.setContent {
             NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
         }
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsFocused()
-        press(Key.DirectionDown)
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
+        askSignOut()
     }
 
     @Test
@@ -393,7 +412,7 @@ class SettingsScreenTest {
 
         assertEquals(0, signOuts)
         compose.onNodeWithTag(SIGN_OUT_DIALOG_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
+        compose.onNodeWithTag(accountTag(Service.ANILIST)).assertIsFocused()
     }
 
     @Test
@@ -428,51 +447,63 @@ class SettingsScreenTest {
         }
     }
 
-    // From the categories to Remove MyAnimeList: Sign in, Sign out, then it.
-    private fun toRemoveMal() {
+    /** From the categories to MyAnimeList's row, and OK on it. */
+    private fun openMal() {
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    private fun toRemoveMal() {
+        openMal()
         compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
     }
 
     @Test
-    fun accountShowsWhoMyAnimeListIsConnectedAsUnderTheAccount() {
+    fun accountShowsWhoMyAnimeListIsConnectedAs() {
         withMal("kemuri_ml")
 
-        compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
-        // The row reads as one: who, how, and what the pill does.
-        compose.onNodeWithTag(MAL_REMOVE_TAG).assertContentDescriptionEquals("kemuri_ml, Connected from your phone. Remove MyAnimeList")
-        val account = compose.onNodeWithTag(SIGN_OUT_TAG).getUnclippedBoundsInRoot()
-        val mal = compose.onNodeWithTag(MAL_REMOVE_TAG).getUnclippedBoundsInRoot()
-        assertTrue(mal.top > account.bottom)
-        toRemoveMal()
+        compose
+            .onNodeWithTag(accountTag(Service.MAL))
+            .assertTextContains("MyAnimeList")
+            .assertTextContains("kemuri_ml · Copies every change from AniList")
+            .assertTextContains("Connected")
     }
 
     @Test
-    fun withoutMyAnimeListAccountSaysHowToConnectIt() {
+    fun withoutMyAnimeListItsRowSaysHowToConnectIt() {
         withMal(null)
-
-        compose.onNodeWithText("MYANIMELIST").assertIsDisplayed()
         compose
-            .onNodeWithText(
-                "MyAnimeList isn’t connected. To add it, open Saikou Neo on your phone, then Profile, MyAnimeList, Connect to a TV.",
-            ).assertIsDisplayed()
-        compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
+            .onNodeWithTag(accountTag(Service.MAL))
+            .assertTextContains("Connect it from your phone")
+            .assertTextContains("Not connected")
+
+        openMal()
+
+        compose.onNodeWithTag(CONNECT_DIALOG_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Open Saikou Neo on your phone, then Profile, MyAnimeList, Connect to a TV.").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(CONNECT_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertIsFocused()
     }
 
     @Test
     fun signedOutAccountHasNoMyAnimeList() {
         compose.setContent {
             NeoTheme {
-                SettingsScreen(Settings(), onChoose = {
-                    _,
-                    _,
-                    ->
-                }, start = SettingsCategory.ACCOUNT, account = AccountSettings(malUser = "kemuri_ml"))
+                SettingsScreen(
+                    Settings(),
+                    onChoose = { _, _ -> },
+                    start = SettingsCategory.ACCOUNT,
+                    account = AccountSettings(malUser = "kemuri_ml"),
+                )
             }
         }
 
-        compose.onNodeWithText("MYANIMELIST").assertDoesNotExist()
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertDoesNotExist()
     }
 
     @Test
@@ -481,23 +512,22 @@ class SettingsScreenTest {
         withMal("kemuri_ml") { removed++ }
         toRemoveMal()
 
-        press(Key.DirectionCenter)
-
         compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertIsDisplayed()
         compose.onNodeWithText("Keep MyAnimeList").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(0, removed)
         compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertIsFocused()
 
-        press(Key.DirectionCenter)
+        press(Key.DirectionCenter, times = 2)
+        compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertIsDisplayed()
         back()
         assertEquals(0, removed)
         compose.onNodeWithTag(MAL_REMOVE_DIALOG_TAG).assertDoesNotExist()
     }
 
     @Test
-    fun removingMyAnimeListKeepsAniListAndFocusesSignOut() {
+    fun removingMyAnimeListKeepsAniListAndStaysOnItsRow() {
         val account = mutableStateOf(AccountSettings())
         account.value =
             AccountSettings(
@@ -509,13 +539,11 @@ class SettingsScreenTest {
             NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
         }
         toRemoveMal()
-        press(Key.DirectionCenter)
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
-        compose.onNodeWithTag(MAL_REMOVE_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertContentDescriptionEquals("Hikari, Signed in from your phone. Sign out")
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
+        compose.onNodeWithTag(accountTag(Service.ANILIST)).assertTextContains("Connected")
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertIsFocused().assertTextContains("Not connected")
     }
 
     private val discordUser = DiscordProfile("80351110224678912", "kemuri", "Kemuri", "https://cdn.discordapp.com/embed/avatars/0.png")
@@ -537,57 +565,61 @@ class SettingsScreenTest {
         }
     }
 
-    // From the categories to Disconnect Discord: Sign in, Sign out, Remove MyAnimeList, then it.
-    private fun toDisconnectDiscord() {
+    /** From the categories to Discord's row, and OK on it. */
+    private fun openDiscord() {
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 3)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    private fun toDisconnectDiscord() {
+        openDiscord()
         compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
     }
 
     @Test
-    fun accountShowsWhichDiscordUserIsConnectedUnderMyAnimeList() {
+    fun accountShowsWhichDiscordUserIsConnected() {
         withDiscord(TvDiscord.Connected(discordUser))
 
-        compose.onNodeWithText("DISCORD").assertIsDisplayed()
         compose
-            .onNodeWithTag(DISCORD_DISCONNECT_TAG)
-            .assertContentDescriptionEquals("kemuri, Connected from your phone. Disconnect Discord")
-        val mal = compose.onNodeWithTag(MAL_REMOVE_TAG).getUnclippedBoundsInRoot()
-        val discord = compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).getUnclippedBoundsInRoot()
-        assertTrue(discord.top > mal.bottom)
-        toDisconnectDiscord()
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsDisplayed()
+            .onNodeWithTag(accountTag(Service.DISCORD))
+            .assertTextContains("kemuri · Shows what you’re watching")
+            .assertTextContains("Connected")
     }
 
     @Test
-    fun withoutDiscordAccountSaysWhereToConnectOnThePhone() {
+    fun withoutDiscordItsRowSaysHowToConnectIt() {
         withDiscord(TvDiscord.NotConnected(endedByDiscord = false))
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertTextContains("Not connected")
 
-        compose.onNodeWithText("DISCORD").assertIsDisplayed()
-        compose
-            .onNodeWithText(
-                "Discord isn’t connected. To show what you’re watching as your Discord status, on your phone go to " +
-                    "Profile > Discord > Connect to a TV.",
-            ).assertIsDisplayed()
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(DISCORD_ENDED_TAG).assertDoesNotExist()
+        openDiscord()
+
+        compose.onNodeWithTag(CONNECT_DIALOG_TAG).assertIsDisplayed()
+        compose.onNodeWithText("then Profile, Discord, Connect to a TV.", substring = true).assertIsDisplayed()
+        back()
+        compose.onNodeWithTag(CONNECT_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertIsFocused()
     }
 
     @Test
-    fun aGrantDiscordEndedShowsAsNotConnectedWithAWarning() {
+    fun aGrantDiscordEndedAsksToConnectAgain() {
         withDiscord(TvDiscord.NotConnected(endedByDiscord = true))
 
-        compose.onNodeWithTag(DISCORD_ENDED_TAG).assertIsDisplayed()
-        compose.onNodeWithText("Discord disconnected Saikou Neo, so your status stopped.").assertIsDisplayed()
-        compose.onNodeWithText("To show it again, on your phone go to Profile > Discord > Connect to a TV.").assertIsDisplayed()
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
+        compose
+            .onNodeWithTag(accountTag(Service.DISCORD))
+            .assertTextContains("Discord disconnected Saikou Neo, so your status stopped")
+            .assertTextContains("Connect again")
+        openDiscord()
+        compose.onNodeWithTag(CONNECT_DIALOG_TAG).assertIsDisplayed()
     }
 
     @Test
     fun discordStaysOutOfTheWayUntilItIsRead() {
         withDiscord(null)
 
-        compose.onNodeWithText("DISCORD").assertDoesNotExist()
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertDoesNotExist()
     }
 
     @Test
@@ -596,51 +628,28 @@ class SettingsScreenTest {
         withDiscord(TvDiscord.Connected(discordUser)) { disconnects++ }
         toDisconnectDiscord()
 
-        press(Key.DirectionCenter)
-
         compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertIsDisplayed()
         compose.onNodeWithText("Disconnect Discord?").assertIsDisplayed()
         compose.onNodeWithText("Stay connected").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(0, disconnects)
         compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertIsFocused()
 
-        press(Key.DirectionCenter)
+        press(Key.DirectionCenter, times = 2)
         back()
         assertEquals(0, disconnects)
         compose.onNodeWithTag(DISCORD_DISCONNECT_DIALOG_TAG).assertDoesNotExist()
     }
 
     @Test
-    fun disconnectingDiscordFocusesTheRowAboveIt() {
-        val account = mutableStateOf(AccountSettings())
-        account.value =
-            AccountSettings(
-                AniListProfile(7, "Hikari", null),
-                malUser = "kemuri_ml",
-                discord = TvDiscord.Connected(discordUser),
-                onDisconnectDiscord = { account.value = account.value.copy(discord = TvDiscord.NotConnected(endedByDiscord = false)) },
-            )
-        compose.setContent {
-            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
-        }
-        toDisconnectDiscord()
-        press(Key.DirectionCenter)
-        press(Key.DirectionRight)
-        press(Key.DirectionCenter)
-
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(MAL_REMOVE_TAG).assertIsFocused()
-    }
-
-    @Test
-    fun disconnectingDiscordWithoutMyAnimeListFocusesSignOut() {
+    fun disconnectingDiscordStaysOnItsRow() {
         var disconnects = 0
         val account = mutableStateOf(AccountSettings())
         account.value =
             AccountSettings(
                 AniListProfile(7, "Hikari", null),
+                malUser = "kemuri_ml",
                 discord = TvDiscord.Connected(discordUser),
                 onDisconnectDiscord = {
                     disconnects++
@@ -650,52 +659,26 @@ class SettingsScreenTest {
         compose.setContent {
             NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
         }
-        press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 2)
-        compose.onNodeWithTag(DISCORD_DISCONNECT_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
+        toDisconnectDiscord()
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
         assertEquals(1, disconnects)
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
+        compose.onNodeWithTag(accountTag(Service.DISCORD)).assertIsFocused().assertTextContains("Not connected")
+        compose.onNodeWithTag(accountTag(Service.MAL)).assertTextContains("Connected")
     }
 
-    // Signed out, Account is laid out like Sources with none: icon, title, a line on signing in, the button and a note,
-    // all centred in the pane.
     @Test
-    fun signedOutAccountIsCentredLikeEmptySources() {
+    fun signedOutAccountIsLaidOutAsDesigned() {
         compose.setContent {
             NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT) }
         }
 
-        compose.onNodeWithText("Not signed in").assertIsDisplayed()
-        compose.onNodeWithText("Sign in to sync your AniList list and watch progress on this TV.").assertIsDisplayed()
-        compose.onNodeWithText("Shows a code to scan with Saikou Neo on your phone.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with AniList").assertIsDisplayed().assertLeftPositionInRootIsEqualTo(312.dp)
+        compose.onNodeWithText("Your list, your place and your ratings, the same on every device.").assertIsDisplayed()
+        compose.onNodeWithText("MyAnimeList and Discord connect from your phone after this.", substring = true).assertIsDisplayed()
         compose.onNodeWithTag(SIGN_IN_LOGO_TAG, useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Signed in").assertDoesNotExist()
-        // Sign in is a button under the title, not a row along the pane's left edge.
-        val signIn = compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Not signed in").getUnclippedBoundsInRoot()
-        assertEquals(((title.left + title.right) / 2).value, ((signIn.left + signIn.right) / 2).value, 0.5f)
-        assertTrue(signIn.left > 400.dp)
-        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertHeightIsEqualTo(52.dp)
-    }
-
-    @Test
-    fun signedInAccountKeepsTheWideSignInRow() {
-        val account = AccountSettings(AniListProfile(7, "Hikari", null))
-        compose.setContent {
-            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
-        }
-
-        compose.onNodeWithText("Not signed in").assertDoesNotExist()
-        compose.onNodeWithTag(SIGN_IN_LOGO_TAG, useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("Your AniList account on this TV. Sign in again with your phone to use a different one.").assertIsDisplayed()
-        compose
-            .onNodeWithTag(SIGN_IN_ENTRY_TAG)
-            .assertLeftPositionInRootIsEqualTo(306.dp)
-            .assertHeightIsEqualTo(60.dp)
+        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -705,14 +688,11 @@ class SettingsScreenTest {
         compose.setContent {
             NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account.value) }
         }
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
-        compose.onNodeWithTag(SIGN_OUT_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
+        askSignOut()
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
-        compose.onNodeWithText("Not signed in").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with AniList").assertIsDisplayed()
         compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsFocused()
         press(Key.DirectionLeft)
         category(SettingsCategory.ACCOUNT).assertIsFocused()
@@ -726,27 +706,21 @@ class SettingsScreenTest {
         category(SettingsCategory.BROWSING).assertIsNotSelected()
     }
 
-    // From the design, less the rail: the title on the safe area, categories under it and the settings beside them.
     @Test
     fun laysOutTitleCategoriesAndSettingsAsDesigned() {
         show()
 
-        compose.onNodeWithText("Settings").assertLeftPositionInRootIsEqualTo(58.dp).assertTopPositionInRootIsEqualTo(27.dp)
+        compose.onNodeWithText("Settings").assertLeftPositionInRootIsEqualTo(48.dp).assertTopPositionInRootIsEqualTo(36.dp)
         category(SettingsCategory.BROWSING)
-            .assertLeftPositionInRootIsEqualTo(58.dp)
-            .assertTopPositionInRootIsEqualTo(80.dp)
-            .assertWidthIsEqualTo(220.dp)
-            .assertHeightIsEqualTo(44.dp)
-        category(SettingsCategory.SCHEDULE).assertTopPositionInRootIsEqualTo(128.dp)
-        category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(176.dp)
-        category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(224.dp)
-        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(272.dp)
-        setting(Setting.UNAIRED_ANIME)
-            .assertLeftPositionInRootIsEqualTo(306.dp)
-            .assertTopPositionInRootIsEqualTo(114.dp)
-            .assertWidthIsEqualTo(606.dp)
-            .assertHeightIsEqualTo(62.dp)
-        setting(Setting.UPCOMING_EPISODES).assertTopPositionInRootIsEqualTo(184.dp)
+            .assertLeftPositionInRootIsEqualTo(48.dp)
+            .assertTopPositionInRootIsEqualTo(100.dp)
+            .assertWidthIsEqualTo(228.dp)
+            .assertHeightIsEqualTo(47.dp)
+        category(SettingsCategory.SCHEDULE).assertTopPositionInRootIsEqualTo(151.dp)
+        category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(202.dp)
+        category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(253.dp)
+        category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(304.dp)
+        setting(Setting.UNAIRED_ANIME).assertLeftPositionInRootIsEqualTo(312.dp).assertWidthIsEqualTo(600.dp)
     }
 
     @Test
@@ -760,14 +734,17 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun eachSettingShowsItsHelpAndValue() {
+    fun eachSettingShowsItsValueAndTheFocusedOneItsHelp() {
         show()
+        val help = compose.onNodeWithText("Shows them in rows and search before their first episode is out", useUnmergedTree = true)
 
-        compose.onNodeWithText("Anime that haven’t aired").assertIsDisplayed()
-        compose.onNodeWithText("Shows them in rows and search before their first episode is out").assertIsDisplayed()
-        compose.onNodeWithText("Hidden").assertIsDisplayed()
-        compose.onNodeWithText("Upcoming episodes").assertIsDisplayed()
-        compose.onNodeWithText("Shown").assertIsDisplayed()
+        compose.onNodeWithText("Anime that haven’t aired", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Hidden", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Upcoming episodes", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Shown", useUnmergedTree = true).assertIsDisplayed()
+        help.assertDoesNotExist()
+        press(Key.DirectionRight)
+        help.assertIsDisplayed()
     }
 
     @Test
@@ -780,7 +757,7 @@ class SettingsScreenTest {
     @Test
     fun runSetupAgainSitsUnderThisAppInAccountSignedInOrNot() {
         show(start = SettingsCategory.ACCOUNT)
-        compose.onNodeWithText("THIS APP").assertIsDisplayed()
+        compose.onNodeWithText("This app").assertIsDisplayed()
         compose.onNodeWithTag(RUN_SETUP_TAG).assert(hasText("Run setup again"))
         press(Key.DirectionRight)
         press(Key.DirectionDown, times = 2)
@@ -892,9 +869,7 @@ class SettingsScreenTest {
         press(Key.DirectionDown, times = 2)
 
         category(SettingsCategory.PLAYBACK).assertIsFocused().assertIsSelected()
-        compose.onNodeWithText("How episodes start, skip and carry on.").assertIsDisplayed()
         compose.onNodeWithText("Sub or dub").assertIsDisplayed()
-        compose.onNodeWithText("Which servers to show").assertIsDisplayed()
         compose.onNodeWithText("Both").assertIsDisplayed()
     }
 
@@ -904,8 +879,8 @@ class SettingsScreenTest {
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        // Skipping, the next episode and Still watching? come first (ADR 0055).
-        press(Key.DirectionDown, times = 4)
+        // When you watch comes first (ADR 0055).
+        press(Key.DirectionDown, times = 5)
         press(Key.DirectionCenter)
 
         // Both is last and marked, with Dub and then Sub above it.
@@ -923,8 +898,8 @@ class SettingsScreenTest {
 
         press(Key.DirectionDown, times = 2)
         press(Key.DirectionRight)
-        // Skipping, the next episode and Still watching? come first (ADR 0055).
-        press(Key.DirectionDown, times = 4)
+        // When you watch comes first (ADR 0055).
+        press(Key.DirectionDown, times = 5)
         press(Key.DirectionCenter)
         press(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -957,18 +932,14 @@ class SettingsScreenTest {
         press(Key.DirectionDown)
 
         category(SettingsCategory.SCHEDULE).assertIsFocused().assertIsSelected()
-        compose.onNodeWithText("What shows up in the Schedule each week.").assertIsDisplayed()
-        tickList(TickList.RELEASES).assertTopPositionInRootIsEqualTo(114.dp).assertHeightIsEqualTo(62.dp)
-        tickList(TickList.FORMATS).assertTopPositionInRootIsEqualTo(184.dp)
-        setting(Setting.CHINESE_ANIMATION).assertTopPositionInRootIsEqualTo(254.dp)
-        setting(Setting.SHORT_EPISODES).assertTopPositionInRootIsEqualTo(324.dp)
-        compose.onNodeWithText("Sub always shows. Add raw episodes or dubs").assertIsDisplayed()
-        compose.onNodeWithText("Episodes under 15 minutes").assertIsDisplayed()
-        compose.onNodeWithText("Donghua").assertIsDisplayed()
-        compose.onNodeWithText("Off").assertIsDisplayed()
-        compose.onNodeWithText("On").assertIsDisplayed()
+        tickList(TickList.RELEASES).assertTextContains("All")
+        tickList(TickList.FORMATS).assertTextContains("All")
+        setting(Setting.CHINESE_ANIMATION).assertTextContains("Donghua").assertTextContains("Off")
+        setting(Setting.SHORT_EPISODES).assertTextContains("On")
         press(Key.DirectionRight)
-        tickList(TickList.RELEASES).assertIsFocused()
+        tickList(TickList.RELEASES).assertIsFocused().assertTextContains("Sub always shows. Add raw episodes or dubs")
+        press(Key.DirectionDown, times = 3)
+        setting(Setting.SHORT_EPISODES).assertIsFocused().assertTextContains("Episodes under 15 minutes")
     }
 
     private fun showSchedule(schedule: ScheduleSettings) {
@@ -1014,7 +985,7 @@ class SettingsScreenTest {
 
         panel().assertIsDisplayed().assertLeftPositionInRootIsEqualTo(572.dp).assertWidthIsEqualTo(372.dp)
         compose.onNodeWithText("Sub always shows. Tick what else to list.").assertIsDisplayed()
-        tickItem(TickList.RELEASES, ScheduleRelease.RAW).assertIsFocused().assertIsOff().assertHeightIsEqualTo(56.dp)
+        tickItem(TickList.RELEASES, ScheduleRelease.RAW).assertIsFocused().assertIsOff().assertHeightIsEqualTo(60.dp)
         tickItem(TickList.RELEASES, ScheduleRelease.DUB).assertIsOn()
         compose.onNodeWithText("Japanese audio, before subtitles are out", useUnmergedTree = true).assertIsDisplayed()
     }
@@ -1046,7 +1017,7 @@ class SettingsScreenTest {
         tickItem(TickList.FORMATS, ShowFormat.TV).assertIsFocused().assertIsOn()
         compose.onNodeWithText("Keep at least one ticked", useUnmergedTree = true).assertIsDisplayed()
         // Formats are just their names, with no help lines.
-        tickItem(TickList.FORMATS, ShowFormat.ONA).assertHeightIsEqualTo(56.dp)
+        tickItem(TickList.FORMATS, ShowFormat.ONA).assertHeightIsEqualTo(60.dp)
         compose.onNodeWithText("Made for streaming", useUnmergedTree = true).assertDoesNotExist()
         press(Key.DirectionCenter)
 
@@ -1103,7 +1074,6 @@ class SettingsScreenTest {
         show(start = SettingsCategory.SUBTITLES)
 
         press(Key.DirectionRight)
-        press(Key.DirectionDown)
         setting(Setting.SUBTITLES).assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -1116,7 +1086,7 @@ class SettingsScreenTest {
         show(start = SettingsCategory.SUBTITLES)
 
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionDown)
         setting(Setting.SUBTITLE_LANGUAGE).assertIsFocused()
         press(Key.DirectionCenter)
         panel().assertExists()

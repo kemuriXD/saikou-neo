@@ -3,11 +3,9 @@ package ani.saikou.neo.tv.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -89,15 +87,10 @@ class SourceChecksTest {
         compose.waitForIdle()
     }
 
-    private fun described(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text))
-
     private fun text(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
 
     private fun checkExample() {
-        compose.onNodeWithTag(checkTag(example.id)).assertExists()
-        // Down past Add from my phone to Check all, Down to the first source's Remove, Left to its Check.
-        press(Key.DirectionDown, times = 3)
-        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
         compose.onNodeWithTag(checkTag(example.id)).assertIsFocused()
         press(Key.DirectionCenter)
     }
@@ -159,6 +152,7 @@ class SourceChecksTest {
     fun checkAllShowsEachSourceAndStopChecksStopsThem() {
         show()
         press(Key.DirectionDown, times = 2)
+        press(Key.DirectionRight)
         text("Check all").assertIsDisplayed()
         press(Key.DirectionCenter)
         assertEquals(1, checkedAll)
@@ -167,12 +161,12 @@ class SourceChecksTest {
             example to SourceCheck(CheckStatus.DONE, listOf(passed(CheckStep.START, 200))),
             demo to SourceCheck(CheckStatus.RUNNING, listOf(passed(CheckStep.START, 200))),
         )
-        compose.onNodeWithTag(checkTag(example.id)).assert(described("Example source, Works, checked in 0.2 s. Check"))
-        compose.onNodeWithTag(checkTag(demo.id)).assert(described("Demo source, Checking: reaching its site. Check"))
-        // The rows rest while checks run, so focus stays on Stop checks.
-        press(Key.DirectionDown)
+        compose.onNodeWithTag(sourceTag(example.id)).assertTextContains("Works, checked in 0.2 s").assertTextContains("Working")
+        compose.onNodeWithTag(sourceTag(demo.id)).assertTextContains("Checking: reaching its site").assertTextContains("Checking")
+        // The sources rest while checks run, so focus stays on Stop checking.
+        press(Key.DirectionUp)
         compose.onNodeWithTag(CHECK_ALL_TAG).assertIsFocused()
-        text("Stop checks").assertIsDisplayed()
+        text("Stop checking").assertIsDisplayed()
 
         press(Key.DirectionCenter)
         assertEquals(1, stopped)
@@ -181,7 +175,6 @@ class SourceChecksTest {
     @Test
     fun leavingSourcesStopsChecks() {
         show()
-        press(Key.DirectionDown)
         press(Key.DirectionLeft)
         press(Key.DirectionUp)
 
