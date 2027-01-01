@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
@@ -16,10 +17,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.account.EntryDate
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.LibraryChoice
 import ani.saikou.neo.shared.library.LibraryContent
 import ani.saikou.neo.shared.library.LibraryList
@@ -29,6 +33,7 @@ import ani.saikou.neo.shared.library.LibraryState
 import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.listStatusTag
+import ani.saikou.neo.tv.ui.today
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -62,6 +67,7 @@ class EditEntryPanelTest {
         canEdit: Boolean = true,
         mal: Boolean = false,
         list: LibraryList = LibraryList.WATCHING,
+        show: LibraryShow = this.show,
     ) = compose.setContent {
         NeoTheme {
             LibraryScreen(
@@ -274,6 +280,69 @@ class EditEntryPanelTest {
     }
 
     @Test
+    fun aDateIsPickedInItsOwnRowsAndBackKeepsIt() {
+        screen()
+        openPanel()
+        compose.onNodeWithTag(EDIT_STARTED_TAG).assertTextContains("Not yet").press()
+        compose.waitForIdle()
+        compose.onNodeWithTag(EDIT_DAY_TAG).assertIsFocused()
+        key(Key.DirectionRight)
+        compose.onNodeWithTag(EDIT_YEAR_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
+        key(Key.DirectionLeft)
+        back()
+
+        compose.onNodeWithTag(EDIT_STARTED_TAG).assertIsFocused()
+        rest()
+        val now = today()
+        val started = saved.last().details.started
+        assertEquals(now.year - 1 to now.month, started?.year to started?.month)
+    }
+
+    @Test
+    fun noDateTakesTheDateOff() {
+        screen(show = show.copy(details = EntryDetails(finished = EntryDate(2026, 1, 16))))
+        openPanel()
+        compose.onNodeWithTag(EDIT_FINISHED_TAG).assertTextContains("Jan 16, 2026").press()
+        compose.waitForIdle()
+        compose.onNodeWithTag(EDIT_NO_DATE_TAG).press()
+        rest()
+
+        assertEquals(null, saved.single().details.finished)
+    }
+
+    @Test
+    fun rewatchesStepAndPrivateTurnsOn() {
+        screen()
+        openPanel()
+        focus(EDIT_REWATCHES_TAG)
+        key(Key.DirectionRight)
+        compose.onNodeWithTag(EDIT_PRIVATE_TAG).assertTextContains("Off").press()
+        compose.onNodeWithTag(EDIT_PRIVATE_TAG).assertTextContains("On")
+        rest()
+
+        assertEquals(EntryDetails(rewatches = 1, private = true), saved.single().details)
+    }
+
+    @Test
+    fun everyRowFitsWithoutScrolling() {
+        screen(mal = true)
+        openPanel()
+
+        compose.onNodeWithTag(EDIT_REMOVE_TAG).assertHeightIsEqualTo(38.dp)
+        // A row cut off by the panel's edge is shorter on screen than it is.
+        val row = compose.onNodeWithTag(EDIT_REMOVE_TAG).fetchSemanticsNode()
+        assertEquals(row.size.height.toFloat(), row.boundsInRoot.height)
+    }
+
+    @Test
+    fun aPrivateShowSaysItSavesToAniListOnly() {
+        screen(mal = true, show = show.copy(details = EntryDetails(private = true)))
+        openPanel()
+
+        compose.onNodeWithText("Private shows save to AniList only").assertExists()
+    }
+
+    @Test
     fun openDetailsSavesAndOpensThem() {
         screen()
         openPanel()
@@ -289,7 +358,7 @@ class EditEntryPanelTest {
     fun myAnimeListIsNamedWhenConnected() {
         screen(mal = true)
         openPanel()
-        compose.onNodeWithText("Changes save to AniList and MyAnimeList", substring = true).assertExists()
+        compose.onNodeWithText("Saves as you go. Scores stay on AniList").assertExists()
     }
 
     @Test

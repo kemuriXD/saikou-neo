@@ -1358,11 +1358,23 @@
     <string name="library_empty_hold">%1$s Hold OK on any poster to move it.</string>
     <string name="list_saves_both">Saves to AniList and MyAnimeList</string>
     <string name="list_saves_anilist">Saves to AniList</string>
-    <string name="library_edit_saves_both">Changes save to AniList and MyAnimeList as you make them. MyAnimeList doesn’t get your score.</string>
+    <string name="library_edit_saves_both">Saves as you go. Scores stay on AniList</string>
+    <string name="library_edit_saves_private">Private shows save to AniList only</string>
     <string name="library_edit_saves_anilist">Changes save to AniList as you make them</string>
     <string name="library_edit_list">List</string>
     <string name="library_edit_score">Score</string>
     <string name="library_edit_progress">Episodes watched</string>
+    <string name="library_edit_started">Started</string>
+    <string name="library_edit_finished">Finished</string>
+    <string name="library_edit_not_yet">Not yet</string>
+    <string name="library_edit_rewatches">Times rewatched</string>
+    <string name="library_edit_private">Private entry</string>
+    <string name="library_edit_day">Day</string>
+    <string name="library_edit_month">Month</string>
+    <string name="library_edit_year">Year</string>
+    <string name="library_edit_no_part" translatable="false">–</string>
+    <string name="library_edit_today">Today</string>
+    <string name="library_edit_no_date">No date</string>
     <string name="library_edit_no_score">Not scored</string>
     <string name="library_edit_of">%1$s of %2$s</string>
     <string name="library_edit_failed">Saving failed</string>
