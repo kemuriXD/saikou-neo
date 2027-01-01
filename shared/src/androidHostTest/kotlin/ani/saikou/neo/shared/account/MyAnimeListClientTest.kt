@@ -196,6 +196,16 @@ class MyAnimeListClientTest {
         }
 
     @Test
+    fun aDateTakenOffIsSentEmptyAndPrivateIsNot() =
+        runTest {
+            answer(200, savedAnswer)
+
+            client().save(token, 21, ProgressUpdate(3, null, null, repeat = 1, clearStart = true, clearFinish = true, private = true))
+
+            assertEquals("num_watched_episodes=3&start_date=&finish_date=&num_times_rewatched=1", form())
+        }
+
+    @Test
     fun progressAloneSendsOnlyTheEpisodes() =
         runTest {
             answer(200, savedAnswer)

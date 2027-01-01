@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.account
 
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.ScoreFormat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +28,7 @@ class ListButtonViewModelTest {
     ) : YourListEntries {
         var answer = CompletableDeferred<Boolean>(true)
         override val changes = MutableSharedFlow<ListChange>(extraBufferCapacity = 4)
-        val scores = mutableListOf<Int>()
+        val edits = mutableListOf<MalChange>()
         val sent = mutableListOf<Triple<String, ListStatus?, Int>>()
 
         override suspend fun entry(animeId: Int) = read
@@ -42,8 +43,14 @@ class ListButtonViewModelTest {
             animeId: Int,
             score: Int,
             forUser: Int,
+        ): Boolean = answer.await()
+
+        override suspend fun changeEntry(
+            animeId: Int,
+            changes: List<MalChange>,
+            forUser: Int,
         ): Boolean {
-            scores += score
+            edits += changes
             return answer.await()
         }
 
@@ -174,9 +181,24 @@ class ListButtonViewModelTest {
 
             model.save(model.entry()!!.copy(score = 9.0))
 
-            assertEquals(listOf(90), entries.scores)
+            assertEquals(listOf<MalChange>(MalChange.Scored(90)), entries.edits)
             assertEquals(9.0, model.entry()?.score)
             entries.answer.complete(false)
             assertEquals(8.0, model.entry()?.score)
+        }
+
+    @Test
+    fun theEntryHasItsDatesAndFollowsAChangeToThem() =
+        runTest {
+            val read = ListEntry(ListStatus.WATCHING, 3, true, repeat = 1, startedAt = EntryDate(2026, 1, 16), private = true)
+            val entries = FakeEntries(OnYourList(7, ShowEntry(12, read)))
+            val model = ListButtonViewModel(101, entries)
+            val was = EntryDetails(EntryDate(2026, 1, 16), null, rewatches = 1, private = true)
+            assertEquals(was, model.entry()?.details)
+
+            val now = was.copy(finished = EntryDate(2027, 1, 1))
+            entries.changes.emit(ListChange(101, ListStatus.COMPLETED, userId = 7, progress = 12, details = now))
+
+            assertEquals(now, model.entry()?.details)
         }
 }

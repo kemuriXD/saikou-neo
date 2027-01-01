@@ -15,6 +15,7 @@ import ani.saikou.neo.shared.catalogue.anilist.type.FuzzyDateInput
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaListStatus
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaStatus
 import ani.saikou.neo.shared.catalogue.toAniListError
+import ani.saikou.neo.shared.library.EntryDetails
 import ani.saikou.neo.shared.library.Library
 import ani.saikou.neo.shared.library.LibraryClient
 import ani.saikou.neo.shared.library.LibraryProfile
@@ -277,10 +278,11 @@ public class AniListAccountClient internal constructor(
                 mediaId = mediaId,
                 progress = update.progress,
                 status = Optional.presentIfNotNull(update.status?.toMediaListStatus()),
-                startedAt = Optional.presentIfNotNull(update.startedAt?.toFuzzyDate()),
-                completedAt = Optional.presentIfNotNull(update.completedAt?.toFuzzyDate()),
+                startedAt = dateInput(update.startedAt, update.clearStart),
+                completedAt = dateInput(update.completedAt, update.clearFinish),
                 repeat = Optional.presentIfNotNull(update.repeat),
                 scoreRaw = Optional.presentIfNotNull(update.score),
+                private = Optional.presentIfNotNull(update.private),
             )
         val response =
             apollo
@@ -455,6 +457,13 @@ private fun LibraryQuery.Entry.toLibraryShow(): LibraryShow? {
         nextEpisode = media.nextAiringEpisode?.episode,
         nextAiringAt = media.nextAiringEpisode?.airingAt?.toLong(),
         updatedAt = updatedAt?.toLong(),
+        details =
+            EntryDetails(
+                started = startedAt?.run { EntryDate(year, month, day) }?.takeIf { it.year != null },
+                finished = completedAt?.run { EntryDate(year, month, day) }?.takeIf { it.year != null },
+                rewatches = repeat ?: 0,
+                private = private == true,
+            ),
     )
 }
 
@@ -489,7 +498,11 @@ private fun ListStatus.toMediaListStatus(): MediaListStatus =
         ListStatus.REWATCHING -> MediaListStatus.REPEATING
     }
 
-private fun ListDate.toFuzzyDate(): FuzzyDateInput = FuzzyDateInput(Optional.present(year), Optional.present(month), Optional.present(day))
+// Left out unless it's set or cleared.
+private fun dateInput(
+    date: ListDate?,
+    clear: Boolean,
+): Optional<FuzzyDateInput?> = if (date == null && !clear) Optional.absent() else Optional.present(date?.onEntry.toFuzzyDate())
 
 // All parts null clears the date on AniList.
 private fun EntryDate?.toFuzzyDate(): FuzzyDateInput =

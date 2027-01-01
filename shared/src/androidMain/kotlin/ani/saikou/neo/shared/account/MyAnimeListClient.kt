@@ -195,7 +195,7 @@ private fun showEntry(
     return ShowEntry(episodes, entry, finished = json["status"] == "finished_airing", malId = malId)
 }
 
-/** [update] as MyAnimeList's form fields. Score and notes are never sent. */
+/** [update] as MyAnimeList's form fields, with an empty date to clear one. Score, notes and private are never sent. */
 private fun form(update: ProgressUpdate): String =
     buildList {
         add("num_watched_episodes" to update.progress.toString())
@@ -210,8 +210,8 @@ private fun form(update: ProgressUpdate): String =
                 add("status" to update.status.malName).also { add("is_rewatching" to "false") }
             }
         }
-        update.startedAt?.let { add("start_date" to it.iso) }
-        update.completedAt?.let { add("finish_date" to it.iso) }
+        if (update.startedAt != null || update.clearStart) add("start_date" to update.startedAt?.iso.orEmpty())
+        if (update.completedAt != null || update.clearFinish) add("finish_date" to update.completedAt?.iso.orEmpty())
         update.repeat?.let { add("num_times_rewatched" to it.toString()) }
     }.joinToString("&") { (name, value) -> "$name=$value" }
 

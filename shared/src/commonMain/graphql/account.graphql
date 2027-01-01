@@ -111,6 +111,7 @@ mutation SaveProgress(
   $completedAt: FuzzyDateInput
   $repeat: Int
   $scoreRaw: Int
+  $private: Boolean
 ) {
   SaveMediaListEntry(
     mediaId: $mediaId
@@ -120,6 +121,7 @@ mutation SaveProgress(
     completedAt: $completedAt
     repeat: $repeat
     scoreRaw: $scoreRaw
+    private: $private
   ) {
     id
   }
@@ -162,7 +164,7 @@ mutation RestoreEntry(
 }
 
 # Everything Library shows, in one request with the signed-in user's token: their name, avatar, banner, score format
-# and totals, and every show on their status lists with its progress and score.
+# and totals, and every show on their status lists with its progress, score, dates, rewatches and whether it's private.
 query Library($userId: Int!) {
   Viewer {
     id
@@ -189,6 +191,18 @@ query Library($userId: Int!) {
         progress
         score
         updatedAt
+        repeat
+        private
+        startedAt {
+          year
+          month
+          day
+        }
+        completedAt {
+          year
+          month
+          day
+        }
         media {
           id
           title {

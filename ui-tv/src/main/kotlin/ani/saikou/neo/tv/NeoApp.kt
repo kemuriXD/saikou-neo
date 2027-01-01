@@ -10,7 +10,6 @@ import ani.saikou.neo.shared.account.AniListSync
 import ani.saikou.neo.shared.account.AniListToken
 import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
-import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.account.ListNotice
 import ani.saikou.neo.shared.account.ListNotices
 import ani.saikou.neo.shared.account.MalAccountClient
@@ -74,6 +73,7 @@ import ani.saikou.neo.shared.update.UpdateDownload
 import ani.saikou.neo.tv.sources.ApkSourceStore
 import ani.saikou.neo.tv.sources.ExtensionServerFinder
 import ani.saikou.neo.tv.sources.ExtensionStreamFinder
+import ani.saikou.neo.tv.ui.today
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,7 +89,6 @@ import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
-import java.util.Calendar
 
 /**
  * Holds what lives as long as the app: the settings, recent searches, sources and last servers, each of which only one
@@ -360,12 +359,6 @@ open class NeoApp :
     fun retryMyAnimeList() {
         scope.launch { malMirror.tryAgain() }
     }
-
-    // Calendar rather than java.time, which older Fire TVs don't have.
-    private fun today(): ListDate =
-        Calendar.getInstance().run {
-            ListDate(get(Calendar.YEAR), get(Calendar.MONTH) + 1, get(Calendar.DAY_OF_MONTH))
-        }
 
     /** The notice with Undo after each change the TV makes to the AniList list (ADR 0056). */
     val notices by lazy {

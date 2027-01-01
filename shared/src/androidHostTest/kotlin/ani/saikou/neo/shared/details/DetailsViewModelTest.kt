@@ -4,6 +4,7 @@ import ani.saikou.neo.shared.account.ListChange
 import ani.saikou.neo.shared.account.ListEntry
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.account.ListedProgress
+import ani.saikou.neo.shared.account.MalChange
 import ani.saikou.neo.shared.account.OnYourList
 import ani.saikou.neo.shared.account.ShowEntry
 import ani.saikou.neo.shared.account.WatchedEpisodes
@@ -666,6 +667,12 @@ class DetailsViewModelTest {
             to: ListStatus,
             forUser: Int,
         ) = error("Not used here")
+
+        override suspend fun changeEntry(
+            animeId: Int,
+            changes: List<MalChange>,
+            forUser: Int,
+        ) = true
 
         override suspend fun changeProgress(
             animeId: Int,

@@ -85,6 +85,12 @@ class SyncQueueStoreTest {
                     MalChange.MarkedUnwatched(2),
                     MalChange.MovedBack(1),
                     MalChange.Scored(90),
+                    MalChange.Started(ListDate(2026, 1, 16)),
+                    MalChange.Finished(null),
+                    MalChange.Rewatched(2),
+                    MalChange.Private(true),
+                    MalChange.Private(false),
+                    MalChange.Restored(before, AppliedEntry(ListStatus.WATCHING, 3, 0, private = true)),
                     MalChange.Removed,
                 )
             val (first, scope) = store()
@@ -96,6 +102,22 @@ class SyncQueueStoreTest {
             assertEquals(changes, second.all().first { it.animeId == 101 }.changes)
             assertEquals(listOf(MalChange.Restored(null, null)), second.all().first { it.animeId == 102 }.changes)
         }
+
+    // An Undo kept before entries could be made private from the TV.
+    @Test
+    fun anUndoWithoutPrivateStillLoads() {
+        val applied = decodeChanges(listOf("restored", "-,WATCHING|3|0|70"))?.second
+
+        assertEquals(listOf<MalChange>(MalChange.Restored(null, AppliedEntry(ListStatus.WATCHING, 3, 0, score = 70))), applied)
+    }
+
+    @Test
+    fun aDetailSetAgainReplacesTheEarlierOne() {
+        val changes =
+            listOf(MalChange.Started(null), MalChange.Private(true), MalChange.Started(ListDate(2026, 1, 16)), MalChange.Private(false))
+
+        assertEquals(changes.drop(2), changes.fold(emptyList<MalChange>()) { list, change -> list.then(change) })
+    }
 
     // The file an earlier version wrote holds one episode per show.
     @Test

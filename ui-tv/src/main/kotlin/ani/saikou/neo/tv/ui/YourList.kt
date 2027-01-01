@@ -151,6 +151,7 @@ fun YourListPanel(
                             EntryEditor(
                                 entry,
                                 scope,
+                                ::today,
                                 save = {
                                     save(it)
                                     true

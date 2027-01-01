@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.library
 
+import ani.saikou.neo.shared.account.ListDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -24,6 +25,8 @@ import kotlin.time.Duration.Companion.seconds
 public class EntryEditor(
     entry: EditDraft,
     private val scope: CoroutineScope,
+    /** The date here, for the dates Completed fills in and as the last day one can be set to. */
+    public val today: () -> ListDate,
     private val rest: Duration = 1.seconds,
     private val save: suspend (EditDraft) -> Boolean,
     private val remove: suspend (LibraryShow) -> Boolean,
@@ -84,7 +87,7 @@ public class EntryEditor(
     private suspend fun saveChanges() {
         val sending = draft.value
         if (!sending.changed) return
-        mutableDraft.value = sending.sent
+        mutableDraft.value = sending.sent(today())
         mutableFailed.value = false
         if (save(sending)) return
         // The changes count as unsent again, along with anything picked meanwhile.

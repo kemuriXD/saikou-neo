@@ -28,6 +28,8 @@ public data class EntryDate(
     val day: Int?,
 )
 
+internal val ListDate.onEntry: EntryDate get() = EntryDate(year, month, day)
+
 /**
  * A show's entry on the user's list: its [status], how many episodes they've watched, whether it has a start date, how
  * many times they've rewatched it, whether it has a finish date, and the entry's own AniList [id]. The rest is what
@@ -71,7 +73,8 @@ public data class ShowEntry(
 
 /**
  * What to save on AniList: the new [progress], and the [status], [startedAt], [completedAt] and rewatch count
- * ([repeat]) to set, when they change. [score] is out of 100, whatever format the user sees it in.
+ * ([repeat]) to set, when they change. [score] is out of 100, whatever format the user sees it in. [clearStart] and
+ * [clearFinish] take a date off.
  */
 public data class ProgressUpdate(
     val progress: Int,
@@ -80,6 +83,9 @@ public data class ProgressUpdate(
     val completedAt: ListDate? = null,
     val repeat: Int? = null,
     val score: Int? = null,
+    val clearStart: Boolean = false,
+    val clearFinish: Boolean = false,
+    val private: Boolean? = null,
 )
 
 /**

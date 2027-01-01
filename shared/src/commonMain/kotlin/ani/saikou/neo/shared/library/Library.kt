@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.library
 
 import ani.saikou.neo.shared.account.AniListToken
+import ani.saikou.neo.shared.account.EntryDate
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeTitle
@@ -139,6 +140,14 @@ public data class LibraryProfile(
 
 private const val MINUTES_PER_DAY = 1440
 
+/** The rest of an entry, as the edit panel shows it: its dates, how many times it was watched again, and if it's private. */
+public data class EntryDetails(
+    val started: EntryDate? = null,
+    val finished: EntryDate? = null,
+    val rewatches: Int = 0,
+    val private: Boolean = false,
+)
+
 /** A show on one of the user's lists. */
 public data class LibraryShow(
     val id: Int,
@@ -159,6 +168,7 @@ public data class LibraryShow(
     val nextAiringAt: Long?,
     /** When the entry last changed, in seconds since 1970, where AniList says. */
     val updatedAt: Long?,
+    val details: EntryDetails = EntryDetails(),
 ) {
     val list: LibraryList
         get() =
