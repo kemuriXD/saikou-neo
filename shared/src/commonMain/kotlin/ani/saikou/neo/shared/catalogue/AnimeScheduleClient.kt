@@ -107,8 +107,14 @@ public sealed interface AnimeScheduleError {
     ) : AnimeScheduleError
 }
 
+/** A week from Monday to Sunday by its [number] in [year], where week 1 has the year's first Thursday. */
+public data class IsoWeek(
+    val year: Int,
+    val number: Int,
+)
+
 /**
- * Reads this week's timetable from AnimeSchedule.net (ADR 0041). [token] is the app's application token. Without one, it
+ * Reads a week's timetable from AnimeSchedule.net (ADR 0041). [token] is the app's application token. Without one, it
  * asks nothing.
  */
 public class AnimeScheduleClient internal constructor(
@@ -119,9 +125,15 @@ public class AnimeScheduleClient internal constructor(
 ) {
     public constructor(token: String?) : this(token, DefaultHttpEngine(TIMEOUT_MILLIS))
 
-    /** Every raw, sub and dub episode airing this week, Monday to Sunday, with times for the IANA time zone [zone]. */
-    public suspend fun week(zone: String): AnimeScheduleResult =
-        when (val reply = ask("/timetables/all?tz=${encode(zone)}")) {
+    /**
+     * Every raw, sub and dub episode airing in the week numbered [week], Monday to Sunday, or this week without one, with
+     * times for the IANA time zone [zone].
+     */
+    public suspend fun week(
+        zone: String,
+        week: IsoWeek? = null,
+    ): AnimeScheduleResult =
+        when (val reply = ask("/timetables/all?tz=${encode(zone)}" + week?.let { "&year=${it.year}&week=${it.number}" }.orEmpty())) {
             is Reply.Answered -> read { Buffer().writeUtf8(reply.body).jsonReader().timetable() }
             Reply.Missing -> AnimeScheduleResult.Failure(AnimeScheduleError.Http(404))
             is Reply.Failed -> AnimeScheduleResult.Failure(reply.error)

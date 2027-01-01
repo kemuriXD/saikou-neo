@@ -16,6 +16,7 @@ import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.shared.catalogue.problem
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.WeekStart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -60,7 +61,7 @@ public sealed interface ScheduleState {
     ) : ScheduleState
 
     public data class Ready(
-        /** Monday to Sunday. Each day's rows, and so its count, follow [filter] and the Schedule settings. */
+        /** From the day the week starts on. Each day's rows, and so its count, follow [filter] and the Schedule settings. */
         val days: List<ScheduleDay>,
         val today: Int,
         val selectedDay: Int,
@@ -115,15 +116,15 @@ public class ScheduleViewModel(
     private var aniListTitles: Map<String, AnimeTitle> = emptyMap()
 
     init {
-        // The week loaded stays; a changed setting only filters it again.
+        // The week loaded stays while its first day does; any other setting only filters it again.
         settings
             .map { it.schedule }
             .distinctUntilChanged()
             .onEach {
+                val loaded = shown?.weekStart
                 shown = it
-                publish()
+                if (it.weekStart == loaded) publish() else load(it.weekStart)
             }.launchIn(viewModelScope)
-        load()
     }
 
     /** Switches the toggle and remembers it. */
@@ -154,10 +155,10 @@ public class ScheduleViewModel(
 
     /** Loads the week again after it failed. */
     public fun retry() {
-        if (state.value is ScheduleState.Failed) load()
+        if (state.value is ScheduleState.Failed) shown?.let { load(it.weekStart) }
     }
 
-    private fun load() {
+    private fun load(start: WeekStart) {
         loading?.cancel()
         episodes = null
         aniListTitles = emptyMap()
@@ -165,8 +166,8 @@ public class ScheduleViewModel(
         loading =
             viewModelScope.launch {
                 // AniList's titles load beside the week. The week shows first, and without them if they fail.
-                val airing = async { source.airing(zone) }
-                val week = loadWeek() ?: return@launch airing.cancel()
+                val airing = async { source.airing(zone, start) }
+                val week = loadWeek(start) ?: return@launch airing.cancel()
                 val shows = (airing.await() as? AniListResult.Success)?.value ?: return@launch
                 aniListTitles = withContext(io) { aniListTitles(week, shows, source::savedAniListId) }
                 publish()
@@ -174,10 +175,10 @@ public class ScheduleViewModel(
     }
 
     /** Loads and shows the week with your list, or shows why it can't and returns null. */
-    private suspend fun loadWeek(): List<TimetableEpisode>? {
+    private suspend fun loadWeek(start: WeekStart): List<TimetableEpisode>? {
         val account = withContext(io) { accounts.readAccount() }
         val week =
-            when (val result = source.week(zone)) {
+            when (val result = source.week(zone, start)) {
                 is AnimeScheduleResult.Success -> result.episodes
                 is AnimeScheduleResult.Failure -> return null.also { fail(result.error) }
             }
@@ -247,7 +248,7 @@ public class ScheduleViewModel(
                     ?.let { row.copy(title = it) } ?: row
             }
         val listed = if (filter == ScheduleFilter.YOUR_LIST && list != null) rows.filter { it.route in list } else rows
-        val week = scheduleWeek(listed, zone, now())
+        val week = scheduleWeek(listed, zone, now(), settings.weekStart)
         val selected = (state.value as? ScheduleState.Ready)?.selectedDay ?: week.today
         mutableState.value = ScheduleState.Ready(week.days, week.today, selected, filter)
     }

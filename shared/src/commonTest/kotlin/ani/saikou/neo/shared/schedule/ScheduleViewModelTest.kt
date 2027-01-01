@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.account.SignInAttempt
 import ani.saikou.neo.shared.account.SignedInAccount
 import ani.saikou.neo.shared.account.WatchListShow
 import ani.saikou.neo.shared.account.WatchListStatus
+import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AirType
 import ani.saikou.neo.shared.catalogue.AiringEpisode
 import ani.saikou.neo.shared.catalogue.AniListError
@@ -18,6 +19,7 @@ import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.ShowLookup
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.WeekStart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,13 +67,18 @@ class ScheduleViewModelTest {
         val routesAsked = mutableListOf<Int>()
         val idsAsked = mutableListOf<String>()
         var weeksAsked = 0
+        val starts = mutableListOf<WeekStart>()
         var airing: AniListResult<List<AiringEpisode>> = AniListResult.Success(emptyList())
         var airingArrives: CompletableDeferred<Unit>? = null
         var airingAsked = 0
         val saved = mutableMapOf<String, Int>()
 
-        override suspend fun week(zone: ScheduleZone): AnimeScheduleResult {
+        override suspend fun week(
+            zone: ScheduleZone,
+            start: WeekStart,
+        ): AnimeScheduleResult {
             weeksAsked++
+            starts += start
             return week
         }
 
@@ -87,7 +94,10 @@ class ScheduleViewModelTest {
             return ids[route] ?: ShowLookup.NoMatch
         }
 
-        override suspend fun airing(zone: ScheduleZone): AniListResult<List<AiringEpisode>> {
+        override suspend fun airing(
+            zone: ScheduleZone,
+            start: WeekStart,
+        ): AniListResult<List<AiringEpisode>> {
             airingAsked++
             airingArrives?.await()
             return airing
@@ -148,6 +158,22 @@ class ScheduleViewModelTest {
             assertNull(ready.filter)
             assertEquals(listOf("frieren", "one-piece", "psyren"), ready.routes())
             assertEquals(emptyList(), source.routesAsked)
+        }
+
+    @Test
+    fun aWeekThatStartsOnSundayIsLoadedAgainAndOpensOnToday() =
+        runTest(main) {
+            val model = model(signedIn = false)
+            advanceUntilIdle()
+            model.selectDay(6)
+
+            settings.value = Settings(schedule = ScheduleSettings(weekStart = WeekStart.SUNDAY))
+            advanceUntilIdle()
+
+            val ready = model.ready()
+            assertEquals(listOf(WeekStart.MONDAY, WeekStart.SUNDAY), source.starts)
+            assertEquals(AirDate(2026, 11, 15), ready.days.first().date)
+            assertEquals(ready.today, ready.selectedDay)
         }
 
     @Test

@@ -1015,6 +1015,10 @@ class SettingsScreenTest {
         tickList(TickList.RELEASES).assertIsFocused().assertTextContains("Sub always shows. Add raw episodes or dubs")
         press(Key.DirectionDown, times = 3)
         setting(Setting.SHORT_EPISODES).assertIsFocused().assertTextContains("Episodes under 15 minutes")
+        press(Key.DirectionDown)
+        setting(Setting.CLOCK).assertIsFocused().assertTextContains("This TV’s setting")
+        press(Key.DirectionDown)
+        setting(Setting.WEEK_START).assertIsFocused().assertTextContains("Monday")
     }
 
     private fun showSchedule(schedule: ScheduleSettings) {
@@ -1128,6 +1132,7 @@ class SettingsScreenTest {
                 Setting.SUBTITLES,
                 Setting.TITLE_ARTWORK,
                 Setting.MOVE_LESS,
+                Setting.WEEK_START,
             ),
             flipping.toSet(),
         )

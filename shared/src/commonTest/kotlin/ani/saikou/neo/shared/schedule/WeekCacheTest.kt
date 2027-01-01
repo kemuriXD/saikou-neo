@@ -2,6 +2,7 @@ package ani.saikou.neo.shared.schedule
 
 import ani.saikou.neo.shared.catalogue.AnimeScheduleError
 import ani.saikou.neo.shared.catalogue.AnimeScheduleResult
+import ani.saikou.neo.shared.settings.WeekStart
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,12 +13,12 @@ class WeekCacheTest {
     private var now = Instant.parse("2026-11-18T12:00:00Z")
     private var answer: AnimeScheduleResult = AnimeScheduleResult.Success(emptyList())
     private val asked = mutableListOf<String>()
-    private val mondays = mutableListOf<Long>()
+    private val firstDays = mutableListOf<Long>()
     private val cache =
         WeekCache(
-            fetch = { zone, monday ->
+            fetch = { zone, first ->
                 asked += zone.id
-                mondays += monday
+                firstDays += first
                 answer
             },
             keep = { it is AnimeScheduleResult.Success },
@@ -65,7 +66,16 @@ class WeekCacheTest {
             cache.week(TestZone(0))
 
             // Monday 16 November 2026, in days since 1 January 1970.
-            assertEquals(listOf(20_773L), mondays)
+            assertEquals(listOf(20_773L), firstDays)
+        }
+
+    @Test
+    fun startingWeeksOnAnotherDayIsAnotherWeek() =
+        runTest {
+            cache.week(TestZone(0))
+            cache.week(TestZone(0), WeekStart.SUNDAY)
+
+            assertEquals(listOf(20_773L, 20_772L), firstDays)
         }
 
     @Test

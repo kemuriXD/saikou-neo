@@ -3,11 +3,11 @@ package ani.saikou.neo.tv.details
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.ui.timeOfDay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -17,7 +17,6 @@ import kotlin.time.Duration.Companion.days
 /** When an episode airs, [at] in epoch seconds: "Today, 14:00", "Thursday, 14:00" within a week, or else the date, such as "6 March". */
 @Composable
 internal fun airTime(at: Long): String {
-    val context = LocalContext.current
     val locale = LocalLocale.current.platformLocale
     val date = Date(at * 1000)
     val soon = at * 1000 - System.currentTimeMillis() < 6.days.inWholeMilliseconds
@@ -26,7 +25,7 @@ internal fun airTime(at: Long): String {
     val today = zone.dayOf(date.time) == zone.dayOf(System.currentTimeMillis())
     val day =
         if (today) stringResource(R.string.details_today) else remember(at, locale) { SimpleDateFormat("EEEE", locale).format(date) }
-    return stringResource(R.string.details_day_and_time, day, DateFormat.getTimeFormat(context).format(date))
+    return stringResource(R.string.details_day_and_time, day, timeOfDay(date))
 }
 
 /** The whole date, such as "16 January 2026". */

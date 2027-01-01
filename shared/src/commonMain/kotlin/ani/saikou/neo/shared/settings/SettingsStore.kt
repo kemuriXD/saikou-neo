@@ -56,6 +56,8 @@ private val HiddenHomeRows = stringSetPreferencesKey("home_rows_hidden")
 private val OpenOnKey = stringPreferencesKey("open_on")
 private val TitleArtwork = booleanPreferencesKey("title_artwork")
 private val MoveLess = booleanPreferencesKey("move_less")
+private val ClockKey = stringPreferencesKey("clock")
+private val WeekStartKey = stringPreferencesKey("week_start")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
 private val LibrarySortKey = stringPreferencesKey("library_sort")
@@ -109,6 +111,8 @@ public class SettingsStore private constructor(
             saved[OpenOnKey] = changed.openOn.name
             saved[TitleArtwork] = changed.titleArtwork
             saved[MoveLess] = changed.moveLess
+            saved[ClockKey] = changed.clock.name
+            saved[WeekStartKey] = changed.schedule.weekStart.name
         }
     }
 
@@ -232,6 +236,7 @@ private fun Preferences.toSettings(): Settings {
         openOn = read(OpenOnKey, defaults.openOn),
         titleArtwork = this[TitleArtwork] ?: defaults.titleArtwork,
         moveLess = this[MoveLess] ?: defaults.moveLess,
+        clock = read(ClockKey, defaults.clock),
     )
 }
 
@@ -254,5 +259,6 @@ private fun Preferences.toScheduleSettings(): ScheduleSettings {
         formats = formats?.takeIf { it.isNotEmpty() } ?: defaults.formats,
         chineseAnimation = this[ScheduleChinese] ?: defaults.chineseAnimation,
         shortEpisodes = this[ScheduleShort] ?: defaults.shortEpisodes,
+        weekStart = read(WeekStartKey, defaults.weekStart),
     )
 }

@@ -1,6 +1,5 @@
 package ani.saikou.neo.tv.schedule
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,7 +47,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -92,11 +90,13 @@ import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.countsTo24
 import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.popularArt
 import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
+import ani.saikou.neo.tv.ui.timeOfDay
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -341,7 +341,7 @@ private fun Toggle(
     }
 }
 
-/** Monday to Sunday. Focus picks a day, so moving along them shows each one's episodes. */
+/** The week's days. Focus picks a day, so moving along them shows each one's episodes. */
 @Composable
 private fun DayTabs(
     state: ScheduleState.Ready,
@@ -527,7 +527,7 @@ private fun nextOne(
 ): String? {
     val next = remember(state.days, now) { state.days.nextEpisode(now) } ?: return null
     val day = next.status(now, zone).release ?: return null
-    return stringResource(R.string.schedule_next, next.title, airsWhen(day), next.airsAt.time(LocalContext.current))
+    return stringResource(R.string.schedule_next, next.title, airsWhen(day), next.airsAt.time())
 }
 
 /** The time it is, with a line across the list. */
@@ -540,7 +540,7 @@ private fun NowLine(now: Instant) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.schedule_now, now.time(LocalContext.current)),
+            stringResource(R.string.schedule_now, now.time()),
             style = NeoTheme.typography.captionStrong,
             color = colors.accentText,
             maxLines = 1,
@@ -575,7 +575,6 @@ private fun Slot(
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
-    val context = LocalContext.current
     val status = row.status(now, zone)
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -599,11 +598,11 @@ private fun Slot(
     ) {
         Row(Modifier.fillMaxSize().padding(start = RowStart, end = SlotGap), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                row.airsAt.time(context),
+                row.airsAt.time(),
                 style = typography.labelLarge,
                 color = if (focused) colors.focusText else colors.textSecondary,
                 maxLines = 1,
-                modifier = Modifier.width(if (DateFormat.is24HourFormat(context)) TimeWidth else TimeWidth12Hour),
+                modifier = Modifier.width(if (countsTo24()) TimeWidth else TimeWidth12Hour),
             )
             Thumb(row)
             Column(Modifier.weight(1f).padding(horizontal = SlotGap), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -825,7 +824,8 @@ private fun Toast(
     )
 }
 
-private fun Instant.time(context: android.content.Context): String = DateFormat.getTimeFormat(context).format(Date(toEpochMilliseconds()))
+@Composable
+private fun Instant.time(): String = timeOfDay(Date(toEpochMilliseconds()))
 
 private fun Instant.format(pattern: String): String = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(toEpochMilliseconds()))
 

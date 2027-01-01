@@ -27,6 +27,8 @@ import ani.saikou.neo.shared.schedule.ScheduleEvent
 import ani.saikou.neo.shared.schedule.ScheduleFilter
 import ani.saikou.neo.shared.schedule.ScheduleRow
 import ani.saikou.neo.shared.schedule.ScheduleState
+import ani.saikou.neo.shared.settings.ClockChoice
+import ani.saikou.neo.tv.theme.Look
 import ani.saikou.neo.tv.theme.NeoColors
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.After
@@ -112,10 +114,11 @@ class ScheduleScreenTest {
     private fun show(
         state: ScheduleState = week(),
         cantOpen: ScheduleEvent.CantOpen? = null,
+        look: Look = Look(),
     ) {
         Settings.System.putString(compose.activity.contentResolver, Settings.System.TIME_12_24, "24")
         compose.setContent {
-            NeoTheme {
+            NeoTheme(look) {
                 ScheduleScreen(
                     state,
                     actions =
@@ -140,6 +143,15 @@ class ScheduleScreenTest {
         compose.onNodeWithText("Mon").assertExists()
         compose.onNodeWithTag(dayTag(2)).assertTextEquals("Today", "28", "4 episodes")
         compose.onNodeWithTag(dayTag(1)).assertTextEquals("Tue", "27", "1 episode")
+    }
+
+    // The TV's own clock counts to 24 here.
+    @Test
+    fun theClockChosenInSettingsWinsOverTheTvs() {
+        show(look = Look(clock = ClockChoice.HOURS_12))
+
+        compose.onNodeWithTag(rowTag(dandadan)).assertTextContains("5:30", substring = true)
+        compose.onNodeWithText("17:30").assertDoesNotExist()
     }
 
     // It's 15:16, so today opens on Dandadan at 17:30, just after Kaiju No. 8 at 12:00.
