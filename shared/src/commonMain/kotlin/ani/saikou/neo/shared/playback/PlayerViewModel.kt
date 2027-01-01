@@ -786,10 +786,12 @@ public class PlayerViewModel<S>(
         val detail = "$reason${httpCode?.let { ", HTTP $it" }.orEmpty()}"
         val current = state.value
         // From Play or Up next the stop screen offers no next server, as before they listed them all (#760).
-        val next = listed.getOrNull(index + 1).takeIf { request.triesNext }
+        // Nor does running out of memory, as the server isn't why (#829).
+        val outOfMemory = reason == FailReason.OutOfMemory
+        val next = listed.getOrNull(index + 1).takeIf { request.triesNext && !outOfMemory }
         val starting = (current.phase as? PlayerPhase.Starting<*>)?.quiet == false
-        mutableState.update { it.copy(failed = it.failed + current.server) }
-        if (starting && current.willTryNext) {
+        if (!outOfMemory) mutableState.update { it.copy(failed = it.failed + current.server) }
+        if (starting && current.willTryNext && !outOfMemory) {
             AppLog.w(PLAYER_LOG_TAG, "Server failed: $detail. Trying the next one")
             triedNext = true
             open(index + 1, current.resumePoint())

@@ -106,6 +106,12 @@ class ExtensionStreamFinderTest {
         assertEquals(FailReason.WontStart, failure(NoSuchMethodError("Built for another app")))
     }
 
+    // #829: asked for a stream while the memory is full, a source fails through no fault of its own.
+    @Test
+    fun runningOutOfMemoryIsntTheSourcesFault() {
+        assertEquals(FailReason.OutOfMemory, failure(OutOfMemoryError("Full")))
+    }
+
     @Test
     fun aSourceThatWontLoadWontStart() {
         val thrown = assertThrows(SourceFailure::class.java) { runBlocking { finder(null).stream(demo, dub) } }

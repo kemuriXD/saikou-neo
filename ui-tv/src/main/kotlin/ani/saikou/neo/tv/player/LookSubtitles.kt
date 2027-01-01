@@ -17,6 +17,7 @@ import ani.saikou.neo.shared.settings.Placement
 import ani.saikou.neo.shared.settings.SubtitleFont
 import ani.saikou.neo.shared.settings.SubtitlePaint
 import ani.saikou.neo.tv.R
+import kotlin.math.ceil
 
 // Padding around the text, as a share of its size, from the design: the box is 0.08 tall and 0.3 wide around each
 // line, and the band reaches 0.4 above and below the lines.
@@ -63,6 +64,9 @@ internal class LookSubtitles(
     /** How tall text is now, in pixels. */
     var textPx = 0f
         private set
+
+    /** The most lines that can show. Too many to fit start at the top, so any more would be off the screen. */
+    val mostLines get() = if (textFraction > 0) ceil(1 / textFraction).toInt() + 1 else Int.MAX_VALUE
 
     /** Lines centre in the left half, which the side panel leaves in view. */
     var aside = false

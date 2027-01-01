@@ -116,6 +116,16 @@ internal fun Screen.reportName(): String =
         is Screen.Player -> "player"
     }
 
+/** Closes the top screen. Home stays, as with nothing left to show the app would crash (#830). */
+private fun MutableList<Screen>.goBack() {
+    if (size > 1) removeAt(lastIndex)
+}
+
+/** Closes [screen], unless it's already on its way out: it can still be asked to while it fades. */
+private fun MutableList<Screen>.leave(screen: Screen) {
+    if (lastOrNull() == screen) goBack()
+}
+
 /** A number no screen on [stack] has, for the next one opened. */
 private fun nextVisit(stack: List<Screen>) = (stack.filterIsInstance<Screen.Visited>().maxOfOrNull { it.visit } ?: 0) + 1
 
@@ -244,7 +254,7 @@ fun NeoNavigation(
     val crossfade = fadeIn(fade) togetherWith fadeOut(fade)
     NavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = backStack::goBack,
         entryDecorators =
             listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
@@ -355,18 +365,18 @@ fun NeoNavigation(
                 entry<Screen.Sources> { it.TakesKeysOnTop { sources(openSignIn) } }
                 entry<Screen.Updates> { it.TakesKeysOnTop { updates(openSignIn) } }
                 entry<Screen.SignedOutProfile> {
-                    it.TakesKeysOnTop { signedOutProfile(openSignIn) { backStack.removeLastOrNull() } }
+                    it.TakesKeysOnTop { signedOutProfile(openSignIn) { backStack.leave(it) } }
                 }
                 entry<Screen.SignIn> {
                     it.TakesKeysOnTop {
-                        signIn(it.purpose, { if (backStack.lastOrNull() is Screen.SignIn) backStack.removeLastOrNull() }) {
+                        signIn(it.purpose, { backStack.leave(it) }) {
                             backStack.retainAll(listOf(Screen.Home))
                         }
                     }
                 }
                 entry<Screen.Player> {
                     it.TakesKeysOnTop {
-                        player(it.request, { backStack.removeLastOrNull() }) { next ->
+                        player(it.request, { backStack.leave(it) }) { next ->
                             // The next episode takes this one's place, so Back still returns to Details.
                             if (backStack.lastOrNull() is Screen.Player) backStack[backStack.lastIndex] = Screen.Player(next)
                         }

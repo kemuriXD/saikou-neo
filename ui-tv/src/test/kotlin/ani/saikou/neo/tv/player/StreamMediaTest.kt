@@ -204,6 +204,15 @@ class StreamMediaTest {
         assertEquals(PlayerError.Failed(FailReason.Blocked), sourceError(SourceException.Blocked()).toPlayerError())
     }
 
+    // #829: the memory is full, not the source broken. A connection lost at the same time doesn't hide it.
+    @Test
+    fun runningOutOfMemoryIsntTheSourcesFault() {
+        val full = sourceError(OutOfMemoryError("Failed to allocate a 65552 byte allocation"))
+
+        assertEquals(PlayerError.Failed(FailReason.OutOfMemory), full.toPlayerError())
+        assertEquals(PlayerError.Failed(FailReason.OutOfMemory), full.toPlayerError(online = false))
+    }
+
     @Test
     fun anythingElseMeansTheSiteIsDown() {
         val broken = PlaybackException("Broken file", null, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)

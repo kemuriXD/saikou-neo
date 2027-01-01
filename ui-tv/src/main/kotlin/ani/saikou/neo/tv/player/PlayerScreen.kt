@@ -547,10 +547,10 @@ private fun BoxScope.Stopped(
     ) {
         Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(28.dp))
         Text(
-            if (phase.reason == FailReason.Offline) {
-                stringResource(R.string.home_offline_title)
-            } else {
-                stringResource(R.string.player_stopped_title, server.server.name)
+            when (phase.reason) {
+                FailReason.Offline -> stringResource(R.string.home_offline_title)
+                FailReason.OutOfMemory -> stringResource(R.string.player_stopped_memory_title)
+                else -> stringResource(R.string.player_stopped_title, server.server.name)
             },
             style = typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
             color = colors.paper,
@@ -568,8 +568,9 @@ private fun BoxScope.Stopped(
             style = typography.body.copy(lineHeight = 22.sp),
             color = colors.paper.copy(alpha = BODY_ALPHA),
         )
-        // A fresh link from the same server usually works, so an expired one offers that first.
-        val again = phase.reason == FailReason.LinkExpired
+        // A fresh link from the same server usually works, so an expired one offers that first. So does running out of
+        // memory, which the server didn't cause.
+        val again = phase.reason == FailReason.LinkExpired || phase.reason == FailReason.OutOfMemory
         val tryAgain: @Composable () -> Unit = {
             NeoDialogButton(
                 stringResource(R.string.player_try_again, server.server.name),

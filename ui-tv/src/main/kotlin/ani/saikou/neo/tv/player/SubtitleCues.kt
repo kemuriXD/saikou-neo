@@ -27,16 +27,28 @@ internal data class CueRoute(
     val media3: Boolean,
 )
 
-/** Pictures and styled lines that keep their look go to Media3. Everything else is ours, at our place and in our look. */
+/**
+ * Pictures and styled lines that keep their look go to Media3. Everything else is ours, at our place and in our look, up
+ * to [mostLines]: a file can have hundreds on at once, and laying them all out each time one changes takes seconds (#829).
+ */
 internal fun routeCues(
     cues: List<Cue>,
     styledTrack: Boolean,
     styled: StyledSubtitles,
+    mostLines: Int = Int.MAX_VALUE,
 ): CueRoute =
     if (cues.any { it.bitmap != null } || (styledTrack && styled == StyledSubtitles.KEEP_THEIR_LOOK)) {
         CueRoute(emptyList(), media3 = true)
     } else {
-        CueRoute(cues.mapNotNull { it.text?.plain() }, media3 = false)
+        CueRoute(
+            cues
+                .asSequence()
+                .mapNotNull { it.text }
+                .take(mostLines)
+                .map { it.plain() }
+                .toList(),
+            media3 = false,
+        )
     }
 
 // Italics, bold, underlines and strike-throughs are part of what's said. Colours, sizes and fonts are the look's job.

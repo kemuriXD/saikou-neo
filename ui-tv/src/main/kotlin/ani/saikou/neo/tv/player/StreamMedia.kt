@@ -12,6 +12,9 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import ani.saikou.neo.extension.api.SourceException
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
@@ -72,8 +75,21 @@ fun Stream.parts(
     return StreamParts(video, apart)
 }
 
+/** Loads again as usual after an error, but not after running out of memory, which is still full (#829). */
+@OptIn(UnstableApi::class)
+internal object MemoryAwareRetries : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+        if (loadErrorInfo.exception.ranOutOfMemory()) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+}
+
+// Media3 usually works a whole subtitle file out as it loads, and copies every line that's on each time one comes or goes.
+// A file with many on together fills the app's memory that way, so these are read as they are instead (#829). SRT isn't,
+// as Media3 then shows only one of the lines that overlap. DelayedSubtitlesFactory has the setting this needs.
+private val READ_AS_THEY_ARE = setOf(MimeTypes.TEXT_VTT, MimeTypes.TEXT_SSA)
+
 /** The media for [parts] of this stream, with every request going through the shared client [callFactory]. */
 @OptIn(UnstableApi::class)
+@Suppress("DEPRECATION") // The newer way has no setting that keeps it small.
 fun Stream.mediaSource(
     context: Context,
     edition: ServerEdition,
@@ -82,11 +98,29 @@ fun Stream.mediaSource(
     audio: Int = 0,
     subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
 ): MediaSource {
-    val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory(callFactory))
+    val requests = dataSourceFactory(callFactory)
+    val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(requests).setLoadErrorHandlingPolicy(MemoryAwareRetries)
     val parts = parts(edition, height, audio, subtitleLanguage)
-    val video = factory.createMediaSource(parts.video)
-    val audio = parts.audio ?: return video
-    return MergingMediaSource(video, factory.createMediaSource(audio))
+    val (asTheyAre, others) =
+        parts.video.localConfiguration
+            ?.subtitleConfigurations
+            .orEmpty()
+            .partition { it.mimeType in READ_AS_THEY_ARE }
+    val files = SingleSampleMediaSource.Factory(requests).setLoadErrorHandlingPolicy(MemoryAwareRetries)
+    val sources =
+        buildList {
+            add(
+                factory.createMediaSource(
+                    parts.video
+                        .buildUpon()
+                        .setSubtitleConfigurations(others)
+                        .build(),
+                ),
+            )
+            asTheyAre.mapTo(this) { files.createMediaSource(it, C.TIME_UNSET) }
+            parts.audio?.let { add(factory.createMediaSource(it)) }
+        }
+    return sources.singleOrNull() ?: MergingMediaSource(*sources.toTypedArray())
 }
 
 /**
@@ -95,9 +129,11 @@ fun Stream.mediaSource(
  */
 @OptIn(UnstableApi::class)
 fun PlaybackException.toPlayerError(online: Boolean = true): PlayerError {
+    val causes = causes()
+    // The app's memory is full, which is no fault of the source or the connection (#829).
+    if (ranOutOfMemory()) return PlayerError.Failed(FailReason.OutOfMemory)
     // Without a connection every server fails, so the reason is the TV's, not the site's (#361).
     if (!online) return PlayerError.Failed(FailReason.Offline)
-    val causes = generateSequence<Throwable>(cause) { it.cause }.take(MAX_CAUSES).toList()
     causes.firstNotNullOfOrNull { it as? SourceException }?.let { error ->
         return if (error is SourceException.LinkExpired) PlayerError.Expired else PlayerError.Failed(error.failReason())
     }
@@ -113,6 +149,11 @@ fun PlaybackException.toPlayerError(online: Boolean = true): PlayerError {
 
 // A cause chain can loop, so only the first few are looked at.
 private const val MAX_CAUSES = 10
+
+private fun Throwable.causes() = generateSequence<Throwable>(cause) { it.cause }.take(MAX_CAUSES).toList()
+
+private fun Throwable.ranOutOfMemory() = causes().any { it is OutOfMemoryError }
+
 private const val HTTP_FORBIDDEN = 403
 private const val HTTP_GONE = 410
 private const val HTTP_TOO_MANY = 429

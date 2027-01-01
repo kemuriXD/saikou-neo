@@ -10,6 +10,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -82,6 +83,25 @@ class PlainThreadCallsTest {
         server.close()
 
         assertFailsWith<IOException> { answer(call) }
+    }
+
+    // #829: thrown on the Stream thread it closed the app. The player stops on this error, and explains it.
+    @Test
+    fun runningOutOfMemoryReachesTheCallbackAndNotTheThread() {
+        val full = OutOfMemoryError("Full")
+        val closed = CompletableFuture<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> closed.complete(e) }
+        try {
+            val call = PlainThreadCalls(OkHttpClient.Builder().addInterceptor { throw full }.build()).newCall(request())
+
+            val error = assertFailsWith<IOException> { answer(call) }
+
+            assertEquals(full, error.cause)
+            assertFailsWith<TimeoutException> { closed.get(300, TimeUnit.MILLISECONDS) }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
     }
 
     @Test

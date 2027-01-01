@@ -87,7 +87,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private val playRequest =
+internal val playRequest =
     PlayRequest(
         AnimeDetails(card(0), null, null, 23, emptyList(), emptyList(), null),
         episode = 7,

@@ -459,6 +459,18 @@ class PlayerScreenTest {
     }
 
     @Test
+    fun stoppedOutOfMemoryBlamesNoServerAndOffersToTryAgainFirst() {
+        state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.OutOfMemory, null, 724_000, null))
+        show()
+
+        compose.onNodeWithText("Playback ran out of memory").assertExists()
+        compose.onNodeWithText("This TV ran out of memory for the video. E7 stopped at 12:04.").assertExists()
+        compose.onNodeWithText("Server 1 stopped answering").assertDoesNotExist()
+        compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
+    }
+
+    @Test
     fun eachStoppedButtonDoesItsJob() {
         state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.SourceDown, null, null, two))
         show()

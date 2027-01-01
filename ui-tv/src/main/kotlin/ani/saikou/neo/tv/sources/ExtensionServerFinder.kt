@@ -63,6 +63,8 @@ class ExtensionServerFinder(
                 throw e
             } catch (e: SourceFailure) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                throw SourceFailure(FailReason.OutOfMemory, e)
             } catch (e: Throwable) {
                 // An expired link only comes up while playing, so here it's a site that isn't working.
                 throw SourceFailure(e.failReason().takeUnless { it == FailReason.LinkExpired } ?: FailReason.SourceDown, e)

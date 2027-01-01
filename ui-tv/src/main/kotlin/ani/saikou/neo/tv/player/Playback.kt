@@ -1,5 +1,6 @@
 package ani.saikou.neo.tv.player
 
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,6 +23,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import java.util.Locale
 
 /** What the controls do to the video, and what they read from it. */
@@ -199,6 +201,27 @@ internal class ExoPlayback(
     }
 }
 
+/** The player, with subtitles following [delay], loading as far ahead as [loadControl] lets it. */
+@OptIn(UnstableApi::class)
+internal fun exoPlayer(
+    context: Context,
+    delay: SubtitleDelay,
+    loadControl: LoadControl = loadControl(),
+): ExoPlayer {
+    // Takes audio focus, so other apps go quiet while it plays and it pauses for a call.
+    val audio =
+        AudioAttributes
+            .Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+    return ExoPlayer
+        .Builder(context, DelayedSubtitlesFactory(context, delay))
+        .setLoadControl(loadControl)
+        .setAudioAttributes(audio, true)
+        .build()
+}
+
 /** An ExoPlayer that lives as long as the screen and is released when it leaves. */
 @OptIn(UnstableApi::class)
 @Composable
@@ -206,15 +229,8 @@ internal fun rememberExoPlayback(): ExoPlayback {
     val context = LocalContext.current
     val playback =
         remember {
-            // Takes audio focus, so other apps go quiet while it plays and it pauses for a call.
-            val audio =
-                AudioAttributes
-                    .Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build()
             val delay = SubtitleDelay()
-            ExoPlayback(ExoPlayer.Builder(context, DelayedSubtitlesFactory(context, delay)).setAudioAttributes(audio, true).build(), delay)
+            ExoPlayback(exoPlayer(context, delay), delay)
         }
     DisposableEffect(playback) {
         playback.player.addListener(playback)
