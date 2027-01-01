@@ -109,6 +109,7 @@ import ani.saikou.neo.shared.schedule.ScheduleViewModel
 import ani.saikou.neo.shared.search.SearchViewModel
 import ani.saikou.neo.shared.settings.PlayerSubtitlesViewModel
 import ani.saikou.neo.shared.settings.SettingsViewModel
+import ani.saikou.neo.shared.settings.StartScreen
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.SubtitleSettingsViewModel
 import ani.saikou.neo.shared.settings.appVersion
@@ -171,6 +172,7 @@ import ani.saikou.neo.tv.setup.SetupBoards
 import ani.saikou.neo.tv.signin.ProfileSignedOutScreen
 import ani.saikou.neo.tv.signin.SignInScreen
 import ani.saikou.neo.tv.sources.sourceThreads
+import ani.saikou.neo.tv.theme.Look
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.ClosedUnexpectedlyDialog
 import ani.saikou.neo.tv.ui.NoticeActions
@@ -326,6 +328,7 @@ class MainActivity :
                     TvDiscordViewModel(discord::read, discord::check, discord::disconnect)
                 }
             val profile by account.profile.collectAsStateWithLifecycle()
+            val accountRead by account.read.collectAsStateWithLifecycle()
             val malUser by account.malUser.collectAsStateWithLifecycle()
             val signInCheck by account.signIn.collectAsStateWithLifecycle()
             val health by app.serviceHealth.all.collectAsStateWithLifecycle()
@@ -391,7 +394,7 @@ class MainActivity :
                     null -> {}
                 }
             }
-            NeoTheme {
+            NeoTheme(Look(settings.titleArtwork, settings.moveLess)) {
                 // Every key passes through HeldKeys before it can move focus, and tells the run of episodes someone's
                 // there (ADR 0055). While the AniList notice's Undo shows focused, its keys come first (ADR 0056). Test
                 // tags double as resource IDs, so :benchmark-tv can find the cards.
@@ -443,6 +446,8 @@ class MainActivity :
                                     privateMode = settings.privateMode && profile != null,
                                     update = appUpdate?.available?.let { appVersion(it.version.toString(), it.channel.name.lowercase()) },
                                     onOpenUpdate = navigation::updates,
+                                    spotlightChoice = settings.spotlight,
+                                    rows = settings.homeRows,
                                 )
                             },
                             seeMore = { row, openDetails ->
@@ -764,6 +769,8 @@ class MainActivity :
                                         )
                                     }
                                 val listsState by lists.state.collectAsStateWithLifecycle()
+                                // Opened as the app starts, before the account is read, this can be for nobody.
+                                if (profile == null && accountRead) ProfileSignedOutScreen(onSignIn = openSignIn)
                                 profile?.let { signedIn ->
                                     LibraryScreen(
                                         listsState,
@@ -785,6 +792,7 @@ class MainActivity :
                                 }
                             },
                             signedIn = { profile != null },
+                            startOn = settings.openOn.section(),
                             profile = profile,
                             signedOutProfile = { openSignIn -> ProfileSignedOutScreen(onSignIn = openSignIn) },
                             signIn = { purpose, leave, goHome ->
@@ -1422,3 +1430,11 @@ private class FromPhoneHost :
 
     override fun onCleared() = viewModelStore.clear()
 }
+
+private fun StartScreen.section() =
+    when (this) {
+        StartScreen.HOME -> Section.HOME
+        StartScreen.DISCOVER -> Section.DISCOVER
+        StartScreen.SCHEDULE -> Section.SCHEDULE
+        StartScreen.YOUR_LIST -> Section.PROFILE
+    }

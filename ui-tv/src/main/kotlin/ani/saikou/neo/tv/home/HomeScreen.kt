@@ -64,8 +64,10 @@ import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.home.Spotlight
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.library.EditDraft
+import ani.saikou.neo.shared.settings.SpotlightChoice
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.KeylineScrolling
+import ani.saikou.neo.tv.theme.LocalLook
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.showsWhole
 import ani.saikou.neo.tv.ui.NeoButton
@@ -173,7 +175,8 @@ private data class CardKey(
  * and [onOfflineInView] says whether that's showing. [onSavedInView] says whether the saved copy's sign is showing (#319). Signed in, [list] gives a show's status on your list, and picking
  * one in the list panel calls [onListChange] with it, or null to remove the show, and what its edit panel changes goes to
  * [onListSave]. Opening the panel stops the spotlight
- * moving on.
+ * moving on. [spotlightChoice] can keep the spotlight still, or leave it out so Home starts in the rows. Only the [rows]
+ * picked in Settings show.
  */
 @Composable
 fun HomeScreen(
@@ -195,6 +198,8 @@ fun HomeScreen(
     privateMode: Boolean = false,
     update: String? = null,
     onOpenUpdate: () -> Unit = {},
+    spotlightChoice: SpotlightChoice = SpotlightChoice.CHANGES,
+    rows: Set<HomeRow> = HomeRow.entries.toSet(),
 ) {
     if (state.offline) {
         HomeOffline(onRetry, onNetworkSettings, onOfflineInView, modifier)
@@ -211,51 +216,58 @@ fun HomeScreen(
     val rowStates = HomeRow.entries.associateWith { rememberLazyListState() }
     // Each row's way in, on the card it last had.
     val rowEntries = remember { HomeRow.entries.associateWith { FocusRequester() } }
-    val spotlight = rememberFirstShow(state.spotlight)
+    val noSpotlight = spotlightChoice == SpotlightChoice.OFF
+    val titleArtwork = LocalLook.current.titleArtwork
+    val featured = remember(state.spotlight, titleArtwork) { if (titleArtwork) state.spotlight else state.spotlight?.inWords() }
+    val spotlight = rememberFirstShow(featured).takeUnless { noSpotlight }
+    val shownRows = state.shownRows(rows, anyIfNone = noSpotlight)
     val play = remember { FocusRequester() }
     val dots = remember { FocusRequester() }
     val listFocus = remember { FocusRequester() }
+    val updateFocus = remember { FocusRequester() }
     // The show whose list panel is open.
     var listFor by remember { mutableStateOf<AnimeCard?>(null) }
     // Where focus goes when nothing has it yet: the spotlight's Play button, there even while loading, or the saved card
-    // if focus was in the rows. Null while the saved card's row is still loading.
-    val focusPlay = !hasFocus && focused == null
-    val target = if (hasFocus || focusPlay) null else state.focusTarget(focused)
+    // if focus was in the rows. Without a spotlight, it's the first card. Null while the saved card's row is still loading.
+    val focusPlay = !noSpotlight && !hasFocus && focused == null
+    val target = if (hasFocus || focusPlay) null else state.focusTarget(focused, shownRows)
     if (focusPlay) LaunchedEffect(Unit) { play.requestFocus() }
-    val inRows = focused != null
+    val inRows = noSpotlight || focused != null
     val dimensions = NeoTheme.dimensions
     val shown by animateFloatAsState(
         targetValue = if (inRows) 0f else 1f,
         animationSpec = tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
         label = "spotlight",
     )
-    DisposableEffect(inRows) {
-        onSpotlightInView(!inRows)
+    val turns = spotlightChoice == SpotlightChoice.CHANGES
+    DisposableEffect(inRows, turns) {
+        onSpotlightInView(!inRows && turns)
         onDispose {}
     }
     DisposableEffect(Unit) { onDispose { onSpotlightInView(false) } }
-    // Down in the rows, Back first goes back to the top, so it doesn't leave the app by accident. Back there leaves (#365).
-    val scope = rememberCoroutineScope()
-    BackHandler(enabled = inRows) {
-        focused = null
-        play.requestFocus()
-        scope.launch { columnState.scrollToItem(0) }
-    }
     // Behind the rows, the spotlight fades out and TalkBack skips it.
     val hide =
         Modifier.graphicsLayer { alpha = shown }.then(if (inRows) Modifier.semantics { hideFromAccessibility() } else Modifier)
-    // Continue watching is left out with nothing in it.
-    val nothingToContinue = state.rows[HomeRow.CONTINUE_WATCHING] == RowState.Loaded(emptyList())
-    val shownRows =
-        HomeRow.entries.filter {
-            state.rows[it].let { rowState -> rowState != null && rowState != RowState.Failed } &&
-                !(it == HomeRow.CONTINUE_WATCHING && nothingToContinue)
-        }
     // Down from the spotlight goes straight to the first row with cards, on the card it last had (#449).
     val topRow =
         shownRows
             .firstOrNull { (state.rows[it] as? RowState.Loaded)?.items?.isNotEmpty() == true }
             ?.let { rowEntries.getValue(it) }
+    // Down in the rows, Back first goes back to the top, so it doesn't leave the app by accident. Back there leaves (#365).
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = if (noSpotlight) focused?.row.let { it != null && it != shownRows.firstOrNull() } else inRows) {
+        if (noSpotlight) {
+            scope.launch {
+                columnState.scrollToItem(0)
+                withFrameNanos {}
+                topRow?.requestFocus()
+            }
+        } else {
+            focused = null
+            play.requestFocus()
+            scope.launch { columnState.scrollToItem(0) }
+        }
+    }
     // A row that gets its cards once Home is on screen, as Continue watching does after the first sign-in, comes in above
     // the top row. The list would keep the old top row in place and leave the new one out of sight, where Down from the
     // spotlight can't reach it, so while the spotlight has focus the list goes back to its top (#597).
@@ -291,14 +303,18 @@ fun HomeScreen(
     }
 
     // The spotlight moves on by itself until a show is picked, and waits while the rows have focus.
-    val moving = !inRows && spotlight != null && !spotlight.picked
+    val moving = turns && !inRows && spotlight != null && !spotlight.picked
+    val still = LocalLook.current.moveLess
+    val showsUpdate = update != null && (!inRows || (noSpotlight && (focused == null || focused?.row == shownRows.firstOrNull())))
     Box(modifier.fillMaxSize().background(NeoTheme.colors.bgBase)) {
         // Each is left out of drawing while the other covers it.
-        SpotlightBackdrop(
-            spotlight?.let { it.backdrop(it.show) },
-            moving,
-            Modifier.graphicsLayer { alpha = if (shown > 0f) 1f else 0f },
-        )
+        if (!noSpotlight) {
+            SpotlightBackdrop(
+                spotlight?.let { it.backdrop(it.show) },
+                moving,
+                Modifier.graphicsLayer { alpha = if (shown > 0f) 1f else 0f },
+            )
+        }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - shown }.background(NeoTheme.colors.bgBase)) {
             BrowseBackdrop(state.rested)
             // TalkBack reads the card itself.
@@ -307,42 +323,44 @@ fun HomeScreen(
                 Modifier.padding(start = ContentStart, top = FocusedShowTop).semantics { hideFromAccessibility() },
             )
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .onFocusChanged {
-                    if (it.hasFocus) {
-                        focused = null
-                        hasFocus = true
-                        onRest(null)
-                    }
-                }.focusProperties {
-                    // Out of sight behind the rows, it's still where the card is, so focus coming back from the sidebar can
-                    // land here. Send it on to the card.
-                    onEnter = {
-                        val card = focused
-                        if (requestedFocusDirection == FocusDirection.Enter && card != null) {
-                            rowEntries.getValue(card.row).requestFocus()
-                        }
-                    }
-                }.focusGroup(),
-        ) {
-            val place =
+        if (!noSpotlight) {
+            Box(
                 Modifier
-                    .padding(start = ContentStart, top = SpotlightTop)
-                    .size(SpotlightWidth, SpotlightBottom - SpotlightTop)
-            SpotlightShow(spotlight, state.progress, play, dots, topRow, onOpen, list, listFocus, onList = { card ->
-                spotlight?.let { onPick(it.index) }
-                listFor = card
-            }, modifier = place.then(hide))
-            val barsPlace = Modifier.align(Alignment.TopEnd).padding(top = BarsTop, end = BarsEnd)
-            if (spotlight == null) {
-                SpotlightPlaceholder()
-                SpotlightBarsPlaceholder(barsPlace)
-            } else {
-                PreloadSpotlight(state.spotlight ?: spotlight)
-                PreloadLogo(state.rested?.logo as? Logo.Image)
-                SpotlightDots(spotlight, dots, play, topRow, onPick, moving, barsPlace.then(hide))
+                    .fillMaxSize()
+                    .onFocusChanged {
+                        if (it.hasFocus) {
+                            focused = null
+                            hasFocus = true
+                            onRest(null)
+                        }
+                    }.focusProperties {
+                        // Out of sight behind the rows, it's still where the card is, so focus coming back from the sidebar can
+                        // land here. Send it on to the card.
+                        onEnter = {
+                            val card = focused
+                            if (requestedFocusDirection == FocusDirection.Enter && card != null) {
+                                rowEntries.getValue(card.row).requestFocus()
+                            }
+                        }
+                    }.focusGroup(),
+            ) {
+                val place =
+                    Modifier
+                        .padding(start = ContentStart, top = SpotlightTop)
+                        .size(SpotlightWidth, SpotlightBottom - SpotlightTop)
+                SpotlightShow(spotlight, state.progress, play, dots, topRow, onOpen, list, listFocus, onList = { card ->
+                    spotlight?.let { onPick(it.index) }
+                    listFor = card
+                }, modifier = place.then(hide))
+                val barsPlace = Modifier.align(Alignment.TopEnd).padding(top = BarsTop, end = BarsEnd)
+                if (spotlight == null) {
+                    SpotlightPlaceholder()
+                    SpotlightBarsPlaceholder(barsPlace)
+                } else {
+                    PreloadSpotlight(featured ?: spotlight)
+                    PreloadLogo(state.rested?.logo as? Logo.Image)
+                    SpotlightDots(spotlight, dots, play, topRow, onPick, moving, barsPlace.then(hide))
+                }
             }
         }
         // Scrolls the row with focus up to the keyline. The list keeps its size and is moved down under the spotlight, so
@@ -361,8 +379,11 @@ fun HomeScreen(
                                 }
                             }
                         }.padding(top = RowsTop)
-                        .offset { IntOffset(0, (RowsDrop * shown).roundToPx()) }
-                        .fillMaxSize(),
+                        .offset {
+                            // With Move less, the rows are in their new place at once.
+                            val down = if (still) (if (inRows) 0f else 1f) else shown
+                            IntOffset(0, (RowsDrop * down).roundToPx())
+                        }.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
                 contentPadding = PaddingValues(top = RowsPadding, bottom = LastRowRoom),
             ) {
@@ -381,8 +402,14 @@ fun HomeScreen(
                             initialFocus = target?.takeIf { it.row == row }?.animeId,
                             lastCard = lastCards[row],
                             entry = rowEntries.getValue(row),
-                            // Up from the first row goes back to Play.
-                            up = play.takeIf { spotlight != null && row == shownRows.first() },
+                            // Up from the first row goes back to Play, or to the newer build without a spotlight.
+                            up =
+                                when {
+                                    row != shownRows.first() -> null
+                                    spotlight != null -> play
+                                    noSpotlight && showsUpdate -> updateFocus
+                                    else -> null
+                                },
                             onOpen = onOpen,
                             onSeeMore = { onSeeMore(row) },
                             onCardFocused = { animeId, index ->
@@ -419,12 +446,15 @@ fun HomeScreen(
                     onDispose { savedInView(false) }
                 }
             }
-            if (update != null && !inRows) {
+            if (update != null && showsUpdate) {
                 StatusChipButton(
                     NeoIcons.Download,
                     stringResource(R.string.home_update_available, update),
                     onOpenUpdate,
-                    Modifier.testTag(HOME_UPDATE_TAG),
+                    Modifier
+                        .testTag(HOME_UPDATE_TAG)
+                        .focusRequester(updateFocus)
+                        .focusProperties { if (noSpotlight) topRow?.let { down = it } },
                 )
             }
         }
@@ -590,6 +620,9 @@ internal fun Skeleton(
 
 private const val SKELETON_DELAY_MILLIS = 300L
 
+// With no logos, so nothing waits for one that won't show.
+private fun Spotlight.inWords(): Spotlight = copy(logos = shows.associate { it.id to Logo.None })
+
 /** Starts loading every featured show's art and logo, so each fades in as soon as the spotlight moves on. */
 @Composable
 private fun PreloadSpotlight(spotlight: Spotlight) {
@@ -647,11 +680,30 @@ private fun rememberFirstShow(spotlight: Spotlight?): Spotlight? {
 }
 
 /**
+ * The rows of [chosen] to list: the ones that haven't failed, without Continue watching while there's nothing in it. With
+ * none of them left, the others show when [anyIfNone], so Home is never empty.
+ */
+private fun HomeState.shownRows(
+    chosen: Set<HomeRow>,
+    anyIfNone: Boolean,
+): List<HomeRow> {
+    val ready =
+        HomeRow.entries.filter { row ->
+            val state = rows[row]
+            state != null && state != RowState.Failed && !(row == HomeRow.CONTINUE_WATCHING && state == RowState.Loaded(emptyList()))
+        }
+    return ready.filter { it in chosen }.ifEmpty { if (anyIfNone) ready else emptyList() }
+}
+
+/**
  * The saved card if it's still there, or the card now in its place if its row reloaded without it.
  * With nothing saved, the first card of the first row that loads, waiting for rows above it.
  */
-private fun HomeState.focusTarget(saved: CardKey?): CardKey? {
-    val rows = if (saved != null) listOf(saved.row) + HomeRow.entries else HomeRow.entries
+private fun HomeState.focusTarget(
+    saved: CardKey?,
+    shown: List<HomeRow>,
+): CardKey? {
+    val rows = if (saved != null && saved.row in shown) listOf(saved.row) + shown else shown
     for (row in rows) {
         val items =
             when (val rowState = this.rows[row]) {

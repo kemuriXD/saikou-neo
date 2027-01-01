@@ -72,6 +72,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.about.AboutLink
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.AudioDefault
 import ani.saikou.neo.shared.settings.NextEpisode
@@ -81,6 +82,8 @@ import ani.saikou.neo.shared.settings.ScheduleRelease
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SpotlightChoice
+import ani.saikou.neo.shared.settings.StartScreen
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitleLanguage
@@ -98,8 +101,10 @@ import ani.saikou.neo.shared.sources.SourcesState
 import ani.saikou.neo.shared.sources.UpdatesState
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.AmbientBackdrop
+import ani.saikou.neo.tv.home.rowTitles
 import ani.saikou.neo.tv.player.lookName
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.theme.unlessMovingLess
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoOptionRow
@@ -150,7 +155,9 @@ enum class SettingsCategory(
     BROWSING(
         R.string.settings_browsing,
         NeoIcons.Home,
-        listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS),
+        // In groups of their own, with Rows on Home among them.
+        listOf(Setting.SPOTLIGHT, Setting.OPEN_ON) + LookSettings + ShowSettings,
+        listOf(TickList.HOME_ROWS),
     ),
     SCHEDULE(
         R.string.settings_schedule,
@@ -189,6 +196,10 @@ enum class SettingsCategory(
     // The version and its updates (#78), what's new in it, where to find more (#724), and Report a bug (#99).
     ABOUT(R.string.settings_about, NeoIcons.Info),
 }
+
+// Browsing lists these under Look and under Shows.
+private val LookSettings get() = listOf(Setting.TITLE_ARTWORK, Setting.MOVE_LESS)
+private val ShowSettings get() = listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS)
 
 // Playback lists these under "When an episode starts", after its other settings.
 private val PlayerDefaults = listOf(Setting.SUB_OR_DUB, Setting.AUDIO, Setting.QUALITY)
@@ -405,7 +416,10 @@ private fun SettingsPage(
                                         }
 
                                         else -> {
-                                            category.tickLists.firstOrNull()?.let(tickRows::getValue)
+                                            category.tickLists
+                                                .firstOrNull()
+                                                ?.takeUnless { category == SettingsCategory.BROWSING }
+                                                ?.let(tickRows::getValue)
                                                 ?: rows.getValue(category.settings.first())
                                         }
                                     }
@@ -415,7 +429,8 @@ private fun SettingsPage(
         }
         // Moving to another category fades the last settings out quickly, then fades the new ones in as they rise a little,
         // so the two never show at once.
-        val rise = with(LocalDensity.current) { CategoryRise.roundToPx() }
+        val distance = CategoryRise.unlessMovingLess()
+        val rise = with(LocalDensity.current) { distance.roundToPx() }
         val out = dimensions.durationPanelMillis / 3
         val inMillis = dimensions.durationPanelMillis - out
         AnimatedContent(
@@ -445,7 +460,30 @@ private fun SettingsPage(
                     )
                 }
             }
+            val tickListRow: @Composable (TickList) -> Unit = { list ->
+                val text = list.text()
+                NavRow(
+                    stringResource(text.title),
+                    stringResource(text.help),
+                    tickSummary(list, settings),
+                    tickListTag(list),
+                    onClick = { openTicks = list },
+                    modifier = toCategory.focusRequester(tickRows.getValue(list)).remembersFocus("ticklist-${list.name}"),
+                )
+            }
             when (category) {
+                SettingsCategory.BROWSING -> {
+                    SettingsGroups {
+                        SettingsGroup(stringResource(R.string.section_home)) {
+                            settingRows(listOf(Setting.SPOTLIGHT))
+                            tickListRow(TickList.HOME_ROWS)
+                            settingRows(listOf(Setting.OPEN_ON))
+                        }
+                        SettingsGroup(stringResource(R.string.settings_look)) { settingRows(LookSettings) }
+                        SettingsGroup(stringResource(R.string.settings_shows)) { settingRows(ShowSettings) }
+                    }
+                }
+
                 SettingsCategory.PHONES -> {
                     PairedPhonesPane(phones, phonesUi, categories.getValue(category))
                 }
@@ -495,18 +533,7 @@ private fun SettingsPage(
                     SettingsGroups {
                         val playback = category == SettingsCategory.PLAYBACK
                         SettingsGroup(stringResource(if (playback) R.string.settings_playing else category.title)) {
-                            category.tickLists.forEach { list ->
-                                val text = list.text()
-                                NavRow(
-                                    stringResource(text.title),
-                                    stringResource(text.help),
-                                    tickSummary(list, settings),
-                                    tickListTag(list),
-                                    onClick = { openTicks = list },
-                                    modifier =
-                                        toCategory.focusRequester(tickRows.getValue(list)).remembersFocus("ticklist-${list.name}"),
-                                )
-                            }
+                            category.tickLists.forEach { tickListRow(it) }
                             settingRows(category.settings)
                             if (category == SettingsCategory.SUBTITLES) {
                                 NavRow(
@@ -614,7 +641,8 @@ internal fun <T : Any> SlidingPanel(
     val dimensions = NeoTheme.dimensions
     var shownFor by remember { mutableStateOf(open) }
     if (open != null) shownFor = open
-    val slideBy = with(LocalDensity.current) { PanelSlide.roundToPx() }
+    val distance = PanelSlide.unlessMovingLess()
+    val slideBy = with(LocalDensity.current) { distance.roundToPx() }
     val duration = tween<Float>(dimensions.durationPanelMillis, easing = dimensions.easeStandard)
     val slide = tween<IntOffset>(dimensions.durationPanelMillis, easing = dimensions.easeStandard)
     val fadeAway = tween<Float>(dimensions.durationPanelOutMillis, easing = dimensions.easeExit)
@@ -897,6 +925,51 @@ private fun Setting.text() =
             }
         }
 
+        Setting.SPOTLIGHT -> {
+            SettingText(
+                R.string.settings_spotlight,
+                R.string.settings_spotlight_help,
+                panelHelp = R.string.settings_spotlight_panel_help,
+                detail = {
+                    when (it as SpotlightChoice) {
+                        SpotlightChoice.CHANGES -> R.string.settings_spotlight_changes_help
+                        SpotlightChoice.STILL -> R.string.settings_spotlight_still_help
+                        SpotlightChoice.OFF -> R.string.settings_spotlight_off_help
+                    }
+                },
+            ) {
+                when (it as SpotlightChoice) {
+                    SpotlightChoice.CHANGES -> R.string.settings_spotlight_changes
+                    SpotlightChoice.STILL -> R.string.settings_spotlight_still
+                    SpotlightChoice.OFF -> R.string.settings_off
+                }
+            }
+        }
+
+        Setting.OPEN_ON -> {
+            SettingText(R.string.settings_open_on, R.string.settings_open_on_help) {
+                when (it as StartScreen) {
+                    StartScreen.HOME -> R.string.section_home
+                    StartScreen.DISCOVER -> R.string.section_discover
+                    StartScreen.SCHEDULE -> R.string.section_schedule
+                    StartScreen.YOUR_LIST -> R.string.settings_open_on_list
+                }
+            }
+        }
+
+        Setting.TITLE_ARTWORK -> {
+            switchText(
+                R.string.settings_title_artwork,
+                R.string.settings_title_artwork_help,
+                R.string.settings_on,
+                R.string.settings_off,
+            )
+        }
+
+        Setting.MOVE_LESS -> {
+            switchText(R.string.settings_move_less, R.string.settings_move_less_help, R.string.settings_on, R.string.settings_off)
+        }
+
         Setting.SUB_OR_DUB -> {
             SettingText(R.string.settings_sub_or_dub, R.string.settings_sub_or_dub_help) {
                 when (it as SubOrDub) {
@@ -1143,7 +1216,7 @@ private fun tickSummary(
     list: TickList,
     settings: Settings,
 ): String =
-    when (val summary = list.summary(settings.ticked(list))) {
+    when (val summary = list.summary(settings.ticked(list)).counted(list, settings)) {
         TickSummary.All -> {
             stringResource(R.string.settings_ticks_all)
         }
@@ -1162,6 +1235,12 @@ private fun tickSummary(
         }
     }
 
+/** Rows on Home always says how many there are. */
+private fun TickSummary.counted(
+    list: TickList,
+    settings: Settings,
+) = if (list == TickList.HOME_ROWS) TickSummary.Count(settings.ticked(list).size, list.items.size) else this
+
 /** A tick list's name, the help line on its row, and the one in its panel. */
 private class TickListText(
     @param:StringRes val title: Int,
@@ -1178,6 +1257,10 @@ private fun TickList.text() =
         TickList.FORMATS -> {
             TickListText(R.string.settings_formats, R.string.settings_formats_help, R.string.settings_formats_panel_help)
         }
+
+        TickList.HOME_ROWS -> {
+            TickListText(R.string.settings_home_rows, R.string.settings_home_rows_help, R.string.settings_home_rows_panel_help)
+        }
     }
 
 /** An item's name in its panel, the [short] one a row sums it up with, and its help line if it has one. */
@@ -1189,6 +1272,10 @@ private class TickItemText(
 
 private fun tickItemText(item: Any) =
     when (item) {
+        is HomeRow -> {
+            TickItemText(rowTitles.getValue(item))
+        }
+
         ScheduleRelease.RAW -> {
             TickItemText(R.string.settings_release_raw, R.string.settings_release_raw_short, R.string.settings_release_raw_help)
         }

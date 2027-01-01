@@ -53,6 +53,7 @@ import ani.saikou.neo.shared.library.ScoreFormat
 import ani.saikou.neo.tv.home.card
 import ani.saikou.neo.tv.home.loaded
 import ani.saikou.neo.tv.library.EDIT_SCORE_TAG
+import ani.saikou.neo.tv.theme.Look
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
 import ani.saikou.neo.tv.ui.LIST_MORE_TAG
@@ -385,6 +386,18 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
             .onNodeWithTag(DETAILS_HEADER_LOGO_TAG)
             .assertContentDescriptionEquals("Show 7")
             .assertHeightIsEqualTo(46.dp)
+    }
+
+    @Test
+    fun withTitleArtworkOffTheLiftedHeaderIsInWords() {
+        imagesAre(800, 310)
+        compose.setContent { NeoTheme(Look(titleArtwork = false)) { DetailsScreen(DetailsState.Loaded(details, logo = Logo.Image(LOGO))) } }
+        compose.waitForIdle()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        compose.onNodeWithTag(DETAILS_HEADER_LOGO_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).assertTextEquals("Show 7")
     }
 
     // A logo's title line pushes the lifted tabs down, and the list must end on the screen all the same.

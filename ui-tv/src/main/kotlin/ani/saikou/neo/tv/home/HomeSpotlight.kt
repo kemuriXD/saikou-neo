@@ -69,6 +69,7 @@ import ani.saikou.neo.shared.home.Spotlight
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.theme.unlessMovingLess
 import ani.saikou.neo.tv.ui.ListButton
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
@@ -160,7 +161,8 @@ internal fun SpotlightShow(
         if (labelShow != null && show != null) delay(TEXT_OUT_MILLIS.toLong())
         labelShow = show
     }
-    val rise = with(LocalDensity.current) { LineRise.roundToPx() }
+    val distance = LineRise.unlessMovingLess()
+    val rise = with(LocalDensity.current) { distance.roundToPx() }
     Column(modifier.testTag(SPOTLIGHT_TAG)) {
         AnimatedContent(
             targetState = show,

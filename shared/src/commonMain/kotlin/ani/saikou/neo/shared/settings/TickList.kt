@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.settings
 
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 
 /** The releases Schedule can list besides Sub, which always shows. */
 public enum class ScheduleRelease { RAW, DUB }
@@ -11,6 +12,7 @@ public enum class TickList(
 ) {
     RELEASES(ScheduleRelease.entries),
     FORMATS(ShowFormat.entries),
+    HOME_ROWS(HomeRow.entries),
 }
 
 /** The items of [list] that are ticked now. */
@@ -26,35 +28,41 @@ public fun Settings.ticked(list: TickList): Set<Any> =
         TickList.FORMATS -> {
             schedule.formats
         }
+
+        TickList.HOME_ROWS -> {
+            homeRows
+        }
     }
 
-/** Whether [item] is the one item of [list] left ticked and has to stay so. Only formats keep one ticked. */
+/** Whether [item] is the one item of [list] left ticked and has to stay so. Formats and Home rows keep one ticked. */
 public fun Settings.isLastTick(
     list: TickList,
     item: Any,
-): Boolean = list == TickList.FORMATS && ticked(list) == setOf(item)
+): Boolean = list != TickList.RELEASES && ticked(list) == setOf(item)
 
-/** These settings with [item] of [list] ticked when [on], else unticked. Unticking the last format changes nothing. */
+/** These settings with [item] of [list] ticked when [on], else unticked. Unticking the last format or row changes nothing. */
 internal fun Settings.withTick(
     list: TickList,
     item: Any,
     on: Boolean,
 ): Settings =
-    copy(
-        schedule =
-            when (list) {
-                TickList.RELEASES -> {
-                    when (item as ScheduleRelease) {
-                        ScheduleRelease.RAW -> schedule.withRawEpisodes(on)
-                        ScheduleRelease.DUB -> schedule.copy(dubs = on)
-                    }
-                }
+    when (list) {
+        TickList.RELEASES -> {
+            when (item as ScheduleRelease) {
+                ScheduleRelease.RAW -> copy(schedule = schedule.withRawEpisodes(on))
+                ScheduleRelease.DUB -> copy(schedule = schedule.copy(dubs = on))
+            }
+        }
 
-                TickList.FORMATS -> {
-                    schedule.withFormat(item as ShowFormat, on)
-                }
-            },
-    )
+        TickList.FORMATS -> {
+            copy(schedule = schedule.withFormat(item as ShowFormat, on))
+        }
+
+        TickList.HOME_ROWS -> {
+            val rows = if (on) homeRows + (item as HomeRow) else homeRows - (item as HomeRow)
+            if (rows.isEmpty()) this else copy(homeRows = rows)
+        }
+    }
 
 /** How a tick list's row sums up what's ticked. */
 public sealed interface TickSummary {

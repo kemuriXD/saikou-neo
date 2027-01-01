@@ -41,6 +41,7 @@ import ani.saikou.neo.shared.catalogue.story
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.RestedShow
 import ani.saikou.neo.shared.home.SPOTLIGHT_TURN
+import ani.saikou.neo.tv.theme.LocalLook
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.ShowMeta
 import ani.saikou.neo.tv.ui.ShowTitle
@@ -79,7 +80,7 @@ internal fun SpotlightBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val base = NeoTheme.colors.bgBase
-    val drifts = rememberCanDrift()
+    val drifts = rememberCanDrift() && !LocalLook.current.moveLess
     Box(
         modifier.fillMaxSize().background(base).drawWithCache {
             val side =

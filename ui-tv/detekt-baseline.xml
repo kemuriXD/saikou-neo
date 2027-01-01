@@ -7,6 +7,7 @@
     <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoColors = staticCompositionLocalOf { NeoColors() }</ID>
     <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoDimensions = staticCompositionLocalOf { NeoDimensions() }</ID>
     <ID>CompositionLocalAllowlist:NeoTheme.kt:private val LocalNeoTypography = staticCompositionLocalOf { NeoTypography() }</ID>
+    <ID>CompositionLocalAllowlist:Look.kt:val LocalLook = staticCompositionLocalOf { Look() }</ID>
     <ID>CompositionLocalAllowlist:PopularArt.kt:/** What [popularArt] shows. The activity gives it. */ val LocalPopularArt = compositionLocalWithComputedDefaultOf { generateSequence(LocalContext.currentValue) { (it as? ContextWrapper)?.baseContext } .firstNotNullOfOrNull { (it as? PopularArtHost)?.popularArt } }</ID>
     <ID>CompositionLocalAllowlist:ReportThis.kt:/** What Report this does, or null in builds that can't send reports, which leave it out. The activity gives it. */ val LocalReportThis = compositionLocalWithComputedDefaultOf { generateSequence(LocalContext.currentValue) { (it as? ContextWrapper)?.baseContext } .firstNotNullOfOrNull { (it as? ReportThisHost)?.reportThis } }</ID>
     <ID>ContentSlotReused:NeoNavigation.kt:section: @Composable (section: Section, openSignIn: () -&gt; Unit) -&gt; Unit = { it, _ -&gt; SectionPlaceholder(it) }</ID>

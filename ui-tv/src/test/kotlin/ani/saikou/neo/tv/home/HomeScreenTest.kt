@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,9 @@ import ani.saikou.neo.shared.home.HomeState
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.RestedShow
 import ani.saikou.neo.shared.home.RowState
+import ani.saikou.neo.shared.settings.SpotlightChoice
+import ani.saikou.neo.tv.theme.LocalLook
+import ani.saikou.neo.tv.theme.Look
 import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
@@ -1184,5 +1188,102 @@ class HomeScreenTest {
         state = state.copy(rested = RestedShow(card(4)))
         compose.mainClock.advanceTimeBy(2_000)
         described("Show 3").assertCountEquals(0)
+    }
+
+    // #860: Off in Settings, Home starts with its rows.
+    @Test
+    fun withoutASpotlightHomeStartsOnTheFirstCard() {
+        val inView = mutableListOf<Boolean>()
+        compose.setContent {
+            NeoTheme { HomeScreen(loaded, onSpotlightInView = { inView += it }, spotlightChoice = SpotlightChoice.OFF) }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SPOTLIGHT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+        assertEquals(setOf(false), inView.toSet())
+
+        press(Key.DirectionDown)
+        press(Key.DirectionRight, times = 3)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+    }
+
+    @Test
+    fun withoutASpotlightUpFromTheFirstRowReachesTheUpdate() {
+        var opened = 0
+        compose.setContent {
+            NeoTheme { HomeScreen(loaded, update = "1.0.0", onOpenUpdate = { opened++ }, spotlightChoice = SpotlightChoice.OFF) }
+        }
+        compose.waitForIdle()
+
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(HOME_UPDATE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(1, opened)
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+    }
+
+    @Test
+    fun aStillSpotlightNeverMovesOnByItself() {
+        val inView = mutableListOf<Boolean>()
+        compose.setContent {
+            NeoTheme { HomeScreen(loaded, onSpotlightInView = { inView += it }, spotlightChoice = SpotlightChoice.STILL) }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+        assertEquals(setOf(false), inView.toSet())
+    }
+
+    @Test
+    fun onlyTheRowsPickedShow() {
+        compose.setContent { NeoTheme { HomeScreen(loaded, rows = setOf(HomeRow.POPULAR)) } }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertDoesNotExist()
+        enterRows()
+        compose.onNodeWithTag(homeCardTag(HomeRow.POPULAR, 0)).assertIsFocused()
+    }
+
+    // Home would be empty with only a row that has nothing in it, so the others show.
+    @Test
+    fun withNoSpotlightAndNothingInTheRowsPickedTheOthersShow() {
+        val state = loaded.copy(rows = loaded.rows + (HomeRow.CONTINUE_WATCHING to RowState.Loaded(emptyList())))
+        compose.setContent {
+            NeoTheme { HomeScreen(state, spotlightChoice = SpotlightChoice.OFF, rows = setOf(HomeRow.CONTINUE_WATCHING)) }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
+    }
+
+    @Test
+    fun withTitleArtworkOffTheTitleIsInWords() {
+        val spotlight = loaded.spotlight!!
+        val state = loaded.copy(spotlight = spotlight.copy(logos = spotlight.logos + (0 to Logo.Image("https://x/logo.png"))))
+        compose.setContent {
+            NeoTheme { CompositionLocalProvider(LocalLook provides Look(titleArtwork = false)) { HomeScreen(state) } }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertTextEquals("Show 0")
+    }
+
+    @Test
+    fun withMoveLessTheRowsComeUpAtOnce() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { NeoTheme { CompositionLocalProvider(LocalLook provides Look(moveLess = true)) { HomeScreen(loaded) } } }
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        val card = homeCardTag(HomeRow.TRENDING, 1)
+        val before = compose.onNodeWithTag(card).getUnclippedBoundsInRoot().top
+
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        assertEquals(142f, (before - compose.onNodeWithTag(card).getUnclippedBoundsInRoot().top).value, 2f)
     }
 }

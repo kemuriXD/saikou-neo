@@ -46,6 +46,7 @@ import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.home.formatName
+import ani.saikou.neo.tv.theme.LocalLook
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.ListButton
 import ani.saikou.neo.tv.ui.MetaLine
@@ -186,7 +187,7 @@ internal fun LiftedHeader(
     modifier: Modifier = Modifier,
 ) = Box(modifier.height(HeaderHeight).testTag(DETAILS_HEADER_TAG), contentAlignment = Alignment.CenterStart) {
     val title = state.details.card.displayTitle()
-    val logo = state.logo as? Logo.Image
+    val logo = (state.logo as? Logo.Image)?.takeIf { LocalLook.current.titleArtwork }
     var failed by remember(logo) { mutableStateOf(false) }
     if (logo != null && !failed) {
         val context = LocalPlatformContext.current

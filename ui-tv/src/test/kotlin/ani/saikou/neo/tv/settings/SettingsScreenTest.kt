@@ -36,6 +36,7 @@ import ani.saikou.neo.shared.account.SignInCheck
 import ani.saikou.neo.shared.account.SignInStanding
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.discord.DiscordProfile
+import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.QualityDefault
@@ -43,6 +44,7 @@ import ani.saikou.neo.shared.settings.ScheduleRelease
 import ani.saikou.neo.shared.settings.ScheduleSettings
 import ani.saikou.neo.shared.settings.Setting
 import ani.saikou.neo.shared.settings.Settings
+import ani.saikou.neo.shared.settings.SpotlightChoice
 import ani.saikou.neo.shared.settings.StillWatching
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.settings.SubtitleLanguage
@@ -794,7 +796,7 @@ class SettingsScreenTest {
         category(SettingsCategory.PLAYBACK).assertTopPositionInRootIsEqualTo(202.dp)
         category(SettingsCategory.SUBTITLES).assertTopPositionInRootIsEqualTo(253.dp)
         category(SettingsCategory.SOURCES).assertTopPositionInRootIsEqualTo(304.dp)
-        setting(Setting.UNAIRED_ANIME).assertLeftPositionInRootIsEqualTo(312.dp).assertWidthIsEqualTo(600.dp)
+        setting(Setting.SPOTLIGHT).assertLeftPositionInRootIsEqualTo(312.dp).assertWidthIsEqualTo(600.dp)
     }
 
     @Test
@@ -810,12 +812,11 @@ class SettingsScreenTest {
     @Test
     fun eachSettingShowsItsValueAndTheFocusedOneItsHelp() {
         show()
-        val help = compose.onNodeWithText("Shows them in rows and search before their first episode is out", useUnmergedTree = true)
+        val help = compose.onNodeWithText("The big artwork at the top of Home", substring = true, useUnmergedTree = true)
 
-        compose.onNodeWithText("Anime that haven’t aired", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Hidden", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Upcoming episodes", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Shown", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Spotlight", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Changes by itself", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Move less", useUnmergedTree = true).assertIsDisplayed()
         help.assertDoesNotExist()
         press(Key.DirectionRight)
         help.assertIsDisplayed()
@@ -1125,6 +1126,8 @@ class SettingsScreenTest {
                 Setting.PRIVATE_MODE,
                 Setting.CRASH_REPORTS,
                 Setting.SUBTITLES,
+                Setting.TITLE_ARTWORK,
+                Setting.MOVE_LESS,
             ),
             flipping.toSet(),
         )
@@ -1135,7 +1138,7 @@ class SettingsScreenTest {
         show()
 
         press(Key.DirectionRight)
-        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionDown, times = 7)
         setting(Setting.HIDE_SPOILERS).assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -1207,5 +1210,38 @@ class SettingsScreenTest {
         }
 
         choice(Setting.SKIP_OPENINGS, SkipChoice.Ask).assertIsFocused()
+    }
+
+    // #860
+    @Test
+    fun browsingStartsWithHomeAndCountsItsRows() {
+        val settings = mutableStateOf(Settings(homeRows = setOf(HomeRow.TRENDING, HomeRow.POPULAR)))
+        val ticks = mutableListOf<Triple<TickList, Any, Boolean>>()
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(
+                    settings.value,
+                    onChoose = { setting, value -> chosen += setting to value },
+                    onTick = { list, item, on -> ticks += Triple(list, item, on) },
+                )
+            }
+        }
+        press(Key.DirectionRight)
+        setting(Setting.SPOTLIGHT).assertIsFocused()
+        press(Key.DirectionCenter)
+        choice(Setting.SPOTLIGHT, SpotlightChoice.CHANGES).assertIsFocused()
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+        assertEquals(listOf(Setting.SPOTLIGHT to SpotlightChoice.OFF), chosen)
+
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(tickListTag(TickList.HOME_ROWS)).assertIsFocused().assertTextContains("2 of 4")
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals(listOf(Triple(TickList.HOME_ROWS, HomeRow.TRENDING, false)), ticks.toList<Any>())
+        back()
+        press(Key.DirectionDown)
+        setting(Setting.OPEN_ON).assertIsFocused()
     }
 }

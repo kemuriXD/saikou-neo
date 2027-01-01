@@ -124,6 +124,7 @@ class NeoNavigationTest {
         signedIn: Boolean = true,
         profile: AniListProfile? = null,
         actions: NavigationActions = NavigationActions(),
+        startOn: Section = Section.HOME,
     ) = restoration.setContent {
         NeoTheme {
             NeoNavigation(
@@ -191,6 +192,7 @@ class NeoNavigationTest {
                     Text(if (purpose == SignInPurpose.PairPhone) "Pair with your phone" else "Sign in with your phone")
                 },
                 signedIn = { signedIn },
+                startOn = startOn,
                 profile = profile,
                 signedOutProfile = { openSignIn ->
                     val signIn = remember { FocusRequester() }
@@ -893,7 +895,21 @@ class NeoNavigationTest {
         compose.onNodeWithText("Details for 0").assertExists()
         compose.onNodeWithTag(RAIL_TAG).assertExists()
     }
+
+    // #860: Open the app on, in Settings.
+    @Test
+    fun theAppCanOpenOnAnotherSectionAndBackGoesHome() {
+        show(startOn = Section.SCHEDULE)
+        compose.waitForIdle()
+        compose.onNodeWithText("Open from Schedule").assertIsFocused()
+
+        back()
+
+        compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
+    }
 }
 
 private fun hasTestTagStartingWith(prefix: String) =
-    SemanticsMatcher("Test tag starts with $prefix") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true }
+    SemanticsMatcher("Test tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }

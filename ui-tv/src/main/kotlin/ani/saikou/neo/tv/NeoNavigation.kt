@@ -222,8 +222,13 @@ fun NeoNavigation(
     beforeSettings: () -> Unit = {},
     // Lets what shows over the screens open them, such as Pair a phone on a sent report.
     actions: NavigationActions = remember { NavigationActions() },
+    // The section the app opens on, over Home.
+    startOn: Section = Section.HOME,
 ) {
-    val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Screen>(Screen.Home) }
+    val backStack =
+        rememberSaveable(saver = BackStackSaver) {
+            mutableStateListOf<Screen>(Screen.Home).apply { if (startOn != Section.HOME) add(Screen.Section(startOn)) }
+        }
     SideEffect {
         actions.openPairPhone = {
             if (backStack.lastOrNull() !is Screen.SignIn) backStack.add(Screen.SignIn(SignInPurpose.PairPhone))

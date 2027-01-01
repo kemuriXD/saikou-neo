@@ -198,4 +198,17 @@ class TvAccountViewModelTest {
             assertNull(model.profile.value)
             assertNull(model.malUser.value)
         }
+
+    // Until then, nobody signed in and not read yet look the same.
+    @Test
+    fun saysWhenTheAccountHasBeenRead() =
+        runTest(main) {
+            val model = TvAccountViewModel(OneAccount(), io = main)
+            assertEquals(false, model.read.value)
+
+            advanceUntilIdle()
+
+            assertEquals(true, model.read.value)
+            assertNull(model.profile.value)
+        }
 }

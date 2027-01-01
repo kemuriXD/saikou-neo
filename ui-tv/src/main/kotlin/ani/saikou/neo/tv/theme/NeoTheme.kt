@@ -13,10 +13,14 @@ private val LocalNeoTypography = staticCompositionLocalOf { NeoTypography() }
 private val LocalNeoDimensions = staticCompositionLocalOf { NeoDimensions() }
 
 /**
- * Applies the Saikou Neo design system, and maps it onto TV Material so its components match.
+ * Applies the Saikou Neo design system, and maps it onto TV Material so its components match. [look] is what the viewer
+ * chose in Settings.
  */
 @Composable
-fun NeoTheme(content: @Composable () -> Unit) {
+fun NeoTheme(
+    look: Look = Look(),
+    content: @Composable () -> Unit,
+) {
     val colors = NeoColors()
     val typography = NeoTypography()
     val dimensions = NeoDimensions()
@@ -24,6 +28,7 @@ fun NeoTheme(content: @Composable () -> Unit) {
         LocalNeoColors provides colors,
         LocalNeoTypography provides typography,
         LocalNeoDimensions provides dimensions,
+        LocalLook provides look,
     ) {
         MaterialTheme(
             colorScheme =
