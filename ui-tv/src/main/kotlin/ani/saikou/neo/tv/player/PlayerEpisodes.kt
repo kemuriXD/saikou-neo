@@ -2,21 +2,16 @@ package ani.saikou.neo.tv.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -41,13 +36,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AniZipEpisode
 import ani.saikou.neo.shared.catalogue.EpisodeKind
@@ -64,11 +58,13 @@ import ani.saikou.neo.tv.details.duration
 import ani.saikou.neo.tv.details.meta
 import ani.saikou.neo.tv.details.thumb
 import ani.saikou.neo.tv.home.displayTitle
-import ani.saikou.neo.tv.home.parseColour
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.NeoIcons
-import ani.saikou.neo.tv.ui.NeoTab
-import ani.saikou.neo.tv.ui.focusLift
+import ani.saikou.neo.tv.ui.NeoPanel
+import ani.saikou.neo.tv.ui.NeoPill
+import ani.saikou.neo.tv.ui.NeoRow
+import ani.saikou.neo.tv.ui.PanelDim
+import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.PillText
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import coil3.compose.AsyncImage
 
@@ -77,26 +73,18 @@ internal const val PLAYER_EPISODES_TAG = "player-episodes"
 internal fun drawerEpisodeTag(number: Int) = "player-episode-$number"
 
 // From the design.
-private val DrawerWidth = 420.dp
-private val DrawerSide = 24.dp
-private val DrawerEdge = 27.dp
-private val DrawerGap = 12.dp
-private val ChipHeight = 28.dp
-private val ChipPadding = 12.dp
-private val RowHeight = 72.dp
-private val RowRadius = 12.dp
+private val RowPadding = 8.dp
+private val RowMinHeight = 78.dp
+private val RowGap = 12.dp
+private val PillGap = 8.dp
 private val ThumbWidth = 112.dp
 private val ThumbHeight = 63.dp
-private val ThumbRadius = 8.dp
-private const val ROW_SCALE = 1.03f
-private const val DRAWER_SCRIM = 0.35f
-private const val DRAWER_FILL = 0.94f
-private const val NOW_FILL = 0.12f
+private val ThumbRadius = 9.dp
 private const val PLACEHOLDER_DIM = 0.5f
 
 /**
- * The episodes drawer, over the video as it keeps playing. Focus starts on the one [playing][PlayRequest.episode], in its
- * range. Picking another calls [onPick], and picking the one playing just closes the drawer through [onClose].
+ * The episodes panel, over the video as it keeps playing. Focus starts on the one [playing][PlayRequest.episode], in its
+ * range. Picking another calls [onPick], and picking the one playing just closes the panel through [onClose].
  */
 @Composable
 internal fun BoxScope.PlayerEpisodes(
@@ -106,8 +94,7 @@ internal fun BoxScope.PlayerEpisodes(
     onPick: (Int) -> Unit,
     onClose: () -> Unit,
 ) {
-    val colors = NeoTheme.colors
-    // How far the playing episode had got when the drawer opened.
+    // How far the playing episode had got when the panel opened.
     val watched = remember { if (playback.durationMs > 0) (playback.positionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f) else 0f }
     val ranges = remember(list.episodes.size) { episodeRanges(list.episodes.size) }
     val startRange = remember { ranges.indexOfFirst { request.episode in it }.coerceAtLeast(0) }
@@ -123,73 +110,11 @@ internal fun BoxScope.PlayerEpisodes(
         withFrameNanos {}
         startFocus.requestFocus()
     }
-    Box(Modifier.matchParentSize().background(colors.scrimPlayer.copy(alpha = DRAWER_SCRIM)))
-    Column(
-        Modifier
-            .align(Alignment.TopEnd)
-            .width(DrawerWidth)
-            .fillMaxHeight()
-            .background(colors.ink.copy(alpha = DRAWER_FILL))
-            .padding(top = DrawerEdge)
-            .testTag(PLAYER_EPISODES_TAG)
-            .keepsArrowsIn(),
-        verticalArrangement = Arrangement.spacedBy(DrawerGap),
-    ) {
-        Column(Modifier.padding(horizontal = DrawerSide), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                request.show.card
-                    .displayTitle()
-                    .uppercase(),
-                style =
-                    NeoTheme.typography.overline.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                    ),
-                color = parseColour(request.show.card.coverColor) ?: colors.pink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(R.string.player_episodes),
-                style = NeoTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
-                color = colors.paper,
-            )
-        }
-        if (ranges.isNotEmpty()) {
-            val chips = remember(ranges.size) { List(ranges.size) { FocusRequester() } }
-            LazyRow(
-                state = rememberLazyListState(startRange),
-                modifier =
-                    Modifier
-                        .focusProperties {
-                            onEnter = { if (requestedFocusDirection == FocusDirection.Up) chips[range].requestFocus() }
-                        }.focusGroup(),
-                contentPadding = PaddingValues(horizontal = DrawerSide, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(ranges) { index, each ->
-                    NeoTab(
-                        stringResource(R.string.details_episode_range, each.first, each.last),
-                        index == range,
-                        { range = index },
-                        Modifier
-                            .focusRequester(chips[index])
-                            .onFocusChanged { if (it.isFocused) range = index },
-                        height = ChipHeight,
-                        padding = ChipPadding,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        }
-        LazyColumn(
-            state = rows,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = DrawerSide, end = DrawerSide, top = 8.dp, bottom = DrawerEdge),
-            verticalArrangement = Arrangement.spacedBy(DrawerGap),
-        ) {
+    PanelDim()
+    NeoPanel(Modifier.keepsArrowsIn().testTag(PLAYER_EPISODES_TAG)) {
+        PanelHeading(stringResource(R.string.player_episodes), request.show.card.displayTitle())
+        if (ranges.isNotEmpty()) Ranges(ranges, range) { range = it }
+        PanelList(state = rows) {
             items(shown, key = { it.number }) { episode ->
                 val playing = episode.number == request.episode
                 EpisodeRow(
@@ -208,7 +133,34 @@ internal fun BoxScope.PlayerEpisodes(
     }
 }
 
-/** A row of the drawer: the still with its number and how much was watched, the title, and what it says of the episode. */
+/** The ranges of a long series. Focus on one shows it, and Up from the list lands on the one shown. */
+@Composable
+private fun Ranges(
+    ranges: List<IntRange>,
+    shown: Int,
+    onShow: (Int) -> Unit,
+) {
+    val pills = remember(ranges.size) { List(ranges.size) { FocusRequester() } }
+    LazyRow(
+        state = rememberLazyListState(shown),
+        modifier =
+            Modifier
+                .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) pills[shown].requestFocus() } }
+                .focusGroup(),
+        contentPadding = PaddingValues(vertical = PillGap / 2),
+        horizontalArrangement = Arrangement.spacedBy(PillGap),
+    ) {
+        itemsIndexed(ranges) { index, each ->
+            NeoPill(
+                onClick = { onShow(index) },
+                selected = index == shown,
+                modifier = Modifier.focusRequester(pills[index]).onFocusChanged { if (it.isFocused) onShow(index) },
+            ) { Text(stringResource(R.string.details_episode_range, each.first, each.last), style = PillText) }
+        }
+    }
+}
+
+/** An episode: its still with how much was watched, then its number with what there is to say of it, over its title. */
 @Composable
 private fun EpisodeRow(
     episode: AniZipEpisode,
@@ -221,78 +173,38 @@ private fun EpisodeRow(
     modifier: Modifier,
 ) {
     val colors = NeoTheme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(RowHeight),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(RowRadius)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (playing) colors.paper.copy(alpha = NOW_FILL) else Color.Transparent,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-        interactionSource = interactions,
-    ) {
+    val typography = NeoTheme.typography
+    NeoRow(onClick, modifier, fill = if (playing) colors.row else Color.Transparent) { focused ->
         Row(
-            Modifier.fillMaxHeight().padding(start = 4.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.heightIn(min = RowMinHeight).padding(RowPadding),
+            horizontalArrangement = Arrangement.spacedBy(RowGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(ThumbWidth, ThumbHeight)
-                    .clip(RoundedCornerShape(ThumbRadius))
-                    .background(colors.surfaceRaised),
-            ) {
+            Box(Modifier.size(ThumbWidth, ThumbHeight).clip(RoundedCornerShape(ThumbRadius)).background(colors.bgHigh)) {
                 val thumb = episode.thumb(backdrop)
                 AsyncImage(thumb?.url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                if (thumb?.dimmed == true) Box(Modifier.matchParentSize().background(colors.ink.copy(alpha = PLACEHOLDER_DIM)))
+                if (thumb?.dimmed == true) Box(Modifier.matchParentSize().background(colors.bgBase.copy(alpha = PLACEHOLDER_DIM)))
                 if (playing) WatchedLine(watched) else ThumbOverlay((line as? EpisodeLine.Marked)?.mark)
-                Text(
-                    episode.number.toString(),
-                    style = NeoTheme.typography.title.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold),
-                    color = colors.paper,
-                    modifier =
-                        Modifier
-                            .padding(4.dp)
-                            .background(colors.ink, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f)) {
+                val number = stringResource(R.string.details_episode_number, episode.number)
+                val about = lineText(episode, line, upcoming)
                 Text(
-                    episode.title ?: stringResource(R.string.details_episode_number, episode.number),
-                    style = NeoTheme.typography.label.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(number) }
+                        about?.let { append(" · $it") }
+                    },
+                    style = typography.caption,
+                    color =
+                        when {
+                            focused -> colors.focusTextMuted
+                            playing -> colors.accentText
+                            else -> colors.textSecondary
+                        },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                lineText(episode, line, upcoming)?.let {
-                    val tint =
-                        when {
-                            focused -> colors.onFocusMuted
-                            playing -> colors.pinkLight
-                            else -> colors.textMuted
-                        }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (line == EpisodeLine.Marked(EpisodeMark.Watched)) {
-                            Icon(NeoIcons.Tick, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
-                        }
-                        Text(
-                            it,
-                            style = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                episode.title?.let { Text(it, style = typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -319,7 +231,9 @@ private fun lineText(
         }
 
         EpisodeLine.Plain -> {
-            episode.meta(film = false, upcoming)
+            // There's only room for the date, which is what counts for one that isn't out.
+            val shown = if (upcoming && episode.airDate != null) episode.copy(minutes = null) else episode
+            shown.meta(film = false, upcoming)
         }
     }
 

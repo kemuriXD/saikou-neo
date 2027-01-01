@@ -69,6 +69,7 @@ import ani.saikou.neo.shared.discover.DiscoverViewModel
 import ani.saikou.neo.shared.home.ContinueWatchingViewModel
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeViewModel
+import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.SeeMoreViewModel
 import ani.saikou.neo.shared.library.LibraryViewModel
 import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
@@ -528,6 +529,7 @@ class MainActivity :
                                                             episode,
                                                             episodeTitle,
                                                             (state as? DetailsState.Loaded)?.backdrop,
+                                                            (state as? DetailsState.Loaded)?.logo ?: Logo.None,
                                                         ).copy(
                                                             episodes = (state as? DetailsState.Loaded)?.episodes,
                                                             progress = (state as? DetailsState.Loaded)?.place,

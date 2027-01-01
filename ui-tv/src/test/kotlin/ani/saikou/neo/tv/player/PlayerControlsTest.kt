@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.player
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -25,15 +28,18 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.media3.common.Tracks
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import ani.saikou.neo.extension.api.Quality
+import ani.saikou.neo.extension.api.Server
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
 import ani.saikou.neo.shared.catalogue.AniZipEpisode
@@ -58,7 +64,6 @@ import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.SkipOffer
 import ani.saikou.neo.shared.playback.UpNextEpisode
 import ani.saikou.neo.shared.sources.InstalledSource
-import ani.saikou.neo.tv.theme.NeoColors
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -214,13 +219,10 @@ class PlayerControlsTest {
         pausedAWhile()
 
         compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertExists()
-        compose.onNodeWithText("PAUSED").assertExists()
+        compose.onNodeWithText("Paused").assertExists()
         compose.onNodeWithText("Death Note").assertExists()
-        compose.onNodeWithText("E7 · Rebirth").assertExists()
-        compose.onNodeWithText("What happens in 7").assertExists()
-        compose.onNodeWithText("12:04 of 23:40 · 12 min left · ends ", substring = true).assertExists()
-        compose.onNodeWithText(" if you carry on", substring = true).assertExists()
-        compose.onNodeWithText("Any button to carry on").assertExists()
+        compose.onNodeWithText("Episode 7 · Rebirth · 11:36 left").assertExists()
+        compose.onNodeWithText("Resume").assertIsFocused()
         assertFalse(controlsShown())
     }
 
@@ -229,6 +231,17 @@ class PlayerControlsTest {
     fun anyButtonCarriesOn() {
         pausedAWhile()
         press(Key.DirectionLeft)
+
+        assertEquals(listOf("play"), playback.calls)
+        compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertDoesNotExist()
+        assertFalse(controlsShown())
+    }
+
+    // OK is the press of the Resume button, and it counts once.
+    @Test
+    fun okCarriesOnOnce() {
+        pausedAWhile()
+        press(Key.DirectionCenter)
 
         assertEquals(listOf("play"), playback.calls)
         compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertDoesNotExist()
@@ -246,9 +259,9 @@ class PlayerControlsTest {
         compose.onNodeWithTag(PLAYER_PAUSED_TAG).assertDoesNotExist()
     }
 
-    // #77: the Next card shows the next episode and plays it. With none, there's no card.
+    // #77: Next plays the next episode. With none, there's no button.
     @Test
-    fun theNextCardShowsTheNextEpisodeAndPlaysIt() {
+    fun nextPlaysTheNextEpisode() {
         var next by mutableStateOf<UpNextEpisode?>(UpNextEpisode(8, "The Cleanup Crew", null, null))
         val pressed = mutableListOf<String>()
         compose.setContent {
@@ -265,9 +278,8 @@ class PlayerControlsTest {
         }
         press(Key.DirectionDown)
 
-        compose.onNodeWithText("NEXT").assertExists()
-        compose.onNodeWithText("E8 · The Cleanup Crew").assertExists()
-        compose.onNodeWithTag(PLAYER_NEXT_TAG).requestFocus()
+        repeat(3) { press(Key.DirectionRight) }
+        compose.onNodeWithTag(PLAYER_NEXT_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(listOf("next"), pressed)
 
@@ -297,7 +309,6 @@ class PlayerControlsTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Skip opening").assertExists()
-        compose.onNodeWithText("Press OK · leaves in 5 s").assertExists()
         press(Key.DirectionCenter)
 
         assertTrue("seek 150000" in playback.calls)
@@ -391,6 +402,7 @@ class PlayerControlsTest {
     fun upFromTheBarOpensTheDrawerAndBackReturnsToTheBar() {
         showDrawer()
         press(Key.DirectionDown)
+        press(Key.DirectionUp)
         compose.onNodeWithTag(PLAYER_BAR_TAG).assertIsFocused()
         press(Key.DirectionUp)
         assertTrue(drawerOpen())
@@ -415,8 +427,7 @@ class PlayerControlsTest {
     fun theEpisodesButtonOpensTheDrawerAndGetsFocusBack() {
         showDrawer()
         press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
+        repeat(3) { press(Key.DirectionRight) }
         compose.onNodeWithText("Episodes").assertIsFocused()
         press(Key.DirectionCenter)
         assertTrue(drawerOpen())
@@ -441,7 +452,7 @@ class PlayerControlsTest {
         press(Key.DirectionUp)
 
         compose.onNodeWithTag(drawerEpisodeTag(7)).assert(hasText("Playing now", substring = true))
-        compose.onNodeWithTag(drawerEpisodeTag(8)).assert(hasText("Filler · 24 min"))
+        compose.onNodeWithTag(drawerEpisodeTag(8)).assert(hasText("Episode 8 · Filler · 24 min"))
         compose.onNodeWithTag(drawerEpisodeTag(6)).assert(!hasText("Filler", substring = true))
     }
 
@@ -549,7 +560,7 @@ class PlayerControlsTest {
         controls.openPanel(PanelTab.Server)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Demo source · Demo, Sub · Sub").assertIsFocused()
+        compose.onNodeWithText("Demo, Sub").assertIsFocused()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
 
@@ -579,8 +590,8 @@ class PlayerControlsTest {
         controls.openPanel(PanelTab.Server)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Demo source · Demo, Sub · Sub").assertIsFocused().assertIsSelected()
-        compose.onNodeWithText("Demo source · Demo, Backup · Sub · Didn’t play").assertExists()
+        compose.onNodeWithText("Demo, Sub").assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Didn’t play · Sub").assertExists()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
         press(Key.DirectionUp)
@@ -598,7 +609,7 @@ class PlayerControlsTest {
         compose.waitForIdle()
 
         assertEquals(0, compose.onAllNodesWithText("Japanese").fetchSemanticsNodes().size)
-        press(Key.DirectionLeft)
+        repeat(2) { press(Key.DirectionUp) }
         compose.onNodeWithText("Hindi").assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -690,10 +701,10 @@ class PlayerControlsTest {
     }
 
     @Test
-    fun leftMovesToAudioWithoutSeekingAndNamesAnUnnamedTrack() {
+    fun upMovesToAudioAndNamesAnUnnamedTrack() {
         show()
         press(Key.Menu)
-        press(Key.DirectionLeft)
+        repeat(2) { press(Key.DirectionUp) }
         compose.onNodeWithText("Audio 2").assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -711,74 +722,132 @@ class PlayerControlsTest {
         assertEquals(0, compose.onAllNodesWithText("Track 1").fetchSemanticsNodes().size)
     }
 
-    // #603: a stream with no audio tracks to pick has no Audio column for Left to land in.
+    // #603: a stream with no audio tracks to pick has no Audio list.
     @Test
-    fun withNoAudioToPickThereIsNoAudioColumn() {
+    fun withNoAudioToPickThereIsNoAudioList() {
         playback.audio = emptyList()
         show()
         press(Key.Menu)
 
-        assertEquals(0, compose.onAllNodesWithText("Audio · ", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Audio").fetchSemanticsNodes().size)
         compose.onNodeWithText("English").assertIsFocused()
         press(Key.DirectionLeft)
         compose.onNodeWithText("English").assertIsFocused()
         assertEquals(emptyList<String>(), playback.calls)
     }
 
+    private fun manySubtitles(count: Int = 20) {
+        playback.subtitles = List(count) { TrackOption(2 + it, 0, "Language $it", selected = it == 10) }
+    }
+
+    // Long lists take turns, and Left and Right swap them without seeking.
     @Test
-    fun leftAndRightPastTheColumnsMoveBetweenTabs() {
+    fun leftAndRightSwapLongLists() {
+        manySubtitles()
         show()
         press(Key.Menu)
+        compose.onNodeWithText("Language 10").assertIsFocused()
+        compose.onNodeWithText("Japanese").assertDoesNotExist()
+
+        press(Key.DirectionLeft)
+        compose.onNodeWithText("Japanese").assertIsFocused()
+        press(Key.DirectionLeft)
+        compose.onNodeWithText("Japanese").assertIsFocused()
         press(Key.DirectionRight)
-        compose.onNodeWithText("1080p").assertIsFocused()
-        press(Key.DirectionLeft)
-        compose.onNodeWithText("English").assertIsFocused()
+        compose.onNodeWithText("Language 10").assertIsFocused()
         assertEquals(emptyList<String>(), playback.calls)
     }
 
     @Test
-    fun upFromTheTopOfAListGoesToItsTabWithoutChangingIt() {
+    fun aLongListScrollsToItsEndsAndKeepsFocus() {
+        manySubtitles()
         show()
         press(Key.Menu)
-        press(Key.DirectionUp)
-        press(Key.DirectionUp)
 
-        compose.onNodeWithTag(playerPanelTabTag(PanelTab.Tracks)).assertIsFocused()
-        compose.onNodeWithText("Off").assertExists()
+        repeat(9) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Language 19").assertIsFocused()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsFocused()
+        press(Key.DirectionUp)
+        compose.onNodeWithText("Language 19").assertIsFocused()
+        repeat(20) { press(Key.DirectionUp) }
+        compose.onNodeWithText("Off").assertIsFocused()
+    }
+
+    // Focus on the name of a list shows it, and stays on the name.
+    @Test
+    fun theNamesOverLongListsSwapThem() {
+        manySubtitles()
+        show()
+        press(Key.Menu)
+        repeat(12) { press(Key.DirectionUp) }
+        compose.onNodeWithTag(playerPanelHalfTag(PanelHalf.Subtitles)).assertIsFocused().assertIsSelected()
+
+        press(Key.DirectionLeft)
+        compose.onNodeWithTag(playerPanelHalfTag(PanelHalf.Audio)).assertIsFocused().assertIsSelected()
+        compose.onNodeWithText("Japanese").assertExists()
+        press(Key.DirectionDown)
+        compose.onNodeWithText("Japanese").assertIsFocused()
+    }
+
+    @Test
+    fun manyServersTakeTurnsWithTheQualities() {
+        val calls = mutableListOf<String>()
+        val servers = List(12) { PlayServer(demo, FoundServer("$it", "Server $it", ServerEdition.SUB, 24), 12) }
+        compose.setContent {
+            NeoTheme {
+                PlayerScreen(
+                    PlayerState(servers[4], PlayerPhase.Playing(answered.copy(heights = listOf(1080, 720))), servers = servers),
+                    request.copy(servers = servers),
+                    PlayerActions(onServer = { server, _ -> calls += server.server.id }),
+                    playback,
+                    controls,
+                    video = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        controls.openPanel(PanelTab.Quality)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1080p").assertIsFocused()
+        press(Key.DirectionRight)
+        compose.onNodeWithText("Server 4").assertIsFocused()
+        repeat(7) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Server 11").assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf("11"), calls)
     }
 
     @Test
     fun changingSpeedShowsOnTheButton() {
         show()
-        press(Key.Menu)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        repeat(5) { press(Key.DirectionRight) }
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("Normal").assertIsFocused()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
         assertEquals(listOf("speed 1.25"), playback.calls)
         back()
-        press(Key.DirectionDown)
 
-        compose.onNodeWithText("1.25×").assertExists()
+        compose.onNodeWithText("1.25×").assertIsFocused()
     }
 
     @Test
-    fun aButtonOpensItsTabAndBackReturnsToIt() {
+    fun aButtonOpensItsPanelAndBackReturnsToIt() {
         show()
         press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
-        compose.onNodeWithText("1×").assertIsFocused()
+        repeat(5) { press(Key.DirectionRight) }
+        compose.onNodeWithText("Speed").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(PanelTab.Speed, controls.state.value.panel)
 
         back()
         assertFalse(panelOpen())
         assertTrue(controlsShown())
-        compose.onNodeWithText("1×").assertIsFocused()
+        compose.onNodeWithText("Speed").assertIsFocused()
     }
 
     // #720: the remote's first Back went to the focus system, which left nothing lit, and only a second Back closed the panel.
@@ -786,10 +855,8 @@ class PlayerControlsTest {
     fun oneRemoteBackClosesThePanelAndFocusGoesBackToItsButton() {
         show()
         press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
-        compose.onNodeWithText("1080p").assertIsFocused()
+        repeat(4) { press(Key.DirectionRight) }
+        compose.onNodeWithText("Quality").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(PanelTab.Quality, controls.state.value.panel)
 
@@ -797,7 +864,7 @@ class PlayerControlsTest {
 
         assertFalse(panelOpen())
         assertTrue(controlsShown())
-        compose.onNodeWithText("1080p").assertIsFocused()
+        compose.onNodeWithText("Quality").assertIsFocused()
     }
 
     // From Android 13 the release of Back skips the window's views and goes to the back handler. The press alone, taken
@@ -806,9 +873,7 @@ class PlayerControlsTest {
     fun oneBackWhoseReleaseGoesToTheBackHandlerClosesThePanelOnly() {
         show()
         press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        repeat(4) { press(Key.DirectionRight) }
         press(Key.DirectionCenter)
         assertEquals(PanelTab.Quality, controls.state.value.panel)
 
@@ -816,7 +881,7 @@ class PlayerControlsTest {
 
         assertFalse(panelOpen())
         assertTrue(controlsShown())
-        compose.onNodeWithText("1080p").assertIsFocused()
+        compose.onNodeWithText("Quality").assertIsFocused()
 
         backWithReleaseToHandler()
         assertFalse(controlsShown())
@@ -827,9 +892,7 @@ class PlayerControlsTest {
     fun oneBackWhoseReleaseComesBeforeTheBackHandlerClosesThePanelOnly() {
         show()
         press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        repeat(4) { press(Key.DirectionRight) }
         press(Key.DirectionCenter)
         assertEquals(PanelTab.Quality, controls.state.value.panel)
 
@@ -838,7 +901,7 @@ class PlayerControlsTest {
 
         assertFalse(panelOpen())
         assertTrue(controlsShown())
-        compose.onNodeWithText("1080p").assertIsFocused()
+        compose.onNodeWithText("Quality").assertIsFocused()
 
         // The next press is a press of its own.
         remoteBack()
@@ -874,20 +937,22 @@ class PlayerControlsTest {
 
     // #500: OK with the controls hidden shows them and the video keeps playing.
     @Test
-    fun okShowsTheControlsOnTheBarWithoutPausing() {
+    fun okShowsTheControlsOnPlayWithoutPausing() {
         show()
         press(Key.DirectionCenter)
 
         assertEquals(emptyList<String>(), playback.calls)
         assertTrue(playback.playing)
         assertTrue(controlsShown())
-        compose.onNodeWithTag(PLAYER_BAR_TAG).assertIsFocused()
+        compose.onNodeWithTag(PLAYER_PLAY_PAUSE_TAG).assertIsFocused()
     }
 
     @Test
     fun okOnTheBarPausesAndPlaysAgain() {
         show()
         press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(PLAYER_BAR_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         press(Key.DirectionCenter)
 
@@ -897,7 +962,6 @@ class PlayerControlsTest {
     @Test
     fun okOnPlayPauses() {
         show()
-        press(Key.DirectionDown)
         press(Key.DirectionDown)
         compose.onNodeWithTag(PLAYER_PLAY_PAUSE_TAG).assertIsFocused()
         press(Key.DirectionCenter)
@@ -940,51 +1004,47 @@ class PlayerControlsTest {
     }
 
     @Test
-    fun theBarShowsTheTitleTimeAndWhenItEnds() {
+    fun theControlsShowTheTitleTheTimeAndHowMuchIsLeft() {
         show()
         press(Key.DirectionDown)
 
-        compose.onNodeWithText("DEATH NOTE").assertExists()
-        compose.onNodeWithText("E7 · Rebirth").assertExists()
-        compose.onNodeWithText("Demo source · Demo, Sub · 1080p · Sub").assertExists()
-        compose.onNodeWithText("12:04 / 23:40").assertExists()
-        compose.onNodeWithText("Ends ", substring = true).assertExists()
+        compose.onNodeWithText("Death Note").assertExists()
+        compose.onNodeWithText("Episode 7 · Rebirth").assertExists()
+        compose.onNodeWithText("12:04").assertExists()
+        compose.onNodeWithText("11:36 left").assertExists()
     }
 
     @Test
-    fun knownSegmentsAreNamedStretches() {
-        show(listOf(Segment(SegmentKind.Recap, 0, 70_000), Segment(SegmentKind.Opening, 70_000, 160_000)))
-        press(Key.DirectionDown)
-
-        compose.onNodeWithText("Recap").assertExists()
-        compose.onNodeWithText("Opening").assertExists()
-        compose.onNodeWithText("12:04 / 23:40 · Episode").assertExists()
-    }
-
-    @Test
-    fun downFromTheBarLandsOnPlayAndFocusPassesOverDimmedButtons() {
+    fun rightFromPlayGoesThroughEveryButton() {
         show()
-        press(Key.DirectionDown)
         press(Key.DirectionDown)
         compose.onNodeWithTag(PLAYER_PLAY_PAUSE_TAG).assertIsFocused()
 
         press(Key.DirectionRight)
-        compose.onNodeWithText("Episodes").assertExists()
+        compose.onNodeWithContentDescription("Back 10 seconds").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(listOf("seek 714000"), playback.calls)
+        press(Key.DirectionRight)
+        compose.onNodeWithContentDescription("Forward 10 seconds").assertIsFocused()
+        // With no other episode to go to, there's no Next and no Episodes.
+        compose.onNodeWithText("Episodes").assertDoesNotExist()
+        press(Key.DirectionRight)
         compose.onNodeWithText("Audio and subtitles").assertIsFocused()
         press(Key.DirectionRight)
-        compose.onNodeWithText("1080p").assertIsFocused()
+        compose.onNodeWithText("Quality").assertIsFocused()
         press(Key.DirectionRight)
-        compose.onNodeWithText("1×").assertIsFocused()
+        compose.onNodeWithText("Speed").assertIsFocused()
     }
 
     @Test
-    fun upFromPlayAndPauseGoesBackToTheBar() {
+    fun upFromPlayGoesToTheBarAndDownComesBack() {
         show()
-        press(Key.DirectionDown)
         press(Key.DirectionDown)
         press(Key.DirectionUp)
 
         compose.onNodeWithTag(PLAYER_BAR_TAG).assertIsFocused()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(PLAYER_PLAY_PAUSE_TAG).assertIsFocused()
     }
 
     @Test
@@ -1013,12 +1073,12 @@ class PlayerControlsTest {
             }
         }
         press(Key.DirectionDown)
+        press(Key.DirectionUp)
         compose.onNodeWithTag(PLAYER_BAR_TAG).assertIsFocused()
         remoteBack()
         assertFalse(controlsShown())
         assertEquals(0, left)
 
-        press(Key.DirectionDown)
         press(Key.DirectionDown)
         compose.onNodeWithTag(PLAYER_PLAY_PAUSE_TAG).assertIsFocused()
         remoteBack()
@@ -1064,7 +1124,6 @@ class PlayerControlsTest {
         show()
         hold(Key.DirectionLeft)
         val before = playback.calls.toList()
-        compose.onNodeWithText("stay at 12:04", substring = true).assertExists()
 
         back()
 
@@ -1090,6 +1149,7 @@ class PlayerControlsTest {
         press(Key.DirectionDown)
         assertEquals(top(PLAYER_BAR_TAG), above)
 
+        press(Key.DirectionUp)
         hold(Key.DirectionRight)
         assertEquals(top(PLAYER_SCRUB_TAG), above)
 
@@ -1123,6 +1183,7 @@ class PlayerControlsTest {
 
         // Below the last row, where only the panel is (#359).
         val panel = compose.onNodeWithTag(PLAYER_PANEL_TAG).captureToImage().toPixelMap()
-        assertEquals(NeoColors().ink, panel[panel.width / 2, panel.height - 4])
+        val colour = panel[panel.width / 2, panel.height - 4]
+        assertTrue("The panel is $colour", colour.luminance() < 0.05f)
     }
 }

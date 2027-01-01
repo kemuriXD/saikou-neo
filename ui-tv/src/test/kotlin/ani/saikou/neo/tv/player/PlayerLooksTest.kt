@@ -1,7 +1,9 @@
 package ani.saikou.neo.tv.player
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.media3.common.Tracks
 import ani.saikou.neo.extension.api.Quality
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.extension.api.StreamFormat
@@ -132,14 +135,13 @@ class PlayerLooksTest {
     }
 
     @Test
-    fun aFocusedTileShowsOnTheVideoAndOkKeepsIt() {
+    fun aFocusedLookShowsOnTheVideoAndOkKeepsIt() {
         show()
         openLooks()
 
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         compose.onNodeWithTag(lookTileTag(softShadow)).assertIsFocused()
         assertEquals("preview $softShadow", calls.last())
-        compose.onNodeWithText("use Soft shadow").assertExists()
 
         press(Key.DirectionCenter)
         assertEquals("keep", calls.last())
@@ -149,8 +151,8 @@ class PlayerLooksTest {
     fun backPutsTheSavedLookBackAndReturnsToTheRow() {
         show()
         openLooks()
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
         assertEquals("preview $boxed", calls.last())
 
         back()
@@ -205,8 +207,7 @@ class PlayerLooksTest {
     fun leftAndRightChangeTheSizeAndThePosition() {
         show()
         openLooks()
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        repeat(SubtitleSettings().looks.size) { press(Key.DirectionDown) }
         compose.onNodeWithTag(PLAYER_LOOK_SIZE_TAG).assertIsFocused()
         assertEquals("preview null", calls.last())
 
@@ -229,18 +230,18 @@ class PlayerLooksTest {
     }
 
     @Test
-    fun subtitlesInThePictureGreyTheLookAndTheTiming() {
+    fun subtitlesInThePictureGreyTheLookAndHaveNoTiming() {
         playback.subtitles = emptyList()
         show(server = hardSubServer)
         press(Key.Menu)
 
         compose.onNodeWithText("These subtitles are part of the video").assertExists()
-        compose.onNodeWithText("Subtitles in the video can’t be moved").assertExists()
+        compose.onNodeWithTag(PLAYER_PANEL_TIMING_TAG).assertDoesNotExist()
         compose.onNodeWithTag(PLAYER_PANEL_LOOK_TAG).assertIsNotEnabled()
     }
 
     @Test
-    fun aStyledTrackGreysTheTilesStartsOnSizeAndCanTakeMyLook() {
+    fun aStyledTrackHasNoLooksStartsOnSizeAndCanTakeMyLook() {
         show(looks = subtitles(styledTrack = true))
         openLooks()
 
@@ -248,7 +249,7 @@ class PlayerLooksTest {
             .onNodeWithText(
                 "This track has its own styling, including signs. It keeps its look. Your size still applies.",
             ).assertExists()
-        compose.onNodeWithTag(lookTileTag(boxed)).assertIsNotEnabled()
+        compose.onNodeWithTag(lookTileTag(boxed)).assertDoesNotExist()
         compose.onNodeWithTag(PLAYER_LOOK_SIZE_TAG).assertIsFocused()
 
         press(Key.DirectionDown)
