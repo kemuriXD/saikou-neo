@@ -31,7 +31,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.tv.theme.NeoTheme
 
 // From the design's Components page: a side panel floats 16 dp in from the right, and as tall as what's in it.
-private val PanelWidth = 372.dp
+internal val PanelWidth = 372.dp
 private val PanelInsetX = 16.dp
 private val PanelInsetY = 19.dp
 private val PanelGap = 6.dp

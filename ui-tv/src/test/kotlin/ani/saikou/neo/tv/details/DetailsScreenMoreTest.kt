@@ -843,6 +843,18 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(DETAILS_COUNTDOWN_TAG).assert(hasText("4 h 40 min") and hasText("Until episode 1"))
     }
 
+    // AniList often knows how many episodes a show will have long before it knows when they air.
+    @Test
+    fun aShowThatIsntOutDoesntOfferToPlayWithoutAnAirDate() {
+        val later = details.copy(status = "NOT_YET_RELEASED", nextEpisode = null)
+        compose.setContent {
+            NeoTheme { DetailsScreen(DetailsState.Loaded(later), list = ListButtonState.Shown(null, 12)) }
+        }
+
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused().assert(hasText("Add to list"))
+    }
+
     @Test
     fun anUnwatchedEpisodesMenuMarksItWatchedUpToThere() {
         val marked = mutableListOf<Pair<Int, Boolean>>()

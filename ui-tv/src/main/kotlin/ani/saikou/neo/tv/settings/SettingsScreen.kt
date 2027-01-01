@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +20,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,9 +45,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -62,22 +60,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.about.AboutLink
-import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.catalogue.ShowFormat
-import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.shared.playback.SkipChoice
 import ani.saikou.neo.shared.settings.AudioDefault
 import ani.saikou.neo.shared.settings.NextEpisode
@@ -104,7 +97,6 @@ import ani.saikou.neo.shared.sources.SourcesState
 import ani.saikou.neo.shared.sources.UpdatesState
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.player.lookName
-import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.NeoIcons
@@ -115,8 +107,8 @@ import ani.saikou.neo.tv.ui.NeoSettingRow
 import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.PanelDim
 import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.PanelWidth
 import ani.saikou.neo.tv.ui.RememberFocus
-import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.remembersFocus
 
 internal const val SETTINGS_PANEL_TAG = "settings-panel"
@@ -145,81 +137,75 @@ internal fun settingChoiceTag(
         else -> value.toString()
     }
 
-/** The groups on the left of Settings, each with a line on what it covers and its settings, after any tick lists. */
+/** What's on the left of Settings, each with its [icon] and the settings it lists, after any tick lists. */
 enum class SettingsCategory(
     @param:StringRes val title: Int,
-    @param:StringRes val intro: Int,
-    val settings: List<Setting>,
+    val icon: ImageVector,
+    val settings: List<Setting> = emptyList(),
     val tickLists: List<TickList> = emptyList(),
 ) {
     BROWSING(
         R.string.settings_browsing,
-        R.string.settings_browsing_intro,
+        NeoIcons.Home,
         listOf(Setting.UNAIRED_ANIME, Setting.UPCOMING_EPISODES, Setting.HIDE_SPOILERS),
     ),
     SCHEDULE(
         R.string.settings_schedule,
-        R.string.settings_schedule_intro,
+        NeoIcons.Schedule,
         listOf(Setting.CHINESE_ANIMATION, Setting.SHORT_EPISODES),
         listOf(TickList.RELEASES, TickList.FORMATS),
     ),
     PLAYBACK(
         R.string.settings_playback,
-        R.string.settings_playback_intro,
+        NeoIcons.Play,
         listOf(
             Setting.SKIP_OPENINGS,
             Setting.SKIP_ENDINGS,
             Setting.NEXT_EPISODE,
             Setting.STILL_WATCHING,
-            Setting.SUB_OR_DUB,
             Setting.REWIND,
         ),
     ),
 
-    // Opens its own page for the look, then lists its settings.
-    SUBTITLES(R.string.settings_subtitles, R.string.settings_subtitles_intro, listOf(Setting.SUBTITLES, Setting.SUBTITLE_LANGUAGE)),
+    // Its settings, and a page of its own for how subtitles look.
+    SUBTITLES(R.string.settings_subtitles, NeoIcons.Subtitles, listOf(Setting.SUBTITLES, Setting.SUBTITLE_LANGUAGE)),
 
     // Lists the installed sources rather than settings.
-    SOURCES(R.string.settings_sources, R.string.settings_sources_intro, emptyList()),
+    SOURCES(R.string.settings_sources, NeoIcons.Puzzle),
 
-    // Shows the AniList account, or Sign in with your phone. Signed in, these settings follow it (ADR 0053).
+    // The accounts on this TV, or Sign in. Signed in, what watching does to them follows (ADR 0053).
     ACCOUNT(
         R.string.settings_account,
-        R.string.settings_account_intro,
+        NeoIcons.Profile,
         listOf(Setting.UPDATE_ANILIST, Setting.PRIVATE_MODE, Setting.CRASH_REPORTS),
     ),
 
-    // The phones that can reach this TV, each with Remove (ADR 0044).
-    PHONES(R.string.settings_phones, R.string.settings_phones_intro, emptyList()),
+    // The phones that can reach this TV (ADR 0044).
+    PHONES(R.string.settings_phones, NeoIcons.Phone),
 
-    // Sends a bug report (#99). Hidden in builds that can't send one.
-    REPORT(R.string.settings_report, R.string.report_intro, emptyList()),
-
-    // In-app updates (#78). Hidden in builds that don't check.
-    UPDATES(R.string.settings_updates, R.string.settings_updates_intro, emptyList()),
-
-    // The version, what's new in it, and where to find more (#724).
-    ABOUT(R.string.settings_about, R.string.settings_about_intro, emptyList()),
+    // The version and its updates (#78), what's new in it, where to find more (#724), and Report a bug (#99).
+    ABOUT(R.string.settings_about, NeoIcons.Info),
 }
 
 // Playback lists these under "When an episode starts", after its other settings.
-private val PlayerDefaults = listOf(Setting.AUDIO, Setting.QUALITY)
+private val PlayerDefaults = listOf(Setting.SUB_OR_DUB, Setting.AUDIO, Setting.QUALITY)
 
-// From the design, less the rail: the title sits on the safe area and both panes start 80 dp down. Categories are
-// 220 dp wide from the margin, and the settings start 248 dp after it and run to the safe area.
-private val PaneTop = 80.dp
-private val CategoryWidth = 220.dp
-private val SettingsOffset = 248.dp
-private val CategoryHeight = 44.dp
-private val CategoryPadding = 16.dp
+// From the design: the title sits at the top left over the categories, and what's in one starts beside them.
+private val EdgeX = 48.dp
+private val TitleTop = 36.dp
+private val CategoriesTop = 100.dp
+private val CategoryWidth = 228.dp
+private val CategoryHeight = 47.dp
 private val CategoryGap = 4.dp
-private val RowGap = 8.dp
+private val CategoryIcon = 20.dp
+private val CategoryPadding = 16.dp
+private val CategoryIconGap = 12.dp
+private val PaneStart = 312.dp
 
 // Between the rows of a panel.
 internal val ChoicePanelGap = 6.dp
 
-private val TickHeight = 56.dp
-private val TickGap = 6.dp
+private val TickHeight = 60.dp
 private val TickPadding = 14.dp
 
 // A category's settings rise this far as they fade in.
@@ -229,14 +215,13 @@ private val CategoryRise = 12.dp
 private val PanelSlide = 24.dp
 
 /**
- * Settings: categories on the left and the shown one's settings on the right, each with its value.
+ * Settings: categories on the left and the shown one's settings on the right, in groups.
  * Resting on a category shows its settings; Right goes into them and Left comes back. Selecting a setting opens its
  * choices in a panel, and selecting one there calls [onChoose] with it. A tick list opens its items in a panel, where
  * selecting one calls [onTick] to tick or untick it. Sources lists the installed [sources], and adds and
  * removes them through [sourceActions], which also check them, with each source's check in [checks]. Subtitles opens
  * a page of its own for [subtitles], changed through [subtitleActions]. It opens on [start]. Sources shows how many
- * [updates] there are beside it. Updates, in builds that check, shows [appUpdates] (#78). About shows [about], with
- * What's new and Credits as pages of their own (#724).
+ * [updates] there are beside it. About shows [about], the app's updates in [appUpdates] (#78), and [report].
  */
 @Composable
 fun SettingsScreen(
@@ -262,19 +247,7 @@ fun SettingsScreen(
 ) = RememberFocus { focus ->
     val shown = rememberSaveable { mutableStateOf(start) }
     var subtitlesOpen by rememberSaveable { mutableStateOf(false) }
-    var creditsOpen by rememberSaveable { mutableStateOf(false) }
-    val whatsNew = about.state?.whatsNew
-    if (whatsNew != null) {
-        WhatsNewScreen(about.state.build.version, whatsNew) {
-            focus.restoring = ABOUT_WHATS_NEW_TAG
-            about.onCloseWhatsNew()
-        }
-    } else if (creditsOpen) {
-        CreditsScreen {
-            focus.restoring = ABOUT_CREDITS_TAG
-            creditsOpen = false
-        }
-    } else if (subtitlesOpen) {
+    if (subtitlesOpen) {
         SubtitlesPage(subtitles, subtitleActions) {
             // Back on Settings, focus goes back to the row that opened the page.
             focus.restoring = SUBTITLES_ENTRY_TAG
@@ -298,7 +271,6 @@ fun SettingsScreen(
             appUpdates,
             phones,
             about,
-            { creditsOpen = true },
             onRunSetup,
             runSetup,
         ) {
@@ -325,7 +297,6 @@ private fun SettingsPage(
     appUpdates: AppUpdates,
     phones: PairedPhones,
     about: AboutSettings,
-    openCredits: () -> Unit,
     onRunSetup: () -> Unit,
     runSetup: FocusRequester,
     openSubtitles: () -> Unit,
@@ -343,12 +314,12 @@ private fun SettingsPage(
     val tickRows = remember { TickList.entries.associateWith { FocusRequester() } }
     // Opened on Sources, as from an episode with no sources, focus goes straight to Add a source (#606).
     val sourcesUi = remember { SourcesUi().apply { toAdd = shown == SettingsCategory.SOURCES } }
-    val subtitlesEntry = remember { FocusRequester() }
     val accountUi = remember { AccountUi() }
     val reportUi = remember { ReportUi() }
     val updatesUi = remember { UpdatesUi() }
     val phonesUi = remember { PhonesUi() }
     val aboutUi = remember { AboutUi() }
+    val paired = !phones.state?.phones.isNullOrEmpty()
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
@@ -360,18 +331,18 @@ private fun SettingsPage(
     }
     // While a deleted past report's Undo shows focused, its keys come first, as with the AniList notice.
     val pastNoticeKeys = remember { NoticeKeys() }
-    Box(Modifier.fillMaxSize().background(colors.ink).onPreviewKeyEvent(pastNoticeKeys::onKey)) {
+    Box(Modifier.fillMaxSize().background(colors.bgBase).onPreviewKeyEvent(pastNoticeKeys::onKey)) {
         Text(
             stringResource(R.string.section_settings),
-            style = ScreenTitle,
-            color = colors.paper,
-            modifier = Modifier.padding(start = dimensions.gridMargin, top = dimensions.safeY),
+            style = NeoTheme.typography.display.copy(fontSize = 34.sp, lineHeight = 42.sp),
+            color = colors.textPrimary,
+            modifier = Modifier.padding(start = EdgeX, top = TitleTop),
         )
         // Focus coming in lands on the category shown, not the first. Opened from another screen, the first request can
         // be lost while that screen fades out, and focus then comes in from nowhere.
         Column(
             Modifier
-                .padding(start = dimensions.gridMargin, top = PaneTop)
+                .padding(start = EdgeX, top = CategoriesTop)
                 .width(CategoryWidth)
                 .focusProperties { onEnter = { if (!sourcesUi.enterAdd()) categories.getValue(shown).requestFocus() } }
                 .focusGroup(),
@@ -380,11 +351,6 @@ private fun SettingsPage(
             val hidden =
                 setOfNotNull(
                     SettingsCategory.PHONES.takeIf { phones.state == null },
-                    SettingsCategory.REPORT.takeIf { report.state == null },
-                    SettingsCategory.UPDATES.takeIf {
-                        appUpdates.state ==
-                            null
-                    },
                     SettingsCategory.ABOUT.takeIf { about.state == null },
                 )
             (SettingsCategory.entries - hidden).forEach { category ->
@@ -393,7 +359,7 @@ private fun SettingsPage(
                     count =
                         when (category) {
                             SettingsCategory.SOURCES -> updates.updates
-                            SettingsCategory.UPDATES -> if (appUpdates.state?.available != null) 1 else 0
+                            SettingsCategory.ABOUT -> if (appUpdates.state?.available != null) 1 else 0
                             else -> 0
                         },
                     selected = category == shown,
@@ -405,34 +371,30 @@ private fun SettingsPage(
                             .focusProperties {
                                 right =
                                     when (category) {
-                                        SettingsCategory.SUBTITLES -> {
-                                            subtitlesEntry
+                                        SettingsCategory.SOURCES -> {
+                                            sourcesUi.entry(sources, checks, updates)
                                         }
 
                                         SettingsCategory.ACCOUNT -> {
-                                            accountUi.signIn
+                                            accountUi.entry(account)
                                         }
 
                                         SettingsCategory.PHONES -> {
                                             phonesUi.entry(phones)
                                         }
 
-                                        SettingsCategory.REPORT -> {
-                                            reportUi.entry(report)
-                                        }
-
-                                        SettingsCategory.UPDATES -> {
-                                            updatesUi.entry(appUpdates)
-                                        }
-
                                         SettingsCategory.ABOUT -> {
-                                            aboutUi.entry
+                                            report.past
+                                                ?.takeIf { it.open }
+                                                ?.rows
+                                                ?.firstOrNull()
+                                                ?.let { reportUi.pastRow(it.report.code) }
+                                                ?: aboutUi.entry(appUpdates, updatesUi)
                                         }
 
                                         else -> {
                                             category.tickLists.firstOrNull()?.let(tickRows::getValue)
-                                                ?: category.settings.firstOrNull()?.let(rows::getValue)
-                                                ?: sourcesUi.addSource
+                                                ?: rows.getValue(category.settings.first())
                                         }
                                     }
                             },
@@ -448,7 +410,8 @@ private fun SettingsPage(
             targetState = shown,
             modifier =
                 Modifier
-                    .padding(start = dimensions.gridMargin + SettingsOffset, end = dimensions.safeX, top = PaneTop)
+                    .padding(start = PaneStart)
+                    .width(PaneWidth)
                     .focusGroup(),
             transitionSpec = {
                 (
@@ -458,26 +421,7 @@ private fun SettingsPage(
             },
             label = "category",
         ) { category ->
-            if (category == SettingsCategory.REPORT) {
-                ReportPane(report, reportUi, categories.getValue(category))
-                return@AnimatedContent
-            }
-            if (category == SettingsCategory.PHONES) {
-                PairedPhonesPane(phones, phonesUi, categories.getValue(category))
-                return@AnimatedContent
-            }
-            if (category == SettingsCategory.UPDATES) {
-                UpdatesPane(appUpdates, updatesUi, categories.getValue(category))
-                return@AnimatedContent
-            }
-            if (category == SettingsCategory.ABOUT) {
-                AboutPane(about, aboutUi, categories.getValue(category), openCredits)
-                return@AnimatedContent
-            }
-            if (category == SettingsCategory.SOURCES) {
-                SourcesPane(sources, sourcesUi, categories.getValue(category), checks, sourceActions, updates)
-                return@AnimatedContent
-            }
+            val toCategory = Modifier.focusProperties { left = categories.getValue(category) }
             // A setting with two values has no panel: selecting it switches to the other one.
             val settingRows: @Composable (List<Setting>) -> Unit = { shown ->
                 shown.forEach { setting ->
@@ -485,88 +429,86 @@ private fun SettingsPage(
                         setting,
                         value = settings[setting],
                         onClick = { if (setting.hasPanel) open = setting else onChoose(setting, setting.other(settings[setting])) },
-                        modifier =
-                            Modifier
-                                .focusRequester(rows.getValue(setting))
-                                .remembersFocus("setting-${setting.name}")
-                                .focusProperties { left = categories.getValue(category) },
+                        modifier = toCategory.focusRequester(rows.getValue(setting)).remembersFocus("setting-${setting.name}"),
                     )
                 }
             }
-            if (category == SettingsCategory.ACCOUNT) {
-                // With MyAnimeList under the account, the watching rows can pass the bottom, so it scrolls like Playback.
-                Column(
-                    Modifier.padding(bottom = dimensions.safeY).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AccountPane(account, accountUi, categories.getValue(category))
-                    if (account.profile != null) {
-                        SettingsOverline(R.string.settings_account_watching)
-                        settingRows(category.settings - Setting.CRASH_REPORTS)
+            when (category) {
+                SettingsCategory.PHONES -> {
+                    PairedPhonesPane(phones, phonesUi, categories.getValue(category))
+                }
+
+                SettingsCategory.ABOUT -> {
+                    if (report.past?.open == true) {
+                        PastReportsPane(report, reportUi, categories.getValue(category))
+                    } else {
+                        AboutPane(about, aboutUi, appUpdates, updatesUi, report, reportUi, categories.getValue(category))
                     }
-                    // Crash reports follow the app, not the AniList account, so they have their own heading and show
-                    // signed out too.
-                    SettingsOverline(R.string.settings_account_this_app)
-                    settingRows(listOf(Setting.CRASH_REPORTS))
-                    // What crash reports send is in the privacy policy, a row away (#724).
-                    if (about.state != null) {
-                        LinkRow(AboutLink.PRIVACY, aboutUi, Modifier.focusProperties { left = categories.getValue(category) })
+                }
+
+                SettingsCategory.SOURCES -> {
+                    SourcesPane(sources, sourcesUi, categories.getValue(category), checks, sourceActions, updates, paired)
+                }
+
+                SettingsCategory.ACCOUNT -> {
+                    SettingsGroups {
+                        AccountList(account, accountUi, categories.getValue(category))
+                        if (account.profile != null) {
+                            SettingsGroup(stringResource(R.string.settings_account_watching)) {
+                                settingRows(category.settings - Setting.CRASH_REPORTS)
+                            }
+                        }
+                        // Crash reports follow the app, not an account, so they have their own group and show signed
+                        // out too.
+                        SettingsGroup(stringResource(R.string.settings_account_this_app)) {
+                            settingRows(listOf(Setting.CRASH_REPORTS))
+                            // What crash reports send is in the privacy policy, a row away (#724).
+                            if (about.state != null) LinkRow(AboutLink.PRIVACY, aboutUi, toCategory)
+                            // Setup is about the whole app, so it sits with the other app-wide settings.
+                            NavRow(
+                                stringResource(R.string.settings_run_setup),
+                                stringResource(R.string.settings_run_setup_help),
+                                "",
+                                RUN_SETUP_TAG,
+                                onClick = onRunSetup,
+                                modifier = toCategory.focusRequester(runSetup).remembersFocus(RUN_SETUP_TAG),
+                            )
+                        }
                     }
-                    // Setup is about the whole app, so it sits with the other app-wide settings, signed in or not.
-                    NavRow(
-                        stringResource(R.string.settings_run_setup),
-                        stringResource(R.string.settings_run_setup_help),
-                        "",
-                        RUN_SETUP_TAG,
-                        onClick = onRunSetup,
-                        modifier =
-                            Modifier
-                                .focusRequester(runSetup)
-                                .remembersFocus(RUN_SETUP_TAG)
-                                .focusProperties { left = categories.getValue(category) },
-                    )
                 }
-                return@AnimatedContent
-            }
-            // Playback has more rows than fit, so the list scrolls to the focused one, which stays above the safe area.
-            Column(
-                Modifier.padding(bottom = dimensions.safeY).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
-            ) {
-                Text(stringResource(category.intro), style = Intro, color = colors.textMuted, modifier = Modifier.padding(bottom = 6.dp))
-                if (category == SettingsCategory.SUBTITLES) {
-                    NavRow(
-                        stringResource(R.string.settings_subtitles_open),
-                        stringResource(R.string.settings_subtitles_open_help),
-                        stringResource(R.string.subs_summary, lookName(subtitles.look), subtitles.size.percent),
-                        SUBTITLES_ENTRY_TAG,
-                        onClick = openSubtitles,
-                        modifier =
-                            Modifier
-                                .focusRequester(subtitlesEntry)
-                                .remembersFocus(SUBTITLES_ENTRY_TAG)
-                                .focusProperties { left = categories.getValue(category) },
-                    )
-                }
-                category.tickLists.forEach { list ->
-                    val text = list.text()
-                    NavRow(
-                        stringResource(text.title),
-                        stringResource(text.help),
-                        tickSummary(list, settings),
-                        tickListTag(list),
-                        onClick = { openTicks = list },
-                        modifier =
-                            Modifier
-                                .focusRequester(tickRows.getValue(list))
-                                .remembersFocus("ticklist-${list.name}")
-                                .focusProperties { left = categories.getValue(category) },
-                    )
-                }
-                settingRows(category.settings)
-                if (category == SettingsCategory.PLAYBACK) {
-                    SettingsOverline(R.string.settings_playback_start)
-                    settingRows(PlayerDefaults)
+
+                else -> {
+                    SettingsGroups {
+                        val playback = category == SettingsCategory.PLAYBACK
+                        SettingsGroup(stringResource(if (playback) R.string.settings_playing else category.title)) {
+                            category.tickLists.forEach { list ->
+                                val text = list.text()
+                                NavRow(
+                                    stringResource(text.title),
+                                    stringResource(text.help),
+                                    tickSummary(list, settings),
+                                    tickListTag(list),
+                                    onClick = { openTicks = list },
+                                    modifier =
+                                        toCategory.focusRequester(tickRows.getValue(list)).remembersFocus("ticklist-${list.name}"),
+                                )
+                            }
+                            settingRows(category.settings)
+                            if (category == SettingsCategory.SUBTITLES) {
+                                NavRow(
+                                    stringResource(R.string.settings_subtitles_open),
+                                    stringResource(R.string.settings_subtitles_open_help),
+                                    stringResource(R.string.subs_summary, lookName(subtitles.look), subtitles.size.percent),
+                                    SUBTITLES_ENTRY_TAG,
+                                    onClick = openSubtitles,
+                                    modifier = toCategory.remembersFocus(SUBTITLES_ENTRY_TAG),
+                                )
+                            }
+                        }
+                        if (playback) {
+                            SettingsGroup(stringResource(R.string.settings_playback_start)) { settingRows(PlayerDefaults) }
+                        }
+                    }
                 }
             }
         }
@@ -600,34 +542,17 @@ private fun SettingsPage(
                 modifier = motion,
             )
         }
-        SlidingPanel(appUpdates.state?.followed?.takeIf { updatesUi.choosingChannel }) { followed, active, motion ->
-            val close = {
-                updatesUi.choosingChannel = false
-                updatesUi.backToChannel = true
-            }
-            UpdateChannelPanel(
-                followed,
-                onChoose = { channel ->
-                    appUpdates.onFollow(channel)
-                    close()
-                },
-                onClose = close,
-                active = active,
-                modifier = motion,
-            )
-        }
-        AboutLinkDialog(aboutUi)
-        SourcesPanels(sources, sourcesUi, sourceActions, checks)
+        SourcesPanels(sources, sourcesUi, sourceActions, checks, updates, paired)
         FromPhonePanel(fromPhone)
         if (fromPhone.state?.onBoard == true) FromPhoneBoard(fromPhone)
-        // Once Add from my phone closes, focus goes back to it.
+        // Once Add from my phone closes, focus goes back to the button that led to it.
         val fromPhoneOpen = fromPhone.state != null
         var wasOpen by remember { mutableStateOf(false) }
         LaunchedEffect(fromPhoneOpen) {
-            if (!fromPhoneOpen && wasOpen) sourcesUi.fromPhone.requestFocus()
+            if (!fromPhoneOpen && wasOpen) sourcesUi.addedFrom.requestFocus()
             wasOpen = fromPhoneOpen
         }
-        // Clear all in Past reports asks first. Keep them takes focus back to Clear all.
+        // Clear all in the reports you've sent asks first. Keep them takes focus back to Clear all.
         SlidingPanel(Unit.takeIf { report.past?.open == true && report.past.confirmingClear }) { _, active, _ ->
             ClearPastDialog(
                 active,
@@ -641,7 +566,7 @@ private fun SettingsPage(
                 },
             )
         }
-        // Remove on a paired phone asks first. Either answer puts focus back in the list.
+        // OK on a paired phone asks whether to forget it. Either answer puts focus back in the list.
         SlidingPanel(phones.state?.asking) { phone, active, _ ->
             RemovePhoneDialog(
                 phone,
@@ -650,69 +575,17 @@ private fun SettingsPage(
                 onRemove = { phonesUi.remove(phones, phone) },
             )
         }
-        // Closed in the same frame either way, so focus can move to Sign in or back to Sign out.
-        SlidingPanel(Unit.takeIf { accountUi.asking && account.profile != null }) { _, active, _ ->
-            SignOutDialog(
-                active,
-                onStay = {
-                    accountUi.asking = false
-                    accountUi.focusNext = accountUi.signOut
-                },
-                onSignOut = {
-                    accountUi.asking = false
-                    accountUi.focusNext = accountUi.signIn
-                    account.onSignOut()
-                },
-            )
-        }
-        SlidingPanel(Unit.takeIf { accountUi.askingMal && account.profile != null && account.malUser != null }) { _, active, _ ->
-            RemoveMalDialog(
-                active,
-                onKeep = {
-                    accountUi.askingMal = false
-                    accountUi.focusNext = accountUi.removeMal
-                },
-                onRemove = {
-                    accountUi.askingMal = false
-                    // The pill goes with it, so focus moves up to Sign out.
-                    accountUi.focusNext = accountUi.signOut
-                    account.onRemoveMal()
-                },
-            )
-        }
-        SlidingPanel(Unit.takeIf { accountUi.askingDiscord && account.profile != null && account.discord is TvDiscord.Connected }) {
-            _,
-            active,
-            _,
-            ->
-            DisconnectDiscordDialog(
-                active,
-                onStay = {
-                    accountUi.askingDiscord = false
-                    accountUi.focusNext = accountUi.disconnectDiscord
-                },
-                onDisconnect = {
-                    accountUi.askingDiscord = false
-                    // The pill goes with it, so focus moves up to the row above.
-                    accountUi.focusNext = if (account.malUser != null) accountUi.removeMal else accountUi.signOut
-                    account.onDisconnectDiscord()
-                },
-            )
+        AccountPanels(account, accountUi)
+        AboutPanels(about, aboutUi)
+        // Over About only, as a report that's been sent stays until it's closed.
+        if (shown == SettingsCategory.ABOUT) {
+            UpdatePanels(appUpdates, updatesUi)
+            ReportPanels(report, reportUi, aboutUi)
+            PastReportPanel(report, reportUi)
         }
         if (report.past?.open == true) PastReportNotice(report.past.deleted, report.pastActions.onUndo, pastNoticeKeys)
     }
 }
-
-/** A heading in capitals over a group of settings. */
-@Composable
-private fun SettingsOverline(
-    @StringRes text: Int,
-) = Text(
-    stringResource(text).uppercase(),
-    style = Overline,
-    color = NeoTheme.colors.textFaint,
-    modifier = Modifier.padding(top = 4.dp),
-)
 
 /**
  * A panel for [open] that fades in with the screen dimming behind it and slides a little way in from the right, and
@@ -755,6 +628,7 @@ internal fun BoxScope.SidePanel(
     modifier: Modifier,
     tag: String = SETTINGS_PANEL_TAG,
     gap: Dp = ChoicePanelGap,
+    width: Dp = PanelWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Ahead of the navigation's own, so Back closes the panel and stays on Settings.
@@ -767,29 +641,12 @@ internal fun BoxScope.SidePanel(
             .focusProperties { onExit = { if (active) cancelFocusChange() } }
             .focusGroup(),
         gap,
-        content = content,
+        width,
+        content,
     )
 }
 
-internal val ScreenTitle
-    @Composable get() = NeoTheme.typography.headline.copy(fontSize = 26.sp, lineHeight = 32.sp)
-
-internal val PaneTitle
-    @Composable get() = NeoTheme.typography.panelTitle
-
-// The whole line, so the settings under the intro start where the design has them.
-internal val Intro
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 14.sp, lineHeight = 20.sp, lineHeightStyle = FullLine)
-
-private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-
-private val Name
-    @Composable get() = NeoTheme.typography.label.copy(fontWeight = FontWeight.SemiBold)
-
-internal val Help
-    @Composable get() = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
-
-/** A category: a soft fill when it's the one shown, paper when focused. A [count] above 0 shows in a pink badge. */
+/** A category: a soft fill when it's the one shown, white when focused. A [count] above 0 shows in a pink badge. */
 @Composable
 private fun Category(
     category: SettingsCategory,
@@ -812,33 +669,38 @@ private fun Category(
         colors =
             SelectableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                contentColor = colors.textTertiary,
-                selectedContainerColor = colors.fillTonal,
-                selectedContentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                focusedSelectedContainerColor = colors.focus,
-                focusedSelectedContentColor = colors.onFocus,
+                contentColor = colors.textSecondary,
+                selectedContainerColor = colors.glassMid,
+                selectedContentColor = colors.textPrimary,
+                focusedContainerColor = colors.focusFill,
+                focusedContentColor = colors.focusText,
+                focusedSelectedContainerColor = colors.focusFill,
+                focusedSelectedContentColor = colors.focusText,
             ),
         scale = SelectableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = CategoryPadding), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = CategoryPadding),
+            horizontalArrangement = Arrangement.spacedBy(CategoryIconGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(category.icon, contentDescription = null, modifier = Modifier.size(CategoryIcon))
             Text(
                 stringResource(category.title),
-                style = NeoTheme.typography.labelLarge,
+                style = NeoTheme.typography.rowTitle,
                 modifier = Modifier.weight(1f),
             )
             if (count > 0) {
                 val said = pluralStringResource(R.plurals.sources_updates_count, count, count)
                 Box(
                     Modifier
-                        .background(colors.pink, CircleShape)
+                        .background(colors.accentFill, CircleShape)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                         .clearAndSetSemantics { contentDescription = said },
                 ) {
                     Text(
                         count.toString(),
-                        style = NeoTheme.typography.caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        style = NeoTheme.typography.captionStrong,
                         color = colors.onAccent,
                     )
                 }
@@ -847,7 +709,7 @@ private fun Category(
     }
 }
 
-/** A setting: its name with a help line under it, and its value with an arrow on the right. */
+/** A setting: its name, with a help line under it while it has focus, and its value on the right. */
 @Composable
 private fun SettingRow(
     setting: Setting,
@@ -1198,7 +1060,7 @@ private fun BoxScope.TickPanel(
     LaunchedEffect(Unit) { first.requestFocus() }
     SidePanel(stringResource(text.title), active, onClose, modifier) {
         PanelHeading(stringResource(text.title), stringResource(text.panelHelp))
-        Column(verticalArrangement = Arrangement.spacedBy(TickGap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ChoicePanelGap)) {
             list.items.forEachIndexed { index, item ->
                 val on = item in ticked
                 val locked = settings.isLastTick(list, item)
@@ -1241,19 +1103,19 @@ private fun TickRow(
             .semantics {
                 role = Role.Checkbox
                 toggleableState = ToggleableState(ticked)
-            }.height(TickHeight),
+            },
     ) { focused ->
         Row(
-            Modifier.fillMaxSize().padding(horizontal = TickPadding),
+            Modifier.heightIn(min = TickHeight).padding(horizontal = TickPadding, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val content = LocalContentColor.current
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = Name, maxLines = 1)
+                Text(name, style = NeoTheme.typography.label, maxLines = 1)
                 if (help != null) {
                     val helpColor = if (warns && !focused) colors.warning else content.copy(alpha = 0.72f)
-                    Text(help, style = Help, color = helpColor, maxLines = 1)
+                    Text(help, style = NeoTheme.typography.caption, color = helpColor)
                 }
             }
             TickBox(ticked, outline = content.copy(alpha = if (focused) 1f else 0.6f))

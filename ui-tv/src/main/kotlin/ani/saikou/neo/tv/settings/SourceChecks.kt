@@ -19,8 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +38,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoRowState
 import ani.saikou.neo.tv.ui.PanelHeading
 import java.io.File
 import kotlin.time.Duration
@@ -65,17 +64,32 @@ private fun failedText(reason: FailReason): String {
     return stringResource(R.string.checks_failed, why.replaceFirstChar { it.lowercase() })
 }
 
-/** Where a source's check has got to, in a row's second line, with an icon in its colour. */
+/** Where a source's check has got to: a row's second line, and how it stands on the right. */
 @Composable
-internal fun checkStatus(check: SourceCheck): Pair<String, Pair<ImageVector, Color>> {
+internal fun checkStatus(check: SourceCheck): Pair<String, NeoRowState> {
     val colors = NeoTheme.colors
     val reason = check.failed
     return when {
-        check.status == CheckStatus.WAITING -> stringResource(R.string.checks_waiting) to (NeoIcons.Waiting to colors.textMuted)
-        check.status == CheckStatus.RUNNING -> stringResource(check.running) to (NeoIcons.Busy to colors.accentText)
-        reason != null -> failedText(reason) to (NeoIcons.Warning to colors.warning)
-        check.status == CheckStatus.STOPPED -> stringResource(R.string.checks_stopped) to (NeoIcons.Waiting to colors.textMuted)
-        else -> stringResource(R.string.checks_works, seconds(check.took)) to (NeoIcons.Passed to colors.paper)
+        check.status == CheckStatus.WAITING -> {
+            stringResource(R.string.checks_next) to NeoRowState(stringResource(R.string.checks_waiting), colors.textSecondary)
+        }
+
+        check.status == CheckStatus.RUNNING -> {
+            stringResource(check.running) to NeoRowState(stringResource(R.string.sources_state_checking), colors.accentText)
+        }
+
+        reason != null -> {
+            failedText(reason) to NeoRowState(stringResource(R.string.sources_state_not_working), colors.error)
+        }
+
+        check.status == CheckStatus.STOPPED -> {
+            stringResource(R.string.checks_stopped) to NeoRowState(stringResource(R.string.sources_state_stopped), colors.textSecondary)
+        }
+
+        else -> {
+            stringResource(R.string.checks_works, seconds(check.took)) to
+                NeoRowState(stringResource(R.string.sources_state_working), colors.good)
+        }
     }
 }
 
@@ -88,18 +102,6 @@ private val SourceCheck.running
             CheckStep.SERVERS -> R.string.checks_running_servers
             CheckStep.STREAM -> R.string.checks_running_stream
         }
-
-/** Check all, or Stop checks while any check is [going]. */
-@Composable
-internal fun CheckAllPill(
-    going: Boolean,
-    onCheckAll: () -> Unit,
-    onStop: () -> Unit,
-    modifier: Modifier,
-) {
-    val text = stringResource(if (going) R.string.checks_stop_all else R.string.checks_check_all)
-    RowPill(text, if (going) NeoIcons.Stop else NeoIcons.Pulse, text, if (going) onStop else onCheckAll, modifier)
-}
 
 private enum class Phase(
     val title: Int,
@@ -148,11 +150,11 @@ internal fun BoxScope.CheckPanel(
             ) {
                 SourceBadge(source.name, source.icon?.let(::File))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(source.name, style = RowTitle, color = colors.paper)
-                    Text(stringResource(R.string.sources_version, source.version), style = Small, color = colors.textMuted)
+                    Text(source.name, style = RowTitle, color = colors.textPrimary)
+                    Text(stringResource(R.string.sources_version, source.version), style = Small, color = colors.textSecondary)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.lineSoft))
         }
         val steps = check?.steps.orEmpty()
         CheckStep.entries.forEachIndexed { index, step ->
@@ -166,7 +168,7 @@ internal fun BoxScope.CheckPanel(
                 Phase.STOPPED -> stringResource(R.string.checks_summary_stopped)
             },
             style = Body,
-            color = colors.textMuted,
+            color = colors.textSecondary,
         )
         Spacer(Modifier.weight(1f))
         val first = Modifier.focusRequester(primary)
@@ -205,9 +207,9 @@ private fun StepLine(
     val (icon, tint) =
         when {
             outcome is StepOutcome.Failed -> NeoIcons.Warning to colors.warning
-            outcome != null -> NeoIcons.Passed to colors.paper
+            outcome != null -> NeoIcons.Passed to colors.textPrimary
             running -> NeoIcons.Busy to colors.accentText
-            else -> NeoIcons.Waiting to colors.textFaint
+            else -> NeoIcons.Waiting to colors.textTertiary
         }
     val detail =
         when {
@@ -221,14 +223,14 @@ private fun StepLine(
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 1.dp).size(22.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(step.label), style = RowTitle, color = if (result == null) colors.textMuted else colors.paper)
-            Text(detail, style = Small, color = colors.textMuted)
+            Text(stringResource(step.label), style = RowTitle, color = if (result == null) colors.textSecondary else colors.textPrimary)
+            Text(detail, style = Small, color = colors.textSecondary)
         }
         result?.let {
             Text(
                 seconds(it.took),
                 style = Body.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                color = colors.textMuted,
+                color = colors.textSecondary,
             )
         }
     }

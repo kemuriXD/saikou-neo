@@ -1,46 +1,30 @@
 package ani.saikou.neo.tv.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import ani.saikou.neo.shared.pairing.PairedPhoneRow
 import ani.saikou.neo.shared.pairing.PairedPhonesState
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.ListTile
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoListRow
+import ani.saikou.neo.tv.ui.NeoMessage
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -48,7 +32,7 @@ import java.util.Locale
 
 /**
  * Settings > Paired phones (ADR 0044): [state] lists the phones that can reach this TV, or is null where the TV can't
- * have any, which hides the category. Remove asks first, through [onAskRemove], then [onKeep] or [onRemove]. Pair a
+ * have any, which hides the category. OK on one asks whether to forget it, through [onAskRemove], then [onKeep] or [onRemove]. Pair a
  * phone, below the list, calls [onPairPhone]. [onShow] reads the list again each time it comes into view.
  */
 class PairedPhones(
@@ -63,17 +47,17 @@ class PairedPhones(
 internal const val PHONES_PAIR_TAG = "phones-pair"
 internal const val PHONE_REMOVE_DIALOG_TAG = "phone-remove-dialog"
 
-internal fun phoneRemoveTag(id: String) = "phone-remove-$id"
+internal fun phoneRowTag(id: String) = "phone-$id"
 
 /** Where focus goes once the list or the question changes. */
 internal sealed interface PhoneFocus {
-    /** The Remove at [index], or the one before it, once [gone] has left the list. */
+    /** The phone at [index], or the one before it, once [gone] has left the list. */
     data class Row(
         val index: Int,
         val gone: String,
     ) : PhoneFocus
 
-    /** Back to [id]'s Remove, once Keep it puts the question away. */
+    /** Back to [id]'s row, once Keep it puts the question away. */
     data class Kept(
         val id: String,
     ) : PhoneFocus
@@ -87,7 +71,7 @@ internal class PhonesUi {
 
     fun row(id: String): FocusRequester = rows.getOrPut(id) { FocusRequester() }
 
-    /** The first Remove, or Pair a phone when there are none. */
+    /** The first phone, or Pair a phone when there are none. */
     fun entry(phones: PairedPhones): FocusRequester =
         phones.state
             ?.phones
@@ -112,13 +96,10 @@ internal class PhonesUi {
     }
 }
 
-private val PhoneRowHeight = 68.dp
-private val PhoneRowRadius = 14.dp
-private val PhoneRowPadding = 18.dp
-private val PaneWidth = 596.dp
-private val FocusRoom = 24.dp
-
-/** The list of paired phones, each with Remove, or a card saying there are none, then Pair a phone. */
+/**
+ * Your phones, where OK on one asks whether to forget it, with Pair a phone under them. With none, a message on what a
+ * paired phone is for and the same button.
+ */
 @Composable
 internal fun PairedPhonesPane(
     phones: PairedPhones,
@@ -127,7 +108,6 @@ internal fun PairedPhonesPane(
 ) {
     val state = phones.state ?: return
     val rows = state.phones
-    val colors = NeoTheme.colors
     LaunchedEffect(Unit) { phones.onShow() }
     LaunchedEffect(rows, state.asking) {
         if (state.asking != null || rows == null) return@LaunchedEffect
@@ -149,91 +129,42 @@ internal fun PairedPhonesPane(
         ui.next = null
         val _ = runCatching { (target ?: category).requestFocus() }
     }
+    if (rows == null) return
     val toCategory = Modifier.focusProperties { left = category }
-    Column(
-        // The scroll clips, so it reaches past the pane on the left and below by FocusRoom and the content moves back in:
-        // a focused button's glow then isn't cut off, and everything still lines up with the other categories.
-        Modifier
-            .wrapContentWidth(Alignment.Start, unbounded = true)
-            .offset(x = -FocusRoom)
-            .width(PaneWidth + FocusRoom)
-            .padding(bottom = NeoTheme.dimensions.safeY)
-            .verticalScroll(rememberScrollState())
-            .padding(start = FocusRoom, bottom = FocusRoom),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            stringResource(R.string.settings_phones_intro),
-            style = Intro,
-            color = colors.textMuted,
-            modifier = Modifier.padding(bottom = 6.dp),
-        )
-        if (rows == null) return@Column
-        if (rows.isEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().background(colors.surfaceRaised, RoundedCornerShape(PhoneRowRadius)).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(stringResource(R.string.settings_phones_empty_title), style = Intro, color = colors.paper)
-                Text(stringResource(R.string.settings_phones_empty_body), style = Intro, color = colors.textMuted)
-            }
-        }
-        rows.forEach { row ->
-            key(row.id) {
-                PhoneRow(
-                    row,
-                    onRemove = { phones.onAskRemove(row.id) },
-                    focus = ui.row(row.id),
-                    category = category,
-                )
-            }
-        }
-        // Always below the list, so another phone can pair without removing one (#730).
+    // Always below the list, so another phone can pair without removing one (#730).
+    val pair: @Composable () -> Unit = {
         NeoButton(
             stringResource(R.string.report_pair_phone),
             onClick = phones.onPairPhone,
-            icon = NeoIcons.Phone,
-            modifier = toCategory.padding(top = 8.dp).testTag(PHONES_PAIR_TAG).focusRequester(ui.pair),
+            icon = NeoIcons.Add,
+            modifier = toCategory.testTag(PHONES_PAIR_TAG).focusRequester(ui.pair),
         )
     }
-}
-
-/** A phone as a row: its name, then when it paired, with Remove at the end. Focus goes to Remove, and the row lifts. */
-@Composable
-private fun PhoneRow(
-    row: PairedPhoneRow,
-    onRemove: () -> Unit,
-    focus: FocusRequester,
-    category: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val colors = NeoTheme.colors
-    val paired = stringResource(R.string.settings_phones_paired, pairedDate(row.pairedAtEpochSeconds))
-    var focused by remember { mutableStateOf(false) }
-    val lift by animateColorAsState(if (focused) colors.surfaceRaised else colors.surface, label = "phone-row")
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = PhoneRowHeight)
-            .background(lift, RoundedCornerShape(PhoneRowRadius))
-            .padding(horizontal = PhoneRowPadding, vertical = 8.dp)
-            .onFocusChanged { focused = it.hasFocus },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(NeoIcons.Phone, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.name, style = RowTitle, color = colors.paper, maxLines = 1)
-            Text(paired, style = Small, color = colors.textMuted, maxLines = 1)
+    if (rows.isEmpty()) {
+        NeoMessage(
+            NeoIcons.Phone,
+            stringResource(R.string.settings_phones_empty_title),
+            stringResource(R.string.settings_phones_empty_body),
+            Modifier.padding(top = EmptyTop),
+        ) { pair() }
+        return
+    }
+    SettingsGroups {
+        SettingsListGroup(
+            stringResource(R.string.settings_phones_yours),
+            buttons = { NeoButtonRow(Modifier.padding(top = 11.dp)) { pair() } },
+        ) {
+            rows.forEach { row ->
+                key(row.id) {
+                    NeoListRow(
+                        row.name,
+                        stringResource(R.string.settings_phones_paired, pairedDate(row.pairedAtEpochSeconds)),
+                        onClick = { phones.onAskRemove(row.id) },
+                        modifier = toCategory.focusRequester(ui.row(row.id)).testTag(phoneRowTag(row.id)),
+                    ) { focused -> ListTile(NeoIcons.Phone, focused) }
+                }
+            }
         }
-        val remove = stringResource(R.string.settings_phones_remove)
-        RowPill(
-            remove,
-            NeoIcons.Remove,
-            "${row.name}, $paired. $remove",
-            onRemove,
-            Modifier.focusProperties { left = category }.focusRequester(focus).testTag(phoneRemoveTag(row.id)),
-        )
     }
 }
 
@@ -245,7 +176,7 @@ private fun pairedDate(epochSeconds: Long): String {
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(at))
 }
 
-/** Remove this phone? In the middle of the dimmed screen, with Keep it focused first. */
+/** Forget this phone? In the middle of the dimmed screen, with Keep it focused first. */
 @Composable
 internal fun BoxScope.RemovePhoneDialog(
     phone: PairedPhoneRow,
@@ -262,5 +193,6 @@ internal fun BoxScope.RemovePhoneDialog(
         onStay = onKeep,
         onGo = onRemove,
         tag = PHONE_REMOVE_DIALOG_TAG,
+        icon = NeoIcons.Phone,
     )
 }

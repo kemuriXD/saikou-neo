@@ -142,8 +142,13 @@ class SetupScreenTest {
             state.value.copy(settings = state.value.settings.copy(skipOpenings = SkipChoice.Never, skipEndings = SkipChoice.Ask))
         show()
         compose.onNodeWithText("‹  Custom  ›").assertExists()
-        compose.onNodeWithText("Set differently in Settings. Custom keeps both").assertExists()
         compose.waitForIdle()
+        // A choice says more once it has focus.
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        compose.onNodeWithText("Set differently in Settings. Custom keeps both").assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         assertEquals(listOf("next"), calls)
     }

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -111,7 +112,32 @@ class SourcesSettingsTest {
 
     private fun row(source: InstalledSource) = compose.onNodeWithTag(sourceTag(source.id))
 
-    private fun removeButton(source: InstalledSource) = compose.onNodeWithTag(removeTag(source.id))
+    private fun fromPhone() = compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG)
+
+    /** Opens the field for a link: with Type a link, or past Add from my phone in Add a source. */
+    private fun openAdd() {
+        val sources = state.value.installed.orEmpty()
+        if (sources.isEmpty()) {
+            press(Key.DirectionRight)
+        } else {
+            press(Key.DirectionDown, times = sources.size)
+            addSource().assertIsFocused()
+            press(Key.DirectionCenter)
+            press(Key.DirectionDown)
+        }
+        compose.onNodeWithTag(TYPE_LINK_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    /** Opens what can be done with the first source, and goes down to Remove. */
+    private fun toRemove(source: InstalledSource) {
+        row(source).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(checkTag(source.id)).assertIsFocused()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(removeTag(source.id)).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
 
     private fun update(change: SourcesState.() -> SourcesState) {
         state.value = state.value.change()
@@ -119,12 +145,12 @@ class SourcesSettingsTest {
     }
 
     @Test
-    fun withNoSourcesAddASourceHasFocus() {
+    fun withNoSourcesAddFromMyPhoneHasFocus() {
         show(SourcesState(emptyList()))
 
-        addSource().assertIsFocused()
-        compose.onNodeWithText("No sources yet").assertIsDisplayed()
-        compose.onNodeWithText("Only add sources you trust. They run with the app’s permissions.").assertIsDisplayed()
+        fromPhone().assertIsFocused()
+        compose.onNodeWithText("Add your first source").assertIsDisplayed()
+        compose.onNodeWithText("Only add sources from people you trust.").assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +163,7 @@ class SourcesSettingsTest {
         }
         compose.waitForIdle()
 
-        addSource().assertIsFocused()
+        fromPhone().assertIsFocused()
     }
 
     @Test
@@ -153,18 +179,17 @@ class SourcesSettingsTest {
         sources.value = SourcesState(emptyList())
         compose.waitForIdle()
 
-        addSource().assertIsFocused()
+        fromPhone().assertIsFocused()
     }
 
     @Test
-    fun listsEachSourceWithItsVersionUnderAddASource() {
+    fun listsEachSourceWithItsVersion() {
         show(SourcesState(listOf(example, demo)))
 
-        addSource().assertIsFocused().assertLeftPositionInRootIsEqualTo(306.dp).assertHeightIsEqualTo(60.dp)
-        compose.onNodeWithText("INSTALLED").assertIsDisplayed()
-        row(example).assertHeightIsEqualTo(68.dp)
-        removeButton(example).assert(described("Example source, Version 1.4.0. Remove"))
-        removeButton(demo).assert(described("Demo source, Version 0.9.0. Remove"))
+        compose.onNodeWithText("Your sources").assertIsDisplayed()
+        row(example).assertIsFocused().assertLeftPositionInRootIsEqualTo(312.dp).assertHeightIsEqualTo(77.dp)
+        row(example).assertTextContains("Example source").assertTextContains("Version 1.4.0")
+        row(demo).assertTextContains("Demo source").assertTextContains("Version 0.9.0")
     }
 
     @Test
@@ -172,30 +197,40 @@ class SourcesSettingsTest {
         val older = example.copy(problem = SourceProblem.BUILT_FOR_OLDER_APP)
         show(SourcesState(listOf(older)))
 
-        removeButton(older).assert(
-            described(
-                "Example source, This source was built for an older version of Saikou Neo. Get a newer version of the source, " +
-                    "then add it again.. Remove",
-            ),
-        )
+        row(older)
+            .assertTextContains("This source was built for an older version of Saikou Neo", substring = true)
+            .assertTextContains("Can’t use")
     }
 
     @Test
-    fun downFromAddASourceFocusesAddFromMyPhoneCheckAllThenEachRemoveButtonInTurn() {
+    fun downGoesThroughTheSourcesToTheButtonsUnderThem() {
         show(SourcesState(listOf(example, demo)))
 
         press(Key.DirectionDown)
-        compose.onNodeWithTag(FROM_PHONE_ENTRY_TAG).assertIsFocused()
+        row(demo).assertIsFocused()
         press(Key.DirectionDown)
+        addSource().assertIsFocused()
+        press(Key.DirectionRight)
         compose.onNodeWithTag(CHECK_ALL_TAG).assertIsFocused()
-        press(Key.DirectionDown)
-        removeButton(example).assertIsFocused()
-        row(example).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Focused))
 
-        press(Key.DirectionDown)
-        removeButton(demo).assertIsFocused()
+        press(Key.DirectionUp, times = 2)
+        row(example).assertIsFocused()
+    }
 
-        press(Key.DirectionUp, times = 4)
+    @Test
+    fun backFromEachPanelReturnsToWhatOpenedIt() {
+        show(SourcesState(listOf(example, demo)))
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(checkTag(example.id)).assertIsFocused()
+        back()
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertDoesNotExist()
+        row(example).assertIsFocused()
+
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+        fromPhone().assertIsFocused()
+        back()
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertDoesNotExist()
         addSource().assertIsFocused()
     }
 
@@ -203,7 +238,7 @@ class SourcesSettingsTest {
     fun addingSendsTheLinkTyped() {
         show(SourcesState(emptyList()))
 
-        press(Key.DirectionCenter)
+        openAdd()
         compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertLeftPositionInRootIsEqualTo(572.dp).assertWidthIsEqualTo(372.dp)
         compose.onNodeWithTag(SOURCE_FIELD_TAG).assertIsFocused().performTextInput("https://example.com/source.apk")
         compose.onNodeWithText("Add").performClickByKey()
@@ -215,7 +250,7 @@ class SourcesSettingsTest {
     @Config(sdk = [29])
     fun okOnTheFieldOpensTheKeyboard() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
 
         val imm = compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         // The field is focused when the panel opens, but the keyboard stays down until OK.
@@ -231,7 +266,7 @@ class SourcesSettingsTest {
     @Config(sdk = [29])
     fun okOnTheFieldGivesTheKeyboardALinkFieldWithGo() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
 
         press(Key.DirectionCenter)
 
@@ -247,7 +282,7 @@ class SourcesSettingsTest {
     @Config(sdk = [29])
     fun previousOnTheKeyboardClosesItAndKeepsTheText() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
         compose.onNodeWithTag(SOURCE_FIELD_TAG).performTextInput("abc")
         press(Key.DirectionCenter)
         val imm = compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -266,7 +301,7 @@ class SourcesSettingsTest {
     @Test
     fun downFromTheFieldGoesStraightToAdd() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
         // Fire TV's keyboard leaves the cursor at the start.
         compose.onNodeWithTag(SOURCE_FIELD_TAG).performTextInput("abc")
         compose.onNodeWithTag(SOURCE_FIELD_TAG).performTextInputSelection(TextRange(0))
@@ -290,7 +325,7 @@ class SourcesSettingsTest {
     @Config(sdk = [29])
     fun doneOnTheKeyboardClosesItAndSendsTheLink() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
         compose.onNodeWithTag(SOURCE_FIELD_TAG).performTextInput("abc")
 
         val imm = compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -307,7 +342,7 @@ class SourcesSettingsTest {
     @Test
     fun whileCheckingAndAfterAFailureThePanelSaysSoAndKeepsTheText() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
         compose.onNodeWithTag(SOURCE_FIELD_TAG).performTextInput("nothing")
 
         update { copy(adding = Adding.Checking) }
@@ -319,7 +354,7 @@ class SourcesSettingsTest {
     }
 
     @Test
-    fun addASourceOpensWithoutAnErrorLeftFromBefore() {
+    fun typeALinkOpensWithoutAnErrorLeftFromBefore() {
         // The panel can go without closing itself, such as when Settings is left while it slides in (#363).
         state.value = SourcesState(emptyList(), Adding.Failed(AddError.NOT_SECURE))
         compose.setContent {
@@ -339,7 +374,7 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 4)
         press(Key.DirectionRight)
 
-        press(Key.DirectionCenter)
+        openAdd()
 
         compose.onNodeWithTag(SOURCE_FIELD_TAG).assertIsFocused()
         compose.onNodeWithText("That link isn’t secure. Use one that starts with https://").assertDoesNotExist()
@@ -349,7 +384,7 @@ class SourcesSettingsTest {
     @Test
     fun backClosesTheAddPanelOntoAddASource() {
         show(SourcesState(listOf(example)))
-        press(Key.DirectionCenter)
+        openAdd()
 
         back()
 
@@ -361,7 +396,7 @@ class SourcesSettingsTest {
     @Test
     fun anAddedSourceClosesThePanel() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
 
         update { SourcesState(listOf(example), Adding.Added(example)) }
 
@@ -373,7 +408,7 @@ class SourcesSettingsTest {
     @Test
     fun aSourceForAnotherVersionSaysWhyAndCloses() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
 
         update { copy(adding = Adding.CantUse(example.copy(version = "2.0.0", problem = SourceProblem.BUILT_FOR_NEWER_APP))) }
 
@@ -390,47 +425,46 @@ class SourcesSettingsTest {
     }
 
     @Test
-    fun removeAsksFirstWithKeepFocused() {
+    fun removeAsksFirstInADialogWithKeepItFocused() {
         show(SourcesState(listOf(example, demo)))
-        press(Key.DirectionDown, times = 3)
+        toRemove(example)
 
-        press(Key.DirectionCenter)
-
+        compose.onNodeWithTag(REMOVE_SOURCE_DIALOG_TAG).assertIsDisplayed()
         compose.onNodeWithText("Remove Example source?").assertIsDisplayed()
-        compose.onNodeWithText("Keep").assertIsFocused()
+        compose.onNodeWithText("Keep it").assertIsFocused()
         press(Key.DirectionCenter)
+
         assertEquals(emptyList<String>(), removed)
-        removeButton(example).assertIsFocused()
+        compose.onNodeWithTag(REMOVE_SOURCE_DIALOG_TAG).assertDoesNotExist()
+        row(example).assertIsFocused()
     }
 
     @Test
     fun removingMovesFocusToTheNextSource() {
         show(SourcesState(listOf(demo, example)))
-        press(Key.DirectionDown, times = 3)
-        press(Key.DirectionCenter)
+        toRemove(demo)
 
-        // #609: Keep comes first, so Remove is right of it.
+        // #609: Keep it comes first, so Remove is right of it.
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
         update { copy(installed = listOf(example)) }
 
         assertEquals(listOf(demo.id), removed)
-        removeButton(example).assertIsFocused()
+        row(example).assertIsFocused()
     }
 
     @Test
     fun removingTheLastSourceMovesFocusToAddASource() {
         show(SourcesState(listOf(example)))
-        press(Key.DirectionDown, times = 3)
-        press(Key.DirectionCenter)
+        toRemove(example)
 
-        // #609: Keep comes first, so Remove is right of it.
+        // #609: Keep it comes first, so Remove is right of it.
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
         update { copy(installed = emptyList()) }
 
-        addSource().assertIsFocused()
-        compose.onNodeWithText("No sources yet").assertIsDisplayed()
+        fromPhone().assertIsFocused()
+        compose.onNodeWithText("Add your first source").assertIsDisplayed()
     }
 
     private fun listed(
@@ -458,7 +492,7 @@ class SourcesSettingsTest {
 
     private fun openList(adding: Adding.Choosing = choosing()) {
         show(SourcesState(listOf(example, demo)))
-        press(Key.DirectionCenter)
+        openAdd()
         update { copy(adding = adding) }
     }
 
@@ -466,7 +500,7 @@ class SourcesSettingsTest {
     fun aListShowsEachSourceWithTheFirstFocused() {
         openList()
 
-        compose.onNodeWithText("Choose sources").assertIsDisplayed()
+        compose.onNodeWithText("4 sources at this link").assertIsDisplayed()
         choice(starter).assertIsFocused().assertIsOff().assert(described("Starter source, Version 1.2.0"))
         choice(demo).assert(described("Demo source, Update from 0.9.0 to 1.0.0"))
         choice(example).assert(described("Example source, Installed, version 1.4.0"))
@@ -569,7 +603,7 @@ class SourcesSettingsTest {
     @Test
     fun aBrokenOrUselessListSaysWhy() {
         show(SourcesState(emptyList()))
-        press(Key.DirectionCenter)
+        openAdd()
 
         update { copy(adding = Adding.Failed(AddError.BROKEN_LIST)) }
         compose.onNodeWithText("Couldn’t read the list at that link. Check it and try again.").assertIsDisplayed()

@@ -81,7 +81,7 @@ class ClosedUnexpectedlyDialogTest {
     fun askingFocusesSendReport() {
         show(ClosedPrompt.Asking)
 
-        compose.onNodeWithText("Saikou Neo closed unexpectedly").assertExists()
+        compose.onNodeWithText("Saikou Neo closed by itself").assertExists()
         compose.onNodeWithTag(CLOSED_UNEXPECTEDLY_FIRST_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         press(Key.DirectionRight)

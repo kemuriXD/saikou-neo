@@ -3,10 +3,7 @@ package ani.saikou.neo.tv.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -100,9 +97,13 @@ class SourceUpdatesSettingsTest {
         compose.waitForIdle()
     }
 
-    private fun text(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+    // Down past the four sources to Add a source, then along to Check all and Update all.
+    private fun toUpdateAll() {
+        press(Key.DirectionDown, times = 4)
+        press(Key.DirectionRight, times = 2)
+    }
 
-    private fun described(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text))
+    private fun text(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
 
     @Test
     fun openingSourcesChecksForUpdates() {
@@ -134,29 +135,31 @@ class SourceUpdatesSettingsTest {
         text("Version 1.4.0 · 1.5.0 is out").assertIsDisplayed()
         text("Version 2.1.0 · 2.2.0 needs a newer app").assertIsDisplayed()
         text("No updates: add it again from its list").assertExists()
+        // Only one with an update offers it.
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(checkTag(sample.id)).assertIsFocused()
         compose.onNodeWithTag(updateTag(sample.id)).assertDoesNotExist()
-        compose.onNodeWithTag(updateTag(starter.id)).assertDoesNotExist()
     }
 
     @Test
-    fun updateOnARowUpdatesThatSource() {
+    fun updateInASourcesPanelUpdatesThatSource() {
         show(twoOut)
-        // Add a source, Add from my phone, then Update all, then the first row's Update.
-        press(Key.DirectionDown, times = 3)
+        press(Key.DirectionCenter)
 
-        compose
-            .onNodeWithTag(updateTag(example.id))
-            .assertIsFocused()
-            .assert(described("Example source, Version 1.4.0 · 1.5.0 is out. Update"))
+        compose.onNodeWithTag(updateTag(example.id)).assertIsFocused()
+        text("Update to 1.5.0").assertIsDisplayed()
         press(Key.DirectionCenter)
 
         assertEquals(listOf(example.id), updated)
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(sourceTag(example.id)).assertIsFocused()
     }
 
     @Test
     fun updateAllSaysHowManyAndUpdatesThemAll() {
         show(twoOut)
-        press(Key.DirectionDown, times = 2)
+        toUpdateAll()
 
         compose.onNodeWithTag(UPDATE_ALL_TAG).assertIsFocused()
         text("Update all (2)").assertIsDisplayed()
@@ -181,7 +184,6 @@ class SourceUpdatesSettingsTest {
         text("Updating to 1.5.0").assertIsDisplayed()
         text("Waiting to update to 1.0.0").assertIsDisplayed()
         compose.onNodeWithTag(UPDATE_ALL_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(updateTag(demo.id)).assertDoesNotExist()
     }
 
     @Test
@@ -204,7 +206,9 @@ class SourceUpdatesSettingsTest {
 
         text("Updated to 1.5.0").assertIsDisplayed()
         text("Didn’t update. Still on 0.9.0").assertIsDisplayed()
-        compose.onNodeWithTag(updateTag(demo.id)).assertIsDisplayed()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(updateTag(demo.id)).assertIsFocused()
     }
 
     // Example installing and demo waiting, as after Update all.
@@ -235,40 +239,32 @@ class SourceUpdatesSettingsTest {
     }
 
     @Test
-    fun whileUpdatesInstallFocusWaitsOnTheProgressAndTheRowsRest() {
+    fun whileUpdatesInstallFocusWaitsOnTheProgressAndTheSourcesRest() {
         show(twoOut)
-        press(Key.DirectionDown)
+        toUpdateAll()
         press(Key.DirectionCenter)
 
         set(installing)
 
         compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsFocused()
-        // Check and Remove rest on every row, so Down has nowhere to go.
-        press(Key.DirectionDown, times = 3)
+        press(Key.DirectionUp, times = 3)
         compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsFocused()
-        compose.onNodeWithTag(checkTag(example.id)).assertIsNotFocused()
-        // Once they finish, focus goes to Check all, where the heading's pills are.
+        // Once they finish, focus goes to Check all, where the progress was.
         set(finished)
         compose.onNodeWithTag(CHECK_ALL_TAG).assertIsFocused()
-        // And the rows can be reached again: Down goes to the first row's Remove, under Check all.
-        press(Key.DirectionDown)
-        compose.onNodeWithTag(removeTag(example.id)).assertIsFocused()
+        // And the sources can be reached again.
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(sourceTag(starter.id)).assertIsFocused()
     }
 
     @Test
     fun updatingOneSourceAlsoMovesFocusToTheProgress() {
         show(twoOut)
-        press(Key.DirectionDown, times = 3)
-        compose.onNodeWithTag(updateTag(example.id)).assertIsFocused()
+        press(Key.DirectionCenter)
         press(Key.DirectionCenter)
 
         set(installing.copy(progress = Progress(0, 1)))
 
-        compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsFocused()
-        // Up goes to Add a source, and Down comes back.
-        press(Key.DirectionUp)
-        compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsNotFocused()
-        press(Key.DirectionDown)
         compose.onNodeWithTag(UPDATE_PROGRESS_TAG).assertIsFocused()
     }
 
@@ -284,16 +280,14 @@ class SourceUpdatesSettingsTest {
     }
 
     @Test
-    fun whileChecksRunUpdateAllAndUpdateRest() {
+    fun whileChecksRunTheSourcesRestAndOnlyStopCheckingIsLeft() {
         checks.value = mapOf(example.id to SourceCheck(CheckStatus.RUNNING))
         show(twoOut)
 
-        // Past Add a source and Add from my phone, Update all rests, so Down goes to Stop checks.
-        press(Key.DirectionDown, times = 2)
         compose.onNodeWithTag(CHECK_ALL_TAG).assertIsFocused()
-        // The rows' Update rests with their Check and Remove.
-        press(Key.DirectionDown)
+        compose.onNodeWithTag(UPDATE_ALL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ADD_SOURCE_TAG).assertDoesNotExist()
+        press(Key.DirectionUp)
         compose.onNodeWithTag(CHECK_ALL_TAG).assertIsFocused()
-        compose.onNodeWithTag(updateTag(example.id)).assertIsNotFocused()
     }
 }

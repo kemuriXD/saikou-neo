@@ -1,64 +1,49 @@
 package ani.saikou.neo.tv.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import ani.saikou.neo.shared.report.PastReport
 import ani.saikou.neo.shared.report.PastReportRow
 import ani.saikou.neo.shared.report.PastReportStatus
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.ListTile
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoListRow
+import ani.saikou.neo.tv.ui.NeoMessage
+import ani.saikou.neo.tv.ui.NeoOptionRow
+import ani.saikou.neo.tv.ui.NeoRowState
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.NoticeCard
 import ani.saikou.neo.tv.ui.NoticeDrop
 import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeLook
+import ani.saikou.neo.tv.ui.PanelHeading
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** What Past reports does: open and close it, delete one report and undo that, and Clear all, which asks first. */
+/** What the reports you've sent do: open and close them, delete one report and undo that, and Clear all, which asks first. */
 class PastActions(
     val onOpen: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -78,7 +63,7 @@ internal fun pastRowTag(code: String) = "past-row-$code"
 
 internal fun pastDeleteTag(code: String) = "past-delete-$code"
 
-/** Where focus goes next in Past reports, once the list has changed. */
+/** Where focus goes next in the reports you've sent, once the list has changed. */
 internal sealed interface PastFocus {
     /** The report at [index], or the one before it, once [gone] has left the list. */
     data class Row(
@@ -89,19 +74,13 @@ internal sealed interface PastFocus {
     /** Clear all, once the question has gone. */
     data object ClearAll : PastFocus
 
-    /** The category, once the list is empty. */
+    /** Done, once the list is empty. */
     data object Cleared : PastFocus
 }
 
-private val PastRowHeight = 68.dp
-private val PastRowRadius = 14.dp
-private val PastRowPadding = 18.dp
-private val PaneWidth = 596.dp
-private val PaneHeight = 428.dp
-
 /**
- * Past reports (#558), in Report a bug's place: the reports sent from this TV, newest first, each with Delete, and Clear
- * all, which asks first. Back goes back to Report a bug. Leaving the category closes it too.
+ * The reports you've sent from this TV (#558), newest first, in About's place, where OK on one offers to delete it, and
+ * Clear all under them, which asks first. Back goes back to About. Leaving the category closes it too.
  */
 @Composable
 internal fun PastReportsPane(
@@ -112,20 +91,20 @@ internal fun PastReportsPane(
     val past = report.past ?: return
     val actions = report.pastActions
     val rows = past.rows ?: return
-    val colors = NeoTheme.colors
     val close = {
         ui.afterPast = true
         actions.onClose()
     }
-    BackHandler(enabled = !past.confirmingClear, onBack = close)
+    BackHandler(enabled = !past.confirmingClear && ui.pastOpen == null, onBack = close)
     DisposableEffect(Unit) { onDispose { if (!ui.afterPast) actions.onClose() } }
-    LaunchedEffect(rows, past.confirmingClear) {
+    val done = remember { FocusRequester() }
+    LaunchedEffect(rows, past.confirmingClear, ui.pastFocus) {
         when (val next = ui.pastFocus) {
             is PastFocus.Row -> {
                 if (next.gone != null && rows.any { it.report.code == next.gone }) return@LaunchedEffect
                 ui.pastFocus = null
                 val row = rows.getOrNull(next.index.coerceAtMost(rows.lastIndex))
-                val _ = runCatching { (if (row != null) ui.pastRow(row.report.code) else category).requestFocus() }
+                val _ = runCatching { (if (row != null) ui.pastRow(row.report.code) else done).requestFocus() }
             }
 
             PastFocus.ClearAll -> {
@@ -137,127 +116,103 @@ internal fun PastReportsPane(
             PastFocus.Cleared -> {
                 if (rows.isNotEmpty()) return@LaunchedEffect
                 ui.pastFocus = null
-                val _ = runCatching { category.requestFocus() }
+                val _ = runCatching { done.requestFocus() }
             }
 
             null -> {}
         }
     }
     val toCategory = Modifier.focusProperties { left = category }
-    Column(
-        Modifier.width(PaneWidth).heightIn(max = PaneHeight).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(if (rows.isEmpty()) R.string.report_past_intro_empty else R.string.report_past_intro),
-                style = Intro,
-                color = colors.textMuted,
-                modifier = Modifier.weight(1f),
-            )
-            if (rows.isNotEmpty()) {
-                NeoButton(
-                    stringResource(R.string.report_past_clear_all),
-                    onClick = actions.onAskClear,
-                    modifier = toCategory.testTag(PAST_CLEAR_TAG).focusRequester(ui.clearAll),
-                )
-            }
-        }
-        if (rows.isEmpty()) Empty()
-        rows.forEachIndexed { index, row ->
-            key(row.report.code) {
-                PastRow(
-                    row,
-                    onDelete = {
-                        ui.pastFocus = PastFocus.Row(index, row.report.code)
-                        actions.onDelete(row.report.code)
-                    },
-                    focus = ui.pastRow(row.report.code),
-                    category = category,
-                )
-            }
-        }
+    if (rows.isEmpty()) {
+        NeoMessage(
+            NeoIcons.Report,
+            stringResource(R.string.report_past_empty_title),
+            stringResource(R.string.report_past_empty_body),
+            Modifier.padding(top = EmptyTop),
+        ) { NeoButton(stringResource(R.string.report_done), onClick = close, modifier = toCategory.focusRequester(done)) }
+        return
     }
-}
-
-/** No reports yet, on a card. */
-@Composable
-private fun Empty() {
-    val colors = NeoTheme.colors
-    Column(
-        Modifier.fillMaxWidth().background(colors.surfaceRaised, RoundedCornerShape(PastRowRadius)).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(stringResource(R.string.report_past_empty_title), style = Intro, color = colors.paper)
-        Text(stringResource(R.string.report_past_empty_body), style = Intro, color = colors.textMuted)
-    }
-}
-
-/**
- * A past report as a source row without its badge: the code, then whether it's sent or expired, when, what went wrong
- * and where, with Delete at the end. Focus lands on the report itself, which TalkBack reads out, and Right reaches Delete.
- * [focus] reaches that report, and Left from it goes to [category].
- */
-@Composable
-private fun PastRow(
-    row: PastReportRow,
-    onDelete: () -> Unit,
-    focus: FocusRequester,
-    category: FocusRequester,
-) {
-    val colors = NeoTheme.colors
-    val detail = detail(row)
-    val spoken = stringResource(R.string.report_code_label, spacedOut(row.report.code))
-    var focused by remember { mutableStateOf(false) }
-    var inside by remember { mutableStateOf(false) }
-    val lift by animateColorAsState(if (inside) colors.surfaceRaised else colors.surface, label = "past-row")
-    val shape = RoundedCornerShape(PastRowRadius)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = PastRowHeight)
-            .background(lift, shape)
-            .onFocusChanged { inside = it.hasFocus },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .focusProperties { left = category }
-                .focusRequester(focus)
-                .testTag(pastRowTag(row.report.code))
-                .heightIn(min = PastRowHeight)
-                .border(2.dp, if (focused) colors.paper else Color.Transparent, shape)
-                .onFocusChanged { focused = it.isFocused }
-                .focusable()
-                .clearAndSetSemantics { contentDescription = "$spoken, $detail" }
-                .padding(start = PastRowPadding, top = 8.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    SettingsGroups {
+        SettingsListGroup(
+            stringResource(R.string.report_past),
+            buttons = {
+                NeoButtonRow(Modifier.padding(top = 11.dp)) {
+                    NeoButton(
+                        stringResource(R.string.report_past_clear_all),
+                        onClick = actions.onAskClear,
+                        icon = NeoIcons.Remove,
+                        modifier = toCategory.testTag(PAST_CLEAR_TAG).focusRequester(ui.clearAll),
+                    )
+                }
+            },
         ) {
-            Text(
-                row.report.code,
-                style = NeoTheme.typography.code.copy(fontSize = 18.sp, lineHeight = 24.sp),
-                color = colors.paper,
-                maxLines = 1,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val sent = row.status == PastReportStatus.SENT
-                Icon(
-                    if (sent) NeoIcons.Passed else NeoIcons.Waiting,
-                    contentDescription = null,
-                    tint = if (sent) colors.paper else colors.textMuted,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(detail, style = Small, color = colors.textMuted, maxLines = 1)
+            rows.forEach { row ->
+                key(row.report.code) {
+                    val name = stringResource(categoryName(row.report))
+                    val spoken = stringResource(R.string.report_code_label, spacedOut(row.report.code))
+                    val detail = detail(row)
+                    NeoListRow(
+                        name,
+                        "${row.report.code} · $detail",
+                        onClick = { ui.pastOpen = row },
+                        modifier =
+                            toCategory
+                                .focusRequester(ui.pastRow(row.report.code))
+                                .testTag(pastRowTag(row.report.code))
+                                .semantics { contentDescription = "$name, $spoken, $detail" },
+                        state = row.state(),
+                    ) { focused -> ListTile(NeoIcons.Report, focused) }
+                }
             }
         }
-        RowPill(
+    }
+}
+
+/** Only Expired is worth saying, as the rest are all sent. */
+@Composable
+private fun PastReportRow.state(): NeoRowState? =
+    if (status == PastReportStatus.EXPIRED) {
+        NeoRowState(stringResource(R.string.report_past_expired), NeoTheme.colors.textSecondary)
+    } else {
+        null
+    }
+
+/** One past report, with Delete, which takes it off the list and has Undo. */
+@Composable
+internal fun BoxScope.PastReportPanel(
+    report: ReportBug,
+    ui: ReportUi,
+) = SlidingPanel(ui.pastOpen.takeIf { report.past?.open == true }) { row, active, motion ->
+    val code = row.report.code
+    val index =
+        report.past
+            ?.rows
+            .orEmpty()
+            .indexOfFirst { it.report.code == code }
+            .coerceAtLeast(0)
+    val delete = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delete.requestFocus() }
+    val title = stringResource(R.string.report_code_label, code)
+    SidePanel(
+        title,
+        active,
+        onClose = {
+            ui.pastOpen = null
+            ui.pastFocus = PastFocus.Row(index)
+        },
+        motion,
+    ) {
+        PanelHeading(title, detail(row), eyebrow = stringResource(categoryName(row.report)))
+        NeoOptionRow(
             stringResource(R.string.report_past_delete),
-            NeoIcons.Remove,
-            stringResource(R.string.report_past_delete_label, spacedOut(row.report.code)),
-            onDelete,
-            Modifier.padding(end = PastRowPadding).testTag(pastDeleteTag(row.report.code)),
+            onClick = {
+                ui.pastOpen = null
+                ui.pastFocus = PastFocus.Row(index, gone = code)
+                report.pastActions.onDelete(code)
+            },
+            modifier = Modifier.focusRequester(delete).testTag(pastDeleteTag(code)),
+            help = stringResource(R.string.report_past_deleted_detail),
+            icon = NeoIcons.Remove,
         )
     }
 }
@@ -289,20 +244,13 @@ internal fun PastReportNotice(
     }
 }
 
-/** Such as "Sent 26 Nov · Won’t play or keeps stopping · Player", or "Expired · Sent 20 Aug · …" once expired. */
+/** When it was sent and from which screen, such as "Sent 26 Nov · Player". */
 @Composable
-private fun detail(row: PastReportRow): String {
-    val report = row.report
-    val sent = stringResource(R.string.report_past_sent, sentDate(report.sentAt))
-    val parts =
-        listOfNotNull(
-            stringResource(R.string.report_past_expired).takeIf { row.status == PastReportStatus.EXPIRED },
-            sent,
-            stringResource(categoryName(report)),
-            screenName(report.screen)?.let { stringResource(it) },
-        )
-    return parts.joinToString(" · ")
-}
+private fun detail(row: PastReportRow): String =
+    listOfNotNull(
+        stringResource(R.string.report_past_sent, sentDate(row.report.sentAt)),
+        screenName(row.report.screen)?.let { stringResource(it) },
+    ).joinToString(" · ")
 
 /** The day it was sent, with the year when that isn't this year. */
 private fun sentDate(at: Long): String {
@@ -364,5 +312,8 @@ internal fun BoxScope.ClearPastDialog(
         onStay = onKeep,
         onGo = onClear,
         tag = CLEAR_PAST_DIALOG_TAG,
+        icon = NeoIcons.Remove,
+        goIcon = NeoIcons.Remove,
+        iconTint = NeoTheme.colors.error,
     )
 }

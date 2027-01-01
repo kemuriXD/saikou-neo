@@ -698,7 +698,7 @@ class MainActivity :
                             },
                             updates = { openSignIn ->
                                 SettingsSection(
-                                    SettingsCategory.UPDATES,
+                                    SettingsCategory.ABOUT,
                                     openSignIn,
                                     navigation::pairPhone,
                                     accountSettings,

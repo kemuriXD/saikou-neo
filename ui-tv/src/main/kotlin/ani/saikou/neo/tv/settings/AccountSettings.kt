@@ -1,57 +1,49 @@
 package ani.saikou.neo.tv.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.AniListProfile
 import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.ListTileSize
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoConfirmButtons
 import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoListRow
+import ani.saikou.neo.tv.ui.NeoOptionRow
+import ani.saikou.neo.tv.ui.NeoRowState
+import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.remembersFocus
 
 /**
@@ -78,302 +70,362 @@ internal const val MAL_REMOVE_TAG = "settings-mal-remove"
 internal const val MAL_REMOVE_DIALOG_TAG = "settings-mal-remove-dialog"
 internal const val DISCORD_DISCONNECT_TAG = "settings-discord-disconnect"
 internal const val DISCORD_DISCONNECT_DIALOG_TAG = "settings-discord-disconnect-dialog"
-internal const val DISCORD_ENDED_TAG = "settings-discord-ended"
+internal const val CONNECT_DIALOG_TAG = "settings-connect-dialog"
 
-/** Where focus goes in Account, and whether Sign out, Remove MyAnimeList or Disconnect Discord is asking. */
+internal fun accountTag(service: Service) = "settings-account-${service.name.lowercase()}"
+
+/** The accounts this TV can use, in the order Settings lists them. */
+internal enum class Service(
+    @param:StringRes val title: Int,
+    @param:DrawableRes val logo: Int,
+) {
+    ANILIST(R.string.settings_account_anilist, R.drawable.ic_anilist_tile),
+    MAL(R.string.settings_account_mal, R.drawable.ic_mal_tile),
+    DISCORD(R.string.settings_account_discord, R.drawable.ic_discord_tile),
+}
+
+/** What's open over the accounts, and where focus goes once it closes. */
 internal class AccountUi {
+    /** Sign in, while there's no account. */
     val signIn = FocusRequester()
-    val signOut = FocusRequester()
-    val removeMal = FocusRequester()
-    val disconnectDiscord = FocusRequester()
-    var asking by mutableStateOf(false)
-    var askingMal by mutableStateOf(false)
-    var askingDiscord by mutableStateOf(false)
+    val rows = Service.entries.associateWith { FocusRequester() }
 
-    /** Where focus goes once a dialog closes: Sign in after signing out, back to the pill after staying. */
-    var focusNext by mutableStateOf<FocusRequester?>(null)
+    /** The account whose panel is open. */
+    var open by mutableStateOf<Service?>(null)
+
+    /** The account asking whether to sign out or disconnect. */
+    var asking by mutableStateOf<Service?>(null)
+
+    /** The account saying how to connect it from the phone. */
+    var connecting by mutableStateOf<Service?>(null)
+
+    /** The row focus goes to once what's open closes. Signed out, it's Sign in instead. */
+    var focusNext by mutableStateOf<Service?>(null)
+
+    /** Where Right from the category goes. */
+    fun entry(account: AccountSettings): FocusRequester = if (account.profile == null) signIn else rows.getValue(Service.ANILIST)
 }
 
 /**
- * Laid out like Sources. Signed out, it's the empty look: an icon, a line on signing in, and Sign in with your phone as
- * a button with AniList's mark. Signed in, Sign in with your phone sits on top, as Add a source does, then the account
- * with Sign out where a source has Remove. Left goes back to [category].
+ * Your accounts, where OK on one opens what can be done with it, or how to connect it. Signed out, it's signing in to
+ * AniList instead. Left goes back to [category].
  */
 @Composable
-internal fun AccountPane(
+internal fun AccountList(
     account: AccountSettings,
     ui: AccountUi,
     category: FocusRequester,
 ) {
-    val colors = NeoTheme.colors
     val profile = account.profile
-    val signedOut = profile == null
-    LaunchedEffect(ui.focusNext, profile, account.malUser, account.discord) {
-        ui.focusNext?.requestFocus()
+    LaunchedEffect(ui.focusNext, profile) {
+        val next = ui.focusNext ?: return@LaunchedEffect
+        (if (profile == null) ui.signIn else ui.rows.getValue(next)).requestFocus()
         ui.focusNext = null
     }
     val toCategory = Modifier.focusProperties { left = category }
-    // One column for both looks, so Sign in stays the same node and takes focus once the account goes.
-    Column(
-        if (signedOut) Modifier.fillMaxWidth().height(EmptyHeight) else Modifier,
-        verticalArrangement = if (signedOut) Arrangement.spacedBy(16.dp, Alignment.CenterVertically) else Arrangement.spacedBy(12.dp),
-        horizontalAlignment = if (signedOut) Alignment.CenterHorizontally else Alignment.Start,
-    ) {
-        if (signedOut) {
-            EmptyHeader(NeoIcons.Profile, R.string.settings_account_signed_out_title, R.string.settings_account_signed_out_intro)
-        } else {
-            Text(stringResource(R.string.settings_account_intro), style = Body, color = colors.textMuted)
-        }
-        WideRow(
-            onClick = account.onSignIn,
-            height = if (signedOut) ButtonHeight else AccountRowHeight,
-            container = if (signedOut) colors.fillTonal else colors.surfaceRaised,
-            modifier =
-                toCategory
-                    .testTag(SIGN_IN_ENTRY_TAG)
-                    .focusRequester(ui.signIn)
-                    .remembersFocus(SIGN_IN_ENTRY_TAG)
-                    .padding(top = if (signedOut) 4.dp else 0.dp),
-            button = signedOut,
-        ) {
-            if (signedOut) {
-                Image(
-                    painterResource(R.drawable.ic_anilist_tile),
-                    contentDescription = null,
-                    modifier = Modifier.testTag(SIGN_IN_LOGO_TAG).size(20.dp),
-                )
-                Text(stringResource(R.string.settings_account_sign_in), style = RowTitle.copy(fontSize = 16.sp))
-            } else {
-                Icon(NeoIcons.Phone, contentDescription = null, modifier = Modifier.size(22.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.settings_account_sign_in), style = RowTitle)
-                    Text(
-                        stringResource(R.string.settings_account_sign_in_help),
-                        style = Small,
-                        color = LocalContentColor.current.copy(alpha = 0.72f),
-                    )
+    if (profile == null) {
+        SignedOut(account.onSignIn, ui.signIn, category)
+        return
+    }
+    SettingsListGroup(stringResource(R.string.settings_account_yours)) {
+        Service.entries.forEach { service ->
+            val look = account.look(service) ?: return@forEach
+            NeoListRow(
+                stringResource(service.title),
+                look.detail,
+                onClick = { if (look.connected) ui.open = service else ui.connecting = service },
+                modifier =
+                    toCategory
+                        .testTag(accountTag(service))
+                        .focusRequester(ui.rows.getValue(service))
+                        .remembersFocus(accountTag(service)),
+                state = look.state,
+            ) {
+                if (service == Service.ANILIST) {
+                    ProfileAvatar(profile, ListTileSize, NeoTheme.typography.rowTitle)
+                } else {
+                    ServiceLogo(service, ListTileSize)
                 }
-            }
-        }
-        if (profile == null) {
-            EmptyNote(R.string.settings_account_signed_out_note)
-        } else {
-            Text(
-                stringResource(R.string.settings_account_signed_in).uppercase(),
-                style = Overline,
-                color = colors.textFaint,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            SignedInRow(
-                profile,
-                stringResource(R.string.settings_account_from_phone),
-                stringResource(R.string.settings_account_sign_out),
-                SIGN_OUT_TAG,
-                onPill = { ui.asking = true },
-                pillFocus = ui.signOut,
-                category = category,
-            )
-            MalSection(account.malUser, onRemove = { ui.askingMal = true }, pillFocus = ui.removeMal, category = category)
-            account.discord?.let { discord ->
-                DiscordSection(discord, onDisconnect = { ui.askingDiscord = true }, pillFocus = ui.disconnectDiscord, category = category)
             }
         }
     }
 }
 
-/**
- * MyAnimeList under the account (ADR 0082): who the TV mirrors to with Remove MyAnimeList, or how to connect it from
- * the phone, as only the phone can.
- */
+/** How an account stands: its row's [detail] and [state]. */
+private class ServiceLook(
+    val detail: String,
+    val state: NeoRowState,
+    val connected: Boolean,
+)
+
+/** How [service] stands, or null while that's still being read. */
 @Composable
-private fun MalSection(
-    malUser: String?,
-    onRemove: () -> Unit,
-    pillFocus: FocusRequester,
-    category: FocusRequester,
-) {
-    Text(
-        stringResource(R.string.settings_account_mal).uppercase(),
-        style = Overline,
-        color = NeoTheme.colors.textFaint,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-    if (malUser == null) {
-        Text(stringResource(R.string.settings_account_mal_none), style = Body, color = NeoTheme.colors.textMuted)
+private fun AccountSettings.look(service: Service): ServiceLook? {
+    val name =
+        when (service) {
+            Service.ANILIST -> profile?.name
+            Service.MAL -> malUser
+            Service.DISCORD -> (discord ?: return null).let { (it as? TvDiscord.Connected)?.profile?.username }
+        }
+    val colors = NeoTheme.colors
+    if (name != null) {
+        val does =
+            when (service) {
+                Service.ANILIST -> R.string.settings_account_anilist_does
+                Service.MAL -> R.string.settings_account_mal_does
+                Service.DISCORD -> R.string.settings_account_discord_does
+            }
+        val state = NeoRowState(stringResource(R.string.settings_account_connected), colors.good)
+        return ServiceLook(stringResource(R.string.settings_account_detail, name, stringResource(does)), state, connected = true)
+    }
+    val ended = service == Service.DISCORD && (discord as? TvDiscord.NotConnected)?.endedByDiscord == true
+    return if (ended) {
+        ServiceLook(
+            stringResource(R.string.settings_account_discord_ended),
+            NeoRowState(stringResource(R.string.settings_account_connect_again), colors.warning),
+            connected = false,
+        )
     } else {
-        SignedInRow(
-            AniListProfile(0, malUser, null),
-            stringResource(R.string.settings_account_mal_from_phone),
-            stringResource(R.string.settings_account_mal_remove),
-            MAL_REMOVE_TAG,
-            onPill = onRemove,
-            pillFocus = pillFocus,
-            category = category,
+        ServiceLook(
+            stringResource(R.string.settings_account_connect_from_phone),
+            NeoRowState(stringResource(R.string.settings_account_not_connected), colors.textSecondary),
+            connected = false,
         )
     }
 }
 
-/**
- * Discord after MyAnimeList (ADR 0045): who's connected with Disconnect Discord, or where to connect on the phone, as only
- * the phone can. When Discord ended the grant, a warning line says so first.
- */
 @Composable
-private fun DiscordSection(
-    discord: TvDiscord,
-    onDisconnect: () -> Unit,
-    pillFocus: FocusRequester,
+private fun ServiceLogo(
+    service: Service,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) = Image(painterResource(service.logo), contentDescription = null, modifier = modifier.size(size))
+
+/** Sign in with AniList, in place of the accounts while there are none. */
+@Composable
+private fun SignedOut(
+    onSignIn: () -> Unit,
+    focus: FocusRequester,
     category: FocusRequester,
 ) {
     val colors = NeoTheme.colors
-    Text(
-        stringResource(R.string.settings_account_discord).uppercase(),
-        style = Overline,
-        color = colors.textFaint,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-    when (discord) {
-        is TvDiscord.Connected -> {
-            SignedInRow(
-                AniListProfile(0, discord.profile.username, siteUrl = null, avatarUrl = discord.profile.avatarUrl),
-                stringResource(R.string.settings_account_discord_from_phone),
-                stringResource(R.string.settings_account_discord_disconnect),
-                DISCORD_DISCONNECT_TAG,
-                onPill = onDisconnect,
-                pillFocus = pillFocus,
-                category = category,
-            )
-        }
+    val typography = NeoTheme.typography
+    Column(Modifier.width(SignedOutWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ServiceLogo(Service.ANILIST, SignedOutLogo, Modifier.testTag(SIGN_IN_LOGO_TAG))
+        Text(stringResource(R.string.settings_account_signed_out_title), style = typography.headline, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_account_signed_out_intro), style = typography.bodyLarge, color = colors.textSecondary)
+        NeoButton(
+            stringResource(R.string.settings_account_sign_in),
+            onClick = onSignIn,
+            icon = NeoIcons.Phone,
+            modifier =
+                Modifier
+                    .padding(top = 6.dp)
+                    .focusProperties { left = category }
+                    .focusRequester(focus)
+                    .remembersFocus(SIGN_IN_ENTRY_TAG)
+                    .testTag(SIGN_IN_ENTRY_TAG),
+        )
+        Text(stringResource(R.string.settings_account_signed_out_note), style = typography.caption, color = colors.textTertiary)
+    }
+}
 
-        is TvDiscord.NotConnected -> {
-            if (discord.endedByDiscord) {
-                Row(
-                    Modifier.testTag(DISCORD_ENDED_TAG),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(14.dp))
-                    Text(stringResource(R.string.settings_account_discord_ended), style = Small, color = colors.textMuted)
+/** What the accounts open over the screen: what can be done with one, how to connect one, and asking before one goes. */
+@Composable
+internal fun BoxScope.AccountPanels(
+    account: AccountSettings,
+    ui: AccountUi,
+) {
+    SlidingPanel(ui.open) { service, active, motion ->
+        val look = account.look(service)
+        ServicePanel(
+            service,
+            look?.detail,
+            active,
+            onSignIn = {
+                ui.open = null
+                ui.focusNext = service
+                account.onSignIn()
+            },
+            onLeave = {
+                ui.open = null
+                ui.asking = service
+            },
+            onClose = {
+                ui.open = null
+                ui.focusNext = service
+            },
+            modifier = motion,
+        )
+    }
+    SlidingPanel(ui.connecting) { service, active, _ ->
+        ConnectDialog(service, active) {
+            ui.connecting = null
+            ui.focusNext = service
+        }
+    }
+    SlidingPanel(ui.asking) { service, active, _ ->
+        LeaveDialog(
+            service,
+            active,
+            onStay = {
+                ui.asking = null
+                ui.focusNext = service
+            },
+            onLeave = {
+                ui.asking = null
+                ui.focusNext = service
+                when (service) {
+                    Service.ANILIST -> account.onSignOut()
+                    Service.MAL -> account.onRemoveMal()
+                    Service.DISCORD -> account.onDisconnectDiscord()
                 }
-            }
-            Text(
-                stringResource(
-                    if (discord.endedByDiscord) R.string.settings_account_discord_ended_again else R.string.settings_account_discord_none,
-                ),
-                style = Body,
-                color = colors.textMuted,
+            },
+        )
+    }
+}
+
+/** One account: AniList can be signed in to again, as someone else too, and each can be signed out of or disconnected. */
+@Composable
+private fun BoxScope.ServicePanel(
+    service: Service,
+    detail: String?,
+    active: Boolean,
+    onSignIn: () -> Unit,
+    onLeave: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    val title = stringResource(service.title)
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title, detail)
+        if (service == Service.ANILIST) {
+            NeoOptionRow(
+                stringResource(R.string.settings_account_sign_in),
+                onSignIn,
+                Modifier.focusRequester(first).testTag(SIGN_IN_ENTRY_TAG),
+                help = stringResource(R.string.settings_account_sign_in_help),
+                icon = NeoIcons.Phone,
+            )
+            NeoOptionRow(
+                stringResource(R.string.settings_account_sign_out),
+                onLeave,
+                Modifier.testTag(SIGN_OUT_TAG),
+                icon = NeoIcons.SignOut,
+            )
+        } else {
+            val mal = service == Service.MAL
+            NeoOptionRow(
+                stringResource(if (mal) R.string.settings_account_mal_remove else R.string.settings_account_discord_disconnect),
+                onLeave,
+                Modifier.focusRequester(first).testTag(if (mal) MAL_REMOVE_TAG else DISCORD_DISCONNECT_TAG),
+                icon = NeoIcons.SignOut,
             )
         }
     }
 }
 
-/**
- * An account: its picture or initial, name, and [detail] on how it got here, with a [pill] at the end. MyAnimeList has
- * no picture, so its row shows the initial. Left from the pill goes to [category].
- */
+/** How to connect [service], as only the phone can. Done and Back close it. */
 @Composable
-private fun SignedInRow(
-    profile: AniListProfile,
-    detail: String,
-    pill: String,
-    pillTag: String,
-    onPill: () -> Unit,
-    pillFocus: FocusRequester,
-    category: FocusRequester,
+private fun BoxScope.ConnectDialog(
+    service: Service,
+    active: Boolean,
+    onClose: () -> Unit,
 ) {
-    val colors = NeoTheme.colors
-    var focused by remember { mutableStateOf(false) }
-    val lift by animateColorAsState(if (focused) colors.surfaceRaised else colors.surface, label = "row")
-    Row(
+    val done = remember { FocusRequester() }
+    LaunchedEffect(Unit) { done.requestFocus() }
+    BackHandler(enabled = active, onBack = onClose)
+    NeoDialog(
+        stringResource(R.string.settings_account_connect_title, stringResource(service.title)),
         Modifier
-            .fillMaxWidth()
-            .heightIn(min = SignedInRowHeight)
-            .background(lift, RoundedCornerShape(14.dp))
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-            .onFocusChanged { focused = it.hasFocus },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .testTag(CONNECT_DIALOG_TAG)
+            .focusProperties { onExit = { if (active) cancelFocusChange() } }
+            .focusGroup(),
+        body =
+            stringResource(
+                if (service ==
+                    Service.MAL
+                ) {
+                    R.string.settings_account_mal_connect
+                } else {
+                    R.string.settings_account_discord_connect
+                },
+            ),
+        icon = NeoIcons.Phone,
     ) {
-        ProfileAvatar(profile, 40.dp, NeoTheme.typography.label)
-        Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(profile.name, style = RowTitle, color = colors.paper, maxLines = 1)
-            Text(detail, style = Small, color = colors.textMuted)
+        NeoDialogButtons(Modifier.padding(top = NeoTheme.dimensions.space3)) {
+            NeoButton(stringResource(R.string.about_code_done), onClick = onClose, modifier = Modifier.focusRequester(done))
         }
-        RowPill(
-            pill,
-            NeoIcons.SignOut,
-            "${profile.name}, $detail. $pill",
-            onPill,
-            Modifier
-                .focusProperties { left = category }
-                .focusRequester(pillFocus)
-                .testTag(pillTag),
-        )
     }
 }
 
-/**
- * Sign out on this TV? In the middle of the dimmed screen, with Stay signed in focused first. Focus stays in it, and
- * Back stays signed in, while it's [active].
- */
+/** Asks before [service] is signed out of or disconnected, with staying focused first. Back stays. */
 @Composable
-internal fun BoxScope.SignOutDialog(
+private fun BoxScope.LeaveDialog(
+    service: Service,
     active: Boolean,
     onStay: () -> Unit,
-    onSignOut: () -> Unit,
+    onLeave: () -> Unit,
 ) {
+    val text =
+        when (service) {
+            Service.ANILIST -> {
+                LeaveText(
+                    R.string.settings_account_sign_out_title,
+                    R.string.settings_account_sign_out_body,
+                    R.string.settings_account_stay,
+                    R.string.settings_account_sign_out,
+                    SIGN_OUT_DIALOG_TAG,
+                )
+            }
+
+            Service.MAL -> {
+                LeaveText(
+                    R.string.settings_account_mal_remove_title,
+                    R.string.settings_account_mal_remove_body,
+                    R.string.settings_account_mal_keep,
+                    R.string.settings_account_mal_remove,
+                    MAL_REMOVE_DIALOG_TAG,
+                )
+            }
+
+            Service.DISCORD -> {
+                LeaveText(
+                    R.string.settings_account_discord_disconnect_title,
+                    R.string.settings_account_discord_disconnect_body,
+                    R.string.settings_account_discord_stay,
+                    R.string.settings_account_discord_disconnect_confirm,
+                    DISCORD_DISCONNECT_DIALOG_TAG,
+                )
+            }
+        }
     ConfirmDialog(
-        title = stringResource(R.string.settings_account_sign_out_title),
-        body = stringResource(R.string.settings_account_sign_out_body),
-        stay = stringResource(R.string.settings_account_stay),
-        go = stringResource(R.string.settings_account_sign_out),
+        title = stringResource(text.title),
+        body = stringResource(text.body),
+        stay = stringResource(text.stay),
+        go = stringResource(text.leave),
         active = active,
         onStay = onStay,
-        onGo = onSignOut,
-        tag = SIGN_OUT_DIALOG_TAG,
+        onGo = onLeave,
+        tag = text.tag,
+        icon = NeoIcons.SignOut,
+        goIcon = NeoIcons.SignOut,
     )
 }
 
-/** Remove MyAnimeList? Like Sign out, with Keep MyAnimeList focused first, and Back keeps it. */
-@Composable
-internal fun BoxScope.RemoveMalDialog(
-    active: Boolean,
-    onKeep: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    ConfirmDialog(
-        title = stringResource(R.string.settings_account_mal_remove_title),
-        body = stringResource(R.string.settings_account_mal_remove_body),
-        stay = stringResource(R.string.settings_account_mal_keep),
-        go = stringResource(R.string.settings_account_mal_remove),
-        active = active,
-        onStay = onKeep,
-        onGo = onRemove,
-        tag = MAL_REMOVE_DIALOG_TAG,
-    )
-}
-
-/** Disconnect Discord? Like Sign out, with Stay connected focused first, and Back stays connected. */
-@Composable
-internal fun BoxScope.DisconnectDiscordDialog(
-    active: Boolean,
-    onStay: () -> Unit,
-    onDisconnect: () -> Unit,
-) {
-    ConfirmDialog(
-        title = stringResource(R.string.settings_account_discord_disconnect_title),
-        body = stringResource(R.string.settings_account_discord_disconnect_body),
-        stay = stringResource(R.string.settings_account_discord_stay),
-        go = stringResource(R.string.settings_account_discord_disconnect_confirm),
-        active = active,
-        onStay = onStay,
-        onGo = onDisconnect,
-        tag = DISCORD_DISCONNECT_DIALOG_TAG,
-    )
-}
+private class LeaveText(
+    @param:StringRes val title: Int,
+    @param:StringRes val body: Int,
+    @param:StringRes val stay: Int,
+    @param:StringRes val leave: Int,
+    val tag: String,
+)
 
 /**
- * A question in the middle of the dimmed screen, [title] then [body], with [stay] focused first and [go] beside it. Focus
- * stays in it, and Back is [stay], while it's [active].
+ * A question in the middle of the dimmed screen: an [icon], [title] and [body], with [stay] focused first and [go] beside
+ * it. Focus stays in it, and Back is [stay], while it's [active].
  */
 @Composable
 internal fun BoxScope.ConfirmDialog(
@@ -385,6 +437,9 @@ internal fun BoxScope.ConfirmDialog(
     onStay: () -> Unit,
     onGo: () -> Unit,
     tag: String,
+    icon: ImageVector? = null,
+    goIcon: ImageVector? = null,
+    iconTint: Color = Color.Unspecified,
 ) {
     BackHandler(enabled = active, onBack = onStay)
     NeoDialog(
@@ -394,9 +449,10 @@ internal fun BoxScope.ConfirmDialog(
             .focusProperties { onExit = { if (active) cancelFocusChange() } }
             .focusGroup(),
         body = body,
-    ) { NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = NeoTheme.dimensions.space3)) }
+        icon = icon,
+        iconTint = iconTint,
+    ) { NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = NeoTheme.dimensions.space3), goIcon) }
 }
 
-// From the design: the Sign in row is 60 dp like Add a source, the account 68 dp like a source.
-private val AccountRowHeight = 60.dp
-private val SignedInRowHeight = 68.dp
+private val SignedOutWidth = 440.dp
+private val SignedOutLogo = 56.dp

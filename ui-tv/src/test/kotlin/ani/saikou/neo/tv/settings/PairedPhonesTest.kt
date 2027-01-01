@@ -3,10 +3,10 @@ package ani.saikou.neo.tv.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -78,33 +78,27 @@ class PairedPhonesTest {
         compose.waitForIdle()
     }
 
-    private fun description(tag: String): String =
-        compose
-            .onNodeWithTag(tag)
-            .assertIsDisplayed()
-            .fetchSemanticsNode()
-            .config[SemanticsProperties.ContentDescription]
-            .single()
-
     @Test
     fun eachPhoneShowsItsNameAndWhenItPaired() {
         show()
 
         val day = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(pairedAt * 1000))
-        val spoken = description(phoneRemoveTag("phone-1"))
-        assertTrue(spoken, spoken.startsWith("Pixel 9, Paired ") && spoken.contains(day))
-        assertTrue(spoken, spoken.endsWith("Remove"))
-        assertTrue(description(phoneRemoveTag("phone-2")).startsWith("Galaxy S25, Paired "))
+        compose
+            .onNodeWithTag(phoneRowTag("phone-1"))
+            .assertIsDisplayed()
+            .assertTextContains("Pixel 9")
+            .assertTextContains("Paired $day", substring = true)
+        compose.onNodeWithTag(phoneRowTag("phone-2")).assertTextContains("Galaxy S25")
         assertEquals(1, shows)
     }
 
     @Test
-    fun rightFromTheCategoryGoesToTheFirstRemove() {
+    fun rightFromTheCategoryGoesToTheFirstPhone() {
         show()
 
         press(Key.DirectionRight)
 
-        compose.onNodeWithTag(phoneRemoveTag("phone-1")).assertIsFocused()
+        compose.onNodeWithTag(phoneRowTag("phone-1")).assertIsFocused()
     }
 
     @Test
@@ -115,12 +109,12 @@ class PairedPhonesTest {
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(PHONE_REMOVE_DIALOG_TAG).assertIsDisplayed()
-        compose.onNodeWithText("Remove Pixel 9?").assertIsDisplayed()
+        compose.onNodeWithText("Forget Pixel 9?").assertIsDisplayed()
         compose.onNodeWithText("Keep it").assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals(1, keeps)
         assertTrue(removed.isEmpty())
-        compose.onNodeWithTag(phoneRemoveTag("phone-1")).assertIsFocused()
+        compose.onNodeWithTag(phoneRowTag("phone-1")).assertIsFocused()
     }
 
     @Test
@@ -133,8 +127,8 @@ class PairedPhonesTest {
         press(Key.DirectionCenter)
 
         assertEquals(listOf("phone-1"), removed)
-        compose.onNodeWithTag(phoneRemoveTag("phone-1")).assertDoesNotExist()
-        compose.onNodeWithTag(phoneRemoveTag("phone-2")).assertIsFocused()
+        compose.onNodeWithTag(phoneRowTag("phone-1")).assertDoesNotExist()
+        compose.onNodeWithTag(phoneRowTag("phone-2")).assertIsFocused()
     }
 
     @Test
@@ -146,7 +140,7 @@ class PairedPhonesTest {
 
         press(Key.DirectionCenter)
 
-        compose.onNodeWithText("No paired phones").assertIsDisplayed()
+        compose.onNodeWithText("No phones paired yet").assertIsDisplayed()
         compose.onNodeWithTag(PHONES_PAIR_TAG).assertIsFocused()
     }
 
@@ -170,7 +164,7 @@ class PairedPhonesTest {
                 .assertIsDisplayed()
                 .fetchSemanticsNode()
                 .boundsInRoot
-        val last = compose.onNodeWithTag(phoneRemoveTag("phone-2")).fetchSemanticsNode().boundsInRoot
+        val last = compose.onNodeWithTag(phoneRowTag("phone-2")).fetchSemanticsNode().boundsInRoot
         assertTrue("Pair a phone isn’t below the list", pair.top >= last.bottom)
     }
 
@@ -186,7 +180,7 @@ class PairedPhonesTest {
         assertEquals(1, pairs)
 
         press(Key.DirectionUp)
-        compose.onNodeWithTag(phoneRemoveTag("phone-2")).assertIsFocused()
+        compose.onNodeWithTag(phoneRowTag("phone-2")).assertIsFocused()
     }
 
     @Test

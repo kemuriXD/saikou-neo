@@ -6,7 +6,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -60,7 +59,8 @@ class ReportBugTest {
                 SettingsScreen(
                     Settings(),
                     onChoose = { _, _ -> },
-                    start = SettingsCategory.REPORT,
+                    start = SettingsCategory.ABOUT,
+                    about = testAbout,
                     report =
                         ReportBug(
                             state.value,
@@ -78,6 +78,18 @@ class ReportBugTest {
         }
     }
 
+    private fun openReport() {
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, 5)
+        compose.onNodeWithTag(ABOUT_REPORT_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun press(
         key: Key,
         times: Int = 1,
@@ -88,38 +100,57 @@ class ReportBugTest {
 
     @Test
     fun aBuildThatCantSendHasNoReportABug() {
-        compose.setContent { NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }) } }
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(Settings(), onChoose = {
+                    _,
+                    _,
+                    ->
+                }, start = SettingsCategory.ABOUT, about = testAbout)
+            }
+        }
 
-        compose.onNodeWithTag(settingsCategoryTag(SettingsCategory.REPORT)).assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_REPORT_TAG).assertDoesNotExist()
     }
 
     @Test
-    fun itShowsTheChoicesAndWhatsIncluded() {
+    fun itAsksWhatWentWrongThenShowsWhatsSent() {
         show()
+        openReport()
+        compose.onNodeWithText("What went wrong?").assertIsDisplayed()
+        compose.onNodeWithText("Something else", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(reportChoiceTag(ReportCategory.PLAYBACK)).assertIsFocused()
+        press(Key.DirectionCenter)
 
-        compose.onNodeWithText("Won’t play or keeps stopping").assertIsDisplayed()
-        compose.onNodeWithText("Something else").assertIsDisplayed()
+        compose.onNodeWithText("Ready to send").assertIsDisplayed()
         compose.onNodeWithText("Saikou Neo 0.1.0 Alpha · Amazon AFTMM").assertIsDisplayed()
         compose.onNodeWithText("AniList: kemuri").assertIsDisplayed()
-        compose.onNodeWithText("Screenshot not available").assertIsDisplayed()
         compose.onNodeWithText("Nothing leaves the TV until you send.").assertIsDisplayed()
+        assertEquals(0, sends)
     }
 
     @Test
-    fun sendReportCantBeFocusedUntilSomethingIsPicked() {
+    fun backGoesToTheChoicesThenToTheRow() {
         show()
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(reportChoiceTag(ReportCategory.PLAYBACK)).assertIsFocused()
+        openReport()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(REPORT_DIALOG_TAG).assertIsDisplayed()
 
-        press(Key.DirectionRight)
+        back()
+        compose.onNodeWithTag(REPORT_DIALOG_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(reportChoiceTag(ReportCategory.MATCHING)).assertIsFocused()
+        back()
 
-        compose.onNodeWithTag(reportChoiceTag(ReportCategory.PLAYBACK)).assertIsFocused()
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_REPORT_TAG).assertIsFocused()
+        assertEquals(0, sends)
     }
 
     @Test
     fun twoClicksPickAndSend() {
         show()
-        press(Key.DirectionRight)
+        openReport()
         press(Key.DirectionDown, 2)
 
         press(Key.DirectionCenter)
@@ -128,14 +159,13 @@ class ReportBugTest {
 
         assertEquals(listOf(ReportCategory.SYNC), picked)
         assertEquals(1, sends)
-        compose.onNodeWithTag(reportChoiceTag(ReportCategory.SYNC)).assertIsSelected()
     }
 
     @Test
     fun withAPairedPhoneSentOffersAddDetailsOnMyPhone() {
         show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", PhoneHandOff.Ready)))
 
-        compose.onNodeWithText("Thanks. Your report is in.").assertIsDisplayed()
+        compose.onNodeWithText("Thanks, that’s sent").assertIsDisplayed()
         compose.onNodeWithContentDescription("Report code S N - 4 K 7 M").assertIsDisplayed()
         compose.onNodeWithText("Add details on my phone").assertIsFocused()
         press(Key.DirectionCenter)
@@ -159,7 +189,6 @@ class ReportBugTest {
     fun handedOffItSaysWhichPhoneAndOffersDone() {
         val onPhone = PhoneHandOff.OnPhone(listOf("kemuri’s Pixel 8"))
         show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.Sent("SN-4K7M", onPhone)))
-        press(Key.DirectionRight)
 
         compose.onNodeWithText("Finish it on your phone").assertIsDisplayed()
         compose
@@ -183,7 +212,6 @@ class ReportBugTest {
     @Test
     fun noInternetOffersTryAgain() {
         show(state.value.copy(picked = ReportCategory.OTHER, step = ReportStep.NotSent(NotSentReason.OFFLINE)))
-        press(Key.DirectionRight)
 
         compose.onNodeWithText("Try again").assertIsFocused()
         press(Key.DirectionCenter)
@@ -201,6 +229,8 @@ class ReportBugTest {
     @Test
     fun aStableBuildShowsJustTheVersion() {
         show(state.value.copy(preview = ReportPreview(mapOf("version" to "1.0.0", "channel" to "stable", "model" to "AFTMM"), null)))
+        openReport()
+        press(Key.DirectionCenter)
 
         compose.onNodeWithText("Saikou Neo 1.0.0 · AFTMM").assertIsDisplayed()
         compose.onNodeWithText("No AniList account").assertIsDisplayed()
