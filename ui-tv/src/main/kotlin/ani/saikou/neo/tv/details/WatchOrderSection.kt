@@ -178,13 +178,17 @@ internal fun WatchOrderSection(
                         watched = watched?.let { step.card.id in it },
                         passed = index < here,
                         last = index == steps.lastIndex,
-                        onClick = { if (step.openable) onOpen(step.card.id) },
-                        cardModifier =
-                            Modifier
-                                .then(if (index == landsOn) Modifier.focusRequester(landing) else Modifier)
-                                .remembersFocus("step-$list-$index")
-                                .testTag(watchOrderTag(step.card.id)),
-                    )
+                    ) {
+                        PosterCard(
+                            step.card,
+                            onClick = { if (step.openable) onOpen(step.card.id) },
+                            modifier =
+                                Modifier
+                                    .then(if (index == landsOn) Modifier.focusRequester(landing) else Modifier)
+                                    .remembersFocus("step-$list-$index")
+                                    .testTag(watchOrderTag(step.card.id)),
+                        )
+                    }
                 }
             }
         }
@@ -192,7 +196,7 @@ internal fun WatchOrderSection(
 }
 
 /**
- * One step: its dot, in the accent once [watched] and white for this show, where the viewer is with it, then its poster.
+ * One step: its dot, in the accent once [watched] and white for this show, where the viewer is with it, then its [poster].
  * The line on to the next step is in the accent once [passed].
  */
 @Composable
@@ -201,8 +205,7 @@ private fun Step(
     watched: Boolean?,
     passed: Boolean,
     last: Boolean,
-    onClick: () -> Unit,
-    cardModifier: Modifier,
+    poster: @Composable () -> Unit,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
@@ -244,6 +247,6 @@ private fun Step(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = LabelGap, bottom = PosterTop),
         )
-        PosterCard(step.card, onClick, cardModifier)
+        poster()
     }
 }
