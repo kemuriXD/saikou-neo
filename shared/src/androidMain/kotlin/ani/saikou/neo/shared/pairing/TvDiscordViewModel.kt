@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Discord in the TV's Settings > Account (#437): shows what the TV keeps at once, then what Discord says about it, from
+ * Discord in the TV's Settings > Connections (#437): shows what the TV keeps at once, then what Discord says about it, from
  * [read] and [check] on [DiscordOnThisTv]. [disconnect] ends it.
  */
 public class TvDiscordViewModel(

@@ -48,6 +48,7 @@ import ani.saikou.neo.shared.account.KeystoreAccountStore
 import ani.saikou.neo.shared.account.KeystoreMalAccountStore
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListButtonViewModel
+import ani.saikou.neo.shared.account.ServiceState
 import ani.saikou.neo.shared.account.connectedUser
 import ani.saikou.neo.shared.account.malAccountChanges
 import ani.saikou.neo.shared.account.removeMalAccount
@@ -157,6 +158,7 @@ import ani.saikou.neo.tv.settings.PairedPhones
 import ani.saikou.neo.tv.settings.PastActions
 import ani.saikou.neo.tv.settings.ReportBug
 import ani.saikou.neo.tv.settings.ReportFromError
+import ani.saikou.neo.tv.settings.Service
 import ani.saikou.neo.tv.settings.SettingsCategory
 import ani.saikou.neo.tv.settings.SettingsScreen
 import ani.saikou.neo.tv.settings.SourceActions
@@ -183,6 +185,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
+import ani.saikou.neo.shared.account.Service as ListService
 import ani.saikou.neo.shared.settings.Settings as NeoSettings
 
 class MainActivity :
@@ -288,7 +291,7 @@ class MainActivity :
             var played by remember { mutableStateOf<Triple<Int, Int, PlayServer>?>(null) }
             // The servers that stopped answering in the player, by show and episode, for the servers page to mark (#760).
             var failedServers by remember { mutableStateOf(emptyMap<Pair<Int, Int>, Set<PlayServer>>()) }
-            // The AniList account on this TV, for Profile and Settings > Account. Read again once Sign in saves one.
+            // The AniList account on this TV, for Profile and Settings > Connections. Read again once Sign in saves one.
             // With it, the MyAnimeList user the TV mirrors to, while the AniList user it was sent for is signed in, read
             // again whenever a phone connects it or the TV drops it.
             val account =
@@ -300,9 +303,10 @@ class MainActivity :
                         readMalUser = { mal.connectedUser(store.readAccount()?.profile?.id)?.name },
                         removeMal = mal::removeMalAccount,
                         malChanges = malAccountChanges,
+                        checkAniList = app.sync::checkSignIn,
                     )
                 }
-            // Discord on this TV (ADR 0045), for Settings > Account.
+            // Discord on this TV (ADR 0045), for Settings > Connections.
             val discordAccount =
                 viewModel {
                     val discord = discordOnThisTv(applicationContext)
@@ -310,8 +314,24 @@ class MainActivity :
                 }
             val profile by account.profile.collectAsStateWithLifecycle()
             val malUser by account.malUser.collectAsStateWithLifecycle()
+            val signInCheck by account.signIn.collectAsStateWithLifecycle()
+            val health by app.serviceHealth.all.collectAsStateWithLifecycle()
             val accountSettings =
-                AccountSettings(profile, onSignOut = account::signOut, malUser = malUser, onRemoveMal = account::removeMal)
+                AccountSettings(
+                    profile,
+                    onSignOut = account::signOut,
+                    malUser = malUser,
+                    onRemoveMal = account::removeMal,
+                    signIn = signInCheck,
+                    malDown = health[ListService.MYANIMELIST] is ServiceState.Down,
+                    onTryAgain = {
+                        when (it) {
+                            Service.ANILIST -> account.check()
+                            Service.MAL -> app.retryMyAnimeList()
+                            Service.DISCORD -> discordAccount.refresh()
+                        }
+                    },
+                )
             // Sources are checked for updates each time the app comes to the front, at most every 12 hours (ADR 0046), so a
             // TV left on for days still checks. Settings counts them.
             val sourceUpdates = viewModel { SourceUpdatesViewModel(app.sources, SourceDownloads(), app.settingsStore) }
@@ -1002,6 +1022,8 @@ class MainActivity :
         val checks by checksScreen.checks.collectAsStateWithLifecycle()
         // Discord on this TV (ADR 0045), read and checked with Discord each time Settings opens.
         LaunchedEffect(discordAccount) { discordAccount.refresh() }
+        // And whether AniList still takes the sign-in.
+        LaunchedEffect(Unit) { accountSettings.onTryAgain(Service.ANILIST) }
         val discord by discordAccount.state.collectAsStateWithLifecycle()
         val updatesState by updates.state.collectAsStateWithLifecycle()
         val subtitlesScreen = viewModel { SubtitleSettingsViewModel(app.settingsStore.subtitles, app.settingsStore::updateSubtitles) }

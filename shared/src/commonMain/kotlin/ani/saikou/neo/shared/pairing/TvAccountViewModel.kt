@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ani.saikou.neo.shared.account.AccountStore
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.account.SignInCheck
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -20,9 +21,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * The AniList account this TV is signed in to, for Settings > Account. Null while signed out. With it, the MyAnimeList
+ * The AniList account this TV is signed in to, for Settings > Connections. Null while signed out. With it, the MyAnimeList
  * user the TV mirrors to (ADR 0082), read with [readMalUser] and forgotten with [removeMal]. It's read again each time
  * [malChanges] says the TV's MyAnimeList account changed, such as when a phone connects it while the screen is open.
+ * [checkAniList] asks AniList whether the sign-in still works, each time Settings opens.
  */
 public class TvAccountViewModel(
     private val store: AccountStore,
@@ -30,6 +32,7 @@ public class TvAccountViewModel(
     private val readMalUser: suspend () -> String? = { null },
     private val removeMal: suspend () -> Unit = {},
     malChanges: Flow<Unit> = emptyFlow(),
+    private val checkAniList: suspend () -> SignInCheck? = { null },
 ) : ViewModel() {
     private val mutableProfile = MutableStateFlow<AniListProfile?>(null)
     public val profile: StateFlow<AniListProfile?> = mutableProfile.asStateFlow()
@@ -39,7 +42,13 @@ public class TvAccountViewModel(
     /** The MyAnimeList user name, or null when MyAnimeList isn't connected. */
     public val malUser: StateFlow<String?> = mutableMalUser.asStateFlow()
 
+    private val mutableSignIn = MutableStateFlow<SignInCheck?>(null)
+
+    /** How the AniList sign-in stands, or null until [check] has an answer. */
+    public val signIn: StateFlow<SignInCheck?> = mutableSignIn.asStateFlow()
+
     private var reading: Job? = null
+    private var checking: Job? = null
 
     /** Held while the MyAnimeList user is read or forgotten, so a read from before can't show it again after. */
     private val malTurns = Mutex()
@@ -56,6 +65,18 @@ public class TvAccountViewModel(
                 mutableProfile.value = withContext(io) { store.readAccount() }?.profile
                 readMal()
             }
+        // Someone signing in again settles what the last check found.
+        if (mutableSignIn.value != null) check()
+    }
+
+    /** Asks AniList whether the sign-in still works, when Settings opens and for Try again. */
+    public fun check() {
+        val running = checking
+        checking =
+            viewModelScope.launch {
+                running?.cancelAndJoin()
+                mutableSignIn.value = withContext(io) { checkAniList() }
+            }
     }
 
     private suspend fun readMal() {
@@ -63,7 +84,7 @@ public class TvAccountViewModel(
     }
 
     /**
-     * Sign out in Settings > Account: forgets the account on this TV, and MyAnimeList with it. The phone and other TVs
+     * Sign out in Settings > Connections: forgets the account on this TV, and MyAnimeList with it. The phone and other TVs
      * stay signed in.
      */
     public fun signOut() {
@@ -72,6 +93,7 @@ public class TvAccountViewModel(
             // AniList first, so a MyAnimeList sign-in a phone sends now is refused.
             removeMal()
             mutableProfile.value = null
+            mutableSignIn.value = null
         }
     }
 
@@ -81,10 +103,10 @@ public class TvAccountViewModel(
     }
 
     private fun forget(work: suspend () -> Unit) {
-        val running = reading
+        val running = listOfNotNull(reading, checking)
         viewModelScope.launch {
             // A read from before would show the account again.
-            running?.cancelAndJoin()
+            running.forEach { it.cancelAndJoin() }
             malTurns.withLock {
                 withContext(io) { work() }
                 mutableMalUser.value = null

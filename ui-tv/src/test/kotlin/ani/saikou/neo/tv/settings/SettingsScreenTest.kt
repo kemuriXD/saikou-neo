@@ -32,6 +32,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.account.AniListProfile
+import ani.saikou.neo.shared.account.SignInCheck
+import ani.saikou.neo.shared.account.SignInStanding
 import ani.saikou.neo.shared.catalogue.ShowFormat
 import ani.saikou.neo.shared.discord.DiscordProfile
 import ani.saikou.neo.shared.pairing.TvDiscord
@@ -437,6 +439,78 @@ class SettingsScreenTest {
         assertEquals(1, signOuts)
     }
 
+    private fun inTrouble(account: AccountSettings) {
+        compose.setContent {
+            NeoTheme { SettingsScreen(Settings(), onChoose = { _, _ -> }, start = SettingsCategory.ACCOUNT, account = account) }
+        }
+        press(Key.DirectionRight)
+    }
+
+    @Test
+    fun aSignInThatRanOutSaysWhatIsWaitingAndOffersToSignInAgain() {
+        var signIns = 0
+        inTrouble(
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                onSignIn = { signIns++ },
+                signIn = SignInCheck(SignInStanding.ENDED, waiting = 3),
+            ),
+        )
+
+        compose
+            .onNodeWithTag(accountTag(Service.ANILIST))
+            .assertTextContains("Your sign-in ran out. Changes to 3 shows are waiting here")
+            .assertTextContains("Sign in again")
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(SIGN_IN_ENTRY_TAG).assertIsFocused().assertTextContains("Sign in again")
+        compose.onNodeWithTag(SIGN_OUT_TAG).assertExists()
+        press(Key.DirectionCenter)
+
+        assertEquals(1, signIns)
+    }
+
+    @Test
+    fun aServiceThatDoesNotAnswerCanBeTriedAgain() {
+        val tried = mutableListOf<Service>()
+        inTrouble(
+            AccountSettings(
+                AniListProfile(7, "Hikari", null),
+                malUser = "kemuri_ml",
+                discord = TvDiscord.Connected(discordUser, answered = false),
+                signIn = SignInCheck(SignInStanding.NO_ANSWER),
+                malDown = true,
+                onTryAgain = { tried += it },
+            ),
+        )
+
+        Service.entries.forEach { service ->
+            compose
+                .onNodeWithTag(accountTag(service))
+                .assertIsFocused()
+                .assertTextContains("Didn’t load", substring = true)
+                .assertTextContains("Try again")
+            press(Key.DirectionCenter)
+            compose.onNodeWithTag(TRY_AGAIN_TAG).assertIsFocused()
+            press(Key.DirectionCenter)
+            compose.onNodeWithTag(accountTag(service)).assertIsFocused()
+            press(Key.DirectionDown)
+        }
+        assertEquals(Service.entries.toList(), tried)
+    }
+
+    @Test
+    fun updateAniListAndPrivateModeSayHowTheyDiffer() {
+        inTrouble(AccountSettings(AniListProfile(7, "Hikari", null)))
+
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        setting(Setting.UPDATE_ANILIST)
+            .assertIsFocused()
+            .assertTextContains("Only for finished episodes. Changes you make still go")
+        press(Key.DirectionDown)
+        setting(Setting.PRIVATE_MODE).assertTextContains("Stops every change to your list, yours too, for when others watch")
+    }
+
     private fun withMal(
         malUser: String?,
         onRemoveMal: () -> Unit = {},
@@ -585,7 +659,7 @@ class SettingsScreenTest {
 
         compose
             .onNodeWithTag(accountTag(Service.DISCORD))
-            .assertTextContains("kemuri · Shows what you’re watching")
+            .assertTextContains("kemuri · Connected from your phone")
             .assertTextContains("Connected")
     }
 

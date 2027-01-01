@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -457,6 +458,8 @@ private fun SettingsPage(
                             SettingsGroup(stringResource(R.string.settings_account_watching)) {
                                 settingRows(category.settings - Setting.CRASH_REPORTS)
                             }
+                            // Keeps the next heading off the bottom edge until it's scrolled to, rather than cut in half.
+                            Spacer(Modifier)
                         }
                         // Crash reports follow the app, not an account, so they have their own group and show signed
                         // out too.

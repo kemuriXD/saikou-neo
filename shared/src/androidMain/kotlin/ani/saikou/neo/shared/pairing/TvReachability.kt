@@ -233,7 +233,7 @@ private fun discordOnTv(
 ) { System.currentTimeMillis() / 1_000 }
 
 /**
- * Discord for this TV's Settings > Account (#437): who's connected, whether Discord still takes the grant, and
+ * Discord for this TV's Settings > Connections (#437): who's connected, whether Discord still takes the grant, and
  * Disconnect. [clearStatus] is as for [discordOnTv].
  */
 public fun discordOnThisTv(

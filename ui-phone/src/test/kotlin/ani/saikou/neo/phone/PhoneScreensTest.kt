@@ -368,7 +368,10 @@ class PhoneScreensTest {
 
         compose.onNodeWithText("Sign out").performClick()
         compose.onNodeWithText("Sign out on this phone?").assertIsDisplayed()
-        compose.onNodeWithText("Your TVs stay signed in. To sign one out, choose Sign out in its Settings > Account.").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Your TVs stay signed in. To sign one out, choose Sign out in its Settings > Connections.",
+            ).assertIsDisplayed()
         assertEquals(0, signOuts)
 
         // The dialog's Sign out, not the page's.
