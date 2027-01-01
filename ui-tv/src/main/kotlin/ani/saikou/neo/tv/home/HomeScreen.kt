@@ -1,12 +1,9 @@
 package ani.saikou.neo.tv.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,29 +38,20 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
@@ -79,19 +65,22 @@ import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.KeylineScrolling
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.theme.WindowScrolling
+import ani.saikou.neo.tv.theme.showsWhole
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.PreloadLogo
 import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.SavedSign
-import ani.saikou.neo.tv.ui.StatusSign
+import ani.saikou.neo.tv.ui.StatusChip
+import ani.saikou.neo.tv.ui.StatusChipButton
+import ani.saikou.neo.tv.ui.StatusChipEnd
+import ani.saikou.neo.tv.ui.StatusChipGap
+import ani.saikou.neo.tv.ui.StatusChipTop
 import ani.saikou.neo.tv.ui.YourListPanel
 import ani.saikou.neo.tv.ui.logoRequest
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.SingletonImageLoader
-import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
@@ -99,8 +88,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.Serializable
-
-internal const val BACKDROP_ART_TAG = "backdrop-art"
 
 // The longest the first show waits to come in one go.
 private const val FIRST_SHOW_WAIT_MILLIS = 5_000L
@@ -110,8 +97,8 @@ internal fun seeMoreTag(row: HomeRow) = "${row.name.lowercase()}-see-more"
 // Where focus is saved as an anime id, the See more button at a row's end.
 private const val SEE_MORE = -1
 
-// Continue watching's wide cards that fit whole beside the rail: 96 + 4 * 196 + 3 * 20 = 940 of 960 dp.
-private const val CONTINUE_WATCHING_ON_SCREEN = 4
+// Continue watching's wide cards that fit whole beside the rail: 112 + 3 * 208 + 2 * 16 = 768 of 960 dp.
+private const val CONTINUE_WATCHING_ON_SCREEN = 3
 
 internal fun homeCardTag(
     row: HomeRow,
@@ -126,40 +113,36 @@ internal val rowTitles =
         HomeRow.POPULAR to R.string.home_row_popular,
     )
 
-// From the design: the spotlight's dots sit at 344 dp and the rows at 382 dp, so the first row's cards fit whole under
-// it. Once focus is in the rows they move up so the first heading is at 30 dp, and three whole rows fill the screen.
-// The spotlight may reach up to 62 dp, room for the line saying why a show is featured, an 80 dp logo, the meta line,
-// two lines of story and the buttons. It takes 257 dp at most.
+// The spotlight's text starts 62 dp down, with its buttons ending at 320 dp and its bars level with their foot.
 private val SpotlightTop = 62.dp
-
-// The spotlight's buttons end 24 dp above the dots, with its text stacked on top of them.
 private val SpotlightBottom = 320.dp
-
-// Content starts 24 dp clear of the closed rail.
-private val ContentStart = RailWidth + 24.dp
+private val SpotlightWidth = 440.dp
+private val BarsTop = 317.dp
+private val BarsEnd = 65.dp
 
 // Rows scroll from the rail's edge, so a card scrolled past the keyline is cut there rather than showing under the
-// rail's icons (#366). The 24 dp left still fits a focused card's glow and growth.
-private val RowInset = ContentStart - RailWidth
-private val SpotlightWidth = 440.dp
-private val DotsTop = 344.dp
-private val RowsTop = 382.dp
-private val BrowseTop = 30.dp
+// rail's icons (#366). The space left still fits a focused card's glow and growth.
+private val ContentStart
+    @Composable get() = NeoTheme.dimensions.contentStart
+private val RowInset
+    @Composable get() = ContentStart - RailWidth
 
-// How dark the art gets behind the rows.
-private const val DIM_ALPHA = 0.55f
+// In the rows, the show with focus is described at the top and its row sits right under that: heading at 206 dp, cards
+// at 238. The list starts a little above so the card's glow fits, and rows scrolled up go out of sight there. With the
+// spotlight up, the whole list waits further down.
+private val FocusedShowTop = 42.dp
+private val RowsTop = 196.dp
+private val RowsPadding = 10.dp
+private val RowsDrop = 142.dp
 
-// A row is its 24 dp heading, a 10 dp gap and a 110 dp card.
-private val HeadingToCards = 34.dp
-private val RowGap = 24.dp
+// A row is its 24 dp heading, a gap and its cards.
+private val HeadingHeight = 24.dp
+private val HeadingGap = 8.dp
+private val CardKeyline = RowsPadding + HeadingHeight + HeadingGap
+private val RowGap = 19.dp
 
-// Room below the last row's cards, which end at 510 dp: 540 - 30 - 3 * (34 + 110) - 2 * 24.
-private val LastRowRoom = 30.dp
-
-// The next row's heading starts 24 dp below the cards, at 534 dp, so the list stops drawing there rather than show
-// the top of it at the screen's edge (#503). The focused card's glow still fits above it.
-private val HiddenBelowRows = LastRowRoom - RowGap
-private const val ROWS_ON_SCREEN = 3
+// Enough under the last row for it to come up to the keyline too.
+private val LastRowRoom = 80.dp
 
 private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
@@ -182,7 +165,7 @@ private data class CardKey(
 
 /**
  * Home: a spotlight on featured shows, over rows of anime that browse left and right. Selecting a show calls [onOpen];
- * the spotlight's dots call [onPick], and the button at the end of each row calls [onSeeMore]. [onSpotlightInView] says whether the spotlight is showing, so it only moves on
+ * the spotlight's bars call [onPick], and the button at the end of each row calls [onSeeMore]. [onSpotlightInView] says whether the spotlight is showing, so it only moves on
  * while seen. [onRest] gets the card focus is on, or null off the cards, so resting on one can find its art.
  * Back in the rows first returns to the top; Back there leaves. When the TV is offline, Home says so instead: Try again calls [onRetry], Network settings calls [onNetworkSettings],
  * and [onOfflineInView] says whether that's showing. [onSavedInView] says whether the saved copy's sign is showing (#319). Signed in, [list] gives a show's status on your list, and picking
@@ -241,11 +224,6 @@ fun HomeScreen(
         animationSpec = tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
         label = "spotlight",
     )
-    val rowsTop by animateDpAsState(
-        targetValue = if (inRows) BrowseTop else RowsTop,
-        animationSpec = tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
-        label = "rows",
-    )
     DisposableEffect(inRows) {
         onSpotlightInView(!inRows)
         onDispose {}
@@ -254,6 +232,7 @@ fun HomeScreen(
     // Down in the rows, Back first goes back to the top, so it doesn't leave the app by accident. Back there leaves (#365).
     val scope = rememberCoroutineScope()
     BackHandler(enabled = inRows) {
+        focused = null
         play.requestFocus()
         scope.launch { columnState.scrollToItem(0) }
     }
@@ -281,7 +260,7 @@ fun HomeScreen(
     // A row that failed after recreation can shift the restored scroll, so bring the target's row on screen first.
     LaunchedEffect(target?.row) {
         val row = target?.row ?: return@LaunchedEffect
-        columnState.scrollToItem((shownRows.indexOf(row) - (ROWS_ON_SCREEN - 1)).coerceAtLeast(0))
+        columnState.scrollToItem(shownRows.indexOf(row).coerceAtLeast(0))
     }
     // The row keeps its scroll by position, but the saved card can have moved, as a show you just watched goes to the
     // front of Continue watching. Off screen it isn't there to take focus, so bring it on (#723).
@@ -306,17 +285,42 @@ fun HomeScreen(
         }
     }
 
-    Box(modifier.fillMaxSize().background(NeoTheme.colors.ink)) {
-        Backdrop(spotlight?.let { it.backdrop(it.show) })
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - shown }.background(NeoTheme.colors.ink.copy(alpha = DIM_ALPHA)))
+    // The spotlight moves on by itself until a show is picked, and waits while the rows have focus.
+    val moving = !inRows && spotlight != null && !spotlight.picked
+    Box(modifier.fillMaxSize().background(NeoTheme.colors.bgBase)) {
+        // Each is left out of drawing while the other covers it.
+        SpotlightBackdrop(
+            spotlight?.let { it.backdrop(it.show) },
+            moving,
+            Modifier.graphicsLayer { alpha = if (shown > 0f) 1f else 0f },
+        )
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - shown }.background(NeoTheme.colors.bgBase)) {
+            BrowseBackdrop(state.rested)
+            // TalkBack reads the card itself.
+            FocusedShow(
+                state.rested,
+                Modifier.padding(start = ContentStart, top = FocusedShowTop).semantics { hideFromAccessibility() },
+            )
+        }
         Box(
-            Modifier.fillMaxSize().onFocusChanged {
-                if (it.hasFocus) {
-                    focused = null
-                    hasFocus = true
-                    onRest(null)
-                }
-            },
+            Modifier
+                .fillMaxSize()
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        focused = null
+                        hasFocus = true
+                        onRest(null)
+                    }
+                }.focusProperties {
+                    // Out of sight behind the rows, it's still where the card is, so focus coming back from the sidebar can
+                    // land here. Send it on to the card.
+                    onEnter = {
+                        val card = focused
+                        if (requestedFocusDirection == FocusDirection.Enter && card != null) {
+                            rowEntries.getValue(card.row).requestFocus()
+                        }
+                    }
+                }.focusGroup(),
         ) {
             val place =
                 Modifier
@@ -326,19 +330,18 @@ fun HomeScreen(
                 spotlight?.let { onPick(it.index) }
                 listFor = card
             }, modifier = place.then(hide))
-            // Centred beside the rail, as in the design.
-            val dotsPlace = Modifier.align(Alignment.TopCenter).padding(start = RailWidth, top = DotsTop)
+            val barsPlace = Modifier.align(Alignment.TopEnd).padding(top = BarsTop, end = BarsEnd)
             if (spotlight == null) {
-                SpotlightDotsPlaceholder(dotsPlace)
+                SpotlightPlaceholder(barsPlace)
             } else {
                 PreloadSpotlight(state.spotlight ?: spotlight)
-                PreloadLogo(state.restingLogo)
-                SpotlightDots(spotlight, dots, play, topRow, onPick, dotsPlace.then(hide))
+                PreloadLogo(state.rested?.logo as? Logo.Image)
+                SpotlightDots(spotlight, dots, play, topRow, onPick, moving, barsPlace.then(hide))
             }
         }
-        // Scrolls only to show the focused row whole. The list keeps its size and is moved down under the spotlight,
-        // so the space it scrolls in doesn't change while the rows come up.
-        WindowScrolling(leading = HeadingToCards, trailing = LastRowRoom) {
+        // Scrolls the row with focus up to the keyline. The list keeps its size and is moved down under the spotlight, so
+        // the space it scrolls in doesn't change while the rows come up.
+        KeylineScrolling(keyline = CardKeyline) {
             LazyColumn(
                 state = columnState,
                 // Back from the rail, focus returns to the card it was on.
@@ -351,22 +354,24 @@ fun HomeScreen(
                                     rowEntries.getValue(card.row).requestFocus()
                                 }
                             }
-                        }.offset { IntOffset(0, (rowsTop - BrowseTop).roundToPx()) }
-                        .fillMaxSize()
-                        .drawWithContent { clipRect(bottom = size.height - HiddenBelowRows.toPx()) { this@drawWithContent.drawContent() } }
-                        .padding(top = BrowseTop),
+                        }.padding(top = RowsTop)
+                        .offset { IntOffset(0, (RowsDrop * shown).roundToPx()) }
+                        .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
-                contentPadding = PaddingValues(bottom = LastRowRoom),
+                contentPadding = PaddingValues(top = RowsPadding, bottom = LastRowRoom),
             ) {
                 for (row in shownRows) {
                     val rowState = state.rows.getValue(row)
                     item(key = row.name) {
+                        // Under the spotlight only the first row shows, as the next one's heading would be cut by the
+                        // screen's edge (#503).
+                        val fade = if (row == shownRows.first()) Modifier else Modifier.graphicsLayer { alpha = 1f - shown }
                         HomeRowSection(
                             row = row,
                             rowState = rowState,
                             progress = state.progress,
                             listState = rowStates.getValue(row),
-                            isFocusedRow = hasFocus && focused?.row == row,
+                            isFocusedRow = (hasFocus && focused?.row == row) || (!inRows && row == shownRows.first()),
                             initialFocus = target?.takeIf { it.row == row }?.animeId,
                             lastCard = lastCards[row],
                             entry = rowEntries.getValue(row),
@@ -380,20 +385,26 @@ fun HomeScreen(
                                 hasFocus = true
                                 onRest((rowState as? RowState.Loaded)?.items?.firstOrNull { it.id == animeId })
                             },
+                            modifier = fade,
                         )
                     }
                 }
             }
         }
-        // At the top right: a newer build (#78), which Up from the spotlight reaches, then private mode's sign, then the
-        // saved copy's while AniList isn't answering (#319).
-        Column(
-            Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = NeoTheme.dimensions.safeX),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        // At the top right: private mode's chip, the backup copy's while AniList isn't answering (#319), then a newer
+        // build (#78), which Up from the spotlight reaches.
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(top = StatusChipTop, end = StatusChipEnd),
+            horizontalArrangement = Arrangement.spacedBy(StatusChipGap),
         ) {
-            if (update != null && !inRows) UpdatePill(update, onOpenUpdate)
-            if (privateMode) PrivateModeSign(Modifier)
+            if (privateMode) {
+                StatusChip(
+                    NeoIcons.Lock,
+                    stringResource(R.string.home_private_mode),
+                    stringResource(R.string.home_private_mode_detail),
+                    Modifier.testTag(PRIVATE_MODE_SIGN_TAG),
+                )
+            }
             if (state.saved) {
                 SavedSign()
                 val savedInView by rememberUpdatedState(onSavedInView)
@@ -401,6 +412,14 @@ fun HomeScreen(
                     savedInView(true)
                     onDispose { savedInView(false) }
                 }
+            }
+            if (update != null && !inRows) {
+                StatusChipButton(
+                    NeoIcons.Download,
+                    stringResource(R.string.home_update_available, update),
+                    onOpenUpdate,
+                    Modifier.testTag(HOME_UPDATE_TAG),
+                )
             }
         }
         val listing = listFor
@@ -421,56 +440,6 @@ fun HomeScreen(
 internal const val PRIVATE_MODE_SIGN_TAG = "home-private-mode"
 internal const val HOME_UPDATE_TAG = "home-update"
 
-/** "Update available · 0.2.0 Alpha", for [version], which opens Settings > Updates with [onOpen] (#78). */
-@Composable
-private fun UpdatePill(
-    version: String,
-    onOpen: () -> Unit,
-) {
-    val colors = NeoTheme.colors
-    Surface(
-        onClick = onOpen,
-        modifier = Modifier.testTag(HOME_UPDATE_TAG),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.surfaceScrim,
-                contentColor = colors.paper,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = NeoTheme.dimensions.focusScale),
-    ) {
-        Row(
-            Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(8.dp).background(colors.pink, CircleShape))
-            Text(
-                stringResource(R.string.home_update_available, version),
-                style = NeoTheme.typography.caption.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            )
-        }
-    }
-}
-
-// From the design: 27 dp down, on the safe area's right edge.
-internal val PrivateSignTop = 27.dp
-
-/** "Private mode · AniList isn't updated", on Home while private mode is on (ADR 0053). It never takes focus. */
-@Composable
-private fun PrivateModeSign(modifier: Modifier) {
-    StatusSign(
-        NeoIcons.Shield,
-        stringResource(R.string.home_private_mode),
-        stringResource(R.string.home_private_mode_detail),
-        modifier.testTag(PRIVATE_MODE_SIGN_TAG),
-    )
-}
-
 @Composable
 private fun HomeRowSection(
     row: HomeRow,
@@ -485,20 +454,24 @@ private fun HomeRowSection(
     onOpen: (animeId: Int) -> Unit,
     onSeeMore: () -> Unit,
     onCardFocused: (animeId: Int, index: Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val dimensions = NeoTheme.dimensions
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Continue watching is on wide cards, AniList's rows on posters.
+    val wide = row == HomeRow.CONTINUE_WATCHING
+    val gap = if (wide) dimensions.cardWideGap else dimensions.cardPosterGap
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(HeadingGap)) {
+        if (rowState !is RowState.Loaded) {
+            LoadingRow(wide, gap)
+            return@Column
+        }
         Text(
             text = stringResource(rowTitles.getValue(row)),
             // Keep the whole 24 sp line, as the design spaces rows by it.
             style = NeoTheme.typography.rowTitle.copy(lineHeightStyle = FullLine),
-            color = if (isFocusedRow) NeoTheme.colors.paper else NeoTheme.colors.textMuted,
+            color = if (isFocusedRow) NeoTheme.colors.textPrimary else NeoTheme.colors.textSecondary,
             modifier = Modifier.padding(start = ContentStart),
         )
-        if (rowState !is RowState.Loaded) {
-            SkeletonCards()
-            return@Column
-        }
         // Up and down enter a row on the card you left, or its first card, not the one nearest on screen.
         val entryCard = lastCard?.takeIf { id -> id == SEE_MORE || rowState.items.any { it.id == id } } ?: rowState.items.firstOrNull()?.id
         KeylineScrolling(keyline = RowInset) {
@@ -515,7 +488,7 @@ private fun HomeRowSection(
                             }
                         }.focusGroup(),
                 contentPadding = PaddingValues(start = RowInset, end = dimensions.gridMargin),
-                horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
+                horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 // A card, or the See more button as SEE_MORE: focus is placed, entered and saved the same way.
                 @Composable
@@ -532,17 +505,21 @@ private fun HomeRowSection(
                 }
                 itemsIndexed(rowState.items, key = { _, card -> card.id }) { index, card ->
                     val cardModifier = Modifier.testTag(homeCardTag(row, index)).rowItem(card.id, index)
-                    val watched = progress[card.id]?.takeIf { row == HomeRow.CONTINUE_WATCHING }
-                    if (watched != null) {
-                        ContinueCard(card, watched, onClick = { onOpen(card.id) }, modifier = cardModifier)
-                    } else {
-                        HomeCard(card = card, onClick = { onOpen(card.id) }, modifier = cardModifier)
+                    val watched = progress[card.id]
+                    when {
+                        !wide -> PosterCard(card, onClick = { onOpen(card.id) }, modifier = cardModifier)
+                        watched != null -> ContinueCard(card, watched, onClick = { onOpen(card.id) }, modifier = cardModifier)
+                        else -> HomeCard(card, onClick = { onOpen(card.id) }, modifier = cardModifier)
                     }
                 }
                 // Continue watching has See more only once its shows don't all fit.
-                if (row != HomeRow.CONTINUE_WATCHING || rowState.items.size > CONTINUE_WATCHING_ON_SCREEN) {
+                if (!wide || rowState.items.size > CONTINUE_WATCHING_ON_SCREEN) {
                     item(key = SEE_MORE) {
-                        Box(Modifier.height(dimensions.cardWideHeight), contentAlignment = Alignment.Center) {
+                        // As tall as a card, and counted as one when it takes focus, so the row stays where it is.
+                        Box(
+                            Modifier.height(if (wide) dimensions.cardWideHeight else dimensions.cardPosterHeight).showsWhole(),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             NeoButton(
                                 text = stringResource(R.string.home_see_more),
                                 onClick = onSeeMore,
@@ -557,27 +534,49 @@ private fun HomeRowSection(
     }
 }
 
-/** Pulsing placeholders in the card's place while a row loads, so nothing moves when it arrives. */
+/** Pulsing shapes in the place of a row's heading and cards while it loads, so nothing moves when it arrives. */
 @Composable
-private fun SkeletonCards() {
+private fun LoadingRow(
+    wide: Boolean,
+    gap: Dp,
+) {
     val dimensions = NeoTheme.dimensions
-    Row(
-        modifier = Modifier.padding(start = ContentStart),
-        horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
-    ) {
-        repeat(5) {
-            Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, radius = dimensions.radiusCard)
+    Box(Modifier.padding(start = ContentStart).height(HeadingHeight), contentAlignment = Alignment.CenterStart) {
+        Skeleton(150.dp, 18.dp)
+    }
+    Row(Modifier.padding(start = ContentStart), horizontalArrangement = Arrangement.spacedBy(gap)) {
+        repeat(if (wide) 4 else 6) {
+            if (wide) {
+                Skeleton(dimensions.cardWideWidth, dimensions.cardWideHeight, radius = dimensions.radiusCard)
+            } else {
+                Skeleton(dimensions.cardPosterWidth, dimensions.cardPosterHeight, radius = dimensions.radiusCard)
+            }
         }
     }
 }
 
+/** A pulsing shape where something is loading. It shows after a moment, so what loads at once never flashes one. */
 @Composable
 internal fun Skeleton(
     width: Dp,
     height: Dp,
     modifier: Modifier = Modifier,
     radius: Dp = 6.dp,
-) = Box(modifier.size(width, height).placeholder(NeoTheme.colors.surfaceRaised, RoundedCornerShape(radius), rememberPulse()))
+) {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SKELETON_DELAY_MILLIS)
+        late = true
+    }
+    Box(
+        modifier
+            .size(width, height)
+            .graphicsLayer { alpha = if (late) 1f else 0f }
+            .placeholder(NeoTheme.colors.bgHigh, RoundedCornerShape(radius), rememberPulse()),
+    )
+}
+
+private const val SKELETON_DELAY_MILLIS = 300L
 
 /** Starts loading every featured show's art and logo, so each fades in as soon as the spotlight moves on. */
 @Composable
@@ -633,48 +632,6 @@ private fun rememberFirstShow(spotlight: Spotlight?): Spotlight? {
         return null
     }
     return gaveUpOn?.let { spotlight.copy(logos = spotlight.logos + (it to Logo.None)) } ?: spotlight
-}
-
-/** The spotlight show's art behind everything, faded into ink on the left and bottom so text stays readable. */
-@Composable
-private fun Backdrop(art: String?) {
-    val ink = NeoTheme.colors.ink
-    val dimensions = NeoTheme.dimensions
-    // Faded here rather than by Coil, which doesn't fade art it already has in memory, as preloaded art is.
-    Crossfade(
-        targetState = art,
-        animationSpec = tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
-        label = "art",
-    ) { art ->
-        AsyncImage(
-            model = art,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().testTag(BACKDROP_ART_TAG),
-        )
-    }
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.horizontalGradient(
-                // Fan art is brighter than AniList's banners, so the ink stays deep under the whole text column.
-                0f to ink.copy(alpha = 0.88f),
-                0.34f to ink.copy(alpha = 0.7f),
-                0.55f to ink.copy(alpha = 0.42f),
-                0.8f to ink.copy(alpha = 0f),
-            ),
-        ),
-    )
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                0f to ink.copy(alpha = 0.65f),
-                0.18f to ink.copy(alpha = 0f),
-                0.52f to ink.copy(alpha = 0f),
-                0.77f to ink.copy(alpha = 0.85f),
-                1f to ink,
-            ),
-        ),
-    )
 }
 
 /**

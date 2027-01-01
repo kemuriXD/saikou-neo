@@ -606,9 +606,9 @@ class HomeViewModelTest {
                 Logo.Image("https://assets.fanart.tv/fanart/sakamoto-days-66866dc54d0e7.png"),
                 viewModel.state
                     .first {
-                        it.restingLogo !=
-                            null
-                    }.restingLogo,
+                        it.rested?.logo is Logo.Image
+                    }.rested
+                    ?.logo,
             )
             assertEquals(1, aniZipEngine.urls.count { "=424242" in it })
         }
@@ -628,16 +628,32 @@ class HomeViewModelTest {
             assertEquals(1, aniZipEngine.urls.count { "=434343" in it })
         }
 
+    // The screen can name the show at once, and its art follows.
     @Test
-    fun leavingTheRowsForgetsTheRestedLogo() =
+    fun theRestedShowComesBeforeItsArtAndStaysUntilTheNextOne() =
+        runTest(main) {
+            val viewModel = homeViewModel(fanartTv = FanartTvClient("test-project-key", FanartTvEngine("tv"), main))
+            viewModel.settledRows()
+            val first = card(424242, "Rested on")
+
+            viewModel.rest(first)
+            assertEquals(RestedShow(first), viewModel.state.first { it.rested != null }.rested)
+            val withArt = viewModel.state.first { it.rested?.logo is Logo.Image }.rested
+
+            viewModel.rest(card(434343, "On the way"))
+            assertEquals(withArt, viewModel.state.value.rested)
+        }
+
+    @Test
+    fun leavingTheRowsForgetsTheRestedShow() =
         runTest(main) {
             val viewModel = homeViewModel(fanartTv = FanartTvClient("test-project-key", FanartTvEngine("tv"), main))
             viewModel.rest(card(424242, "Rested on"))
-            viewModel.state.first { it.restingLogo != null }
+            viewModel.state.first { it.rested?.logo is Logo.Image }
 
             viewModel.rest(null)
 
-            assertNull(viewModel.state.value.restingLogo)
+            assertNull(viewModel.state.value.rested)
         }
 
     @Test
@@ -714,13 +730,13 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun theSpotlightMovesOnEveryTenSecondsAndWrapsAround() =
+    fun theSpotlightMovesOnEveryEightSecondsAndWrapsAround() =
         runTest(main) {
             val viewModel = homeViewModel()
             viewModel.settledSpotlight()
 
             viewModel.whileWatching {
-                advanceTimeBy(9_999)
+                advanceTimeBy(7_999)
                 assertEquals(
                     0,
                     viewModel.state.value.spotlight!!
@@ -732,7 +748,7 @@ class HomeViewModelTest {
                     viewModel.state.value.spotlight!!
                         .index,
                 )
-                advanceTimeBy(10_000)
+                advanceTimeBy(8_000)
                 assertEquals(
                     0,
                     viewModel.state.value.spotlight!!
@@ -754,8 +770,8 @@ class HomeViewModelTest {
                 viewModel.state.value.spotlight!!
                     .index,
             )
-            // Back in view, it waits a full 10 seconds again.
-            viewModel.whileWatching { advanceTimeBy(9_999) }
+            // Back in view, it waits a full 8 seconds again.
+            viewModel.whileWatching { advanceTimeBy(7_999) }
             assertEquals(
                 0,
                 viewModel.state.value.spotlight!!

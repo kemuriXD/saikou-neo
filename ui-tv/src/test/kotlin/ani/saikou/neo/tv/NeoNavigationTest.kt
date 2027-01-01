@@ -256,8 +256,27 @@ class NeoNavigationTest {
         show()
         enterRows()
         press(Key.DirectionLeft)
-
+        System.err.println(
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .isFocused(),
+                ).fetchSemanticsNodes()
+                .map {
+                    it.config.toString().take(300)
+                },
+        )
         back()
+        System.err.println(
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .isFocused(),
+                ).fetchSemanticsNodes()
+                .map {
+                    it.config.toString().take(300)
+                },
+        )
 
         compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertIsFocused()
         compose.activityRule.scenario.onActivity { assertFalse(it.isFinishing) }
@@ -267,18 +286,20 @@ class NeoNavigationTest {
     fun aScrolledRowShowsNoCardUnderTheRail() {
         show()
         enterRows()
-        press(Key.DirectionRight, times = 4)
-
-        // A cut-off card from the row left behind sat under the rail's icons (#366).
         press(Key.DirectionDown)
 
+        // A cut-off card from a scrolled row sat under the rail's icons (#366).
+        press(Key.DirectionRight, times = 4)
+
         val railEdge = with(compose.density) { RailWidth.toPx() }
-        val trending =
+        // Cards out of sight have no bounds.
+        val cards =
             compose
-                .onAllNodes(hasTestTagStartingWith(homeCardTag(HomeRow.TRENDING, 0).dropLast(1)))
+                .onAllNodes(hasTestTagStartingWith(homeCardTag(HomeRow.THIS_SEASON, 0).dropLast(1)))
                 .fetchSemanticsNodes()
-        assertTrue(trending.isNotEmpty())
-        trending.forEach { card -> assertTrue("A card reaches ${card.boundsInRoot.left}", card.boundsInRoot.left >= railEdge - 0.5f) }
+                .filter { it.boundsInRoot.width > 0f }
+        assertTrue(cards.isNotEmpty())
+        cards.forEach { card -> assertTrue("A card reaches ${card.boundsInRoot.left}", card.boundsInRoot.left >= railEdge - 0.5f) }
     }
 
     @Test
@@ -389,10 +410,10 @@ class NeoNavigationTest {
         press(Key.DirectionDown)
         press(Key.DirectionRight, times = 2)
         press(Key.DirectionCenter)
-        compose.onNodeWithText("Details for 8").assertExists()
+        compose.onNodeWithText("Details for 6").assertExists()
         back()
 
-        compose.onNodeWithTag(posterTag(8)).assertIsFocused()
+        compose.onNodeWithTag(posterTag(6)).assertIsFocused()
     }
 
     @Test
@@ -405,9 +426,9 @@ class NeoNavigationTest {
         press(Key.DirectionCenter)
         restoration.emulateSavedInstanceStateRestore()
 
-        compose.onNodeWithText("Details for 8").assertExists()
+        compose.onNodeWithText("Details for 6").assertExists()
         back()
-        compose.onNodeWithTag(posterTag(8)).assertIsFocused()
+        compose.onNodeWithTag(posterTag(6)).assertIsFocused()
         back()
         compose.onNodeWithTag(seeMoreTag(HomeRow.TRENDING)).assertIsFocused()
     }

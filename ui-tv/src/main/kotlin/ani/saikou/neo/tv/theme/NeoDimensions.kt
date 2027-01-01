@@ -27,9 +27,11 @@ data class NeoDimensions(
     val gridColumn: Dp = 52.dp,
     val gridGutter: Dp = 20.dp,
     // Wide cards are 16:9, posters 2:3.
-    // The design draws wide cards 208 × 117. Home fits three whole rows of these, so they grow when its layout changes.
-    val cardWideWidth: Dp = 196.dp,
-    val cardWideHeight: Dp = 110.dp,
+    val cardWideWidth: Dp = 208.dp,
+    val cardWideHeight: Dp = 117.dp,
+    /** Between wide cards, and between posters. */
+    val cardWideGap: Dp = 16.dp,
+    val cardPosterGap: Dp = 18.dp,
     val cardPosterWidth: Dp = 126.dp,
     val cardPosterHeight: Dp = 189.dp,
     /** A picture inside a row. */

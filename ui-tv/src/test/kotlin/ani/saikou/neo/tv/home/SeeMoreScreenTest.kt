@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,6 +27,7 @@ import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.More
+import ani.saikou.neo.shared.home.RestedShow
 import ani.saikou.neo.shared.home.SeeMoreState
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -49,7 +51,7 @@ class SeeMoreScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    // Four rows of six, with more to come.
+    // Six rows of four, with more to come.
     private val ready = SeeMoreState(List(24) { card(it) }, More.Ready)
 
     private val opened = mutableListOf<Int>()
@@ -72,17 +74,17 @@ class SeeMoreScreenTest {
         }
     }
 
-    // A show's recommendations name the show above the heading.
+    // A show's recommendations name the show under the heading.
     @Test
-    fun aListForAShowNamesTheShowAboveItsHeading() {
+    fun aListForAShowNamesTheShowUnderItsHeading() {
         compose.setContent {
             NeoTheme {
                 SeeMoreScreen(title = "Recommendations", state = ready, onOpen = {}, onLoadMore = {}, onRetry = {}, eyebrow = "Death Note")
             }
         }
 
-        compose.onNodeWithText("DEATH NOTE").assertTopPositionInRootIsEqualTo(27.dp)
-        compose.onNodeWithText("Recommendations").assertTopPositionInRootIsEqualTo(45.dp)
+        compose.onNodeWithText("Death Note").assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithText("Recommendations").assertTopPositionInRootIsEqualTo(40.dp)
     }
 
     @Test
@@ -100,7 +102,7 @@ class SeeMoreScreenTest {
     fun theLogoOfThePosterFocusRestsOnStartsLoading() {
         val asked = fakeImages(compose.activity, 800, 310)
 
-        show(ready.copy(restingLogo = Logo.Image("https://logos.test/rested.png")))
+        show(ready.copy(rested = RestedShow(card(0), Logo.Image("https://logos.test/rested.png"))))
 
         compose.waitUntil { "https://logos.test/rested.png" in asked }
     }
@@ -117,20 +119,30 @@ class SeeMoreScreenTest {
     }
 
     @Test
-    fun showsTheRowsTitleOverSixPostersARow() {
+    fun showsTheRowsTitleOverFourPostersARow() {
         show()
 
-        compose.onNodeWithText("Trending").assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(45.dp)
+        compose.onNodeWithText("Trending now").assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(40.dp)
         compose
             .onNodeWithTag(posterTag(0))
             .assertLeftPositionInRootIsEqualTo(112.dp)
-            .assertTopPositionInRootIsEqualTo(96.dp)
-            .assertWidthIsEqualTo(108.dp)
-            .assertHeightIsEqualTo(162.dp)
-        // The sixth ends clear of the right edge.
-        compose.onNodeWithTag(posterTag(5)).assertLeftPositionInRootIsEqualTo(772.dp)
-        // The second row's titles end above the bottom of the screen, so two whole rows show.
-        compose.onNodeWithTag(posterTag(6)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(317.dp)
+            .assertTopPositionInRootIsEqualTo(104.dp)
+            .assertWidthIsEqualTo(126.dp)
+            .assertHeightIsEqualTo(189.dp)
+        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(544.dp)
+        compose.onNodeWithTag(posterTag(4)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(358.dp)
+    }
+
+    // Beside the posters, the show focus rests on.
+    @Test
+    fun thePanelIsAboutTheShowFocusRestsOn() {
+        val shown = card(2).copy(genres = listOf("Mystery", "Drama"), description = "Someone fell ill.")
+        show(ready.copy(rested = RestedShow(shown, Logo.None)))
+
+        compose.onNodeWithTag(FOCUSED_PANEL_TAG).assertLeftPositionInRootIsEqualTo(704.dp).assertTopPositionInRootIsEqualTo(104.dp)
+        listOf("Show 2", "Mystery · Drama", "Someone fell ill.").forEach {
+            compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag(FOCUSED_PANEL_TAG)), useUnmergedTree = true).assertExists()
+        }
     }
 
     @Test
@@ -156,17 +168,17 @@ class SeeMoreScreenTest {
 
         press(Key.DirectionDown)
 
-        compose.onNodeWithTag(posterTag(6)).assertIsFocused().assertTopPositionInRootIsEqualTo(96.dp)
+        compose.onNodeWithTag(posterTag(4)).assertIsFocused().assertTopPositionInRootIsEqualTo(104.dp)
     }
 
     @Test
     fun nearingTheEndLoadsMore() {
         show()
 
-        press(Key.DirectionDown)
+        press(Key.DirectionDown, times = 3)
         assertEquals(0, loadMoreCalls)
 
-        // The third of four rows is within two rows of the end.
+        // The fifth of six rows is within two rows of the end.
         press(Key.DirectionDown)
         assertEquals(1, loadMoreCalls)
     }
@@ -175,8 +187,8 @@ class SeeMoreScreenTest {
     fun whileLoadingThePostersAreSkeletons() {
         show(SeeMoreState())
 
-        compose.onNodeWithText("Trending").assertExists()
-        compose.onAllNodesWithTag(POSTER_SKELETON_TAG).assertCountEquals(12)
+        compose.onNodeWithText("Trending now").assertExists()
+        compose.onAllNodesWithTag(POSTER_SKELETON_TAG).assertCountEquals(8)
     }
 
     @Test
@@ -202,9 +214,9 @@ class SeeMoreScreenTest {
     fun aFailedLaterPageOffersTryAgainAfterTheLastShow() {
         show(SeeMoreState(List(10) { card(it) }, More.Failed, problem = LoadProblem.OTHER))
 
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionRight, times = 2)
         compose.onNodeWithText("Couldn’t load more").assertExists()
-        press(Key.DirectionDown)
-        press(Key.DirectionRight, times = 4)
         compose.onNodeWithText("Try again").assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -223,7 +235,7 @@ class SeeMoreScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        compose.onNodeWithTag(posterTag(8)).assertIsFocused()
+        compose.onNodeWithTag(posterTag(6)).assertIsFocused()
     }
 
     // Ten shows in progress, on episodes 1 to 10, each 10 of 24 minutes in.
@@ -251,11 +263,11 @@ class SeeMoreScreenTest {
             .onNodeWithTag(posterTag(0))
             .assertIsFocused()
             .assertLeftPositionInRootIsEqualTo(112.dp)
-            .assertTopPositionInRootIsEqualTo(96.dp)
-            .assertWidthIsEqualTo(196.dp)
-            .assertHeightIsEqualTo(110.dp)
-        compose.onNodeWithTag(posterTag(2)).assertLeftPositionInRootIsEqualTo(552.dp)
-        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(218.dp)
+            .assertTopPositionInRootIsEqualTo(104.dp)
+            .assertWidthIsEqualTo(208.dp)
+            .assertHeightIsEqualTo(117.dp)
+        compose.onNodeWithTag(posterTag(2)).assertLeftPositionInRootIsEqualTo(560.dp)
+        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(240.dp)
     }
 
     @Test
@@ -281,7 +293,7 @@ class SeeMoreScreenTest {
     fun whileLoadingTheSkeletonsPulse() {
         show(SeeMoreState())
 
-        compose.onAllNodes(pulsing and hasTestTag(POSTER_SKELETON_TAG), useUnmergedTree = true).assertCountEquals(12)
+        compose.onAllNodes(pulsing and hasTestTag(POSTER_SKELETON_TAG), useUnmergedTree = true).assertCountEquals(8)
     }
 
     @Test

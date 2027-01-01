@@ -32,7 +32,6 @@ import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.details.PosterRowSection
 import ani.saikou.neo.tv.details.seasonNames
 import ani.saikou.neo.tv.home.HomeOffline
-import ani.saikou.neo.tv.home.PosterSize
 import ani.saikou.neo.tv.home.Skeleton
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.ScreenTitle
@@ -98,7 +97,7 @@ fun DiscoverScreen(
         // Measured, as the style trims its line height.
         val headingHeight = remember(headings, headingStyle) { headings.measure("A", headingStyle).size.height }
         val posters = RowsTop + with(LocalDensity.current) { headingHeight.toDp() } + HeadingGap
-        KeylineScrolling(keyline = posters, itemSize = PosterSize.Regular.height) {
+        KeylineScrolling(keyline = posters, itemSize = dimensions.cardPosterHeight) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = dimensions.contentStart, top = RowsTop, bottom = dimensions.safeY),
@@ -153,11 +152,10 @@ private fun rowTitle(row: DiscoverRow): String =
 @Composable
 private fun SkeletonPosters() {
     val dimensions = NeoTheme.dimensions
-    val size = PosterSize.Regular
     Row(
         modifier = Modifier.padding(top = PosterRoom, bottom = PosterRoom + PosterLines).testTag(DISCOVER_SKELETON_TAG),
         horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
     ) {
-        repeat(7) { Skeleton(size.width, size.height, radius = dimensions.radiusCard) }
+        repeat(7) { Skeleton(dimensions.cardPosterWidth, dimensions.cardPosterHeight, radius = dimensions.radiusCard) }
     }
 }

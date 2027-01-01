@@ -26,13 +26,10 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.ReportThisButton
 
-// From the design: the message starts 160 dp in and 140 dp down, 520 dp wide.
-private val MessageStart = 160.dp
-private val MessageTop = 140.dp
-private val MessageWidth = 520.dp
-private const val BODY_ALPHA = 0.8f
+private val MessageTop = 150.dp
 
 /**
  * What Home shows when the TV isn't online: Try again, which has focus, calls [onRetry], and Network settings calls
@@ -45,8 +42,6 @@ internal fun HomeOffline(
     onInView: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NeoTheme.colors
-    val typography = NeoTheme.typography
     val retry = remember { FocusRequester() }
     LaunchedEffect(Unit) { retry.requestFocus() }
     DisposableEffect(Unit) {
@@ -54,32 +49,16 @@ internal fun HomeOffline(
         onDispose { onInView(false) }
     }
     Box(modifier.fillMaxSize()) {
-        Column(
-            Modifier.padding(start = MessageStart, top = MessageTop).width(MessageWidth),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        NeoMessage(
+            NeoIcons.WifiOff,
+            stringResource(R.string.home_offline_title),
+            stringResource(R.string.home_offline_body),
+            Modifier.padding(start = NeoTheme.dimensions.contentStart, top = MessageTop),
+            tint = NeoTheme.colors.warning,
+            note = stringResource(R.string.home_offline_retrying),
         ) {
-            Icon(NeoIcons.WifiOff, contentDescription = null, tint = colors.warning, modifier = Modifier.size(40.dp))
-            Text(
-                text = stringResource(R.string.home_offline_title),
-                style = typography.headline.copy(fontSize = 32.sp),
-                color = colors.paper,
-            )
-            Text(
-                text = stringResource(R.string.home_offline_body),
-                style = typography.labelLarge.copy(fontWeight = FontWeight.Normal, lineHeight = 24.sp),
-                color = colors.paper.copy(alpha = BODY_ALPHA),
-            )
-            NeoButtonRow(Modifier.padding(top = 10.dp)) {
-                NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
-                NeoButton(stringResource(R.string.home_offline_settings), onClick = onNetworkSettings)
-                ReportThisButton(ReportCategory.OTHER)
-            }
-            Text(
-                text = stringResource(R.string.home_offline_retrying),
-                style = typography.body.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                color = colors.textFaint,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+            NeoButton(stringResource(R.string.try_again), onRetry, Modifier.focusRequester(retry), icon = NeoIcons.Reset)
+            NeoButton(stringResource(R.string.home_offline_settings), onNetworkSettings, icon = NeoIcons.Wifi)
         }
     }
 }

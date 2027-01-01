@@ -103,7 +103,6 @@ import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.home.PrivateSignTop
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.home.formatName
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -116,6 +115,8 @@ import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.SavedSign
 import ani.saikou.neo.tv.ui.ShowTitle
+import ani.saikou.neo.tv.ui.StatusChipEnd
+import ani.saikou.neo.tv.ui.StatusChipTop
 import ani.saikou.neo.tv.ui.YourListPanel
 import ani.saikou.neo.tv.ui.logoRequest
 import ani.saikou.neo.tv.ui.outerGlow
@@ -525,7 +526,7 @@ private fun DetailsPage(
                 }
                 // AniList failed, so this is what it last sent for the show (#319). Where Home puts its signs.
                 if (state.saved) {
-                    SavedSign(Modifier.align(Alignment.TopEnd).padding(top = PrivateSignTop, end = dimensions.safeX))
+                    SavedSign(Modifier.align(Alignment.TopEnd).padding(top = StatusChipTop, end = StatusChipEnd))
                 }
             }
 

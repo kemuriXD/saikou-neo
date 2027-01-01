@@ -327,6 +327,10 @@ object NeoIcons {
         }
     }
 
+    val Wifi: ImageVector by lazy {
+        icon("Wifi") { line("M3 9.5C8 5 16 5 21 9.5M6.5 13.2C9.7 10.4 14.3 10.4 17.5 13.2M12 18.5L12 18.6") }
+    }
+
     val WifiOff: ImageVector by lazy {
         icon("WifiOff") {
             line(

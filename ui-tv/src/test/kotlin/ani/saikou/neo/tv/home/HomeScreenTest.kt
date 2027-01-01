@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -46,6 +47,7 @@ import ani.saikou.neo.shared.home.FeaturedReason
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeState
 import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.shared.home.RestedShow
 import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
@@ -157,7 +159,7 @@ class HomeScreenTest {
         var opened = 0
         compose.setContent { NeoTheme { HomeScreen(loaded, update = "0.2.0 Alpha", onOpenUpdate = { opened++ }) } }
 
-        compose.onNodeWithText("Update available · 0.2.0 Alpha", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Update 0.2.0 Alpha", useUnmergedTree = true).assertExists()
         press(Key.DirectionUp)
         compose.onNodeWithTag(HOME_UPDATE_TAG).assertIsFocused()
         press(Key.DirectionCenter)
@@ -207,22 +209,22 @@ class HomeScreenTest {
             .assertTextEquals("Show 0")
             .assertLeftPositionInRootIsEqualTo(112.dp)
             .assertHeightIsEqualTo(34.dp)
-        // The buttons end 24 dp above the dots, and the text sits on top of them.
+        // The text sits on the buttons, and the bars end level with them.
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(276.dp)
         compose.onNodeWithContentDescription("Details").assertWidthIsEqualTo(44.dp)
-        compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assertTopPositionInRootIsEqualTo(344.dp)
-        compose.onNodeWithText("Trending").assertTopPositionInRootIsEqualTo(382.dp)
+        compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assertTopPositionInRootIsEqualTo(317.dp)
+        compose.onNodeWithText("Trending now").assertTopPositionInRootIsEqualTo(348.dp)
     }
 
     @Test
     fun theFirstRowsCardsFitWholeUnderTheSpotlight() {
         show(continuing)
 
-        // 382 + 34 + 110 = 526, inside the 540 dp screen.
+        // 348 + 32 + 117 = 497, inside the 540 dp screen.
         compose
             .onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 1))
-            .assertTopPositionInRootIsEqualTo(416.dp)
-            .assertHeightIsEqualTo(110.dp)
+            .assertTopPositionInRootIsEqualTo(380.dp)
+            .assertHeightIsEqualTo(117.dp)
     }
 
     @Test
@@ -231,28 +233,28 @@ class HomeScreenTest {
         val spotlight = loaded.spotlight!!
         show(loaded.copy(spotlight = spotlight.copy(logos = mapOf(0 to Logo.Image("https://logos.test/logo.png")))))
 
-        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertContentDescriptionEquals("Show 0").assertHeightIsEqualTo(80.dp)
+        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertContentDescriptionEquals("Show 0").assertHeightIsEqualTo(68.dp)
     }
 
-    // Spirited Away's logo is almost ten times as wide as it is tall, so it's drawn 360 × 37.
+    // Spirited Away's logo is almost ten times as wide as it is tall, so it's drawn 344 × 35.
     @Test
     fun aWideLogosSpaceIsOnlyAsTallAsItIsDrawn() {
         fakeImages(compose.activity, 3600, 370)
         showWithLogo()
 
-        compose.waitUntil { compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).getUnclippedBoundsInRoot().height == 37.dp }
-        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertWidthIsEqualTo(360.dp)
+        compose.waitUntil { compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).getUnclippedBoundsInRoot().height in 35.dp..36.dp }
+        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertWidthIsEqualTo(344.dp)
         assertGapUnder(SPOTLIGHT_LOGO_TAG)
     }
 
-    // Tensei Kizoku's logo is 0.8:1, so it's drawn 64 × 80.
+    // Tensei Kizoku's logo is 0.8:1, so it's drawn 54 × 68.
     @Test
     fun aTallLogoTakesTheFullHeight() {
         fakeImages(compose.activity, 600, 750)
         showWithLogo()
 
-        compose.waitUntil { compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).getUnclippedBoundsInRoot().width == 64.dp }
-        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertHeightIsEqualTo(80.dp)
+        compose.waitUntil { compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).getUnclippedBoundsInRoot().width in 54.dp..55.dp }
+        compose.onNodeWithTag(SPOTLIGHT_LOGO_TAG).assertHeightIsEqualTo(68.dp)
         assertGapUnder(SPOTLIGHT_LOGO_TAG)
     }
 
@@ -359,7 +361,7 @@ class HomeScreenTest {
     fun theLogoOfTheCardFocusRestsOnStartsLoading() {
         val asked = fakeImages(compose.activity, 800, 310)
 
-        show(loaded.copy(restingLogo = Logo.Image("https://logos.test/rested.png")))
+        show(loaded.copy(rested = RestedShow(card(0), Logo.Image("https://logos.test/rested.png"))))
 
         compose.waitUntil { "https://logos.test/rested.png" in asked }
     }
@@ -369,11 +371,11 @@ class HomeScreenTest {
         show(loaded.copy(spotlight = spotlight.copy(logos = mapOf(0 to Logo.Image("https://logos.test/logo.png")))))
     }
 
-    /** The line under the title sits 8 dp below it. */
+    /** The line under the title sits 12 dp below it. */
     private fun assertGapUnder(titleTag: String) {
         val title = compose.onNodeWithTag(titleTag).getUnclippedBoundsInRoot()
         val meta = compose.onNodeWithTag(SPOTLIGHT_META_TAG).getUnclippedBoundsInRoot()
-        assertEquals(8f, (meta.top - title.bottom).value, 0.01f)
+        assertEquals(12f, (meta.top - title.bottom).value, 0.01f)
     }
 
     @After
@@ -383,15 +385,15 @@ class HomeScreenTest {
     fun theStoryTakesTwoLinesUnderTheDetails() {
         show(withStory())
 
-        // Two 22 dp lines, cut short with an ellipsis.
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
+        // Two 24 dp lines, cut short with an ellipsis.
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(48.dp)
     }
 
     @Test
     fun aLongStoryIsNoWiderThanTheDesign() {
         show(loaded.copy(spotlight = loaded.spotlight!!.copy(synopses = mapOf(0 to "A story that goes on. ".repeat(40)))))
 
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertWidthIsEqualTo(360.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertWidthIsEqualTo(400.dp)
     }
 
     /** Shows [loaded] until the first show is in, then [next], such as a later show still loading its logo. */
@@ -405,11 +407,11 @@ class HomeScreenTest {
 
     @Test
     fun aLogoStillLeavesTwoLinesForTheStory() {
-        // A logo that's still loading keeps its full 80 dp box.
+        // A logo that's still loading keeps its full 68 dp box.
         val spotlight = withStory().spotlight!!
         showAfterFirst(loaded.copy(spotlight = spotlight.copy(logos = spotlight.logos + (0 to Logo.Loading))))
 
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(48.dp)
     }
 
     @Test
@@ -425,7 +427,7 @@ class HomeScreenTest {
             ),
         )
 
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(48.dp)
         // The line fits in the spotlight's space, which starts 62 dp down.
         assertTrue(compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).getUnclippedBoundsInRoot().top >= 62.dp)
     }
@@ -437,7 +439,7 @@ class HomeScreenTest {
         show(loaded.copy(spotlight = spotlight.copy(shows = listOf(long) + spotlight.shows.drop(1))))
 
         compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertHeightIsEqualTo(68.dp)
-        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag(SPOTLIGHT_SYNOPSIS_TAG).assertHeightIsEqualTo(48.dp)
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertTopPositionInRootIsEqualTo(276.dp)
     }
 
@@ -470,9 +472,9 @@ class HomeScreenTest {
         compose.mainClock.autoAdvance = false
         state = state.copy(spotlight = state.spotlight!!.copy(index = 1))
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(200)
+        compose.mainClock.advanceTimeBy(100)
 
-        // Halfway, both shows are on screen.
+        // As the old text goes, both shows are on screen.
         compose.onAllNodesWithTag(SPOTLIGHT_TITLE_TAG).assertCountEquals(2)
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertTextEquals("Show 1")
@@ -548,32 +550,27 @@ class HomeScreenTest {
 
         compose.onNodeWithTag(SPOTLIGHT_TAG).assert(hidden)
         compose.onNodeWithTag(SPOTLIGHT_DOTS_TAG).assert(hidden)
-        // Heading at 30 dp, cards 34 dp below it, from 112 dp, clear of the sidebar, 20 dp apart.
+        // Heading at 206 dp, posters 32 dp below it, from 112 dp, clear of the sidebar, 18 dp apart.
         // Card 1 is unfocused, so its bounds aren't scaled.
-        compose.onNodeWithText("Trending").assertTopPositionInRootIsEqualTo(30.dp)
+        compose.onNodeWithText("Trending now").assertTopPositionInRootIsEqualTo(206.dp)
         compose
             .onNodeWithTag(homeCardTag(HomeRow.TRENDING, 1))
-            .assertTopPositionInRootIsEqualTo(64.dp)
-            .assertLeftPositionInRootIsEqualTo((112 + 196 + 20).dp)
-            .assertWidthIsEqualTo(196.dp)
-            .assertHeightIsEqualTo(110.dp)
-        // Three whole rows, 24 dp apart, with Popular's cards ending at 510 dp.
-        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(198.dp)
-        compose.onNodeWithText("Popular").assertTopPositionInRootIsEqualTo(366.dp)
-        compose.onNodeWithTag(homeCardTag(HomeRow.POPULAR, 1)).assertTopPositionInRootIsEqualTo(400.dp)
+            .assertTopPositionInRootIsEqualTo(238.dp)
+            .assertLeftPositionInRootIsEqualTo((112 + 126 + 18).dp)
+            .assertWidthIsEqualTo(126.dp)
+            .assertHeightIsEqualTo(189.dp)
+        // The next row's heading shows whole under it.
+        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(492.dp)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun theNextRowsHeadingDoesNotPeekInAtTheBottom() {
+    fun theNextRowsHeadingDoesNotPeekInUnderTheSpotlight() {
         show(continuing)
 
-        enterRows()
-
-        // Three whole rows fill the screen. Popular's heading starts at 534 dp, so none of it shows in the last 6 dp (#503).
-        compose.onNodeWithText("Popular").assertTopPositionInRootIsEqualTo(534.dp)
+        // Continue watching's cards end at 497 dp. The next row's heading is cut by the screen's edge, so it waits (#503).
         val screen = compose.onRoot().captureToImage().toPixelMap()
-        val strip = screen.height * 534 / 540 until screen.height
+        val strip = screen.height * 500 / 540 until screen.height
         val lit = (0 until screen.width).sumOf { x -> strip.count { y -> screen[x, y].let { it.red + it.green + it.blue } > 1.5f } }
         assertEquals(0, lit)
     }
@@ -587,7 +584,7 @@ class HomeScreenTest {
 
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
         compose.onNodeWithTag(SPOTLIGHT_TAG).assert(!hidden)
-        compose.onNodeWithText("Trending").assertTopPositionInRootIsEqualTo(382.dp)
+        compose.onNodeWithText("Trending now").assertTopPositionInRootIsEqualTo(348.dp)
     }
 
     @Test
@@ -614,7 +611,7 @@ class HomeScreenTest {
     fun offlineHomeSaysSoWithTryAgainFocused() {
         show(offline)
 
-        compose.onNodeWithText("No internet connection").assertExists()
+        compose.onNodeWithText("You’re offline").assertExists()
         compose.onNodeWithText("Try again").assertIsFocused()
         compose.onNodeWithTag(SPOTLIGHT_TAG).assertDoesNotExist()
     }
@@ -662,26 +659,25 @@ class HomeScreenTest {
     }
 
     @Test
-    fun downMovesToTheNextRowWithoutScrolling() {
+    fun downBringsTheNextRowUpToTheSamePlace() {
         show()
 
         enterRows()
         press(Key.DirectionDown)
 
         compose.onNodeWithTag(homeCardTag(HomeRow.THIS_SEASON, 0)).assertIsFocused()
-        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(198.dp)
+        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(206.dp)
     }
 
     @Test
-    fun theLastRowLeavesAllThreeRowsOnScreen() {
+    fun theLastRowComesUpToTheSamePlace() {
         show()
 
         enterRows()
         press(Key.DirectionDown, times = 2)
 
         compose.onNodeWithTag(homeCardTag(HomeRow.POPULAR, 0)).assertIsFocused()
-        compose.onNodeWithText("Trending").assertTopPositionInRootIsEqualTo(30.dp)
-        compose.onNodeWithText("Popular").assertTopPositionInRootIsEqualTo(366.dp)
+        compose.onNodeWithText("Popular").assertTopPositionInRootIsEqualTo(206.dp)
     }
 
     @Test
@@ -754,8 +750,8 @@ class HomeScreenTest {
 
         compose.onNodeWithTag(homeCardTag(HomeRow.THIS_SEASON, 5)).assertIsFocused()
         // Card 5 rests on the grid margin, so card 4 ends one gutter before it.
-        compose.onNodeWithTag(homeCardTag(HomeRow.THIS_SEASON, 4)).assertLeftPositionInRootIsEqualTo((112 - 20 - 196).dp)
-        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(198.dp)
+        compose.onNodeWithTag(homeCardTag(HomeRow.THIS_SEASON, 4)).assertLeftPositionInRootIsEqualTo((112 - 18 - 126).dp)
+        compose.onNodeWithText("This season").assertTopPositionInRootIsEqualTo(206.dp)
     }
 
     @Test
@@ -773,7 +769,7 @@ class HomeScreenTest {
     fun aShowYouAreWatchingKeepsItsUsualCardInOtherRows() {
         show(continuing.copy(progress = continuing.progress + (0 to continuing.progress.getValue(900))))
 
-        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assert(hasText("TV · 2026 · 12 episodes"))
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 0)).assertWidthIsEqualTo(126.dp)
     }
 
     @Test
@@ -781,7 +777,7 @@ class HomeScreenTest {
         show()
 
         compose.onNodeWithText("Continue watching").assertDoesNotExist()
-        compose.onNodeWithText("Trending").assertExists()
+        compose.onNodeWithText("Trending now").assertExists()
     }
 
     @Test
@@ -811,22 +807,22 @@ class HomeScreenTest {
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
     }
 
-    // Four wide cards fit beside the rail, so four shows need no See more.
+    // Three wide cards fit beside the rail, so three shows need no See more.
     @Test
     fun continueWatchingHasNoSeeMoreWhileItsShowsFit() {
-        show(continuing(4))
+        show(continuing(3))
 
-        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 3)).assertExists()
+        compose.onNodeWithTag(homeCardTag(HomeRow.CONTINUE_WATCHING, 2)).assertExists()
         compose.onNodeWithTag(seeMoreTag(HomeRow.CONTINUE_WATCHING)).assertDoesNotExist()
     }
 
     @Test
     fun continueWatchingEndsWithSeeMoreOnceItsShowsDontFit() {
         val seeMore = mutableListOf<HomeRow>()
-        compose.setContent { NeoTheme { HomeScreen(continuing(5), onSeeMore = { seeMore += it }) } }
+        compose.setContent { NeoTheme { HomeScreen(continuing(4), onSeeMore = { seeMore += it }) } }
 
         enterRows()
-        press(Key.DirectionRight, times = 5)
+        press(Key.DirectionRight, times = 4)
         compose.onNodeWithTag(seeMoreTag(HomeRow.CONTINUE_WATCHING)).assertIsFocused()
         press(Key.DirectionCenter)
 
@@ -907,7 +903,6 @@ class HomeScreenTest {
             .assertTextEquals("Play")
             .assertTopPositionInRootIsEqualTo(276.dp)
         compose.onNodeWithContentDescription("Details").assertDoesNotExist()
-        compose.onNodeWithText("Continue watching").assertTopPositionInRootIsEqualTo(382.dp)
         press(Key.DirectionDown)
         compose.onNodeWithTag(SPOTLIGHT_PLAY_TAG).assertIsFocused()
     }
@@ -950,7 +945,7 @@ class HomeScreenTest {
     fun aLineAboveTheTitleSaysWhyTheShowIsFeatured() {
         show(loaded.copy(spotlight = loaded.spotlight!!.copy(reasons = mapOf(0 to FeaturedReason.Trending(2)))))
 
-        compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).assertTextEquals("#2 TRENDING")
+        compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).assertTextEquals("#2 trending")
         val reason = compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).getUnclippedBoundsInRoot()
         assertTrue(reason.bottom <= compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).getUnclippedBoundsInRoot().top)
     }
@@ -959,7 +954,7 @@ class HomeScreenTest {
     fun aHighlyRatedShowSaysItsPlace() {
         show(loaded.copy(spotlight = loaded.spotlight!!.copy(reasons = mapOf(0 to FeaturedReason.HighestRated(1)))))
 
-        compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).assertTextEquals("#1 HIGHEST RATED")
+        compose.onNodeWithTag(SPOTLIGHT_REASON_TAG).assertTextEquals("#1 highest rated")
     }
 
     @Test
@@ -1070,8 +1065,8 @@ class HomeScreenTest {
         enterRows()
         press(Key.DirectionRight, times = 12)
 
-        // The button is shorter than a card, but the row rests where it does for a card: cards 34 dp under 30 dp.
-        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 11)).assertTopPositionInRootIsEqualTo(64.dp)
+        // The button is shorter than a card, but the row rests where it does for a card: at 238 dp.
+        compose.onNodeWithTag(homeCardTag(HomeRow.TRENDING, 11)).assertTopPositionInRootIsEqualTo(238.dp)
     }
 
     private val pulsing = SemanticsMatcher.expectValue(Pulsing, true)
@@ -1080,9 +1075,9 @@ class HomeScreenTest {
     fun whileHomeLoadsItsPlaceholdersPulse() {
         show(HomeState(rows = HomeRow.entries.associateWith { RowState.Loading }))
 
-        // Five spotlight bars and four dots, then five cards in each row on screen.
+        // Five lines of the spotlight, its two buttons and seven bars, then the first row's heading and four cards.
         val count = compose.onAllNodes(pulsing, useUnmergedTree = true).fetchSemanticsNodes().size
-        assertTrue("$count placeholders pulse", count >= 5 + 4 + 5)
+        assertTrue("$count placeholders pulse", count >= 5 + 2 + 7 + 1 + 4)
     }
 
     @Test
@@ -1140,7 +1135,7 @@ class HomeScreenTest {
                 )
             }
         }
-        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasText("Watching"))
+        compose.onNodeWithTag(LIST_BUTTON_TAG).assert(hasContentDescription("Watching", substring = true))
 
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
@@ -1152,5 +1147,42 @@ class HomeScreenTest {
         assertEquals(listOf(shown.id to ListStatus.PLANNING), changes)
         compose.onNodeWithTag(LIST_PANEL_TAG).assertDoesNotExist()
         compose.onNodeWithTag(LIST_BUTTON_TAG).assertIsFocused()
+    }
+
+    private val art = "https://art.test/rested.jpg"
+
+    // Over the rows, the top of the screen is about the card focus rests on.
+    @Test
+    fun theShowFocusRestsOnIsDescribedOverTheRows() {
+        fakeImages(compose.activity, 960, 540)
+        val story = card(3).copy(description = "A quiet story.<br><br>It goes on.")
+        show(loaded.copy(rested = RestedShow(story, Logo.None, art)))
+
+        enterRows()
+
+        compose.onNodeWithTag(FOCUSED_SHOW_TAG, useUnmergedTree = true).assertExists()
+        compose
+            .onNode(hasText("Show 3") and hasAnyAncestor(hasTestTag(FOCUSED_SHOW_TAG)), useUnmergedTree = true)
+            .assertTopPositionInRootIsEqualTo(49.5.dp)
+        compose.onNodeWithTag(FOCUSED_SHOW_STORY_TAG, useUnmergedTree = true).assertTextEquals("A quiet story. It goes on.")
+    }
+
+    // Focus passes over cards too fast to look each one up, so the last show stays up until the next one's known.
+    @Test
+    fun theDescribedShowStaysUntilTheNextOne() {
+        var state by mutableStateOf(loaded.copy(rested = RestedShow(card(3), Logo.None)))
+        compose.setContent { NeoTheme { HomeScreen(state) } }
+        enterRows()
+
+        fun described(title: String) =
+            compose.onAllNodes(hasText(title) and hasAnyAncestor(hasTestTag(FOCUSED_SHOW_TAG)), useUnmergedTree = true)
+
+        state = state.copy(rested = null)
+        compose.waitForIdle()
+        described("Show 3").assertCountEquals(1)
+
+        state = state.copy(rested = RestedShow(card(4)))
+        compose.mainClock.advanceTimeBy(2_000)
+        described("Show 3").assertCountEquals(0)
     }
 }

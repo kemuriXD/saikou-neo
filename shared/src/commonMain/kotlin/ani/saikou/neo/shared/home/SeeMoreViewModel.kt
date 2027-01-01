@@ -37,8 +37,8 @@ public enum class More {
 public data class SeeMoreState(
     val items: List<AnimeCard> = emptyList(),
     val more: More = More.Loading,
-    /** The logo of the poster focus rests on, once found, for the screen to start loading. */
-    val restingLogo: Logo.Image? = null,
+    /** The show focus rests on. */
+    val rested: RestedShow? = null,
     /** The show a list of recommendations is for, once its first page is in. */
     val show: AnimeTitle? = null,
     /** Why the last page couldn't load, while [more] is [More.Failed]. */
@@ -96,7 +96,7 @@ public class SeeMoreViewModel private constructor(
     public val state: StateFlow<SeeMoreState> = mutableState.asStateFlow()
     private var loadedPages = 0
     private var loading: Job? = null
-    private val resting = Resting(viewModelScope, library) { logo -> mutableState.update { it.copy(restingLogo = logo) } }
+    private val resting = Resting(viewModelScope, library) { rested -> mutableState.update { it.copy(rested = rested) } }
 
     init {
         load()

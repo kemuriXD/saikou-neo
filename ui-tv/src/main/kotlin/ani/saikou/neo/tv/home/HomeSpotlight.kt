@@ -1,11 +1,14 @@
 package ani.saikou.neo.tv.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -13,7 +16,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -50,16 +56,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.catalogue.AnimeCard
-import ani.saikou.neo.shared.details.Ratings
-import ani.saikou.neo.shared.details.scoreOutOfTen
 import ani.saikou.neo.shared.home.FeaturedReason
 import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.Spotlight
@@ -67,16 +70,13 @@ import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.ListButton
-import ani.saikou.neo.tv.ui.LogoHeight
-import ani.saikou.neo.tv.ui.LogoWidth
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIconButton
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.ShowMeta
 import ani.saikou.neo.tv.ui.ShowTitle
 import ani.saikou.neo.tv.ui.outerGlow
-import ani.saikou.neo.tv.ui.placeholder
-import ani.saikou.neo.tv.ui.rememberPulse
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -89,30 +89,37 @@ internal const val SPOTLIGHT_DOTS_TAG = "spotlight-dots"
 internal const val SPOTLIGHT_SYNOPSIS_TAG = "spotlight-synopsis"
 internal const val SPOTLIGHT_REASON_TAG = "spotlight-reason"
 
-// From the design: dots are 6 dp, the current one 18 dp wide.
+// From the top: why the show is here, its logo, its facts, two lines of story, then the buttons.
+private val ReasonGap = 12.dp
+private val TitleGap = 12.dp
+private val MetaGap = 10.dp
+private val ButtonsGap = 20.dp
+private val ReasonDot = 7.dp
+private val SpotlightLogo = DpSize(344.dp, 68.dp)
 
-// The design puts the buttons 8 dp further down than the 10 dp between lines of text.
-// While loading, still bars stand in for the text: the design's eyebrow, logo, meta line and two lines of story.
-private val ButtonsGap = 18.dp
+// One bar for each show. The one on show is longer and fills up as its turn passes.
+private val BarHeight = 4.dp
+private val BarWidth = 14.dp
+private val CurrentBarWidth = 40.dp
+private val BarGap = 5.dp
 
-// 2 dp under the design's 10, so a reason line and a logo still leave two lines for the story.
-private val TextGap = 8.dp
-private val Dot = 6.dp
-private val CurrentDot = 18.dp
-private val DotGap = 7.dp
-private const val OTHER_DOT_ALPHA = 0.45f
-private const val SYNOPSIS_ALPHA = 0.78f
+// As many steps as the longer bar has pixels on a 1080p TV.
+private const val BAR_STEPS = 80
 
 private const val SYNOPSIS_LINES = 2
-private val SynopsisWidth = 360.dp
+private val SynopsisWidth = 400.dp
 private const val WEEK_DAYS = 7
-private val ReasonTracking = 1.2.sp
-private val PlaceholderBars = listOf(150.dp to 14.dp, 400.dp to 64.dp, 260.dp to 18.dp, 420.dp to 16.dp, 340.dp to 16.dp)
-private val PlaceholderDots = listOf(CurrentDot, Dot, Dot, Dot)
+private const val PLACEHOLDER_BARS = 7
 
 // Logos are preloaded with the shows' art, but a slow one gets this long before the title shows in words instead.
 private const val LOGO_WAIT_MILLIS = 1_000L
 private const val TITLE_LINES = 2
+
+// The old show's text goes, then the new one's lines come up one after the other.
+private const val TEXT_OUT_MILLIS = 200
+private const val TEXT_IN_MILLIS = 260
+private const val LINE_DELAY_MILLIS = 40
+private val LineRise = 12.dp
 
 // Whole lines, so the title and story are exactly as tall as their lines.
 private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -121,9 +128,8 @@ private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHei
  * The featured show's title, details and actions. The text sits on the buttons and fades from one show to the next,
  * while the buttons stay put, so focus never moves under the viewer. Down from any button goes to the [rows],
  * and Right from the last one to the [dots].
- * Until [spotlight] arrives, pulsing bars hold the text's place and Play waits unseen, holding focus, then fades in
- * with the show. With [progress] on the
- * show, Play offers to resume it. Signed in, the list button after Play shows the show's [list] status, and [onList]
+ * Until [spotlight] arrives, Play waits unseen, holding focus, then fades in with the show. With [progress] on the show,
+ * Play offers to resume it. Signed in, the list button after Play shows the show's [list] status, and [onList]
  * opens the list panel for it.
  */
 @Composable
@@ -148,57 +154,63 @@ internal fun SpotlightShow(
             if (spotlight == null) right = FocusRequester.Cancel
         }
     val dimensions = NeoTheme.dimensions
-    // The old text fades out before the new fades in, as overlapping lines of text are hard to read.
-    val half = dimensions.durationBackdropMillis / 2
     // Play's label changes as the new show's text comes in, not as the old one starts to fade.
     var labelShow by remember { mutableStateOf(show) }
     LaunchedEffect(show) {
-        if (labelShow != null && show != null) delay(half.toLong())
+        if (labelShow != null && show != null) delay(TEXT_OUT_MILLIS.toLong())
         labelShow = show
     }
+    val rise = with(LocalDensity.current) { LineRise.roundToPx() }
     Column(modifier.testTag(SPOTLIGHT_TAG)) {
         AnimatedContent(
             targetState = show,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = { fadeIn(tween(half, delayMillis = half)) togetherWith fadeOut(tween(half)) using null },
+            transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(TEXT_OUT_MILLIS)) using null },
             label = "show",
         ) { shown ->
-            if (spotlight == null || shown == null) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-                    PlaceholderBars.forEach { (width, height) -> Skeleton(width, height) }
-                }
-                return@AnimatedContent
-            }
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TextGap, Alignment.Bottom)) {
-                spotlight.reasons[shown.id]?.let { reason ->
-                    Text(
-                        text = reason.text().uppercase(),
-                        style = NeoTheme.typography.overline.copy(fontWeight = FontWeight.Bold, letterSpacing = ReasonTracking),
-                        color = NeoTheme.colors.accentText,
-                        modifier = Modifier.testTag(SPOTLIGHT_REASON_TAG),
-                    )
-                }
-                SpotlightTitle(shown.displayTitle(), spotlight.logo(shown.id))
-                Text(
-                    text = listOfNotNull(shown.rating(), shown.meta()).joinToString(" · "),
-                    style = NeoTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = NeoTheme.colors.paper,
-                    modifier = Modifier.testTag(SPOTLIGHT_META_TAG),
+            if (spotlight == null || shown == null) return@AnimatedContent
+
+            // Each line comes up into its place a little after the one above it.
+            fun line(index: Int): Modifier {
+                val delay = TEXT_OUT_MILLIS + index * LINE_DELAY_MILLIS
+                return Modifier.animateEnterExit(
+                    fadeIn(tween(TEXT_IN_MILLIS, delay)) +
+                        slideInVertically(tween(TEXT_IN_MILLIS, delay, dimensions.easeStandard)) { rise },
+                    ExitTransition.None,
                 )
+            }
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
+                spotlight.reasons[shown.id]?.let { reason ->
+                    Row(
+                        line(0).padding(bottom = ReasonGap),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(ReasonDot).background(NeoTheme.colors.accentFill, CircleShape))
+                        Text(
+                            text = reason.text(),
+                            style = NeoTheme.typography.labelLarge,
+                            color = NeoTheme.colors.accentText,
+                            modifier = Modifier.testTag(SPOTLIGHT_REASON_TAG),
+                        )
+                    }
+                }
+                Box(line(1)) { SpotlightTitle(shown.displayTitle(), spotlight.logo(shown.id)) }
+                ShowMeta(shown, line(2).padding(top = TitleGap).testTag(SPOTLIGHT_META_TAG))
                 spotlight.synopses[shown.id]?.let { story ->
                     Text(
                         text = story,
-                        style = NeoTheme.typography.body.copy(lineHeightStyle = FullLine),
-                        color = NeoTheme.colors.paper.copy(alpha = SYNOPSIS_ALPHA),
+                        style = NeoTheme.typography.bodyLarge.copy(lineHeightStyle = FullLine),
+                        color = NeoTheme.colors.textSecondary,
                         maxLines = SYNOPSIS_LINES,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag(SPOTLIGHT_SYNOPSIS_TAG).widthIn(max = SynopsisWidth),
+                        modifier = line(3).padding(top = MetaGap).testTag(SPOTLIGHT_SYNOPSIS_TAG).widthIn(max = SynopsisWidth),
                     )
                 }
             }
         }
         // Play opens Details until there's a player. Until the show is in, it holds focus without showing.
-        val buttonsShown by animateFloatAsState(if (show != null) 1f else 0f, tween(half, delayMillis = half))
+        val buttonsShown by animateFloatAsState(if (show != null) 1f else 0f, tween(TEXT_IN_MILLIS, TEXT_OUT_MILLIS))
         val waiting = if (show == null) Modifier.semantics { hideFromAccessibility() } else Modifier
         NeoButtonRow(Modifier.padding(top = ButtonsGap).graphicsLayer { alpha = buttonsShown }) {
             // Focus grows it from its middle, so room for that keeps the gap to the next button.
@@ -223,7 +235,7 @@ internal fun SpotlightShow(
             if (show != null) {
                 // It changes with Play's label, as the next show's text comes in.
                 (labelShow?.let { list(it.id) } as? ListButtonState.Shown)?.let { listed ->
-                    ListButton(listed, onClick = { onList(show) }, modifier = toRows.focusRequester(listFocus))
+                    ListButton(listed, onClick = { onList(show) }, modifier = toRows.focusRequester(listFocus), iconOnly = true)
                 }
                 // Right goes on to the dots, the only way to them.
                 NeoIconButton(
@@ -289,10 +301,6 @@ internal fun daysUntil(
     return days
 }
 
-/** The headline rating out of 10, worked out as Details does, such as "★ 8.4", or null without one. */
-@Composable
-private fun AnimeCard.rating(): String? = scoreOutOfTen(Ratings(averageScore).headline)?.let { stringResource(R.string.home_rating, it) }
-
 /** The show's logo, or its title in words when there's no logo or it won't load. */
 @Composable
 private fun SpotlightTitle(
@@ -305,13 +313,13 @@ private fun SpotlightTitle(
         logoTag = SPOTLIGHT_LOGO_TAG,
         waitMillis = LOGO_WAIT_MILLIS,
         // Logos are preloaded, so an empty box keeps the place for one that's on its way.
-        placeholder = { Box(Modifier.size(LogoWidth, LogoHeight)) },
+        placeholder = { Box(Modifier.size(SpotlightLogo)) },
+        box = SpotlightLogo,
     ) {
         Text(
             text = title,
-            // Smaller than the design's 44, so a title in words doesn't outweigh the logos.
             style = NeoTheme.typography.headline.copy(lineHeightStyle = FullLine),
-            color = NeoTheme.colors.paper,
+            color = NeoTheme.colors.textPrimary,
             maxLines = TITLE_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag(SPOTLIGHT_TITLE_TAG),
@@ -319,18 +327,42 @@ private fun SpotlightTitle(
     }
 }
 
-/** Pulsing dots in the dots' place while the spotlight loads. */
+/** Pulsing shapes in the place of the first show's text, its buttons and the bars until it's in. */
 @Composable
-internal fun SpotlightDotsPlaceholder(modifier: Modifier = Modifier) {
-    val pulse = rememberPulse()
-    Row(modifier.padding(horizontal = 14.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(DotGap)) {
-        PlaceholderDots.forEach { width ->
-            Box(Modifier.size(width, Dot).placeholder(NeoTheme.colors.line, RoundedCornerShape(Dot / 2), pulse))
-        }
+internal fun BoxScope.SpotlightPlaceholder(barsPlace: Modifier) {
+    PlaceholderLines.forEach { (place, size) ->
+        Skeleton(size.width, size.height, Modifier.padding(start = NeoTheme.dimensions.contentStart, top = place))
+    }
+    Row(
+        Modifier.padding(start = NeoTheme.dimensions.contentStart, top = PlaceholderButtons),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Skeleton(136.dp, 44.dp, radius = 22.dp)
+        Skeleton(44.dp, 44.dp, radius = 22.dp)
+    }
+    Row(barsPlace.padding(BarsPadding), horizontalArrangement = Arrangement.spacedBy(BarGap)) {
+        repeat(PLACEHOLDER_BARS) { Skeleton(if (it == 0) CurrentBarWidth else BarWidth, BarHeight, radius = BarHeight / 2) }
     }
 }
 
-/** One dot per featured show. Focused, Left and Right change the show; Up goes back to [play] and Down to the [rows]. */
+// From the top of the screen: the reason, the logo, the facts and two lines of story.
+private val PlaceholderLines =
+    listOf(
+        76.dp to DpSize(130.dp, 16.dp),
+        104.dp to DpSize(330.dp, 52.dp),
+        170.dp to DpSize(260.dp, 16.dp),
+        200.dp to DpSize(390.dp, 14.dp),
+        222.dp to DpSize(320.dp, 14.dp),
+    )
+private val PlaceholderButtons = 256.dp
+
+// Room round the bars for the shape that shows they have focus.
+internal val BarsPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+
+/**
+ * One bar per featured show, the one on show filling up while the spotlight is [moving] and full once it isn't. Focused,
+ * Left and Right change the show; Up goes back to [play] and Down to the [rows].
+ */
 @Composable
 internal fun SpotlightDots(
     spotlight: Spotlight,
@@ -338,11 +370,13 @@ internal fun SpotlightDots(
     play: FocusRequester,
     rows: FocusRequester?,
     onPick: (index: Int) -> Unit,
+    moving: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
     val interactions = remember { MutableInteractionSource() }
+    val turn = rememberTurn(spotlight.index, moving, BAR_STEPS)
     val focused by interactions.collectIsFocusedAsState()
     val label = stringResource(R.string.home_featured_shows)
     val position =
@@ -350,8 +384,8 @@ internal fun SpotlightDots(
     Row(
         modifier
             .testTag(SPOTLIGHT_DOTS_TAG)
-            .outerGlow(if (focused) colors.lift else Color.Transparent, dimensions.glowFocus, Dot * 3)
-            .background(if (focused) colors.fillTonal else Color.Transparent, CircleShape)
+            .outerGlow(if (focused) colors.lift else Color.Transparent, dimensions.glowFocus, BarHeight * 3)
+            .background(if (focused) colors.glassHigh else Color.Transparent, CircleShape)
             .semantics {
                 contentDescription = label
                 stateDescription = position
@@ -372,21 +406,35 @@ internal fun SpotlightDots(
                 if (event.type == KeyEventType.KeyDown && index in spotlight.shows.indices) onPick(index)
                 true
             }.focusable(interactionSource = interactions)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(DotGap),
+            .padding(BarsPadding),
+        horizontalArrangement = Arrangement.spacedBy(BarGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         spotlight.shows.indices.forEach { index ->
             val current = index == spotlight.index
             val width by animateDpAsState(
-                targetValue = if (current) CurrentDot else Dot,
+                targetValue = if (current) CurrentBarWidth else BarWidth,
                 animationSpec = tween(dimensions.durationIndicatorMillis, easing = dimensions.easeStandard),
-                label = "dot",
+                label = "bar",
             )
+            val track = colors.glassHigh
+            val fill = colors.textPrimary
             Box(
-                Modifier
-                    .size(width, Dot)
-                    .background(if (current) colors.paper else colors.paper.copy(alpha = OTHER_DOT_ALPHA), RoundedCornerShape(Dot / 2)),
+                Modifier.size(width, BarHeight).drawBehind {
+                    val round = CornerRadius(size.height / 2)
+                    drawRoundRect(track, cornerRadius = round)
+                    val filled =
+                        size.width *
+                            if (!current) {
+                                0f
+                            } else if (moving) {
+                                turn.floatValue
+                            } else {
+                                1f
+                            }
+                    // Never shorter than its round ends.
+                    if (current) drawRoundRect(fill, size = size.copy(width = filled.coerceAtLeast(size.height)), cornerRadius = round)
+                },
             )
         }
     }

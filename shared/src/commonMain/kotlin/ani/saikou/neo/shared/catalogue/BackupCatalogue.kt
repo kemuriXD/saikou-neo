@@ -231,6 +231,7 @@ private fun Map<*, *>.toEntry(): BackupEntry? {
             averageScore = int("score"),
             season = null,
             seasonYear = int("year"),
+            genres = genres,
         )
     return BackupEntry(card, title, string("status"), format, int("year"), int("popularity") ?: 0, genres)
 }
@@ -313,6 +314,8 @@ private fun Map<*, *>.toCard(): AnimeCard? {
         season = AnimeSeason.entries.firstOrNull { it.name == string("season") },
         seasonYear = int("seasonYear"),
         country = string("countryOfOrigin"),
+        genres = strings("genres"),
+        description = string("description"),
     )
 }
 

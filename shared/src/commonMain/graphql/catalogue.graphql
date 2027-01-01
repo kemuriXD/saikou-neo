@@ -19,6 +19,8 @@ fragment AnimeCardFields on Media {
   season
   seasonYear
   countryOfOrigin
+  genres
+  description(asHtml: false)
 }
 
 query BrowseAnime($page: Int!, $perPage: Int!, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, $genre: String, $formatIn: [MediaFormat], $statusNot: MediaStatus) {

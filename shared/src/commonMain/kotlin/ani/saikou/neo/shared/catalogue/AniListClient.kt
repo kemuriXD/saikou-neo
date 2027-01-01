@@ -524,6 +524,8 @@ private fun AnimeCardFields.toCard(): AnimeCard =
         seasonYear = seasonYear,
         // AniList's CountryCode scalar arrives as a plain string.
         country = countryOfOrigin as? String,
+        genres = genres.orEmpty().filterNotNull(),
+        description = description,
     )
 
 /** Where [this] query's answer is saved: its name, its document's hash and its variables. */

@@ -98,7 +98,7 @@ class AniListNoticeTest {
     // The app's own notices, timer and all, with a short time on screen.
     private fun showLive(undo: suspend (ListNotice) -> Boolean = { true }) {
         val arrive = Channel<ListNotice>(Channel.UNLIMITED)
-        val notices = ListNotices(scope, arrive.receiveAsFlow(), SHOW_FOR, undo)
+        val notices = ListNotices(scope, arrive.receiveAsFlow(), SHOW_FOR, SHOW_FOR, undo)
         screen { keys ->
             val now by notices.shown.collectAsState()
             NoticeOverScreens(now, NoticeActions(notices::undo, notices::undoFocused), keys)
@@ -230,7 +230,7 @@ class AniListNoticeTest {
         shown.value = notice(NoticeChange.NotSaved(5, watched = true), before = null)
         compose.waitForIdle()
 
-        compose.onNodeWithText("English · episode 5 not marked watched").assertExists()
+        compose.onNodeWithText("English · Episode 5 not marked watched").assertExists()
         compose.onNodeWithText("Not saved. AniList changed since, or can’t be reached").assertExists()
         compose.onNodeWithTag(NOTICE_UNDO_TAG).assertDoesNotExist()
         press(Key.DirectionRight)
@@ -238,10 +238,10 @@ class AniListNoticeTest {
 
         shown.value = notice(NoticeChange.NotSaved(3, watched = false), before = null)
         compose.waitForIdle()
-        compose.onNodeWithText("English · episode 3 not marked unwatched").assertExists()
+        compose.onNodeWithText("English · Episode 3 not marked unwatched").assertExists()
     }
 
-    // The app's root Surface stretches its children to the screen; the notice keeps its own size, bottom left.
+    // The app's root Surface stretches its children to the screen; the notice keeps its own size, top right.
     @Test
     fun insideTheAppsSurfaceTheNoticeKeepsItsOwnSize() {
         compose.setContent {
@@ -254,7 +254,7 @@ class AniListNoticeTest {
         compose.waitForIdle()
 
         val bounds = compose.onNodeWithTag(NOTICE_TAG).getUnclippedBoundsInRoot()
-        assertEquals(48.dp, bounds.left)
+        assertEquals(930.dp, bounds.right)
         assertTrue(bounds.right - bounds.left < 600.dp && bounds.bottom - bounds.top < 100.dp)
     }
 
@@ -301,7 +301,7 @@ class AniListNoticeTest {
 
         shown.value = notice(NoticeChange.Removed, before = ListEntry(ListStatus.PAUSED, 4, true))
         compose.waitForIdle()
-        compose.onNodeWithText("English · off your list").assertExists()
+        compose.onNodeWithText("English · Off your list").assertExists()
         compose.onNodeWithText("It was Paused, episode 4").assertExists()
     }
 }

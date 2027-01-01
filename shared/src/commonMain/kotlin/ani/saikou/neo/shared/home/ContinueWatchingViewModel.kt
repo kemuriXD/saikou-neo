@@ -29,7 +29,7 @@ public class ContinueWatchingViewModel(
     private val watchedCards = WatchedCards(client)
     private var saved: Map<Int, WatchProgress> = emptyMap()
     private var loading: Job? = null
-    private val resting = Resting(viewModelScope, library) { logo -> mutableState.update { it.copy(restingLogo = logo) } }
+    private val resting = Resting(viewModelScope, library) { rested -> mutableState.update { it.copy(rested = rested) } }
 
     init {
         viewModelScope.launch {
