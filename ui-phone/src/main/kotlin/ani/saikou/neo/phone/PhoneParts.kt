@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
+import ani.saikou.neo.phone.theme.PhoneDimensions
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 
@@ -70,8 +72,8 @@ internal fun PhoneColumn(
 }
 
 /**
- * The AniList profile picture in a circle: 32 dp in the app bar, 56 dp on Account, 96 dp after signing in. The first
- * letter on pink shows until [pictureUrl] loads, or if there's no picture or it can't load. Once it loads, nothing is
+ * The AniList profile picture in a circle: 32 dp in the app bar, 60 dp on Profile, 96 dp after signing in. The first
+ * letter on the accent shows until [pictureUrl] loads, or if there's no picture or it can't load. Once it loads, nothing is
  * left behind it, so a see-through picture stays see-through.
  */
 @Composable
@@ -84,14 +86,14 @@ internal fun Avatar(
 ) {
     var loaded by remember(pictureUrl) { mutableStateOf(false) }
     Box(
-        modifier.size(size).clip(CircleShape).then(if (loaded) Modifier else Modifier.background(PhoneColors.pink)),
+        modifier.size(size).clip(CircleShape).then(if (loaded) Modifier else Modifier.background(PhoneColors.accentFill)),
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) {
             Text(
                 text = name.firstOrNull()?.uppercase().orEmpty(),
                 style = style,
-                color = PhoneColors.ink,
+                color = PhoneColors.onAccent,
             )
         }
         // Only a web address: Coil would also open file and content addresses.
@@ -143,7 +145,7 @@ internal fun Status(
         Spacer(Modifier.height(24.dp))
         Text(
             title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = titleModifier.semantics { heading() },
         )
@@ -163,7 +165,7 @@ internal fun Badge(
     tint: Color,
     background: Color,
 ) {
-    Box(Modifier.size(72.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(80.dp).background(background, RoundedCornerShape(PhoneDimensions.radiusCard)), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(36.dp), tint = tint)
     }
 }
@@ -178,21 +180,6 @@ internal fun Actions(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-@Composable
-internal fun ButtonLabel(
-    @StringRes text: Int,
-    @DrawableRes icon: Int? = null,
-) {
-    if (icon != null) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp))
-        Spacer(Modifier.size(8.dp))
-    }
-    Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
-}
-
-/** The full-width 56 dp button at the foot of a status screen. */
-internal val BIG_BUTTON = Modifier.fillMaxWidth().height(56.dp)
-
 /**
  * The waiting ring, as on Connecting and Checking with AniList. With the system's animations off, Material's ring
  * would stand still, so it turns slowly on the frame clock instead, which the animation setting doesn't scale (#72).
@@ -200,7 +187,7 @@ internal val BIG_BUTTON = Modifier.fillMaxWidth().height(56.dp)
 @Composable
 internal fun Spinner() {
     if (rememberAnimationsOn()) {
-        CircularProgressIndicator(Modifier.size(40.dp), trackColor = PhoneColors.line)
+        CircularProgressIndicator(Modifier.size(40.dp), trackColor = PhoneColors.lineSoft)
         return
     }
     var degrees by remember { mutableFloatStateOf(0f) }
@@ -208,7 +195,7 @@ internal fun Spinner() {
         val start = withFrameMillis { it }
         while (true) withFrameMillis { degrees = (it - start) % SLOW_TURN_MILLIS * 360f / SLOW_TURN_MILLIS }
     }
-    CircularProgressIndicator(progress = { 0.25f }, modifier = Modifier.size(40.dp).rotate(degrees), trackColor = PhoneColors.line)
+    CircularProgressIndicator(progress = { 0.25f }, modifier = Modifier.size(40.dp).rotate(degrees), trackColor = PhoneColors.lineSoft)
 }
 
 private const val SLOW_TURN_MILLIS = 4_000L

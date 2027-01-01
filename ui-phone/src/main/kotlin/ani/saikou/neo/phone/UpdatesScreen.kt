@@ -89,7 +89,6 @@ internal fun releaseName(release: AppRelease): String = appVersion(release.versi
  * 8.3 to 8.8 Updates: the installed build with Check now, the update channel on a preview build, the newer build with
  * its notes and where its install is, and on a preview build the other versions, stable among them.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun UpdatesScreen(
     state: AppUpdateState,
@@ -103,54 +102,31 @@ internal fun UpdatesScreen(
             updates.onFollow(it)
         }
     }
-    PhoneColumn {
-        Scaffold(
-            topBar = {
-                LargeTopAppBar(
-                    title = { Text(stringResource(R.string.phone_updates_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = stringResource(R.string.account_back))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
-            },
-        ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
+    PhonePage(stringResource(R.string.phone_updates_title), onBack) {
+        Text(
+            stringResource(R.string.phone_updates_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Installed(state, updates.onCheck)
+        if (state.channel.isPreview) ChannelRow(state.followed) { choosing = true }
+        // An install shows its steps on its own build's card.
+        val stepFor = { release: AppRelease ->
+            val target = state.target
+            if ((target == null && release == state.available) || target?.tag == release.tag) state.step else UpdateStep.Idle
+        }
+        state.available?.let { release ->
+            PhoneCard { ReleaseCard(state, release, stepFor(release), updates, offered = true) }
+        }
+        if (state.others.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    stringResource(R.string.phone_updates_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(R.string.phone_updates_other_versions),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
-                Installed(state, updates.onCheck)
-                if (state.channel.isPreview) ChannelRow(state.followed) { choosing = true }
-                // An install shows its steps on its own build's card.
-                val stepFor = { release: AppRelease ->
-                    val target = state.target
-                    if ((target == null && release == state.available) || target?.tag == release.tag) state.step else UpdateStep.Idle
-                }
-                state.available?.let { release ->
-                    UpdateCard(highlight = true) { ReleaseCard(state, release, stepFor(release), updates, offered = true) }
-                }
-                if (state.others.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            stringResource(R.string.phone_updates_other_versions),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.fillMaxWidth().semantics { heading() },
-                        )
-                        state.others.forEach { release ->
-                            UpdateCard { ReleaseCard(state, release, stepFor(release), updates, offered = false) }
-                        }
-                    }
+                state.others.forEach { release ->
+                    PhoneCard { ReleaseCard(state, release, stepFor(release), updates, offered = false) }
                 }
             }
         }
@@ -171,7 +147,7 @@ private fun Installed(
             last != null -> stringResource(R.string.phone_updates_checked, checkedAgo(last))
             else -> null
         }
-    UpdateCard {
+    PhoneCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             CardText(
                 stringResource(R.string.phone_updates_installed),
@@ -180,10 +156,8 @@ private fun Installed(
                 if (state.checkFailed) PhoneColors.warning else MaterialTheme.colorScheme.onSurfaceVariant,
                 Modifier.weight(1f),
             )
-            TextButton(onClick = onCheck, enabled = !state.checking) {
-                Icon(painterResource(R.drawable.icon_refresh), contentDescription = null, Modifier.size(20.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.phone_updates_check_now), style = MaterialTheme.typography.labelLarge)
+            PhoneButton(onClick = onCheck, look = ButtonLook.Quiet, enabled = !state.checking) {
+                ButtonLabel(R.string.phone_updates_check_now, R.drawable.icon_refresh)
             }
         }
     }
@@ -195,78 +169,38 @@ private fun ChannelRow(
     followed: ReleaseChannel,
     onClick: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(PhoneColors.surface)
-            .clickable(onClick = onClick)
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.phone_updates_channel), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(channelName(followed)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(painterResource(R.drawable.icon_chevron_right), contentDescription = null, Modifier.size(24.dp))
+    PhoneGroup {
+        PhoneRow(
+            stringResource(R.string.phone_updates_channel),
+            Modifier.clickable(onClick = onClick),
+            help = stringResource(channelName(followed)),
+        ) { RowEnd(R.drawable.icon_chevron_right) }
     }
 }
 
 /** 8.6 The update channel's two choices in a sheet, [followed] picked. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChannelSheet(
     followed: ReleaseChannel,
     onDismiss: () -> Unit,
     onChoose: (ReleaseChannel) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = PhoneColors.surfaceRaised) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            Column(
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.phone_updates_channel),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.phone_updates_channel_help),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    PhoneSheet(onDismiss) { close ->
+        SheetHeading(stringResource(R.string.phone_updates_channel), stringResource(R.string.phone_updates_channel_help))
+        PhoneGroup {
             CHANNELS.forEach { channel ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = channel == followed, role = Role.RadioButton) { onChoose(channel) }
-                        .heightIn(min = 64.dp)
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(channelName(channel)), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(
-                                if (channel == ReleaseChannel.ALPHA) {
-                                    R.string.phone_updates_channel_alpha_detail
-                                } else {
-                                    R.string.phone_updates_channel_beta_detail
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                val picked = channel == followed
+                val detail =
+                    if (channel == ReleaseChannel.ALPHA) {
+                        R.string.phone_updates_channel_alpha_detail
+                    } else {
+                        R.string.phone_updates_channel_beta_detail
                     }
-                    RadioButton(selected = channel == followed, onClick = null)
-                }
+                PhoneRow(
+                    stringResource(channelName(channel)),
+                    Modifier.selectable(selected = picked, role = Role.RadioButton) { close.then { onChoose(channel) } },
+                    help = stringResource(detail),
+                ) { RowTick(picked) }
             }
         }
     }
@@ -277,13 +211,10 @@ private val CHANNELS = listOf(ReleaseChannel.ALPHA, ReleaseChannel.BETA)
 private fun channelName(channel: ReleaseChannel) =
     if (channel == ReleaseChannel.ALPHA) R.string.phone_updates_channel_alpha else R.string.phone_updates_channel_beta
 
-/** How the card's button looks: the offered build's is filled and full width, the others' tonal. */
-private enum class ButtonKind { Filled, Tonal, Outlined }
-
 private class CardAction(
     val text: String,
     @param:DrawableRes val icon: Int?,
-    val kind: ButtonKind,
+    val look: ButtonLook,
     val onClick: () -> Unit,
 )
 
@@ -309,7 +240,7 @@ private fun ReleaseCard(
         }
     val context = LocalContext.current
     val size = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
-    val main = if (offered) ButtonKind.Filled else ButtonKind.Tonal
+    val main = if (offered) ButtonLook.Primary else ButtonLook.Glass
     val install = CardAction(stringResource(R.string.phone_updates_install), R.drawable.icon_download, main) { updates.onInstall(release) }
     val tryAgain =
         CardAction(stringResource(R.string.phone_updates_try_again), R.drawable.icon_refresh, main) { updates.onInstall(release) }
@@ -329,7 +260,7 @@ private fun ReleaseCard(
                 Triple(
                     stringResource(R.string.phone_updates_downloading, name),
                     stringResource(R.string.phone_updates_downloaded, size(step.done), size(step.total)),
-                    CardAction(stringResource(R.string.phone_updates_cancel), null, ButtonKind.Outlined, updates.onCancel),
+                    CardAction(stringResource(R.string.phone_updates_cancel), null, ButtonLook.Glass, updates.onCancel),
                 )
             }
 
@@ -374,7 +305,7 @@ private fun ReleaseCard(
     val captionColor = if (warn) PhoneColors.warning else MaterialTheme.colorScheme.onSurfaceVariant
     val tag = if (offered) UPDATE_INSTALL_TAG else otherUpdateTag(release)
     // The offered build's button goes under it, full width; another version's sits beside it.
-    val wide = offered || action.kind == ButtonKind.Outlined
+    val wide = offered || step is UpdateStep.Downloading
     if (wide) {
         CardText(stringResource(R.string.phone_updates_new_version).takeIf { offered }, title, caption, captionColor)
     } else {
@@ -388,8 +319,8 @@ private fun ReleaseCard(
         LinearProgressIndicator(
             progress = { part },
             modifier = Modifier.fillMaxWidth().testTag(UPDATE_PROGRESS_TAG),
-            color = PhoneColors.pink,
-            trackColor = PhoneColors.line,
+            color = PhoneColors.accentFill,
+            trackColor = PhoneColors.lineSoft,
             drawStopIndicator = {},
         )
     }
@@ -397,7 +328,7 @@ private fun ReleaseCard(
     if (offered && step == UpdateStep.Idle && notes.isNotEmpty()) {
         Text(notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (wide) CardButton(action, Modifier.fillMaxWidth().height(if (offered) 56.dp else 40.dp).testTag(tag))
+    if (wide) CardButton(action, WIDE.testTag(tag))
 }
 
 @Composable
@@ -405,30 +336,7 @@ private fun CardButton(
     action: CardAction,
     modifier: Modifier,
 ) {
-    val content: @Composable () -> Unit = {
-        action.icon?.let {
-            Icon(painterResource(it), contentDescription = null, Modifier.size(20.dp))
-            Spacer(Modifier.size(8.dp))
-        }
-        Text(action.text, style = MaterialTheme.typography.labelLarge)
-    }
-    when (action.kind) {
-        ButtonKind.Filled -> {
-            Button(onClick = action.onClick, modifier = modifier) { content() }
-        }
-
-        ButtonKind.Tonal -> {
-            Button(
-                onClick = action.onClick,
-                modifier = modifier,
-                colors = ButtonDefaults.buttonColors(containerColor = PhoneColors.fillTonal, contentColor = PhoneColors.paper),
-            ) { content() }
-        }
-
-        ButtonKind.Outlined -> {
-            OutlinedButton(onClick = action.onClick, modifier = modifier) { content() }
-        }
-    }
+    PhoneButton(onClick = action.onClick, modifier = modifier, look = action.look) { ButtonLabel(action.text, action.icon) }
 }
 
 /** An optional overline, a title and a caption. */
@@ -445,24 +353,6 @@ private fun CardText(
         Text(title, style = MaterialTheme.typography.titleMedium)
         caption?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = captionColor) }
     }
-}
-
-/** A card on surface, with the accent's border for the build on offer. */
-@Composable
-private fun UpdateCard(
-    highlight: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(PhoneColors.surface, shape)
-            .then(if (highlight) Modifier.border(1.dp, PhoneColors.pink, shape) else Modifier)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
 }
 
 /** How long ago [seconds] since 1970 was, such as "2 hours ago". */

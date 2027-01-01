@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon/open-external from the design's Components page. -->
+<!-- Icon/external from the design's Components page. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M20 10V4H14M20 4L11 13M18 14V19C18 19.2652 17.8946 19.5196 17.7071 19.7071C17.5196 19.8946 17.2652 20 17 20H5C4.73478 20 4.48043 19.8946 4.29289 19.7071C4.10536 19.5196 4 19.2652 4 19V7C4 6.73478 4.10536 6.48043 4.29289 6.29289C4.48043 6.10536 4.73478 6 5 6H10"
-        android:strokeWidth="2"
-        android:strokeColor="#FFF6F5F2"
+        android:pathData="M14 4.5L19.5 4.5M19.5 4.5L19.5 10M19.5 4.5L11 13M17 14L17 18.5C17 18.77 16.89 19.02 16.71 19.21C16.52 19.39 16.27 19.5 16 19.5L5.5 19.5C5.23 19.5 4.98 19.39 4.79 19.21C4.61 19.02 4.5 18.77 4.5 18.5L4.5 8C4.5 7.73 4.61 7.48 4.79 7.29C4.98 7.11 5.23 7 5.5 7L10 7"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>

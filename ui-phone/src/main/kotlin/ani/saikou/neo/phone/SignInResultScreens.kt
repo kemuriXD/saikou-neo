@@ -39,7 +39,7 @@ internal fun CheckingScreen() {
                 Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) { Spinner() }
             }
             // Holds the space 1.3's button takes, so the heading doesn't move when it arrives.
-            Actions { Spacer(BIG_BUTTON) }
+            Actions { Spacer(WIDE) }
         }
     }
 }
@@ -60,7 +60,7 @@ internal fun SignedInScreen(
                 Avatar(profile.name, profile.avatarUrl, size = 96.dp, style = MaterialTheme.typography.displaySmall)
             }
             Actions {
-                Button(onClick = onPair, modifier = BIG_BUTTON) { ButtonLabel(R.string.signed_in_pair) }
+                PhoneButton(onClick = onPair, modifier = WIDE) { ButtonLabel(R.string.signed_in_pair) }
             }
         }
     }
@@ -81,10 +81,10 @@ internal fun SignInProblemScreen(
                 stringResource(words.body),
                 titleModifier = Modifier.testTag(SIGN_IN_PROBLEM_TITLE),
             ) {
-                Badge(words.icon, PhoneColors.error, PhoneColors.surfaceRaised)
+                Badge(words.icon, PhoneColors.error, PhoneColors.glassMid)
             }
             Actions {
-                Button(onClick = onTryAgain, modifier = BIG_BUTTON) {
+                PhoneButton(onClick = onTryAgain, modifier = WIDE) {
                     ButtonLabel(R.string.sign_in_try_again, R.drawable.icon_refresh)
                 }
             }

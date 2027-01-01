@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols logout, as the design's Material 3 kit uses. -->
+<!-- Icon/logout from the design's Components page. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFF6F5F2"
-            android:pathData="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h280v80H200Zm440-160-55-58 102-102H360v-80h327L585-622l55-58 200 200-200 200Z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10 4.5L5.5 4.5C5.23 4.5 4.98 4.61 4.79 4.79C4.61 4.98 4.5 5.23 4.5 5.5L4.5 18.5C4.5 18.77 4.61 19.02 4.79 19.21C4.98 19.39 5.23 19.5 5.5 19.5L10 19.5M15 7.5L19.5 12M19.5 12L15 16.5M19.5 12L9.5 12"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

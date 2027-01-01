@@ -68,6 +68,8 @@ class DiscordTvsScreensTest {
         compose.onNodeWithText("Disconnect Living room TV?").assertIsDisplayed()
         assertEquals(emptyList<String>(), disconnected)
         compose.onNodeWithText("Disconnect").performClick()
+        // The sheet slides away before it answers.
+        compose.waitForIdle()
 
         assertEquals(listOf("tv-1"), disconnected)
     }

@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols settings (filled), as the design's Material 3 kit uses. -->
+<!-- Icon/settings from the design's Components page. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFF6F5F2"
-            android:pathData="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm112-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4 8L13 8M18 8L20 8M4 16L6 16M11 16L20 16"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17.8 8C17.8 9.27 16.77 10.3 15.5 10.3C14.23 10.3 13.2 9.27 13.2 8C13.2 6.73 14.23 5.7 15.5 5.7C16.77 5.7 17.8 6.73 17.8 8z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.8 16C10.8 17.27 9.77 18.3 8.5 18.3C7.23 18.3 6.2 17.27 6.2 16C6.2 14.73 7.23 13.7 8.5 13.7C9.77 13.7 10.8 14.73 10.8 16z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFF7F6F3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

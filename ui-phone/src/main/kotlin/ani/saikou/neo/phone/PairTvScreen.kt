@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ani.saikou.neo.phone.theme.PhoneCodeType
 import ani.saikou.neo.phone.theme.PhoneColors
+import ani.saikou.neo.phone.theme.PhoneDimensions
 import ani.saikou.neo.shared.pairing.PairTvState
 import ani.saikou.neo.shared.pairing.PairingStop
 
@@ -82,7 +83,13 @@ internal fun PairTvScreen(
         PairTvState.Idle, PairTvState.Connecting -> {
             PairFrame(actions.close) {
                 Status(Modifier.weight(1f), R.string.pair_connecting, R.string.pair_connecting_body) { Spinner() }
-                Actions { OutlinedButton(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_cancel) } }
+                Actions {
+                    PhoneButton(
+                        onClick = actions.close,
+                        modifier = WIDE,
+                        look = ButtonLook.Glass,
+                    ) { ButtonLabel(R.string.pair_cancel) }
+                }
             }
         }
 
@@ -100,8 +107,8 @@ internal fun PairTvScreen(
                             Modifier.weight(1f),
                             title = stringResource(R.string.pair_signed_in, state.tvName),
                             body = stringResource(R.string.pair_signed_in_body),
-                        ) { Badge(R.drawable.icon_check_circle, PhoneColors.pinkLight, PhoneColors.fillTonal) }
-                        Actions { Button(onClick = actions.done, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_done) } }
+                        ) { Badge(R.drawable.icon_check_circle, PhoneColors.accentText, PhoneColors.glassMid) }
+                        Actions { PhoneButton(onClick = actions.done, modifier = WIDE) { ButtonLabel(R.string.pair_done) } }
                     }
                 }
             }
@@ -110,10 +117,10 @@ internal fun PairTvScreen(
         PairTvState.Unreachable -> {
             PairFrame(actions.close) {
                 Status(Modifier.weight(1f), R.string.pair_unreachable, R.string.pair_unreachable_body) {
-                    Badge(R.drawable.icon_wifi_off, PhoneColors.error, PhoneColors.surfaceRaised)
+                    Badge(R.drawable.icon_wifi_off, PhoneColors.error, PhoneColors.glassMid)
                 }
                 Actions {
-                    Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+                    PhoneButton(onClick = actions.retry, modifier = WIDE) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
                     if (typed) {
                         SmallButton(R.string.pair_type_again, R.drawable.icon_keyboard, actions.typeAgain)
                     } else {
@@ -126,10 +133,10 @@ internal fun PairTvScreen(
         PairTvState.WrongCode -> {
             PairFrame(actions.close) {
                 Status(Modifier.weight(1f), R.string.pair_wrong_code, R.string.pair_wrong_code_body) {
-                    Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+                    Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.glassMid)
                 }
                 Actions {
-                    Button(onClick = actions.typeAgain, modifier = BIG_BUTTON) {
+                    PhoneButton(onClick = actions.typeAgain, modifier = WIDE) {
                         ButtonLabel(R.string.pair_type_again, R.drawable.icon_keyboard)
                     }
                     SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanNew)
@@ -145,9 +152,9 @@ internal fun PairTvScreen(
             PairFrame(actions.close) {
                 WrongFormatStatus(Modifier.weight(1f), state.outdated)
                 Actions {
-                    Button(
+                    PhoneButton(
                         onClick = actions.scanNew,
-                        modifier = BIG_BUTTON,
+                        modifier = WIDE,
                     ) { ButtonLabel(R.string.pair_scan_new, R.drawable.icon_qr_scan) }
                     SmallButton(R.string.pair_back_home, null, actions.close)
                 }
@@ -170,14 +177,14 @@ private fun Stopped(
             PairingStop.TimedOut -> R.string.pair_stopped_timed_out to R.string.pair_stopped_timed_out_body
         }
     PairFrame(actions.close) {
-        Status(Modifier.weight(1f), title, body) { Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised) }
+        Status(Modifier.weight(1f), title, body) { Badge(R.drawable.icon_warning, PhoneColors.error, PhoneColors.glassMid) }
         Actions {
             if (reason == PairingStop.Refused) {
-                Button(onClick = actions.signInAgain, modifier = BIG_BUTTON) {
+                PhoneButton(onClick = actions.signInAgain, modifier = WIDE) {
                     ButtonLabel(R.string.pair_sign_in_again, R.drawable.icon_person)
                 }
             } else {
-                Button(onClick = actions.scanNew, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_start_again, R.drawable.icon_qr_scan) }
+                PhoneButton(onClick = actions.scanNew, modifier = WIDE) { ButtonLabel(R.string.pair_start_again, R.drawable.icon_qr_scan) }
             }
             SmallButton(R.string.pair_back_home, null, actions.close)
         }
@@ -203,7 +210,7 @@ internal fun ColumnScope.CheckCode(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(32.dp), tint = PhoneColors.pink)
+        Icon(painterResource(R.drawable.icon_tv), contentDescription = null, Modifier.size(32.dp), tint = PhoneColors.accentText)
         Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.pair_check_title),
@@ -215,16 +222,17 @@ internal fun ColumnScope.CheckCode(
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(PhoneColors.surface, RoundedCornerShape(20.dp))
-                .border(1.dp, PhoneColors.line, RoundedCornerShape(20.dp))
+                .background(PhoneColors.glassLow, RoundedCornerShape(PhoneDimensions.radiusCard))
+                .border(1.dp, PhoneColors.lineSoft, RoundedCornerShape(PhoneDimensions.radiusCard))
                 .padding(horizontal = 16.dp, vertical = 28.dp)
                 .clearAndSetSemantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 code.chunked(3).joinToString(" "),
-                style = PhoneCodeType.check,
-                maxLines = 1,
+                style = PhoneCodeType.code,
+                // At the largest text size on a narrow phone, each half gets a line.
+                textAlign = TextAlign.Center,
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -235,7 +243,7 @@ internal fun ColumnScope.CheckCode(
         )
     }
     Actions {
-        Button(onClick = onConfirm, enabled = !busy, modifier = BIG_BUTTON) {
+        PhoneButton(onClick = onConfirm, enabled = !busy, modifier = WIDE) {
             ButtonLabel(R.string.pair_matches, R.drawable.icon_check)
         }
         SmallButton(R.string.pair_no_match, null, onReject, enabled = !busy)
@@ -243,7 +251,6 @@ internal fun ColumnScope.CheckCode(
 }
 
 /** The top bar with [title] and Close, over [content]. Close waits while the account is going to the TV. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PairFrame(
     onClose: () -> Unit,
@@ -253,15 +260,7 @@ internal fun PairFrame(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose, enabled = closeEnabled) {
-                        Icon(painterResource(R.drawable.icon_close), contentDescription = stringResource(R.string.pair_close))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+            PhoneAppBar(stringResource(title), R.drawable.icon_close, stringResource(R.string.pair_close), onClose, closeEnabled)
         },
     ) { padding ->
         PhoneColumn(Modifier.padding(padding)) { Column(Modifier.fillMaxSize(), content = content) }
@@ -275,11 +274,5 @@ internal fun SmallButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.height(48.dp)) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp))
-            Spacer(Modifier.size(8.dp))
-        }
-        Text(stringResource(text), style = MaterialTheme.typography.labelLarge)
-    }
+    PhoneButton(onClick = onClick, look = ButtonLook.Quiet, enabled = enabled) { ButtonLabel(text, icon) }
 }

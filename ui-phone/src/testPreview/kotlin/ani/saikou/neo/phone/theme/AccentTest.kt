@@ -8,7 +8,7 @@ import org.junit.Test
 class AccentTest {
     @Test
     fun usesTheGreens() {
-        assertEquals(Color(0xFF00984C), PhoneColors.pink)
-        assertEquals(Color(0xFF4BFFA2), PhoneColors.pinkLight)
+        assertEquals(Color(0xFF00B45A), PhoneColors.accentFill)
+        assertEquals(Color(0xFF5BF0A0), PhoneColors.accentText)
     }
 }

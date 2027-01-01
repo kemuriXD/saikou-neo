@@ -50,7 +50,7 @@ class ReportScreensTest {
     @Test
     fun accountOpensReportABugWhenReportsCanBeSent() {
         var opened = 0
-        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.1.0", onBack = {}, onOpen = {}, onReportBug = { opened++ }) } }
+        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.1.0", onOpen = {}, onReportBug = { opened++ }) } }
 
         compose.onNodeWithText("Report a bug").performClick()
 
@@ -59,7 +59,7 @@ class ReportScreensTest {
 
     @Test
     fun accountHasNoReportABugInABuildThatCantSendThem() {
-        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.1.0", onBack = {}, onOpen = {}) } }
+        compose.setContent { PhoneTheme { AccountScreen(kemuri, "0.1.0", onOpen = {}) } }
 
         assertEquals(0, compose.onAllNodesWithText("Report a bug").fetchSemanticsNodes().size)
     }

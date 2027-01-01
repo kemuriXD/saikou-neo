@@ -46,7 +46,6 @@ import ani.saikou.neo.phone.theme.PhoneColors
  * asking ([cameraAllowed] is null) the card stays empty. [viewfinder] fills the card with the camera. 4.1 Send a source
  * is the same screen with its own [title] and [body].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PairScanScreen(
     cameraAllowed: Boolean?,
@@ -59,15 +58,7 @@ internal fun PairScanScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(painterResource(R.drawable.icon_close), contentDescription = stringResource(R.string.pair_close))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+            PhoneAppBar(stringResource(title), R.drawable.icon_close, stringResource(R.string.pair_close), onClose)
         },
     ) { padding ->
         PhoneColumn(Modifier.padding(padding)) {
@@ -79,10 +70,8 @@ internal fun PairScanScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                            Icon(painterResource(R.drawable.icon_settings), contentDescription = null, Modifier.size(24.dp))
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.pair_open_settings), style = MaterialTheme.typography.titleMedium)
+                        PhoneButton(onClick = onOpenSettings, modifier = WIDE) {
+                            ButtonLabel(R.string.pair_open_settings, R.drawable.icon_settings)
                         }
                         TypeInstead(onType, small = true)
                     }
@@ -114,7 +103,7 @@ private fun Scan(
                 .fillMaxWidth()
                 .height(440.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(PhoneColors.surface),
+                .background(PhoneColors.glassLow),
         ) {
             if (showCamera) viewfinder(Modifier.fillMaxSize())
             // The four pink corners frame where the code should sit.
@@ -131,7 +120,7 @@ private fun Scan(
                     Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 380.dp)
-                        .background(PhoneColors.ink, RoundedCornerShape(20.dp))
+                        .background(PhoneColors.bgBase, RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
@@ -152,7 +141,7 @@ private fun ScanCorner(
         painterResource(R.drawable.scan_corner),
         contentDescription = null,
         modifier.size(48.dp).rotate(degrees),
-        colorFilter = ColorFilter.tint(PhoneColors.pink),
+        colorFilter = ColorFilter.tint(PhoneColors.accentFill),
     )
 }
 
@@ -166,7 +155,7 @@ private fun CameraOff(modifier: Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(72.dp).background(PhoneColors.surfaceRaised, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(72.dp).background(PhoneColors.glassMid, CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.icon_videocam_off), contentDescription = null, Modifier.size(36.dp))
         }
         Spacer(Modifier.height(24.dp))
@@ -186,23 +175,14 @@ private fun CameraOff(modifier: Modifier) {
     }
 }
 
-/** Type the code instead: a tonal button under the camera, a text button under Open settings. */
+/** Type the code instead: a glass button under the camera, a quiet one under Open settings. */
 @Composable
 private fun TypeInstead(
     onType: () -> Unit,
     small: Boolean,
 ) {
-    val content: @Composable () -> Unit = {
-        Icon(painterResource(R.drawable.icon_keyboard), contentDescription = null, Modifier.size(if (small) 20.dp else 24.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(
-            stringResource(R.string.pair_type_instead),
-            style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-        )
-    }
-    if (small) {
-        TextButton(onClick = onType, modifier = Modifier.height(48.dp)) { content() }
-    } else {
-        FilledTonalButton(onClick = onType, modifier = Modifier.fillMaxWidth().height(56.dp)) { content() }
+    val look = if (small) ButtonLook.Quiet else ButtonLook.Glass
+    PhoneButton(onClick = onType, modifier = if (small) Modifier else WIDE, look = look) {
+        ButtonLabel(R.string.pair_type_instead, R.drawable.icon_keyboard)
     }
 }

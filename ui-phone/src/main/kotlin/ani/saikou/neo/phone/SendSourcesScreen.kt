@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.phone.theme.PhoneColors
+import ani.saikou.neo.phone.theme.PhoneDimensions
 import ani.saikou.neo.shared.pairing.OutdatedSide
 import ani.saikou.neo.shared.sources.AddError
 import ani.saikou.neo.shared.sources.Choice
@@ -85,14 +86,26 @@ internal fun SendSourcesScreen(
         SendSourcesState.Idle, SendSourcesState.Connecting -> {
             PairFrame(actions.close, title = R.string.send_title) {
                 Status(Modifier.weight(1f), R.string.send_connecting, R.string.send_connecting_body) { Spinner() }
-                Actions { OutlinedButton(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_cancel) } }
+                Actions {
+                    PhoneButton(
+                        onClick = actions.close,
+                        modifier = WIDE,
+                        look = ButtonLook.Glass,
+                    ) { ButtonLabel(R.string.pair_cancel) }
+                }
             }
         }
 
         SendSourcesState.Reaching -> {
             PairFrame(actions.close, title = R.string.send_title) {
                 Status(Modifier.weight(1f), R.string.send_connecting, R.string.send_reaching_body) { Spinner() }
-                Actions { OutlinedButton(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_cancel) } }
+                Actions {
+                    PhoneButton(
+                        onClick = actions.close,
+                        modifier = WIDE,
+                        look = ButtonLook.Glass,
+                    ) { ButtonLabel(R.string.pair_cancel) }
+                }
             }
         }
 
@@ -117,9 +130,9 @@ internal fun SendSourcesScreen(
                     stringResource(R.string.send_sent, tvName).sentence(),
                     stringResource(R.string.send_sent_body),
                 ) {
-                    Badge(R.drawable.icon_check_circle, PhoneColors.pinkLight, PhoneColors.fillTonal)
+                    Badge(R.drawable.icon_check_circle, PhoneColors.accentText, PhoneColors.glassMid)
                 }
-                Actions { Button(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_done) } }
+                Actions { PhoneButton(onClick = actions.close, modifier = WIDE) { ButtonLabel(R.string.send_done) } }
             }
         }
 
@@ -143,7 +156,7 @@ private fun Ended(
         PairFrame(actions.close, title = R.string.send_title) {
             WrongFormatStatus(Modifier.weight(1f), if (why == SendEnd.PhoneOutdated) OutdatedSide.Phone else OutdatedSide.Tv)
             Actions {
-                Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_scan_new, R.drawable.icon_qr_scan) }
+                PhoneButton(onClick = actions.scanAgain, modifier = WIDE) { ButtonLabel(R.string.pair_scan_new, R.drawable.icon_qr_scan) }
                 SmallButton(R.string.pair_back_home, null, actions.close)
             }
         }
@@ -152,10 +165,10 @@ private fun Ended(
     if (why == SendEnd.Unreachable) {
         PairFrame(actions.close, title = R.string.send_title) {
             Status(Modifier.weight(1f), R.string.pair_unreachable, R.string.pair_unreachable_body) {
-                Badge(R.drawable.icon_wifi_off, PhoneColors.error, PhoneColors.surfaceRaised)
+                Badge(R.drawable.icon_wifi_off, PhoneColors.error, PhoneColors.glassMid)
             }
             Actions {
-                Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+                PhoneButton(onClick = actions.retry, modifier = WIDE) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
                 SmallButton(R.string.pair_scan_new, R.drawable.icon_qr_scan, actions.scanAgain)
             }
         }
@@ -191,10 +204,10 @@ private fun Ended(
     val lost = why == SendEnd.Lost
     PairFrame(actions.close, title = R.string.send_title) {
         Status(Modifier.weight(1f), title, stringResource(body)) {
-            Badge(if (lost) R.drawable.icon_wifi_off else R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+            Badge(if (lost) R.drawable.icon_wifi_off else R.drawable.icon_warning, PhoneColors.error, PhoneColors.glassMid)
         }
         Actions {
-            Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_scan_again, R.drawable.icon_qr_scan) }
+            PhoneButton(onClick = actions.scanAgain, modifier = WIDE) { ButtonLabel(R.string.send_scan_again, R.drawable.icon_qr_scan) }
             // As pairing's stopped screens: nothing was sent, so Home is a fine place to go instead.
             if (!lost) SmallButton(R.string.pair_back_home, null, actions.close)
         }
@@ -224,19 +237,19 @@ private fun PairedEnded(
     val unreachable = why == SendEnd.Unreachable
     PairFrame(actions.close, title = R.string.send_title) {
         Status(Modifier.weight(1f), stringResource(title, tvName), stringResource(body)) {
-            Badge(if (unreachable) R.drawable.icon_wifi_off else R.drawable.icon_warning, PhoneColors.error, PhoneColors.surfaceRaised)
+            Badge(if (unreachable) R.drawable.icon_wifi_off else R.drawable.icon_warning, PhoneColors.error, PhoneColors.glassMid)
         }
         Actions {
             if (why == SendEnd.PairAgain) {
-                Button(onClick = actions.scanAgain, modifier = BIG_BUTTON) { ButtonLabel(R.string.send_use_code, R.drawable.icon_qr_scan) }
+                PhoneButton(onClick = actions.scanAgain, modifier = WIDE) { ButtonLabel(R.string.send_use_code, R.drawable.icon_qr_scan) }
                 SmallButton(R.string.pair_back_home, null, actions.close)
                 return@Actions
             }
             if (why == SendEnd.Refused) {
-                Button(onClick = actions.close, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_back_home) }
+                PhoneButton(onClick = actions.close, modifier = WIDE) { ButtonLabel(R.string.pair_back_home) }
                 return@Actions
             }
-            Button(onClick = actions.retry, modifier = BIG_BUTTON) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
+            PhoneButton(onClick = actions.retry, modifier = WIDE) { ButtonLabel(R.string.pair_try_again, R.drawable.icon_refresh) }
             if (unreachable) {
                 SmallButton(R.string.send_use_code, R.drawable.icon_qr_scan, actions.scanAgain)
             } else {
@@ -274,6 +287,8 @@ private fun LinkScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { actions.check() }),
+                shape = FieldShape,
+                colors = fieldColors(),
             )
             if (state.checking) {
                 Row(
@@ -281,15 +296,19 @@ private fun LinkScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator(Modifier.size(24.dp), trackColor = PhoneColors.line)
-                    Text(stringResource(R.string.send_checking), style = MaterialTheme.typography.bodyMedium, color = PhoneColors.textMuted)
+                    CircularProgressIndicator(Modifier.size(24.dp), trackColor = PhoneColors.lineSoft)
+                    Text(
+                        stringResource(R.string.send_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PhoneColors.textSecondary,
+                    )
                 }
             }
             Spacer(Modifier.height(if (state.checking) 24.dp else 40.dp))
-            Note(R.drawable.icon_shield, PhoneColors.textMuted, R.string.send_trust)
+            Note(R.drawable.icon_shield, PhoneColors.textSecondary, R.string.send_trust)
         }
         Actions {
-            Button(onClick = actions.check, enabled = !state.checking && state.text.isNotBlank(), modifier = BIG_BUTTON) {
+            PhoneButton(onClick = actions.check, enabled = !state.checking && state.text.isNotBlank(), modifier = WIDE) {
                 ButtonLabel(R.string.send_check_link)
             }
         }
@@ -318,7 +337,7 @@ private fun PickScreen(
             )
             if (state.nothingFits) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                    Note(R.drawable.icon_warning, PhoneColors.textMuted, R.string.send_nothing_fits)
+                    Note(R.drawable.icon_warning, PhoneColors.textSecondary, R.string.send_nothing_fits)
                 }
             }
             val apk = state.apk
@@ -331,12 +350,10 @@ private fun PickScreen(
         }
         Actions {
             val count = state.picked?.size ?: 0
-            Button(onClick = actions.send, enabled = count > 0 && !state.sending, modifier = BIG_BUTTON) {
-                Icon(painterResource(R.drawable.icon_send), contentDescription = null, Modifier.size(24.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(
+            PhoneButton(onClick = actions.send, enabled = count > 0 && !state.sending, modifier = WIDE) {
+                ButtonLabel(
                     if (count == 0) stringResource(R.string.send_to_tv) else pluralStringResource(R.plurals.send_count, count, count),
-                    style = MaterialTheme.typography.titleMedium,
+                    R.drawable.icon_send,
                 )
             }
         }
@@ -364,26 +381,18 @@ private fun ChoiceRow(
         return
     }
     val cantUse = status is ChoiceStatus.CantUse
-    ListItem(
-        supportingContent = { Text(text, color = if (cantUse) PhoneColors.warning else Color.Unspecified) },
-        trailingContent =
+    PhoneRow(
+        source.name,
+        Modifier.alpha(DISABLED_ALPHA),
+        help = text,
+        helpColor = if (cantUse) PhoneColors.warning else PhoneColors.textTertiary,
+        end =
             if (cantUse) {
-                {
-                    Icon(
-                        painterResource(R.drawable.icon_warning),
-                        contentDescription = null,
-                        Modifier.size(20.dp),
-                        tint = PhoneColors.warning,
-                    )
-                }
+                { Icon(painterResource(R.drawable.icon_warning), contentDescription = null, Modifier.size(20.dp), PhoneColors.warning) }
             } else {
                 null
             },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.alpha(DISABLED_ALPHA),
-    ) {
-        Text(source.name, style = MaterialTheme.typography.bodyLarge)
-    }
+    )
 }
 
 /** A row that can be ticked: the whole row toggles, and TalkBack reads it as one checkbox. */
@@ -394,14 +403,11 @@ private fun SourceRow(
     ticked: Boolean,
     onToggle: () -> Unit,
 ) {
-    ListItem(
-        supportingContent = { Text(text) },
-        trailingContent = { Checkbox(checked = ticked, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }),
-    ) {
-        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
+    PhoneRow(
+        name,
+        Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }),
+        help = text,
+    ) { Checkbox(checked = ticked, onCheckedChange = null) }
 }
 
 /** A card with an icon and a line of help, as the trust note and Nothing fits are. */
@@ -412,21 +418,25 @@ private fun Note(
     @StringRes text: Int,
 ) {
     Row(
-        Modifier.fillMaxWidth().background(PhoneColors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(
+                PhoneColors.glassLow,
+                RoundedCornerShape(PhoneDimensions.radiusLg),
+            ).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = tint)
         Text(
             stringResource(text),
             style = MaterialTheme.typography.bodyMedium,
-            color = PhoneColors.textMuted,
+            color = PhoneColors.textSecondary,
             modifier = Modifier.weight(1f),
         )
     }
 }
 
 /** A plain top bar with [navigation], then [title] and To the TV, over [content], as the Medium app bar frames show. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HeadedFrame(
     @StringRes title: Int,
@@ -438,15 +448,7 @@ private fun HeadedFrame(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigation,
-                    ) { Icon(painterResource(navigation), contentDescription = stringResource(navigationLabel)) }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+            PhoneAppBar("", navigation, stringResource(navigationLabel), onNavigation)
         },
     ) { padding ->
         PhoneColumn(Modifier.padding(padding)) {
