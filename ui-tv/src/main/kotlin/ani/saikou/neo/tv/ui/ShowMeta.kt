@@ -40,7 +40,7 @@ internal fun ShowMeta(
     short: Boolean = false,
     yearKnown: Boolean = false,
 ) {
-    // Worked out as Details does.
+    // Only AniList's is known here. Details asks the other sites too, so its number can differ.
     val rating = scoreOutOfTen(Ratings(card.averageScore).headline)
     val facts =
         listOfNotNull(

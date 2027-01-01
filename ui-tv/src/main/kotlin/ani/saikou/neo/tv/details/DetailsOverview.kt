@@ -128,7 +128,7 @@ internal fun Overview(
 /** Nothing but the title is known, as for a show just announced, so the Overview says so instead of staying empty. */
 private val DetailsState.Loaded.isLittleKnown: Boolean
     get() =
-        synopsis.story == null && ratings.headline == null &&
+        synopsis.story == null && ratings.headline == null && ratings.rottenTomatoes == null &&
             with(details) {
                 genres.isEmpty() && studios.isEmpty() && characters.isEmpty() && startDate == null && nextEpisode == null &&
                     episodeMinutes == null && source == null
@@ -303,7 +303,8 @@ private fun Facts(
             details.episodeMinutes?.let { R.string.details_fact_length to duration(it) },
         )
     val sites = state.ratings.sites()
-    if (facts.isEmpty() && sites.isEmpty()) return
+    val tomatoes = state.ratings.rottenTomatoes?.let { Site(R.string.rating_rotten_tomatoes, R.drawable.rating_rotten_tomatoes, it) }
+    if (facts.isEmpty() && sites.isEmpty() && tomatoes == null) return
     Column(
         modifier
             .width(FactsWidth)
@@ -323,14 +324,17 @@ private fun Facts(
                 )
             }
         }
-        // Three fit beside the name. A film's Rotten Tomatoes goes on a line of its own.
-        sites.chunked(SITES_A_LINE).forEachIndexed { index, line ->
-            if (index > 0 || facts.isNotEmpty()) PanelDivider()
-            Fact(if (index == 0) stringResource(R.string.details_fact_score) else "", Modifier.testTag(DETAILS_RATINGS_TAG)) {
+        if (sites.isNotEmpty()) {
+            if (facts.isNotEmpty()) PanelDivider()
+            Fact(stringResource(R.string.details_fact_score), Modifier.testTag(DETAILS_RATINGS_TAG)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(SitesGap), verticalAlignment = Alignment.CenterVertically) {
-                    for (site in line) SiteRating(site)
+                    for (site in sites) SiteRating(site)
                 }
             }
+        }
+        if (tomatoes != null) {
+            if (facts.isNotEmpty() || sites.isNotEmpty()) PanelDivider()
+            Fact(stringResource(tomatoes.name), Modifier.testTag(DETAILS_TOMATOES_TAG)) { SiteRating(tomatoes) }
         }
     }
 }
@@ -355,12 +359,12 @@ private class Site(
     val rating: Int,
 )
 
+/** The sites that score the show. Rotten Tomatoes counts good reviews instead, so it has a row of its own. */
 private fun Ratings.sites() =
     listOfNotNull(
         aniList?.let { Site(R.string.rating_anilist, R.drawable.rating_anilist, it) },
         mal?.let { Site(R.string.rating_mal, R.drawable.rating_mal, it) },
         imdb?.let { Site(R.string.rating_imdb, R.drawable.rating_imdb, it) },
-        rottenTomatoes?.let { Site(R.string.rating_rotten_tomatoes, R.drawable.rating_rotten_tomatoes, it) },
     )
 
 /** One site's logo with its rating out of 10 beside it. Each logo keeps its own shape, centred on the score. */
@@ -473,7 +477,6 @@ private val FactsPaddingY = 8.dp
 private val FactHeight = 34.dp
 private val FactGap = 12.dp
 private val FactsOverlap = 11.dp
-private const val SITES_A_LINE = 3
 private val SitesGap = 12.dp
 private val SiteGap = 6.dp
 private val CharactersGap = 12.dp
