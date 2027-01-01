@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -32,7 +31,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -41,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.account.ListButtonState
+import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.account.ListedProgress
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.catalogue.AniZipEpisode
@@ -48,9 +48,11 @@ import ani.saikou.neo.shared.catalogue.AniZipEpisodes
 import ani.saikou.neo.shared.catalogue.AniZipExtra
 import ani.saikou.neo.shared.catalogue.EpisodeKind
 import ani.saikou.neo.shared.catalogue.NextEpisode
+import ani.saikou.neo.shared.catalogue.ShowCharacter
 import ani.saikou.neo.shared.details.AniListWatched
 import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
+import ani.saikou.neo.shared.details.PlaysFrom
 import ani.saikou.neo.shared.details.Ratings
 import ani.saikou.neo.shared.details.episodeList
 import ani.saikou.neo.shared.home.WatchProgress
@@ -64,11 +66,11 @@ import ani.saikou.neo.shared.playback.SourceServers
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.NeoNavigation
+import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.HomeScreen
 import ani.saikou.neo.tv.home.card
 import ani.saikou.neo.tv.home.loaded
 import ani.saikou.neo.tv.theme.NeoColors
-import ani.saikou.neo.tv.theme.NeoDimensions
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.SAVED_SIGN_TAG
 import org.junit.Assert.assertEquals
@@ -108,66 +110,116 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         show(DetailsState.Loaded(details))
 
         compose.onNodeWithText("Show 7").assertExists()
-        compose.onNodeWithText("Drama · Mystery · 12 episodes").assertExists()
-        // The format and season wait for the header on the lifted page.
-        compose.onNodeWithText("TV · Fall 2026 · 12 episodes").assertDoesNotExist()
+        compose.onNodeWithTag(DETAILS_META_TAG).assertTextEquals("★ 8.5 · TV · Fall 2026 · 12 episodes · Airing")
+        compose.onNodeWithTag(DETAILS_STORY_TAG).assert(hasText("Maomao returns to the pleasure district.", substring = true))
+    }
+
+    // A fact never breaks across two lines: the line runs on past the block instead.
+    @Test
+    fun theFactsAtTheTopStayOnOneLine() {
+        val long = details.copy(card = details.card.copy(format = "TV_SHORT", episodes = 1_200), status = "NOT_YET_RELEASED")
+        show(DetailsState.Loaded(long))
+
+        val line = compose.onNodeWithTag(DETAILS_META_TAG).getUnclippedBoundsInRoot()
+        assertTrue(line.bottom - line.top <= 20.dp)
+    }
+
+    @Test
+    fun theTopHasRoomForTheNewestEpisodeYourPlaceAndWhatItPlaysOn() {
+        val now = System.currentTimeMillis() / 1000
+        val airing = details.copy(nextEpisode = NextEpisode(8, now + 5 * 86_400), airingAt = mapOf(7 to now - 86_400))
+        val state =
+            DetailsState.Loaded(
+                airing,
+                aniList = AniListWatched(1, 6),
+                playsFrom = PlaysFrom("Demo source", "Server 1"),
+            )
+        compose.setContent { NeoTheme { DetailsScreen(state, list = ListButtonState.Shown(ListStatus.WATCHING, 12)) } }
+
+        compose.onNodeWithText("Episode 7 out now").assertIsDisplayed()
+        compose.onNodeWithText("Episode 8: ", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Watching · 6 of 12").assertIsDisplayed()
+        compose.onNodeWithText("Demo source · Server 1").assertIsDisplayed()
+    }
+
+    // Signed out, never played and with nothing known about its episodes, there's nothing to say, so no empty boxes.
+    @Test
+    fun theTopLeavesOutTheTilesItHasNothingFor() {
+        show(DetailsState.Loaded(details.copy(card = details.card.copy(episodes = null))))
+
+        compose.onNodeWithTag(DETAILS_TILES_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DETAILS_CHARACTERS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theTopShowsWhosInIt() {
+        val characters = listOf(ShowCharacter(1, "Io", null, main = true), ShowCharacter(2, "The Boy", null, main = false))
+        show(DetailsState.Loaded(details.copy(characters = characters)))
+
+        compose.onNodeWithText("Characters").assertIsDisplayed()
+        compose.onNodeWithText("Io").assertIsDisplayed()
+        compose.onNodeWithText("Supporting").assertIsDisplayed()
     }
 
     @Test
     fun theOverviewHasASynopsisPreviewAndTheFacts() {
-        show(DetailsState.Loaded(details))
+        val sourced = details.copy(source = "LIGHT_NOVEL", startDate = AirDate(2026, 10, 4))
+        show(DetailsState.Loaded(sourced))
 
         compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertIsSelected()
-        compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertExists()
-        compose.onNodeWithText("Fall 2026").assertExists()
-        compose.onNodeWithText("OLM").assertExists()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(factTag(R.string.details_fact_studio)).assert(hasText("OLM"))
+        compose.onNodeWithTag(factTag(R.string.details_fact_adapted)).assert(hasText("Light novel"))
+        compose.onNodeWithTag(factTag(R.string.details_fact_started)).assert(hasText("October 4, 2026"))
+        compose.onNodeWithTag(factTag(R.string.details_fact_length)).assert(hasText("24 min"))
+        compose.onNodeWithText("Mystery").assertIsDisplayed()
         // AniList's score is there before the other sites answer.
         compose.onNodeWithTag(ratingTag("AniList"), useUnmergedTree = true).assertContentDescriptionEquals("AniList 8.5")
         // The editors' note waits for the reader.
         compose.onNodeWithText("Streamed early.").assertDoesNotExist()
     }
 
-    // Like each fact, the synopsis has a caption saying what it is. It sits on the grid margin, outside the focus outline.
+    // The heading and the text line up with everything else, and the box focus draws sits out from them.
     @Test
-    fun theSynopsisHasACaption() {
+    fun theSynopsisHasAHeading() {
         show(DetailsState.Loaded(details))
+        press(Key.DirectionDown)
 
-        val caption = compose.onNodeWithText("Synopsis").assertLeftPositionInRootIsEqualTo(58.dp).getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithText("About").assertLeftPositionInRootIsEqualTo(112.dp).getUnclippedBoundsInRoot()
         val synopsis = compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).getUnclippedBoundsInRoot()
-        // Clear of the outline focus draws around the synopsis.
-        assertTrue(caption.bottom + 6.dp <= synopsis.top)
-        // Still on screen under the facts.
-        assertTrue("the synopsis ends at ${synopsis.bottom}", synopsis.bottom <= 540.dp)
+        assertTrue(synopsis.left < heading.left)
+        assertTrue(heading.bottom <= synopsis.top)
     }
 
     // #765: a preview cut where AniList's own "..." ends a line gets no second ellipsis. One cut mid-text still does.
     @Test
     fun aPreviewThatStopsOnAnEllipsisGetsNoOther() {
-        show(DetailsState.Loaded(details.copy(description = "One...<br>Into traffic...<br>Three.")))
-        assertFalse(previewLayout("Into traffic...").isLineEllipsized(1))
+        show(DetailsState.Loaded(details.copy(description = "One...<br>Two...<br>Into traffic...<br>Four.")))
+        assertFalse(previewLayout("Into traffic...").isLineEllipsized(2))
     }
 
     @Test
     fun aPreviewCutMidTextEndsInAnEllipsis() {
-        show(DetailsState.Loaded(details.copy(description = "One.<br>Into traffic.<br>Three.")))
-        assertEquals("One.\nInto traffic…", previewLayout("Into traffic").layoutInput.text.text)
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Two.<br>Into traffic.<br>Four.")))
+        assertEquals("One.\nTwo.\nInto traffic…", previewLayout("Into traffic").layoutInput.text.text)
     }
 
     @Test
-    fun aLongSynopsisIsCutWhereItsSecondLineEnds() {
+    fun aLongSynopsisIsCutWhereItsThirdLineEnds() {
         val words = (1..120).joinToString(" ") { "word$it" }
         show(DetailsState.Loaded(details.copy(description = "One.<br>$words")))
         val shown = previewLayout("word1 ").layoutInput.text.text
-        // Only what fits on the two lines, not the whole synopsis with an ellipsis on the end.
+        // Only what fits on the three lines, not the whole synopsis with an ellipsis on the end.
         assertFalse(shown, "word120" in shown)
         assertTrue(shown, shown.endsWith("…"))
     }
 
     @Test
     fun aPreviewCutBeforeAWordJoinedToAnEllipsisGetsOneEllipsis() {
-        // AniList's "traffic...he" is one word, and too long to fit on the second line.
+        // AniList's "traffic...he" is one word, and too long to fit on the last line.
         val joined = "traffic...he" + "x".repeat(200)
-        show(DetailsState.Loaded(details.copy(description = "One.<br>Into oncoming $joined")))
+        show(DetailsState.Loaded(details.copy(description = "One.<br>Two.<br>Into oncoming $joined")))
         val shown = previewLayout("Into oncoming").layoutInput.text.text
         assertFalse(shown, "...…" in shown)
         assertTrue(shown, shown.endsWith("…"))
@@ -194,12 +246,11 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionDown)
 
         compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertIsFocused()
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(84.dp)
         // A small header stays at the top.
-        compose.onNodeWithTag(DETAILS_HEADER_TAG).assertTopPositionInRootIsEqualTo(24.dp).assertHeightIsEqualTo(40.dp)
+        compose.onNodeWithTag(DETAILS_HEADER_TAG).assertTopPositionInRootIsEqualTo(25.dp).assertHeightIsEqualTo(46.dp)
         // The facts below the synopsis come into view with it.
         compose.onNodeWithText("OLM").assertIsDisplayed()
-        compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertHeightIsEqualTo((12 + 2 * 22 + 12).dp)
     }
 
     // Lifted, the tabs sit up and to the right of the synopsis. Sideways from a section never jumps up to them.
@@ -228,12 +279,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         assertTrue(focusedTag() in setOf(detailsTabTag(DetailsSection.WATCH_ORDER), watchOrderTag(9)))
     }
 
-    // Down straight after Episodes goes towards the episodes it chose, not back to the Overview.
+    // Down straight after the Episodes tab goes towards its episodes, not back to the Overview.
     @Test
-    fun quickDownAfterTheEpisodesButtonStaysWithTheEpisodes() {
+    fun quickDownAfterTheEpisodesTabStaysWithTheEpisodes() {
         show(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today)))
 
-        pressQuickly(listOf(Key.DirectionRight, Key.DirectionCenter, Key.DirectionDown, Key.DirectionDown))
+        pressQuickly(listOf(Key.DirectionDown, Key.DirectionRight, Key.DirectionDown, Key.DirectionDown))
         compose.waitForIdle()
 
         compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertIsSelected()
@@ -247,8 +298,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionDown)
         press(Key.DirectionDown)
         press(Key.DirectionUp)
+        // The tabs are part of the lifted page, so the way up to the top goes past them.
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertIsFocused().assertTopPositionInRootIsEqualTo(84.dp)
+        press(Key.DirectionUp)
 
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertIsFocused().assertTopPositionInRootIsEqualTo(346.dp)
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(318.dp)
         compose.onNodeWithTag(DETAILS_COMPACT_TITLE_TAG).assertDoesNotExist()
     }
 
@@ -332,22 +387,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val bare = card(7).copy(format = null, episodes = null, season = null, averageScore = null)
         show(DetailsState.Loaded(details.copy(card = bare, genres = emptyList(), studios = emptyList(), description = null)))
 
-        // The year alone in the facts, and no line about it at the top.
-        compose.onAllNodesWithText("2026").assertCountEquals(1)
-        compose.onNodeWithTag(DETAILS_META_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DETAILS_META_TAG).assertTextEquals("2026 · Airing")
+        compose.onNodeWithTag(DETAILS_STORY_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DETAILS_SYNOPSIS_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(DETAILS_RATING_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DETAILS_RATINGS_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun aniListsRatingSitsAboveTheMainButtonWithAStar() {
-        show(DetailsState.Loaded(details, ratings = Ratings(aniList = 84, mal = 86, imdb = 89)))
-
-        val rating = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.4 out of 10")
-        compose.onNodeWithText("/10", useUnmergedTree = true).assertExists()
-        val button = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).getUnclippedBoundsInRoot()
-        assertTrue(rating.getUnclippedBoundsInRoot().bottom <= button.top)
     }
 
     @Test
@@ -360,19 +403,18 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         compose.onNodeWithTag(ratingTag("Rotten Tomatoes"), useUnmergedTree = true).assertDoesNotExist()
     }
 
+    // Four sites don't fit beside the name, so a film's Rotten Tomatoes goes on a line of its own.
     @Test
-    fun aFilmShowsRottenTomatoesBesideTheStar() {
+    fun aFilmShowsRottenTomatoesUnderTheOthers() {
         show(DetailsState.Loaded(details, ratings = Ratings(aniList = 86, mal = 88, imdb = 86, rottenTomatoes = 96)))
 
-        val star = compose.onNodeWithTag(DETAILS_RATING_TAG).assertContentDescriptionEquals("Rated 8.6 out of 10")
         val tomatoes =
             compose
                 .onNodeWithTag(ratingTag("Rotten Tomatoes"), useUnmergedTree = true)
                 .assertContentDescriptionEquals("Rotten Tomatoes 9.6")
-        val starBounds = star.getUnclippedBoundsInRoot()
-        val tomatoBounds = tomatoes.getUnclippedBoundsInRoot()
-        assertTrue(tomatoBounds.left > starBounds.right)
-        assertTrue(tomatoBounds.top < compose.onNodeWithTag(DETAILS_RATINGS_TAG).getUnclippedBoundsInRoot().top)
+                .getUnclippedBoundsInRoot()
+        val aniList = compose.onNodeWithTag(ratingTag("AniList"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(tomatoes.top > aniList.bottom)
     }
 
     // Each logo has its score beside it, and the sites follow one another on the same line.
@@ -394,20 +436,20 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun theLayoutFollowsTheDesign() {
         show(DetailsState.Loaded(details))
 
-        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertLeftPositionInRootIsEqualTo(58.dp)
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(346.dp)
+        compose.onNodeWithTag(DETAILS_TITLE_TAG).assertLeftPositionInRootIsEqualTo(112.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(318.dp)
         assertButtonsSitOverTheTabs()
     }
 
     @Test
-    fun overviewIsTheCurrentTabOnTheGridMargin() {
+    fun overviewIsTheCurrentTabBesideTheSidebar() {
         show(DetailsState.Loaded(details))
 
         compose
             .onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG)
             .assertIsSelected()
             .assertHeightIsEqualTo(38.dp)
-            .assertLeftPositionInRootIsEqualTo(58.dp)
+            .assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
     // #761: the main button always names the episode it plays.
@@ -416,7 +458,6 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         show(DetailsState.Loaded(details))
 
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Play E1")
-        compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertTextEquals("Episodes")
     }
 
     // AniList's place alone is the next episode from its start, never opened here, so it's Play (#608).
@@ -439,31 +480,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     fun detailsOpensOnResumeWithProgress() {
         show(DetailsState.Loaded(details, progress = WatchProgress(7, 12.minutes, 24.minutes, null)))
 
-        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Resume E7 · 12 min left")
-    }
-
-    // Focus grows the main button from its middle, so the room after it grows too, and the gap stays 16 dp.
-    @Test
-    fun theFocusedMainButtonKeepsItsGap() {
-        show(DetailsState.Loaded(details, progress = WatchProgress(7, 12.minutes, 24.minutes, null)))
-
-        val main = compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().getUnclippedBoundsInRoot()
-        val episodes = compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).getUnclippedBoundsInRoot()
-        val grown = (main.right - main.left) * (NeoDimensions().focusScale - 1) / 2
-        // Within half a dp: the room is rounded to whole pixels.
-        assertTrue(episodes.left - (main.right + grown) >= 11.5.dp)
-    }
-
-    @Test
-    fun theEpisodesButtonGoesToTheEpisodes() {
-        show(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today)))
-
-        press(Key.DirectionRight)
-        compose.onNodeWithTag(DETAILS_EPISODES_BUTTON_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
-
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertIsSelected()
-        compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
+        compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused().assertTextEquals("Resume E7 · 12:00")
     }
 
     @Test
@@ -482,6 +499,8 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         }
         compose.waitForIdle()
         toTheEpisodes()
+        // Past the ranges.
+        press(Key.DirectionDown)
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
 
         fromPlayer = 20
@@ -641,19 +660,21 @@ class DetailsScreenTest : DetailsScreenTestBase() {
 
     // #480: the list opened before this TV's place was read, on 1–12, and Resume E25 landed on the ranges instead.
     @Test
-    fun theEpisodesButtonOpensTheRangeWithTheNextEpisode() {
+    fun theEpisodesTabOpensTheRangeWithTheNextEpisode() {
         val long = details.copy(card = details.card.copy(episodes = 64))
         var state by mutableStateOf(DetailsState.Loaded(long, episodes = episodeList(long, null, today)))
         compose.setContent { NeoTheme { DetailsScreen(state) } }
         compose.waitForIdle()
         toTheEpisodes()
+        press(Key.DirectionDown)
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
         back()
 
         state = state.copy(progress = WatchProgress(25, 2.minutes, 24.minutes, null))
         compose.waitForIdle()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
-        toTheEpisodes()
+        // Down lands on the tab that's open, then the ranges, then the list.
+        repeat(3) { press(Key.DirectionDown) }
         compose.waitForIdle()
 
         compose.onNodeWithTag(episodeTag(25)).assertIsFocused()
@@ -786,21 +807,21 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertTopPositionInRootIsEqualTo(84.dp)
         compose.onNodeWithText("Streams for 9").assertIsDisplayed()
         back()
         compose.onNodeWithTag(episodeTag(9)).assertIsFocused()
     }
 
     @Test
-    fun theEpisodesButtonLiftsThePageOntoTheEpisodes() {
+    fun theEpisodesTabLiftsThePageOntoTheEpisodes() {
         show(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today)))
 
         toTheEpisodes()
 
         compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertIsSelected()
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(76.dp)
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.EPISODES)).assertTopPositionInRootIsEqualTo(84.dp)
     }
 
     @Test
@@ -863,7 +884,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theEpisodesButtonLandsOnTheEpisodeInProgress() {
+    fun theEpisodesTabLandsOnTheEpisodeInProgress() {
         val progress = WatchProgress(9, 12.minutes, 24.minutes, null)
         show(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), progress = progress))
 
@@ -1003,9 +1024,9 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val long = details.copy(card = details.card.copy(episodes = 1180))
         showEpisodes(DetailsState.Loaded(long, episodes = episodeList(long, null, today)))
 
-        compose.onNodeWithTag(EPISODE_RANGES_TAG).assertLeftPositionInRootIsEqualTo(0.dp).assertWidthIsEqualTo(960.dp)
+        compose.onNodeWithTag(EPISODE_RANGES_TAG).assertLeftPositionInRootIsEqualTo(54.dp).assertWidthIsEqualTo(906.dp)
         // The chip, which holds its label, starts on the grid margin.
-        compose.onNodeWithText("1–50").assertLeftPositionInRootIsEqualTo(58.dp)
+        compose.onNodeWithText("1–50").assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
     // Moving along the ranges keeps the focused one inside the margins, and the last ends on the right margin.
@@ -1028,7 +1049,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
 
         repeat(23) { press(Key.DirectionLeft) }
         compose.waitForIdle()
-        compose.onNodeWithText("1–50").assertLeftPositionInRootIsEqualTo(58.dp)
+        compose.onNodeWithText("1–50").assertLeftPositionInRootIsEqualTo(112.dp)
     }
 
     // A range partly past a margin fades out across it, so none is cut off at the screen's edge.

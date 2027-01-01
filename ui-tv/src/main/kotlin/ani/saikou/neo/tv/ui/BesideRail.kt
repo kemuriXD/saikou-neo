@@ -1,9 +1,16 @@
 package ani.saikou.neo.tv.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -15,6 +22,7 @@ import androidx.compose.ui.focus.getFocusedRect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.requestFocusForChildInRootBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import ani.saikou.neo.shared.account.AniListProfile
@@ -27,6 +35,8 @@ import kotlin.math.roundToInt
  *
  * Only Left goes in, so Up and Down on the screen never land there. While it's open the screen can't take focus back by
  * itself, such as when it finishes loading.
+ *
+ * While the screen has a panel or a dialog open, the sidebar dims with the rest of it ([CoversScreen]).
  */
 @Composable
 internal fun BesideRail(
@@ -43,6 +53,8 @@ internal fun BesideRail(
 ) {
     val place = remember { ScreenPlace() }
     val screen = remember { FocusRequester() }
+    val covers = remember { ScreenCovers() }
+    val railAlpha by animateFloatAsState(if (covers.open > 0) COVERED_RAIL else 1f, label = "rail")
     val takeFocus = onReturn ?: { val _ = screen.requestFocus() }
     Box(modifier.focusGroup()) {
         Box(
@@ -57,7 +69,7 @@ internal fun BesideRail(
                     }
                 }.focusRequester(screen)
                 .then(ScreenPlaceElement(place)),
-        ) { content() }
+        ) { CompositionLocalProvider(LocalScreenCovers provides covers, content = content) }
         NeoRail(
             section = section,
             onSelect = onSelect,
@@ -67,6 +79,7 @@ internal fun BesideRail(
             hidden = hidden,
             modifier =
                 Modifier
+                    .graphicsLayer { alpha = railAlpha }
                     .onFocusChanged {
                         place.railOpen = it.hasFocus
                         place.opening = false
@@ -82,6 +95,26 @@ internal fun BesideRail(
                         }
                     }.focusGroup(),
         )
+    }
+}
+
+// From the design: how much of the sidebar shows beside an open panel.
+private const val COVERED_RAIL = 0.5f
+
+/** How many panels and dialogs a screen has open, for the sidebar beside it. */
+private class ScreenCovers {
+    var open by mutableIntStateOf(0)
+}
+
+private val LocalScreenCovers = staticCompositionLocalOf<ScreenCovers?> { null }
+
+/** Dims the sidebar while this is shown. For what covers the screen beside it, such as a panel. */
+@Composable
+internal fun CoversScreen() {
+    val covers = LocalScreenCovers.current ?: return
+    DisposableEffect(covers) {
+        covers.open++
+        onDispose { covers.open-- }
     }
 }
 

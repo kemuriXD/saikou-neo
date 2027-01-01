@@ -14,6 +14,7 @@ import ani.saikou.neo.shared.catalogue.anilist.AnimeSynopsesQuery
 import ani.saikou.neo.shared.catalogue.anilist.BrowseAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.SearchAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.fragment.AnimeCardFields
+import ani.saikou.neo.shared.catalogue.anilist.type.CharacterRole
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaFormat
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaRankType
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaRelation
@@ -312,6 +313,12 @@ public class AniListClient internal constructor(
                             .orEmpty()
                             .filterNotNull()
                             .associate { it.episode to it.airingAt.toLong() },
+                    source = media.source?.rawValue,
+                    characters =
+                        media.characters
+                            ?.edges
+                            .orEmpty()
+                            .mapNotNull { it?.toCharacter() },
                 )
             }
         }
@@ -527,6 +534,13 @@ private fun AnimeCardFields.toCard(): AnimeCard =
         genres = genres.orEmpty().filterNotNull(),
         description = description,
     )
+
+/** Null for one AniList has no name for, and for one only in the background. */
+private fun AnimeDetailsQuery.Edge1.toCharacter(): ShowCharacter? {
+    if (role == null || role == CharacterRole.BACKGROUND) return null
+    val name = node?.name?.full ?: return null
+    return ShowCharacter(node.id, name, node.image?.large, main = role == CharacterRole.MAIN)
+}
 
 /** Where [this] query's answer is saved: its name, its document's hash and its variables. */
 private fun Query<*>.savedKey(): String = "${name()}:${id()}:${variablesJson(CustomScalarAdapters.Empty)}"

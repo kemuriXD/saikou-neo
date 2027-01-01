@@ -159,8 +159,6 @@ internal fun EpisodesSection(
     aniList: Int? = null,
     thisTvCounts: Boolean = false,
     onMenu: ((AniZipEpisode, Rect) -> Unit)? = null,
-    toNext: Boolean = false,
-    onToNext: (focused: Boolean) -> Unit = {},
     hideSpoilers: Boolean = false,
     nextEntry: Boolean = false,
     onNextEntry: () -> Unit = {},
@@ -192,6 +190,19 @@ internal fun EpisodesSection(
     val nextIndex = shown.indexOfFirst { it.number == next }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = nextIndex.coerceAtLeast(0))
     val rich = !list.film
+    // This TV's place can be read, or move on, after the list opens (#480). The list goes to the new next episode, unless
+    // the viewer is in it.
+    var inside by remember { mutableStateOf(false) }
+    var openedFor by rememberSaveable { mutableStateOf(next) }
+    LaunchedEffect(next) {
+        if (next == openedFor) return@LaunchedEffect
+        openedFor = next
+        if (next == null || inside) return@LaunchedEffect
+        val into = ranges.indexOfFirst { next in it }
+        if (into >= 0) range = into
+        val at = next - (ranges.getOrNull(into)?.first ?: 1)
+        if (at >= 0) listState.scrollToItem(at)
+    }
     // One picked in the player's episodes drawer may be out of sight here, and Back returns focus to it.
     LaunchedEffect(picked) {
         val episode = picked ?: return@LaunchedEffect
@@ -200,22 +211,7 @@ internal fun EpisodesSection(
         val first = ranges.getOrNull(into)?.first ?: 1
         if (!listState.isVisible(episode - first)) listState.scrollToItem(episode - first)
     }
-    // The main button asks for the next episode. Its range opens first, as the one open can be another, and then the
-    // episode takes focus once its row is laid out. [onToNext] says whether it did.
-    LaunchedEffect(toNext) {
-        if (!toNext) return@LaunchedEffect
-        val into = ranges.indexOfFirst { next in it }
-        if (into >= 0) {
-            range = into
-            focusedRange = null
-        }
-        val at = list.episodes.indexOfFirst { it.number == next } - ((ranges.getOrNull(into)?.first ?: 1) - 1)
-        withFrameNanos {}
-        if (at >= 0 && !listState.isVisible(at)) listState.scrollToItem(at)
-        withFrameNanos {}
-        onToNext(nextFocus.requestFocus())
-    }
-    Column(modifier.heightIn(max = height), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.heightIn(max = height).onFocusChanged { inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // As wide as the rows, so the hint ends on their right edge.
         Row(Modifier.width(RowWidth), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -703,6 +699,6 @@ internal fun duration(minutes: Int): String =
         stringResource(R.string.details_hours_minutes, minutes / 60, minutes % 60)
     }
 
-private fun AirDate.calendar(): Calendar = Calendar.getInstance().apply { set(year, month - 1, day, 0, 0, 0) }
+internal fun AirDate.calendar(): Calendar = Calendar.getInstance().apply { set(year, month - 1, day, 0, 0, 0) }
 
 internal fun AirDate.format(): String = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(calendar().time)

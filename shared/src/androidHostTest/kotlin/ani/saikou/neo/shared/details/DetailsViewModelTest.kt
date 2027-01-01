@@ -514,6 +514,19 @@ class DetailsViewModelTest {
         }
 
     @Test
+    fun itSaysWhatItPlaysFromOnceAServerHasPlayedTheShow() =
+        runTest(main) {
+            suspend fun playsFrom(viewModel: DetailsViewModel) = assertIs<DetailsState.Loaded>(viewModel.settled()).playsFrom
+
+            assertEquals(
+                PlaysFrom(demo.name, "Server 1"),
+                playsFrom(detailsViewModel(lastServer = lastDub, installed = listOf(demo))),
+            )
+            assertNull(playsFrom(detailsViewModel(installed = listOf(demo))))
+            assertNull(playsFrom(detailsViewModel(lastServer = lastDub, installed = emptyList())))
+        }
+
+    @Test
     fun withNoLastServerTheEpisodesServersOpen() =
         runTest(main) {
             val viewModel = detailsViewModel(progress = flowOf(WatchProgress(1, 12.minutes, 24.minutes, null)), installed = listOf(demo))

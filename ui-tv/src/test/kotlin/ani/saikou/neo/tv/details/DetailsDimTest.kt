@@ -22,28 +22,27 @@ class DetailsDimTest {
         return (light + 0.05f) / (dark + 0.05f)
     }
 
-    // The facts start 416 dp down a 540 dp screen, and the synopsis text 471 dp. Over the brightest backdrop, their text stays
-    // readable anywhere.
+    // The facts under the title sit about 146 dp down a 540 dp screen and end about 480 dp across. Over the brightest art,
+    // they stay readable.
     @Test
     fun theFactsStayReadableOverWhite() {
-        // Both inks lie over the facts. The row ends with the ratings, about 560 dp across.
-        val down = detailsDimDown(416f / 540)
-        val across = detailsDimAcross(560f / 960)
-        assertTrue(contrastOverWhite(colors.textFaint, 1 - (1 - down) * (1 - across)) >= 4.5f)
+        val down = detailsDimDown(146f / 540)
+        val across = detailsDimAcross(480f / 960)
+        assertTrue(contrastOverWhite(colors.textSecondary, 1 - (1 - down) * (1 - across)) >= 4.5f)
     }
 
     @Test
     fun theTextUnderTheOverviewTabStaysReadableOverWhite() {
-        val synopsis = 471f / 540
-        assertTrue(contrastOverWhite(colors.textMuted, detailsDimDown(synopsis)) >= 4.5f)
-        assertTrue(contrastOverWhite(colors.textFaint, detailsDimDown(510f / 540)) >= 4.5f)
+        // The last tile's second line, 420 dp down and as far across as the art is clear.
+        assertTrue(contrastOverWhite(colors.textSecondary, detailsDimDown(420f / 540)) >= 4.5f)
+        assertTrue(contrastOverWhite(colors.textTertiary, detailsDimDown(510f / 540)) >= 4.5f)
     }
 
     // From the board: the art shows at the top right.
     @Test
     fun theTopRightOfTheArtIsClear() {
         assertEquals(0f, detailsDimAcross(1f), 0f)
-        assertEquals(0f, detailsDimDown(0.5f), 0f)
+        assertEquals(0f, detailsDimDown(0f), 0f)
     }
 
     // Lifted, the synopsis sits at the top, so the whole backdrop dims under it.

@@ -76,8 +76,8 @@
     <string name="details_overview">Overview</string>
     <string name="details_episodes">Episodes</string>
     <string name="details_play">Play E%1$d</string>
-    <string name="details_resume">Resume E%1$d · %2$d min left</string>
-    <string name="details_header_rating">★ %1$s/10</string>
+    <!-- The second is how far in, such as "Resume E7 · 12:04". -->
+    <string name="details_resume">Resume E%1$d · %2$s</string>
     <plurals name="details_header_episodes">
         <item quantity="one">%1$d ep</item>
         <item quantity="other">%1$d eps</item>
@@ -148,10 +148,55 @@
     <string name="details_relation_sequel">Sequel</string>
     <string name="details_relation_side_story">Side story</string>
     <string name="details_relation_spin_off">Spin-off</string>
-    <string name="details_fact_format">Format</string>
-    <string name="details_fact_released">Released</string>
+    <string name="details_status_airing">Airing</string>
+    <string name="details_status_not_out">Not out yet</string>
+    <string name="details_status_on_a_break">On a break</string>
+    <string name="details_status_cancelled">Cancelled</string>
+    <!-- When an episode airs, such as "Thursday, 14:00". -->
+    <string name="details_day_and_time">%1$s, %2$s</string>
+    <!-- The newest episode, until about when the next one airs. -->
+    <string name="details_episode_out" tools:ignore="PluralsCandidate">Episode %1$d out now</string>
+    <string name="details_episode_then">Episode %1$d: %2$s</string>
+    <string name="details_finished">Finished</string>
+    <plurals name="details_all_out">
+        <item quantity="one">%d episode is out</item>
+        <item quantity="other">All %d episodes are out</item>
+    </plurals>
+    <string name="details_on_your_list">On your list</string>
+    <!-- The status, then how far along, such as "Watching · 6 of 10". -->
+    <string name="details_list_place">%1$s · %2$d of %3$d</string>
+    <string name="details_list_place_open">%1$s · episode %2$d</string>
+    <string name="details_playing_from">Playing from</string>
+    <!-- On the Overview of a show with nothing but a title, such as one just announced. -->
+    <string name="details_little_known">There’s nothing more about this show yet.</string>
+    <string name="details_about">About</string>
+    <string name="details_genres">Genres</string>
+    <string name="details_characters">Characters</string>
+    <string name="details_character_main">Main</string>
+    <string name="details_character_supporting">Supporting</string>
     <string name="details_fact_studio">Studio</string>
-    <string name="details_synopsis">Synopsis</string>
+    <string name="details_fact_adapted">Adapted from</string>
+    <!-- Instead of details_fact_adapted for a story written for the show. -->
+    <string name="details_fact_story">Story</string>
+    <string name="details_fact_started">Started</string>
+    <!-- When a film came out. -->
+    <string name="details_fact_released">Released</string>
+    <string name="details_fact_next">Next episode</string>
+    <string name="details_fact_length">Length</string>
+    <string name="details_fact_score">Score</string>
+    <string name="details_source_original">Original</string>
+    <string name="details_source_manga">Manga</string>
+    <string name="details_source_light_novel">Light novel</string>
+    <string name="details_source_visual_novel">Visual novel</string>
+    <string name="details_source_video_game">Video game</string>
+    <string name="details_source_novel">Novel</string>
+    <string name="details_source_web_novel">Web novel</string>
+    <string name="details_source_doujinshi">Doujinshi</string>
+    <string name="details_source_anime">Anime</string>
+    <string name="details_source_live_action">Live action</string>
+    <string name="details_source_game">Game</string>
+    <string name="details_source_comic">Comic</string>
+    <string name="details_source_picture_book">Picture book</string>
     <!-- An editors’ note from AniList, shown after the synopsis. -->
     <string name="details_note">Note</string>
     <!-- Where AniList’s synopsis came from, such as "Source: Crunchyroll". -->
@@ -160,10 +205,6 @@
     <!-- Instead of details_failed when the TV isn’t online. -->
     <string name="details_offline">No internet connection, so this anime couldn’t load.</string>
     <string name="details_offline_retrying">Trying again in 30 seconds</string>
-    <!-- A show’s headline rating, such as "Rated 8.6 out of 10", for screen readers. -->
-    <string name="details_rating">Rated %1$s out of 10</string>
-    <!-- After the headline rating, such as the "/10" in "8.6/10". -->
-    <string name="details_out_of_ten">/10</string>
     <!-- One site’s rating, such as "IMDb 8.9", for screen readers. -->
     <string name="details_site_rating">%1$s %2$s</string>
     <string name="rating_anilist" translatable="false">AniList</string>

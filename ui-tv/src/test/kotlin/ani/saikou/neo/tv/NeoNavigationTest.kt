@@ -881,7 +881,7 @@ class NeoNavigationTest {
     }
 
     @Test
-    fun detailsHasNoSidebarYet() {
+    fun detailsSitsBesideTheSidebar() {
         show()
 
         openTrendingSeeMore()
@@ -889,7 +889,7 @@ class NeoNavigationTest {
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("Details for 0").assertExists()
-        compose.onNodeWithTag(RAIL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(RAIL_TAG).assertExists()
     }
 }
 

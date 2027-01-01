@@ -102,6 +102,19 @@ public data class AnimeDetails(
     val startDate: AirDate? = null,
     /** When each of the first 25 episodes airs, in seconds since 1970, by episode number. */
     val airingAt: Map<Int, Long> = emptyMap(),
+    /** What it was made from, as AniList's name for it, such as `MANGA` or `ORIGINAL`. */
+    val source: String? = null,
+    /** Who's in it, the main ones first, six at most. */
+    val characters: List<ShowCharacter> = emptyList(),
+)
+
+/** Someone in a show. */
+public data class ShowCharacter(
+    val id: Int,
+    val name: String,
+    val imageUrl: String?,
+    /** One of the leads, rather than in a supporting part. */
+    val main: Boolean,
 )
 
 /** One page of an anime's recommendations, and the [show] they're for. */

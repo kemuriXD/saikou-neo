@@ -350,7 +350,7 @@ fun NeoNavigation(
                 entry<Screen.Genre> { it.WithRail { genre(it.genre, it.order, openDetails) } }
                 entry<Screen.SeeMore> { it.WithRail { seeMore(it.row, openDetails) } }
                 entry<Screen.Details> {
-                    it.TakesKeysOnTop {
+                    it.WithRail {
                         details(
                             it.animeId,
                             openDetails,
