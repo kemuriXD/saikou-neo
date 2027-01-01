@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -27,7 +28,7 @@ import androidx.tv.material3.Text
 import ani.saikou.neo.tv.theme.NeoTheme
 
 // From the design's Components page.
-private val OptionHeight = 44.dp
+private val OptionHeight = 42.dp
 private val OptionPaddingX = 14.dp
 private val OptionPaddingY = 11.dp
 private val OptionGap = 14.dp
@@ -48,11 +49,13 @@ internal fun NeoRow(
     modifier: Modifier = Modifier,
     corner: Dp = NeoTheme.dimensions.radiusCard,
     focusedScale: Float = 1f,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable (focused: Boolean) -> Unit,
 ) {
     val colors = NeoTheme.colors
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(corner)),
         colors =
@@ -82,13 +85,14 @@ internal fun NeoOptionRow(
     icon: ImageVector? = null,
     value: String? = null,
     ticked: Boolean? = null,
+    minHeight: Dp = OptionHeight,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     NeoRow(onClick, if (ticked == null) modifier else modifier.semantics { selected = ticked }) { focused ->
         val muted = if (focused) colors.focusTextMuted else colors.textSecondary
         Row(
-            Modifier.heightIn(min = OptionHeight).padding(horizontal = OptionPaddingX, vertical = OptionPaddingY),
+            Modifier.heightIn(min = minHeight).padding(horizontal = OptionPaddingX, vertical = OptionPaddingY),
             horizontalArrangement = Arrangement.spacedBy(OptionGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {

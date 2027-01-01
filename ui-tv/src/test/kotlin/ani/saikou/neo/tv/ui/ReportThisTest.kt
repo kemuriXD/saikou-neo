@@ -1,8 +1,11 @@
 package ani.saikou.neo.tv.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
@@ -13,14 +16,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import ani.saikou.neo.shared.playback.FailReason
-import ani.saikou.neo.shared.playback.ServersState
-import ani.saikou.neo.shared.playback.SourceAnswer
-import ani.saikou.neo.shared.playback.SourceServers
 import ani.saikou.neo.shared.report.ReportCategory
-import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.details.NothingPlays
-import ani.saikou.neo.tv.details.StreamsActions
 import ani.saikou.neo.tv.home.HomeOffline
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
@@ -68,12 +65,10 @@ class ReportThisTest {
 
     @Test
     fun whenNothingPlaysReportThisIsAboutPlayback() {
-        val source = InstalledSource("com.example.demo", "Demo source", "1.0.0")
-        val state = ServersState(listOf(SourceServers(source, SourceAnswer.Failed(FailReason.NoAnswer))), ready = true)
-        show { NothingPlays(state, "Show 7", StreamsActions()) }
+        show { Box(Modifier.fillMaxSize()) { NothingPlays(1, 7, film = false, onRetry = {}, onReasons = {}) } }
 
-        val back = compose.onNodeWithText("Back to episodes").getBoundsInRoot()
-        assertTrue(compose.onNodeWithTag(REPORT_THIS_TAG).getBoundsInRoot().left > back.right)
+        val why = compose.onNodeWithText("See why").getBoundsInRoot()
+        assertTrue(compose.onNodeWithTag(REPORT_THIS_TAG).getBoundsInRoot().left > why.right)
         choose(REPORT_THIS_TAG)
 
         assertEquals(listOf(ReportCategory.PLAYBACK), opened)

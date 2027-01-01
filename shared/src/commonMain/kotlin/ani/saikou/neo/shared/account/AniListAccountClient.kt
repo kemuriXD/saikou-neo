@@ -258,7 +258,13 @@ public class AniListAccountClient internal constructor(
             }
         val title = media.title?.run { AnimeTitle(romaji, english, native) }
         val finished = media.status == MediaStatus.FINISHED
-        return AniListResult.Success(ShowEntry(media.episodes, entry, finished, title, media.idMal, media.coverImage?.large))
+        val format =
+            media.mediaListEntry
+                ?.user
+                ?.mediaListOptions
+                ?.scoreFormat
+                .toScoreFormat()
+        return AniListResult.Success(ShowEntry(media.episodes, entry, finished, title, media.idMal, media.coverImage?.large, format))
     }
 
     override suspend fun saveProgress(

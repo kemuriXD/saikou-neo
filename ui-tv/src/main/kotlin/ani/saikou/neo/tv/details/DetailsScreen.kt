@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -37,22 +38,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
 import ani.saikou.neo.shared.catalogue.AniZipEpisode
@@ -61,18 +55,24 @@ import ani.saikou.neo.shared.catalogue.Relation
 import ani.saikou.neo.shared.details.DetailsSection
 import ani.saikou.neo.shared.details.DetailsState
 import ani.saikou.neo.shared.details.EpisodeMark
+import ani.saikou.neo.shared.details.EpisodeNews
+import ani.saikou.neo.shared.details.episodeNews
 import ani.saikou.neo.shared.details.markFor
 import ani.saikou.neo.shared.details.nextEntry
+import ani.saikou.neo.shared.details.nextToWatch
+import ani.saikou.neo.shared.details.premiere
 import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.PickUp
+import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
+import ani.saikou.neo.tv.ui.LocalReportThis
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.SavedSign
@@ -92,7 +92,6 @@ internal const val DETAILS_TITLE_TAG = "details-title"
 internal const val DETAILS_LOGO_TAG = "details-logo"
 internal const val DETAILS_MAIN_BUTTON_TAG = "details-main-button"
 internal const val DETAILS_RATINGS_TAG = "details-ratings"
-internal const val DETAILS_STREAMS_CRUMB_TAG = "details-streams-crumb"
 
 /** One site's rating in the facts, by the site's name, such as "IMDb". */
 internal fun ratingTag(site: String) = "details-rating-$site"
@@ -106,10 +105,6 @@ private val HeroWidth = 440.dp
 private val HeaderTop = 25.dp
 private val HeaderEnd = 48.dp
 
-// From the design: the streams' breadcrumb takes the tabs' place, with the page 18 dp under it.
-private val StreamsCrumbHeight = 34.dp
-private val StreamsGap = 18.dp
-
 internal val seasonNames =
     mapOf(
         AnimeSeason.WINTER to R.string.details_season_winter,
@@ -120,14 +115,16 @@ internal val seasonNames =
 
 /**
  * One anime over its dimmed art: what it is at the top, and an Overview with a short synopsis and the facts below.
- * Selecting the synopsis opens all of it, notes included. With [streams], selecting an episode shows its streams on the
- * lifted page, and Back, or the page's own way back, returns to the episode. [openStreams] is an episode picked in the
+ * Selecting the synopsis opens all of it, notes included. With [streams], selecting an episode shows its servers over the
+ * lifted page, and Back, or their own way back, returns to the episode. [openStreams] is an episode picked in the
  * player's drawer, which opens the same way, and [onStreamsOpened] says it has. Resume or Play calls [onPlay], which plays
  * the episode it names or opens its streams (#499). When AniList and this TV disagree, it first asks where to pick up,
  * and [onKeepAniList] or [onKeepThisTv] says which was picked before [onPlay]. Signed in, the list button
  * shows the show's [list] status, and picking one in its panel calls [onListChange] with it, or null to remove the show.
- * Signed in, holding OK on an episode opens its menu, and [onMark] gets the episode and whether it was marked watched.
- * Showing Watch order calls [onWatchOrderShown], so Chiaki's order is asked for only then (ADR 0088).
+ * What its edit panel changes goes to [onListSave]. Holding OK on an episode opens its menu, which plays it with
+ * [onPlayEpisode] or forgets its place with [onReset], and signed in, [onMark] gets the episode and whether it was marked
+ * watched. Showing Watch order or Recommendations calls [onWatchOrderShown] or [onRecommendationsShown], so what only they
+ * need is asked for then (ADR 0088).
  */
 @Composable
 fun DetailsScreen(
@@ -135,19 +132,24 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     onOpen: (animeId: Int) -> Unit = {},
     onRecommendations: () -> Unit = {},
-    streams: (@Composable (episode: Int, back: () -> Unit, modifier: Modifier) -> Unit)? = null,
+    streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)? = null,
     openStreams: Int? = null,
     onStreamsOpened: () -> Unit = {},
     onPlay: () -> Unit = {},
+    onPlayEpisode: (episode: Int) -> Unit = {},
     onKeepAniList: () -> Unit = {},
     onKeepThisTv: () -> Unit = {},
     list: ListButtonState = ListButtonState.Hidden,
     onListChange: (ListStatus?) -> Unit = {},
+    onListSave: (EditDraft) -> Unit = {},
+    malConnected: Boolean = false,
     onMark: (episode: Int, watched: Boolean) -> Unit = { _, _ -> },
+    onReset: (episode: Int) -> Unit = {},
     onRetry: () -> Unit = {},
     onFailedInView: (Boolean) -> Unit = {},
     hideSpoilers: Boolean = false,
     onWatchOrderShown: () -> Unit = {},
+    onRecommendationsShown: () -> Unit = {},
 ) = RememberFocus { focus ->
     DetailsPage(
         state,
@@ -159,15 +161,20 @@ fun DetailsScreen(
         openStreams,
         onStreamsOpened,
         onPlay,
+        onPlayEpisode,
         onKeepAniList,
         onKeepThisTv,
         list,
         onListChange,
+        onListSave,
+        malConnected,
         onMark,
+        onReset,
         onRetry,
         onFailedInView,
         hideSpoilers,
         onWatchOrderShown,
+        onRecommendationsShown,
     )
 }
 
@@ -178,19 +185,24 @@ private fun DetailsPage(
     modifier: Modifier,
     onOpen: (animeId: Int) -> Unit,
     onRecommendations: () -> Unit,
-    streams: (@Composable (episode: Int, back: () -> Unit, modifier: Modifier) -> Unit)?,
+    streams: (@Composable (episode: Int, back: () -> Unit, focus: FocusRequester) -> Unit)?,
     openStreams: Int?,
     onStreamsOpened: () -> Unit,
     onPlay: () -> Unit,
+    onPlayEpisode: (episode: Int) -> Unit,
     onKeepAniList: () -> Unit,
     onKeepThisTv: () -> Unit,
     list: ListButtonState,
     onListChange: (ListStatus?) -> Unit,
+    onListSave: (EditDraft) -> Unit,
+    malConnected: Boolean,
     onMark: (episode: Int, watched: Boolean) -> Unit,
+    onReset: (episode: Int) -> Unit,
     onRetry: () -> Unit,
     onFailedInView: (Boolean) -> Unit,
     hideSpoilers: Boolean,
     onWatchOrderShown: () -> Unit,
+    onRecommendationsShown: () -> Unit,
 ) {
     // Set while asking where to pick up.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -199,13 +211,14 @@ private fun DetailsPage(
     var reading by rememberSaveable { mutableStateOf(false) }
     var hasRead by rememberSaveable { mutableStateOf(false) }
     var lifted by rememberSaveable { mutableStateOf(false) }
-    var section by rememberSaveable { mutableStateOf(DetailsSection.OVERVIEW) }
-    // The episode whose streams show on the lifted page. The episodes stay underneath, so Back can return to the one picked.
+    // Null until a tab is picked.
+    var section by rememberSaveable { mutableStateOf<DetailsSection?>(null) }
+    // The episode whose servers show over the lifted page. Back returns to the episode picked.
     var streamsFor by rememberSaveable { mutableStateOf<Int?>(null) }
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
     val pickedFocus = remember { FocusRequester() }
-    // The episode whose menu is open, and where its row is (ADR 0052).
-    var menuFor by remember { mutableStateOf<Pair<AniZipEpisode, Rect>?>(null) }
+    // The episode whose menu is open (ADR 0052).
+    var menuFor by remember { mutableStateOf<AniZipEpisode?>(null) }
     LaunchedEffect(openStreams) {
         val episode = openStreams ?: return@LaunchedEffect
         // Opened by the main button, the page lifts onto the episodes, as if the episode had been picked there.
@@ -223,11 +236,12 @@ private fun DetailsPage(
     val nextEpisodeFocus = remember { FocusRequester() }
     val streamsFocus = remember { FocusRequester() }
     val shownList = list as? ListButtonState.Shown
-    val hasEpisodes = loaded != null && DetailsSection.EPISODES in loaded.sections
+    // A show that hasn't started has nothing for the main button to play, and opens on when it does.
+    val premiere = loaded?.premiere
+    val hasEpisodes = loaded != null && premiere == null && DetailsSection.EPISODES in loaded.sections
     // Coming back to Details, focus returns to what had it. Otherwise it starts on the main button, or on the tabs for a
     // show with no episodes yet, and returns to the synopsis when the reader closes. The page stays composed under the
-    // reader, so the synopsis is listening when focus comes back. With an episode's streams open, they take it, as the
-    // rest of the page is out of sight under them.
+    // reader, so the synopsis is listening when focus comes back. With an episode's servers open, they take it.
     LaunchedEffect(loaded != null, reading) {
         if (loaded == null || reading) return@LaunchedEffect
         focus.restoreOr {
@@ -276,8 +290,8 @@ private fun DetailsPage(
             }
 
             is DetailsState.Loaded -> {
-                // The rest of the page stays composed under an episode's streams, out of sight. Focus coming in from
-                // nowhere, as when a request made while the last screen fades out is lost, goes to the streams (#606).
+                // Focus coming in from nowhere, as when a request made while the last screen fades out is lost, goes to an
+                // episode's servers while they're open (#606).
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -309,7 +323,10 @@ private fun DetailsPage(
                     val sections = state.sections
                     DetailsSections(
                         sections = sections,
-                        selected = { section.takeIf { it in sections } ?: sections.first() },
+                        selected = {
+                            section?.takeIf { it in sections }
+                                ?: if (premiere != null) DetailsSection.EPISODES else sections.first()
+                        },
                         onSelect = { section = it },
                         // Only focus going back over the tabs lowers the page, so a panel, the sidebar or another screen
                         // can take it meanwhile.
@@ -319,14 +336,7 @@ private fun DetailsPage(
                             margin
                                 .padding(top = TabsTop)
                                 .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .focusRequester(tabFocus)
-                                .then(
-                                    if (streamsFor != null) {
-                                        Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                                .focusRequester(tabFocus),
                     ) { shown ->
                         when (shown) {
                             DetailsSection.OVERVIEW -> {
@@ -346,7 +356,10 @@ private fun DetailsPage(
 
                             DetailsSection.EPISODES -> {
                                 val episodes = state.episodes
-                                if (episodes != null) {
+                                if (premiere != null) {
+                                    Countdown(premiere)
+                                } else if (episodes != null) {
+                                    val news = remember(state.details, state.saved) { state.episodeNews(System.currentTimeMillis() / 1000) }
                                     EpisodesSection(
                                         list = episodes,
                                         backdrop = state.backdrop,
@@ -369,16 +382,12 @@ private fun DetailsPage(
                                         onNextEntry = {
                                             state.details.nextEntry()?.let { onOpen(it.id) }
                                         },
-                                        onMenu =
-                                            if (state.aniList == null) {
-                                                null
-                                            } else {
-                                                { episode, row ->
-                                                    // So focus comes back to it.
-                                                    picked = episode.number
-                                                    menuFor = episode to row
-                                                }
-                                            },
+                                        times = EpisodeTimes({ state.airing(it)?.epochSeconds }, (news as? EpisodeNews.OutNow)?.episode),
+                                        onMenu = { episode ->
+                                            // So focus comes back to it.
+                                            picked = episode.number
+                                            menuFor = episode
+                                        },
                                     )
                                 }
                             }
@@ -390,43 +399,23 @@ private fun DetailsPage(
                                 WatchOrderSection(
                                     details = state.details,
                                     chiaki = state.chiaki,
-                                    progress = state.place,
+                                    watched = state.seriesWatched,
                                     onOpen = onOpen,
                                 )
                             }
 
                             DetailsSection.RECOMMENDATIONS -> {
-                                PosterRowSection(
-                                    cards = state.details.recommendations,
+                                val shown by rememberUpdatedState(onRecommendationsShown)
+                                LaunchedEffect(Unit) { shown() }
+                                RecommendationsSection(
+                                    recommended = state.details.recommendations,
+                                    studio = state.fromStudio,
                                     onOpen = onOpen,
-                                    seeMore =
-                                        if (state.details.moreRecommendations) {
-                                            onRecommendations
-                                        } else {
-                                            null
-                                        },
+                                    onSeeMore = onRecommendations.takeIf { state.details.moreRecommendations },
+                                    height = sectionRoom,
                                 )
                             }
                         }
-                    }
-                }
-                val episode = streamsFor
-                if (episode != null && streams != null) {
-                    // In the tabs' place on the lifted page, which stays lifted underneath, with the rest of the screen
-                    // below for the servers.
-                    Column(
-                        margin.padding(top = TabsTop + (LiftedTabsTop - TabsTop) * raised),
-                        verticalArrangement = Arrangement.spacedBy(StreamsGap),
-                    ) {
-                        StreamsCrumb(
-                            episode,
-                            state.episodes
-                                ?.episodes
-                                ?.firstOrNull { it.number == episode }
-                                ?.title,
-                        )
-                        // Its own page for each episode, as coming back from the player can change it in place.
-                        key(episode) { streams(episode, { streamsFor = null }, Modifier.focusRequester(streamsFocus)) }
                     }
                 }
                 AnimatedVisibility(visible = lifted, enter = fadeIn(), exit = fadeOut()) {
@@ -439,34 +428,71 @@ private fun DetailsPage(
             }
 
             is DetailsState.Failed -> {
-                LoadFailed(state.offline, onRetry, onFailedInView, margin.onTheTabs())
+                LoadFailed(state.offline, onRetry, onFailedInView, margin.fillMaxHeight().wrapContentHeight())
             }
         }
-        // Over the page rather than instead of it, so the page keeps its place underneath.
+        // Everything from here is over the page rather than instead of it, so the page keeps its place underneath.
         if (reading && loaded != null) {
-            SynopsisReader(loaded.details.card.displayTitle(), loaded.synopsis, onClose = { reading = false })
+            SynopsisReader(
+                loaded.details.card.displayTitle(),
+                loaded.heroFacts(status = false).joinToString(" · ").ifEmpty { null },
+                loaded.synopsis,
+                onClose = { reading = false },
+            )
+        }
+        val streaming = streamsFor
+        if (loaded != null && streaming != null && streams != null) {
+            // Its own for each episode, as coming back from the player can change it in place.
+            key(streaming) { streams(streaming, { streamsFor = null }, streamsFocus) }
         }
         val menu = menuFor
         if (menu != null && loaded != null) {
-            val (episode, row) = menu
+            val report = LocalReportThis.current
 
-            fun close() {
+            // What opens next takes focus, or else the episode gets it back.
+            fun close(next: (() -> Unit)? = null) {
                 menuFor = null
-                pickedFocus.requestFocus()
+                next?.invoke() ?: pickedFocus.requestFocus()
             }
+            val mark = loaded.markFor(menu.number)
+            val film = loaded.episodes?.film == true
+            val name = if (film) stringResource(R.string.details_film) else stringResource(R.string.details_episode_number, menu.number)
+            val title = menu.title?.takeUnless { hideSpoilers && mark == null }
             EpisodeMenu(
-                show = loaded.details.card.displayTitle(),
-                title =
-                    episode.title?.let { stringResource(R.string.details_episode_titled, episode.number, it) }
-                        ?: stringResource(R.string.details_episode_number, episode.number),
-                episode = episode.number,
-                watched = loaded.markFor(episode.number) == EpisodeMark.Watched,
-                row = row,
-                onMark = { watched ->
-                    onMark(episode.number, watched)
-                    close()
-                },
-                onClose = ::close,
+                title = title ?: name,
+                about =
+                    listOfNotNull(
+                        name.takeIf { title != null },
+                        menu.minutes?.let { duration(it) },
+                    ).joinToString(" · ").ifEmpty { null },
+                episode = menu.number,
+                watched = mark == EpisodeMark.Watched,
+                next = menu.number == loaded.episodes?.nextToWatch(loaded.place),
+                actions =
+                    EpisodeMenuActions(
+                        onPlay = { close { onPlayEpisode(menu.number) } },
+                        onServers = { close { streamsFor = menu.number } },
+                        onMark =
+                            if (loaded.aniList == null) {
+                                null
+                            } else {
+                                { watched ->
+                                    onMark(menu.number, watched)
+                                    close()
+                                }
+                            },
+                        onReset =
+                            if (mark is EpisodeMark.InProgress) {
+                                {
+                                    onReset(menu.number)
+                                    close()
+                                }
+                            } else {
+                                null
+                            },
+                        onReport = report?.let { { close { it.open(ReportCategory.MATCHING, pickedFocus) } } },
+                    ),
+                onClose = { close() },
             )
         }
         val listed = shownList
@@ -475,10 +501,19 @@ private fun DetailsPage(
                 listing = false
                 listFocus.requestFocus()
             }
-            YourListPanel(loaded.details.card.displayTitle(), listed, onChange = { status ->
-                onListChange(status)
-                close()
-            }, onClose = ::close)
+            YourListPanel(
+                listed,
+                onChange = { status ->
+                    onListChange(status)
+                    close()
+                },
+                onSave = { draft ->
+                    onListSave(draft)
+                    close()
+                },
+                malConnected = malConnected,
+                onClose = ::close,
+            )
         }
         val asked = loaded?.pickUp as? PickUp.Ask
         if (asking && asked != null) {
@@ -488,9 +523,7 @@ private fun DetailsPage(
                 onPlay()
             }
             PickUpDialog(
-                show = loaded.details.card.displayTitle(),
                 asked = asked,
-                art = loaded.backdrop,
                 onAniList = { carryOn(onKeepAniList) },
                 onThisTv = { carryOn(onKeepThisTv) },
                 onClose = {
@@ -520,51 +553,21 @@ private fun LoadFailed(
         onInView(true)
         onDispose { onInView(false) }
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = stringResource(if (offline) R.string.details_offline else R.string.details_failed),
-            style = NeoTheme.typography.bodyLarge,
-            color = NeoTheme.colors.paper,
+    NeoMessage(
+        icon = if (offline) NeoIcons.WifiOff else NeoIcons.Warning,
+        title = stringResource(R.string.details_failed),
+        body = stringResource(if (offline) R.string.details_offline else R.string.details_failed_body),
+        note = if (offline) stringResource(R.string.details_offline_retrying) else null,
+        modifier = modifier,
+    ) {
+        NeoButton(
+            stringResource(R.string.try_again),
+            onClick = onRetry,
+            icon = NeoIcons.Reset,
+            modifier = Modifier.focusRequester(retry),
         )
-        NeoButtonRow {
-            NeoButton(stringResource(R.string.try_again), onClick = onRetry, modifier = Modifier.focusRequester(retry))
-            ReportThisButton(ReportCategory.OTHER)
-        }
-        if (offline) {
-            Text(
-                text = stringResource(R.string.details_offline_retrying),
-                style = NeoTheme.typography.body,
-                color = NeoTheme.colors.textFaint,
-            )
-        }
+        ReportThisButton(ReportCategory.OTHER)
     }
-}
-
-/** Where the streams came from: Episodes, then the episode, such as "E8 · The Cleanup Crew". */
-@Composable
-private fun StreamsCrumb(
-    episode: Int,
-    title: String?,
-) = Row(
-    Modifier.height(StreamsCrumbHeight).semantics(mergeDescendants = true) {}.testTag(DETAILS_STREAMS_CRUMB_TAG),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    val colors = NeoTheme.colors
-    Text(text = stringResource(R.string.details_episodes), style = NeoTheme.typography.body, color = colors.textMuted)
-    Icon(NeoIcons.Chevron, contentDescription = null, tint = colors.textFaint, modifier = Modifier.size(12.dp))
-    Text(
-        text =
-            if (title != null) {
-                stringResource(R.string.streams_episode_titled, episode, title)
-            } else {
-                stringResource(R.string.streams_episode, episode)
-            },
-        style = NeoTheme.typography.rowTitle,
-        color = colors.paper,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 /** Sits the title block's bottom [HeroGap] above the tabs. A tall title grows up the screen. */

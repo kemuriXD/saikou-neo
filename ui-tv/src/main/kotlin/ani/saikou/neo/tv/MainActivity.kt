@@ -124,7 +124,7 @@ import ani.saikou.neo.shared.sources.toTvSources
 import ani.saikou.neo.shared.update.AppUpdateViewModel
 import ani.saikou.neo.tv.details.DetailsScreen
 import ani.saikou.neo.tv.details.StreamsActions
-import ani.saikou.neo.tv.details.StreamsPage
+import ani.saikou.neo.tv.details.StreamsPanel
 import ani.saikou.neo.tv.discover.DiscoverScreen
 import ani.saikou.neo.tv.discover.GenreScreen
 import ani.saikou.neo.tv.discover.genreYears
@@ -146,7 +146,6 @@ import ani.saikou.neo.tv.player.rememberExoPlayback
 import ani.saikou.neo.tv.schedule.ScheduleActions
 import ani.saikou.neo.tv.schedule.ScheduleScreen
 import ani.saikou.neo.tv.search.SearchScreen
-import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.AboutSettings
 import ani.saikou.neo.tv.settings.AccountSettings
 import ani.saikou.neo.tv.settings.AppUpdates
@@ -405,6 +404,8 @@ class MainActivity :
                                     onSavedInView = home::watchSaved,
                                     list = { listStates[it] ?: ListButtonState.Hidden },
                                     onListChange = { animeId, status -> lists[animeId]?.change(status) },
+                                    onListSave = { animeId, draft -> lists[animeId]?.save(draft) },
+                                    malConnected = malUser != null,
                                     privateMode = settings.privateMode && profile != null,
                                     update = appUpdate?.available?.let { appVersion(it.version.toString(), it.channel.name.lowercase()) },
                                     onOpenUpdate = navigation::updates,
@@ -465,6 +466,20 @@ class MainActivity :
                                 val state by details.state.collectAsStateWithLifecycle()
                                 val list = listButton(animeId, profile?.id, settings.privateMode)
                                 val listState by list.state.collectAsStateWithLifecycle()
+                                // The episode plays on the show's last server, or its servers open (#499).
+                                val play = { next: NextPlay? ->
+                                    when (next) {
+                                        is NextPlay.Play -> {
+                                            openPlayer(next.request)
+                                        }
+
+                                        is NextPlay.Choose -> {
+                                            episodeFromPlayer = next.episode
+                                        }
+
+                                        null -> {}
+                                    }
+                                }
                                 DetailsScreen(
                                     state,
                                     onRetry = details::retry,
@@ -473,7 +488,8 @@ class MainActivity :
                                     onOpen = openDetails,
                                     onRecommendations = { openRecommendations(animeId) },
                                     onWatchOrderShown = details::showWatchOrder,
-                                    streams = { episode, back, modifier ->
+                                    onRecommendationsShown = details::showRecommendations,
+                                    streams = { episode, back, focus ->
                                         val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
                                         // Asks the sources installed when the episode is picked, with the setting then.
                                         val servers =
@@ -498,7 +514,7 @@ class MainActivity :
                                                 ?.episodes
                                                 ?.firstOrNull { it.number == episode }
                                                 ?.title
-                                        StreamsPage(
+                                        StreamsPanel(
                                             serversState,
                                             episode,
                                             show.card.displayTitle(),
@@ -528,31 +544,23 @@ class MainActivity :
                                                     // The answers outlive the page, so reopening it gives a failed source another chance.
                                                     onOpen = servers::retry,
                                                 ),
-                                            modifier = modifier,
+                                            focus = focus,
+                                            film = show.card.format == "MOVIE",
                                             played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
                                             failed = failedServers[animeId to episode].orEmpty(),
                                         )
                                     },
-                                    // The episode plays on the show's last server, or its servers open (#499).
-                                    onPlay = {
-                                        when (val play = details.play()) {
-                                            is NextPlay.Play -> {
-                                                openPlayer(play.request)
-                                            }
-
-                                            is NextPlay.Choose -> {
-                                                episodeFromPlayer = play.episode
-                                            }
-
-                                            null -> {}
-                                        }
-                                    },
+                                    onPlay = { play(details.play()) },
+                                    onPlayEpisode = { play(details.play(it)) },
                                     openStreams = episodeFromPlayer,
                                     onStreamsOpened = { episodeFromPlayer = null },
                                     onKeepAniList = details::keepAniList,
                                     onKeepThisTv = details::keepThisTv,
                                     list = listState,
                                     onListChange = list::change,
+                                    onListSave = list::save,
+                                    malConnected = malUser != null,
+                                    onReset = details::resetProgress,
                                     onMark = { episode, watched ->
                                         if (watched) details.markWatched(episode) else details.markUnwatched(episode)
                                     },

@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AniListClientTest {
@@ -245,6 +246,33 @@ class AniListClientTest {
     @Test
     fun aShowWithoutRelatedSeriesHasNone() =
         runTest { assertEquals(emptyList(), clientFor(RecordedEngine("relations-none")).relatedSeries(21519).success()) }
+
+    // Manga and adult titles the studio had a hand in are left out.
+    @Test
+    fun aStudiosAnimeLeavesOutTheRest() =
+        runTest {
+            val engine = RecordedEngine("studio")
+
+            val made = clientFor(engine).studioAnime(11).success()
+
+            assertEquals(listOf(1575), made.map { it.id })
+            assertTrue("\"id\":11" in engine.requestBodies.single())
+        }
+
+    @Test
+    fun onlyWhatTheSignedInUserFinishedIsWatched() =
+        runTest {
+            assertEquals(setOf(7), clientFor(RecordedEngine("on-list"), token = { "token" }).completed(listOf(7, 8, 9)))
+        }
+
+    @Test
+    fun signedOutNothingIsAskedAboutTheList() =
+        runTest {
+            val engine = RecordedEngine("on-list")
+
+            assertNull(clientFor(engine).completed(listOf(7)))
+            assertTrue(engine.requestBodies.isEmpty())
+        }
 
     @Test
     fun detailsMapsTheRecordedAnime() =

@@ -1,0 +1,24 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 7,
+          "mediaListEntry": {
+            "status": "COMPLETED"
+          }
+        },
+        {
+          "id": 8,
+          "mediaListEntry": {
+            "status": "CURRENT"
+          }
+        },
+        {
+          "id": 9,
+          "mediaListEntry": null
+        }
+      ]
+    }
+  }
+}

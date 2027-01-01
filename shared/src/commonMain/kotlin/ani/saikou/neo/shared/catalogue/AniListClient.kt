@@ -8,14 +8,17 @@ import ani.saikou.neo.shared.catalogue.anilist.AiringWeekQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeCardsQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeDetailsQuery
+import ani.saikou.neo.shared.catalogue.anilist.AnimeOnListQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeRecommendationsQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeRelationsQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeSynopsesQuery
 import ani.saikou.neo.shared.catalogue.anilist.BrowseAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.SearchAnimeQuery
+import ani.saikou.neo.shared.catalogue.anilist.StudioAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.fragment.AnimeCardFields
 import ani.saikou.neo.shared.catalogue.anilist.type.CharacterRole
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaFormat
+import ani.saikou.neo.shared.catalogue.anilist.type.MediaListStatus
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaRankType
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaRelation
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaSeason
@@ -268,6 +271,36 @@ public class AniListClient internal constructor(
             }
         }
 
+    /** What the studio [id] made, its best known first. */
+    public suspend fun studioAnime(
+        id: Int,
+        perPage: Int = DEFAULT_PER_PAGE,
+    ): AniListResult<List<AnimeCard>> =
+        fetch(StudioAnimeQuery(id = id, perPage = perPage)) { data ->
+            data.Studio
+                ?.media
+                ?.nodes
+                .orEmpty()
+                .filterNotNull()
+                .filter { it.type == MediaType.ANIME && it.isAdult != true }
+                .map { it.animeCardFields.toCard() }
+        }
+
+    /** Which of [ids], 50 at most, the signed-in user has watched, or null when signed out or when AniList doesn't say. */
+    public suspend fun completed(ids: List<Int>): Set<Int>? {
+        if (token() == null) return null
+        val answer =
+            fetch(AnimeOnListQuery(ids = ids)) { data ->
+                data.Page
+                    ?.media
+                    .orEmpty()
+                    .filterNotNull()
+                    .filter { it.mediaListEntry?.status == MediaListStatus.COMPLETED }
+                    .mapTo(mutableSetOf()) { it.id }
+            }
+        return (answer as? AniListResult.Success)?.value
+    }
+
     public suspend fun details(id: Int): AniListResult<AnimeDetails> =
         fetch(AnimeDetailsQuery(id = id), keep = true, fallback = { backup?.details(id) }) { data ->
             data.Media?.let { media ->
@@ -277,6 +310,11 @@ public class AniListClient internal constructor(
                     status = media.status?.rawValue,
                     episodeMinutes = media.duration,
                     genres = media.genres.orEmpty().filterNotNull(),
+                    studioId =
+                        media.studios
+                            ?.nodes
+                            ?.firstOrNull { it != null }
+                            ?.id,
                     studios =
                         media.studios
                             ?.nodes

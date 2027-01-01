@@ -767,7 +767,7 @@ internal fun BoxScope.SidePanel(
             .focusProperties { onExit = { if (active) cancelFocusChange() } }
             .focusGroup(),
         gap,
-        content,
+        content = content,
     )
 }
 

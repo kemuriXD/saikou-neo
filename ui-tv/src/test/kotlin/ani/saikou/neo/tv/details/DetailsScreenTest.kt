@@ -1,5 +1,6 @@
 package ani.saikou.neo.tv.details
 
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -31,9 +33,11 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -342,7 +346,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         // The preview stays underneath, so look for the story inside the reader.
         compose
             .onNode(
-                hasText("Maomao returns to the pleasure district.\n\nOne day, she senses an anomaly.") and
+                hasText("One day, she senses an anomaly.") and
                     hasAnyAncestor(hasTestTag(DETAILS_READER_TAG)),
             ).assertExists()
         compose.onNodeWithText("Streamed early.").assertExists()
@@ -358,10 +362,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        val label = compose.onNodeWithText("NOTE").getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("Note").getUnclippedBoundsInRoot()
         val note = compose.onNodeWithText("Streamed early.").getUnclippedBoundsInRoot()
         assertEquals(4.dp, note.top - label.bottom)
-        assertEquals(19.dp, label.bottom - label.top)
+        assertEquals(18.dp, label.bottom - label.top)
     }
 
     @Test
@@ -529,8 +533,8 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                         DetailsScreen(
                             state,
                             // The sources are known as the page opens, as they are coming back from the player.
-                            streams = { episode, back, _ ->
-                                StreamsPage(
+                            streams = { episode, back, focus ->
+                                StreamsPanel(
                                     ServersState(listOf(SourceServers(source, SourceAnswer.Found(listOf(server)))), SubOrDub.BOTH),
                                     episode,
                                     "Show 7",
@@ -538,6 +542,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
+                                    focus = focus,
                                 )
                             },
                             openStreams = fromPlayer,
@@ -563,16 +568,15 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         toTheEpisodes()
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
         press(Key.DirectionCenter)
-        compose.onNodeWithTag(sourceTag(source.id)).assertIsFocused()
-        press(Key.DirectionRight)
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         compose.onNodeWithText("Episode 3").assertIsFocused()
 
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assert(hasText("E3", substring = true))
-        compose.onNodeWithTag(sourceTag(source.id)).assertIsFocused()
+        compose.onNodeWithText("Play episode 3 from").assertExists()
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
         back()
         compose.onNodeWithTag(episodeTag(3)).assertIsFocused()
     }
@@ -597,8 +601,8 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                     details = { _, _, _, _, openPlayer ->
                         DetailsScreen(
                             state.value,
-                            streams = { episode, back, modifier ->
-                                StreamsPage(
+                            streams = { episode, back, focus ->
+                                StreamsPanel(
                                     ServersState(listOf(SourceServers(demoSource, SourceAnswer.Found(servers.value))), SubOrDub.BOTH),
                                     episode,
                                     "Show 7",
@@ -606,7 +610,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
-                                    modifier = modifier,
+                                    focus = focus,
                                 )
                             },
                         )
@@ -630,8 +634,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         toTheEpisodes()
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
         compose.onNodeWithTag(serverTag(demoSource.id, dubServer.id)).assertIsFocused()
         press(Key.DirectionCenter)
         compose.onNodeWithText("Leave").assertIsFocused()
@@ -650,11 +653,11 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun leavingThePlayerFocusesTheSourceWhenTheServerPlayedIsGone() {
+    fun leavingThePlayerFocusesBestAvailableWhenTheServerPlayedIsGone() {
         playTheDubServerAndLeave { _, servers -> servers.value = listOf(subServer) }
 
-        compose.onNodeWithTag(sourceTag(demoSource.id)).assertIsFocused()
-        press(Key.DirectionRight)
+        compose.onNodeWithTag(STREAMS_BEST_TAG).assertIsFocused()
+        press(Key.DirectionDown)
         compose.onNodeWithTag(serverTag(demoSource.id, subServer.id)).assertIsFocused()
     }
 
@@ -697,9 +700,9 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                     details = { _, _, _, _, openPlayer ->
                         DetailsScreen(
                             state,
-                            streams = { episode, back, modifier ->
+                            streams = { episode, back, focus ->
                                 val answer = if (episode == 1) SourceAnswer.Found(listOf(subServer, dubServer)) else episode2
-                                StreamsPage(
+                                StreamsPanel(
                                     ServersState(listOf(SourceServers(demoSource, answer)), SubOrDub.BOTH),
                                     episode,
                                     "Show 7",
@@ -709,7 +712,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
                                     onEdition = {},
                                     onRetry = {},
                                     actions = StreamsActions(onRetry = {}, onBack = back, onAddSource = {}),
-                                    modifier = modifier,
+                                    focus = focus,
                                     played = played?.takeIf { it.first == episode }?.second,
                                 )
                             },
@@ -743,8 +746,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         toTheEpisodes()
         compose.onNodeWithTag(episodeTag(1)).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
         compose.onNodeWithTag(serverTag(demoSource.id, dubServer.id)).assertIsFocused()
         press(Key.DirectionCenter)
         compose.onNodeWithText("Next").assertIsFocused()
@@ -756,7 +758,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assert(hasText("E2", substring = true))
+        compose.onNodeWithText("Play episode 2 from").assertExists()
         compose.onNodeWithTag(sourceTag(demoSource.id)).assertIsFocused()
         episode2 = SourceAnswer.Found(listOf(subServer, dubServer))
         compose.waitForIdle()
@@ -807,7 +809,6 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(DETAILS_STREAMS_CRUMB_TAG).assertTopPositionInRootIsEqualTo(84.dp)
         compose.onNodeWithText("Streams for 9").assertIsDisplayed()
         back()
         compose.onNodeWithTag(episodeTag(9)).assertIsFocused()
@@ -825,15 +826,15 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun anEpisodeShowsItsTitleDateLengthAndSynopsis() {
+    fun anEpisodeShowsItsTitleAndLengthWithItsDateAndSummaryBesideTheList() {
         showEpisodes(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today)))
 
-        compose.onNodeWithText("12 episodes").assertExists()
-        compose.onNodeWithText("1 · Rebirth").assertExists()
-        compose.onNodeWithText("23 min · Aired 4 Oct 2006").assertExists()
-        compose.onNodeWithText("A notebook falls from the sky.").assertExists()
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("Rebirth") and hasText("Episode 1 · 23 min"))
+        val preview = hasAnyAncestor(hasTestTag(EPISODE_PREVIEW_TAG))
+        compose.onNode(hasText("Episode 1 · 23 min · October 4, 2006") and preview).assertExists()
+        compose.onNode(hasText("A notebook falls from the sky.") and preview).assertExists()
         // AniZip doesn't know the second, so it has only its number.
-        compose.onNodeWithText("Episode 2").assertExists()
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Episode 2"))
     }
 
     // Episode 1 is out, so it says Aired whatever its date. Only one that isn't out yet says Airs (#599).
@@ -844,8 +845,8 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val list = episodeList(details, dated, today).copy(upcoming = setOf(2))
         showEpisodes(DetailsState.Loaded(details, episodes = list))
 
-        compose.onNodeWithTag(episodeTag(1)).assert(hasText("23 min · Aired 4 Dec 2099"))
-        compose.onNodeWithTag(episodeTag(2)).assert(hasText("23 min · Airs 4 Dec 2099"))
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("Airs", substring = true).not())
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Airs December 4, 2099"))
     }
 
     @Test
@@ -854,9 +855,11 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         showEpisodes(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), progress = progress))
 
         // The list opens on the episode in progress, with the one before it watched.
-        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched"))
-        compose.onNodeWithTag(episodeTag(3)).assert(hasText("12 min left"))
-        compose.onNodeWithTag(episodeTag(4)).assert(!hasText("Watched") and !hasText("12 min left"))
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched", substring = true))
+        compose.onNodeWithTag(episodeTag(3)).assert(hasText("12 min left", substring = true))
+        compose
+            .onNodeWithTag(episodeTag(4))
+            .assert(!hasText("Watched", substring = true) and !hasText("12 min left", substring = true))
     }
 
     @Test
@@ -864,8 +867,12 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val progress = WatchProgress(3, 12.minutes, 24.minutes, null)
         showEpisodes(DetailsState.Loaded(details, episodes = episodeList(details, deathNote, today), progress = progress))
 
-        compose.onNodeWithTag(episodeTag(3)).assert(hasText("Position saved on this TV · 12:00", substring = true))
-        compose.onNodeWithTag(episodeTag(4)).assert(!hasText("Position saved on this TV", substring = true))
+        val saved = hasText("Position saved on this TV · 12:00", substring = true) and hasAnyAncestor(hasTestTag(EPISODE_PREVIEW_TAG))
+        compose.onNode(saved).assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        compose.waitForIdle()
+        compose.onNode(saved).assertDoesNotExist()
     }
 
     @Test
@@ -876,11 +883,11 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         showEpisodes(DetailsState.Loaded(details, episodes = episodes, progress = progress))
 
         // How far this TV got comes first.
-        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched") and !hasText("Filler"))
-        compose.onNodeWithTag(episodeTag(3)).assert(hasText("12 min left") and !hasText("Filler"))
-        compose.onNodeWithTag(episodeTag(4)).assert(hasText("Recap"))
-        compose.onNodeWithTag(episodeTag(5)).assert(hasText("Filler"))
-        compose.onNodeWithTag(episodeTag(6)).assert(!hasText("Filler") and !hasText("Recap"))
+        compose.onNodeWithTag(episodeTag(2)).assert(hasText("Watched", substring = true) and !hasText("Filler", substring = true))
+        compose.onNodeWithTag(episodeTag(3)).assert(hasText("12 min left", substring = true) and !hasText("Filler", substring = true))
+        compose.onNodeWithTag(episodeTag(4)).assert(hasText("Recap", substring = true))
+        compose.onNodeWithTag(episodeTag(5)).assert(hasText("Filler", substring = true))
+        compose.onNodeWithTag(episodeTag(6)).assert(!hasText("Filler", substring = true) and !hasText("Recap", substring = true))
     }
 
     @Test
@@ -937,7 +944,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         }
         press(Key.DirectionCenter)
 
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
 
         assertEquals(listOf("this TV", "play"), calls)
@@ -970,7 +977,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         toTheEpisodes()
         // AniList keeps no position, so episode 8 isn't marked as begun on this TV.
         compose.onNodeWithTag(episodeTag(8)).assertIsFocused().assert(!hasText("Position saved on this TV", substring = true))
-        compose.onNodeWithTag(episodeTag(7)).assert(hasText("Watched"))
+        compose.onNodeWithTag(episodeTag(7)).assert(hasText("Watched", substring = true))
     }
 
     @Test
@@ -988,18 +995,9 @@ class DetailsScreenTest : DetailsScreenTestBase() {
     }
 
     @Test
-    fun theHeaderSaysHowManyHaveAiredWhileSomeAreStillToCome() {
-        val airing = AniZipEpisodes(listOf(AniZipEpisode(4, null, null, null, AirDate(2026, 11, 2), 24)), emptyList())
-        showEpisodes(DetailsState.Loaded(details, episodes = episodeList(details, airing, today)))
-
-        compose.onNodeWithText("12 episodes · 11 aired").assertExists()
-    }
-
-    @Test
     fun withoutEpisodeDataTheRowsShowTheBackdropAndTheirNumber() {
         showEpisodes(DetailsState.Loaded(details, episodes = episodeList(details, null, today)))
 
-        compose.onNodeWithText("12 episodes").assertExists()
         compose.onNode(hasTestTag(EPISODE_THUMB_TAG) and hasAnyAncestor(hasTestTag(episodeTag(1))), useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(episodeTag(1)).assert(hasText("Episode 1"))
     }
@@ -1009,13 +1007,22 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val long = details.copy(card = details.card.copy(episodes = null), nextEpisode = NextEpisode(202, 0))
         showEpisodes(DetailsState.Loaded(long, episodes = episodeList(long, null, today)))
 
-        compose.onNodeWithText("201 episodes so far").assertExists()
         compose.onNodeWithText("151–201").assertExists()
         // Down from the tabs lands on the first range; Right moves to the next and shows it.
         press(Key.DirectionDown)
         press(Key.DirectionRight)
-        compose.onNodeWithText("Episode 51").assertExists()
-        compose.onNodeWithText("Episode 1").assertDoesNotExist()
+        compose.onNodeWithTag(episodeTag(51)).assertExists()
+        compose.onNodeWithTag(episodeTag(1)).assertDoesNotExist()
+        // Newest first opens on the last range, turned round.
+        repeat(4) { press(Key.DirectionRight) }
+        compose.onNodeWithTag(NEWEST_FIRST_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.waitForIdle()
+        compose.onNodeWithTag(episodeTag(201)).assertExists()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(episodeTag(201)).assertIsFocused()
+        press(Key.DirectionDown)
+        compose.onNodeWithTag(episodeTag(200)).assertIsFocused()
     }
 
     // As with posters, the ranges run from the screen's edge and stop a margin short of the other, so focus can grow.
@@ -1024,7 +1031,7 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         val long = details.copy(card = details.card.copy(episodes = 1180))
         showEpisodes(DetailsState.Loaded(long, episodes = episodeList(long, null, today)))
 
-        compose.onNodeWithTag(EPISODE_RANGES_TAG).assertLeftPositionInRootIsEqualTo(54.dp).assertWidthIsEqualTo(906.dp)
+        compose.onNodeWithTag(EPISODE_RANGES_TAG).assertLeftPositionInRootIsEqualTo(96.dp).assertWidthIsEqualTo(864.dp)
         // The chip, which holds its label, starts on the grid margin.
         compose.onNodeWithText("1–50").assertLeftPositionInRootIsEqualTo(112.dp)
     }
@@ -1039,13 +1046,13 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         repeat(10) { press(Key.DirectionRight) }
         compose.waitForIdle()
         val eleventh = compose.onNodeWithText("501–550").getUnclippedBoundsInRoot()
-        assertTrue("the 11th range ends at ${eleventh.right}", eleventh.right <= 902.dp)
+        assertTrue("the 11th range ends at ${eleventh.right}", eleventh.right <= 912.dp)
 
         repeat(13) { press(Key.DirectionRight) }
         compose.waitForIdle()
         compose.onNode(hasText("1151–1180") and isFocused()).assertExists()
         val last = compose.onNodeWithText("1151–1180").getUnclippedBoundsInRoot()
-        assertEquals(902f, last.right.value, 0.5f)
+        assertEquals(912f, last.right.value, 0.5f)
 
         repeat(23) { press(Key.DirectionLeft) }
         compose.waitForIdle()
@@ -1133,11 +1140,11 @@ class DetailsScreenTest : DetailsScreenTestBase() {
         press(Key.DirectionRight)
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithText("Episode 1").assertExists()
+        compose.onNodeWithTag(episodeTag(1)).assertExists()
 
         compose.mainClock.advanceTimeBy(200)
-        compose.onNodeWithText("Episode 101").assertExists()
-        compose.onNodeWithText("Episode 51").assertDoesNotExist()
+        compose.onNodeWithTag(episodeTag(101)).assertExists()
+        compose.onNodeWithTag(episodeTag(51)).assertDoesNotExist()
     }
 
     // Only the list waits for focus to rest. The range marked as shown moves with focus, so two never look chosen.
@@ -1183,10 +1190,10 @@ class DetailsScreenTest : DetailsScreenTestBase() {
             )
         showEpisodes(DetailsState.Loaded(film, episodes = episodeList(film, aniZip, today)))
 
-        compose.onNodeWithText("Film · 1 extra").assertExists()
-        compose.onNodeWithText("Complete Movie").assertExists()
-        compose.onNodeWithText("2 h 5 min · Released 20 Jul 2001").assertExists()
-        compose.onNodeWithText("EXTRAS").assertExists()
+        compose.onNodeWithTag(episodeTag(1)).assert(hasText("Complete Movie") and hasText("2 h 5 min", substring = true))
+        // In the row, and again beside it while it has focus.
+        compose.onAllNodesWithText("Film · 2 h 5 min · Released July 20, 2001").assertCountEquals(2)
+        compose.onNodeWithText("Extras").assertExists()
         compose.onNodeWithText("Behind the microphone").assertExists()
     }
 }

@@ -1,5 +1,6 @@
 package ani.saikou.neo.shared.account
 
+import ani.saikou.neo.shared.library.ScoreFormat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,9 +27,25 @@ class ListButtonViewModelTest {
     ) : YourListEntries {
         var answer = CompletableDeferred<Boolean>(true)
         override val changes = MutableSharedFlow<ListChange>(extraBufferCapacity = 4)
+        val scores = mutableListOf<Int>()
         val sent = mutableListOf<Triple<String, ListStatus?, Int>>()
 
         override suspend fun entry(animeId: Int) = read
+
+        override suspend fun changeProgress(
+            animeId: Int,
+            to: Int,
+            forUser: Int,
+        ): Boolean = answer.await()
+
+        override suspend fun changeScore(
+            animeId: Int,
+            score: Int,
+            forUser: Int,
+        ): Boolean {
+            scores += score
+            return answer.await()
+        }
 
         override suspend fun changeStatus(
             animeId: Int,
@@ -53,7 +70,7 @@ class ListButtonViewModelTest {
         runTest {
             val model = ListButtonViewModel(101, FakeEntries())
 
-            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, episodes = 12), model.state.value)
+            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, episodes = 12), model.shown())
         }
 
     @Test
@@ -61,7 +78,7 @@ class ListButtonViewModelTest {
         runTest {
             val model = ListButtonViewModel(101, FakeEntries(OnYourList(7, ShowEntry(null, null))))
 
-            assertEquals(ListButtonState.Shown(null, episodes = null), model.state.value)
+            assertEquals(ListButtonState.Shown(null, episodes = null), model.shown())
         }
 
     // Signed out, or AniList couldn't say.
@@ -79,7 +96,7 @@ class ListButtonViewModelTest {
 
             model.pick(ListStatus.COMPLETED)
 
-            assertEquals(ListButtonState.Shown(ListStatus.COMPLETED, 12), model.state.value)
+            assertEquals(ListButtonState.Shown(ListStatus.COMPLETED, 12), model.shown())
             assertEquals(listOf<Triple<String, ListStatus?, Int>>(Triple("status", ListStatus.COMPLETED, 7)), entries.sent)
         }
 
@@ -91,7 +108,7 @@ class ListButtonViewModelTest {
 
             model.pick(ListStatus.PAUSED)
 
-            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, 12), model.state.value)
+            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, 12), model.shown())
         }
 
     @Test
@@ -102,7 +119,7 @@ class ListButtonViewModelTest {
 
             model.remove()
 
-            assertEquals(ListButtonState.Shown(null, 12), model.state.value)
+            assertEquals(ListButtonState.Shown(null, 12), model.shown())
             assertEquals(listOf<Triple<String, ListStatus?, Int>>(Triple("remove", null, 7)), entries.sent)
         }
 
@@ -125,9 +142,41 @@ class ListButtonViewModelTest {
 
             entries.changes.emit(ListChange(202, ListStatus.DROPPED, userId = 7))
             entries.changes.emit(ListChange(101, ListStatus.PAUSED, userId = 8))
-            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, 12), model.state.value)
+            assertEquals(ListButtonState.Shown(ListStatus.WATCHING, 12), model.shown())
 
             entries.changes.emit(ListChange(101, null, userId = 7))
-            assertEquals(ListButtonState.Shown(null, 12), model.state.value)
+            assertEquals(ListButtonState.Shown(null, 12), model.shown())
+        }
+
+    /** The state without the entry, which the edit panel's own tests are about. */
+    private fun ListButtonViewModel.shown() = (state.value as ListButtonState.Shown).copy(entry = null)
+
+    private val scored =
+        OnYourList(7, ShowEntry(12, ListEntry(ListStatus.WATCHING, 3, true, score = 80), scoreFormat = ScoreFormat.POINT_10))
+
+    private fun ListButtonViewModel.entry() = (state.value as ListButtonState.Shown).entry
+
+    @Test
+    fun theEntryHasItsProgressAndItsScoreInTheUsersFormat() =
+        runTest {
+            val entry = ListButtonViewModel(101, FakeEntries(scored)).entry()
+
+            assertEquals(3, entry?.progress)
+            assertEquals(8.0, entry?.score)
+            assertEquals(ScoreFormat.POINT_10, entry?.scoreFormat)
+        }
+
+    @Test
+    fun whatTheEditPanelChangesShowsStraightAwayAndGoesBackIfItIsntTaken() =
+        runTest {
+            val entries = FakeEntries(scored).apply { answer = CompletableDeferred<Boolean>() }
+            val model = ListButtonViewModel(101, entries)
+
+            model.save(model.entry()!!.copy(score = 9.0))
+
+            assertEquals(listOf(90), entries.scores)
+            assertEquals(9.0, model.entry()?.score)
+            entries.answer.complete(false)
+            assertEquals(8.0, model.entry()?.score)
         }
 }

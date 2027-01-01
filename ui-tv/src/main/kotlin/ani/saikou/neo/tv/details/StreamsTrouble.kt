@@ -1,52 +1,43 @@
 package ani.saikou.neo.tv.details
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import ani.saikou.neo.extension.api.Server
 import ani.saikou.neo.shared.catalogue.AirDate
 import ani.saikou.neo.shared.playback.ANSWER_WITHIN
 import ani.saikou.neo.shared.playback.FailReason
 import ani.saikou.neo.shared.playback.ServerEdition
-import ani.saikou.neo.shared.playback.ServersState
 import ani.saikou.neo.shared.playback.SourceAnswer
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.shared.settings.SubOrDub
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoButtonRow
+import ani.saikou.neo.tv.ui.NeoDialog
+import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.ReportThisButton
 
 internal const val STREAMS_TRY_AGAIN_TAG = "streams-try-again"
 internal const val STREAMS_BACK_TAG = "streams-back"
 internal const val STREAMS_ADD_SOURCE_TAG = "streams-add-source"
+internal const val STREAMS_SEE_WHY_TAG = "streams-see-why"
 
 /**
- * What the streams page can do when nothing plays: ask again, go back to the episodes, or add a source in Settings.
- * [onOpen] runs each time the page opens.
+ * What can be done when nothing plays: ask again, go back to the episodes, or add a source in Settings. [onOpen] runs
+ * each time the episode's servers open.
  */
 internal data class StreamsActions(
     val onRetry: () -> Unit = {},
@@ -55,125 +46,72 @@ internal data class StreamsActions(
     val onOpen: () -> Unit = {},
 )
 
-// From the design: the message is 520 dp wide with no sources, 560 dp with the sources listed.
-private val NoSourcesWidth = 520.dp
-private val FailedWidth = 560.dp
-private val IconBox = 52.dp
-private val ReasonRowHeight = 56.dp
+// From the design.
+private val TroubleWidth = 560.dp
+private val ButtonsGap = 8.dp
 
 /** No usable source is installed: what that means, and Add a source. */
 @Composable
-internal fun NoSources(
-    episode: Int,
+internal fun BoxScope.NoSources(
     onAddSource: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val colors = NeoTheme.colors
-    val add = remember { FocusRequester() }
-    LaunchedEffect(Unit) { add.requestFocus() }
-    Column(modifier.width(NoSourcesWidth), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(
-            Modifier.size(IconBox).background(colors.paper.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(NeoIcons.Puzzle, contentDescription = null, tint = colors.paper, modifier = Modifier.size(26.dp))
-        }
-        Text(
-            stringResource(R.string.streams_no_sources_title),
-            style = NeoTheme.typography.titleLarge.copy(fontSize = 26.sp),
-            color = colors.paper,
-        )
-        Text(
-            stringResource(R.string.streams_no_sources_body, episode),
-            style = NeoTheme.typography.bodyLarge,
-            color = colors.paper.copy(alpha = 0.8f),
-        )
-        NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
-            NeoButton(
-                stringResource(R.string.streams_add_source),
-                onAddSource,
-                Modifier.focusRequester(add).testTag(STREAMS_ADD_SOURCE_TAG),
-            )
-        }
-    }
+) = Trouble(
+    stringResource(R.string.streams_no_sources_title),
+    stringResource(R.string.streams_no_sources_body),
+    NeoIcons.Puzzle,
+    modifier,
+) { first ->
+    NeoButton(
+        stringResource(R.string.streams_add_source),
+        onAddSource,
+        Modifier.focusRequester(first).testTag(STREAMS_ADD_SOURCE_TAG),
+        icon = NeoIcons.Add,
+    )
 }
 
-/** Every source answered with nothing to play: each one's reason, then Try again and Back to episodes. */
+/** Every one of the [sources] answered with nothing to play: Try again, or [onReasons] to see what each one said. */
 @Composable
-internal fun NothingPlays(
-    state: ServersState,
-    title: String,
-    actions: StreamsActions,
+internal fun BoxScope.NothingPlays(
+    sources: Int,
+    episode: Int,
+    film: Boolean,
+    onRetry: () -> Unit,
+    onReasons: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val colors = NeoTheme.colors
-    val retry = remember { FocusRequester() }
-    LaunchedEffect(Unit) { retry.requestFocus() }
-    Column(modifier.width(FailedWidth), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(22.dp))
-            Text(
-                stringResource(R.string.streams_nothing_plays),
-                style = NeoTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
-                color = colors.paper,
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(NeoTheme.dimensions.space2)) {
-            for (entry in state.sources) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(ReasonRowHeight)
-                        .background(colors.surfaceScrim, RoundedCornerShape(NeoTheme.dimensions.radiusCard))
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(entry.source.name, style = NeoTheme.typography.label.copy(fontWeight = FontWeight.SemiBold), color = colors.paper)
-                    Text(whyNothing(entry.answer, title, state.subOrDub), style = NeoTheme.typography.caption, color = colors.textMuted)
-                }
-            }
-        }
-        NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
-            NeoButton(
-                stringResource(R.string.streams_try_again),
-                actions.onRetry,
-                Modifier.focusRequester(retry).testTag(STREAMS_TRY_AGAIN_TAG),
-            )
-            NeoButton(stringResource(R.string.streams_back), actions.onBack, Modifier.testTag(STREAMS_BACK_TAG))
-            ReportThisButton(ReportCategory.PLAYBACK)
-        }
-    }
+) = Trouble(
+    if (film) stringResource(R.string.streams_wont_play_film) else stringResource(R.string.streams_wont_play, episode),
+    pluralStringResource(R.plurals.streams_nothing_plays, sources, sources),
+    NeoIcons.Warning,
+    modifier,
+    NeoTheme.colors.warning,
+) { first ->
+    NeoButton(
+        stringResource(R.string.streams_try_again),
+        onRetry,
+        Modifier.focusRequester(first).testTag(STREAMS_TRY_AGAIN_TAG),
+        icon = NeoIcons.Reset,
+    )
+    NeoButton(stringResource(R.string.streams_see_why), onReasons, Modifier.testTag(STREAMS_SEE_WHY_TAG), icon = NeoIcons.Server)
+    ReportThisButton(ReportCategory.PLAYBACK)
 }
 
 /** The sources only have [have], not the [missing] edition the setting asks for. Plain words and Back. */
 @Composable
-internal fun MissingEdition(
+internal fun BoxScope.MissingEdition(
     episode: Int,
     missing: ServerEdition,
     have: ServerEdition,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val colors = NeoTheme.colors
-    val back = remember { FocusRequester() }
-    LaunchedEffect(Unit) { back.requestFocus() }
-    Column(modifier.width(FailedWidth), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            stringResource(R.string.streams_missing_title, editionName(missing), episode),
-            style = NeoTheme.typography.titleLarge,
-            color = colors.paper,
-        )
-        Text(
-            stringResource(R.string.streams_missing_body, editionName(have)),
-            style = NeoTheme.typography.bodyLarge,
-            color = colors.paper.copy(alpha = 0.8f),
-        )
-        NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
-            NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(back).testTag(STREAMS_BACK_TAG))
-            // The sources may have the episode after all, under another title.
-            ReportThisButton(ReportCategory.MATCHING)
-        }
-    }
+) = Trouble(
+    stringResource(R.string.streams_missing_title, editionName(missing), episode),
+    stringResource(R.string.streams_missing_body, editionName(have)),
+    NeoIcons.Audio,
+    modifier,
+) { first ->
+    NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(first).testTag(STREAMS_BACK_TAG))
+    // The sources may have the episode after all, under another title.
+    ReportThisButton(ReportCategory.MATCHING)
 }
 
 /**
@@ -181,30 +119,34 @@ internal fun MissingEdition(
  * there's nothing to try again or report (#721).
  */
 @Composable
-internal fun NotOutYet(
+internal fun BoxScope.NotOutYet(
     episode: Int,
     airsOn: AirDate?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+) = Trouble(
+    stringResource(R.string.streams_not_out_title, episode),
+    airsOn?.let { stringResource(R.string.streams_not_out_body, it.format()) } ?: stringResource(R.string.streams_not_out_body_undated),
+    NeoIcons.Schedule,
+    modifier,
+) { first ->
+    NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(first).testTag(STREAMS_BACK_TAG))
+}
+
+/** A dialog on why an episode can't play. Its [buttons] get the requester for the one focus starts on. */
+@Composable
+private fun BoxScope.Trouble(
+    title: String,
+    body: String,
+    icon: ImageVector,
+    modifier: Modifier,
+    tint: Color = NeoTheme.colors.textPrimary,
+    buttons: @Composable (first: FocusRequester) -> Unit,
 ) {
-    val colors = NeoTheme.colors
-    val back = remember { FocusRequester() }
-    LaunchedEffect(Unit) { back.requestFocus() }
-    Column(modifier.width(FailedWidth), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            stringResource(R.string.streams_not_out_title, episode),
-            style = NeoTheme.typography.titleLarge,
-            color = colors.paper,
-        )
-        Text(
-            airsOn?.let { stringResource(R.string.streams_not_out_body, it.format()) }
-                ?: stringResource(R.string.streams_not_out_body_undated),
-            style = NeoTheme.typography.bodyLarge,
-            color = colors.paper.copy(alpha = 0.8f),
-        )
-        NeoButtonRow(Modifier.padding(top = NeoTheme.dimensions.space2)) {
-            NeoButton(stringResource(R.string.streams_back), onBack, Modifier.focusRequester(back).testTag(STREAMS_BACK_TAG))
-        }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    NeoDialog(title, modifier, body, icon, tint, TroubleWidth) {
+        NeoDialogButtons(Modifier.padding(top = ButtonsGap)) { buttons(first) }
     }
 }
 
@@ -222,7 +164,7 @@ internal fun whyNothing(
 
         is SourceAnswer.Found -> {
             if (answer.servers.isNotEmpty()) {
-                // The page hid them all, so they were the edition it leaves out. Both leaves none out.
+                // The panel hid them all, so they were the edition it leaves out. Both leaves none out.
                 val other = if (subOrDub == SubOrDub.DUB) ServerEdition.SUB else ServerEdition.DUB
                 stringResource(R.string.streams_only_edition, editionName(other))
             } else {
@@ -235,7 +177,7 @@ internal fun whyNothing(
         }
     }
 
-/** Why a source failed, in the words the streams page and the player both use. [title] is the show's. */
+/** Why a source failed, in the words Choose a server and the player both use. [title] is the show's. */
 @Composable
 internal fun failReasonText(
     reason: FailReason,

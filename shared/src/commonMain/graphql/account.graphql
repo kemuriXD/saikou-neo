@@ -60,7 +60,7 @@ query ContinueList($userId: Int!) {
 
 # A show's episode count, whether it has finished airing and the signed-in user's entry for it, asked before watching
 # or the list button updates their list.
-# The rest of the entry is read so Undo can put it back.
+# The rest of the entry is read so Undo can put it back, and how the user scores shows, for the list panel.
 query ListEntry($mediaId: Int!) {
   Media(id: $mediaId, type: ANIME) {
     idMal
@@ -92,6 +92,11 @@ query ListEntry($mediaId: Int!) {
         year
         month
         day
+      }
+      user {
+        mediaListOptions {
+          scoreFormat
+        }
       }
     }
   }

@@ -80,12 +80,13 @@ internal fun Modifier.panelSurface(
 internal fun BoxScope.NeoPanel(
     modifier: Modifier = Modifier,
     gap: Dp = PanelGap,
+    width: Dp = PanelWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(
     Modifier
         .align(Alignment.CenterEnd)
         .padding(horizontal = PanelInsetX, vertical = PanelInsetY)
-        .width(PanelWidth)
+        .width(width)
         .then(modifier)
         .panelSurface()
         .padding(start = PanelPadding, top = PanelPaddingTop, end = PanelPadding, bottom = PanelPadding),
