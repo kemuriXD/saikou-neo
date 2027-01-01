@@ -155,6 +155,6 @@ private fun SkeletonPosters() {
         modifier = Modifier.padding(top = PosterRoom, bottom = PosterRoom + PosterLines).testTag(DISCOVER_SKELETON_TAG),
         horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
     ) {
-        repeat(7) { Skeleton(size.width, size.height, radius = size.radius) }
+        repeat(7) { Skeleton(size.width, size.height, radius = dimensions.radiusCard) }
     }
 }

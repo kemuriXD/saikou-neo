@@ -798,7 +798,7 @@ private fun Pill(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    NeoSurface(onClick, CircleShape, NeoTheme.dimensions.focusScaleButton, modifier.height(PillHeight)) {
+    NeoSurface(onClick, CircleShape, NeoTheme.dimensions.focusScale, modifier.height(PillHeight)) {
         Row(
             Modifier.fillMaxHeight().padding(horizontal = PillPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -837,7 +837,7 @@ private fun NextCard(
     next: UpNextEpisode,
     onNext: () -> Unit,
 ) {
-    NeoSurface(onNext, RoundedCornerShape(12.dp), NeoTheme.dimensions.focusScaleButton, Modifier.testTag(PLAYER_NEXT_TAG)) {
+    NeoSurface(onNext, RoundedCornerShape(12.dp), NeoTheme.dimensions.focusScale, Modifier.testTag(PLAYER_NEXT_TAG)) {
         Row(
             Modifier.height(ButtonsHeight).padding(start = 4.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

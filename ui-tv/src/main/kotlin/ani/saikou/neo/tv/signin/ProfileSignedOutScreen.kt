@@ -63,7 +63,7 @@ fun ProfileSignedOutScreen(
     LaunchedEffect(Unit) { signIn.requestFocus() }
     SignInBoard(
         message = {
-            Text(stringResource(R.string.profile_signed_out_eyebrow).uppercase(), style = Eyebrow, color = colors.pink)
+            Text(stringResource(R.string.profile_signed_out_eyebrow).uppercase(), style = Eyebrow, color = colors.accentText)
             Text(stringResource(R.string.profile_signed_out_title), style = Title, color = colors.paper)
             Text(stringResource(R.string.profile_signed_out_body), style = Body, color = colors.textMuted)
             Text(stringResource(R.string.profile_signed_out_note), style = Small.copy(lineHeight = 20.sp), color = colors.textFaint)

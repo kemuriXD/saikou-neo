@@ -112,7 +112,7 @@ internal fun BoxScope.UpNextScreen(
         Text(
             stringResource(if (run == null) R.string.player_up_next else R.string.player_still_watching).uppercase(),
             style = typography.overline.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
-            color = colors.pink,
+            color = colors.accentText,
         )
         Art(request, next, Modifier.size(UpNextWidth, ArtHeight))
         Text(
@@ -137,7 +137,7 @@ internal fun BoxScope.UpNextScreen(
             Modifier.padding(top = 4.dp).focusProperties { if (canUndo) down = undo },
             horizontalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            NeoSurface(onPlay, CircleShape, NeoTheme.dimensions.focusScaleButton, Modifier.focusRequester(play).testTag(UP_NEXT_PLAY_TAG)) {
+            NeoSurface(onPlay, CircleShape, NeoTheme.dimensions.focusScale, Modifier.focusRequester(play).testTag(UP_NEXT_PLAY_TAG)) {
                 Row(
                     Modifier.height(44.dp).padding(start = if (upNext.secondsLeft != null) 8.dp else 18.dp, end = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -152,7 +152,7 @@ internal fun BoxScope.UpNextScreen(
             }
             val second = if (run == null) onCredits else onStop
             val tag = if (run == null) UP_NEXT_CREDITS_TAG else UP_NEXT_STOP_TAG
-            NeoSurface(second, CircleShape, NeoTheme.dimensions.focusScaleButton, Modifier.testTag(tag)) {
+            NeoSurface(second, CircleShape, NeoTheme.dimensions.focusScale, Modifier.testTag(tag)) {
                 Box(Modifier.height(44.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(if (run == null) R.string.player_watch_credits else R.string.player_stop), style = typography.label)
                 }

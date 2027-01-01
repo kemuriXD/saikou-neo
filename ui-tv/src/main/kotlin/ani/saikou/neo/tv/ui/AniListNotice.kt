@@ -54,8 +54,6 @@ import android.view.KeyEvent as AndroidKeyEvent
 internal const val NOTICE_TAG = "anilist-notice"
 internal const val NOTICE_UNDO_TAG = "anilist-notice-undo"
 
-private const val UNDO_GLOW_ALPHA = 0.28f
-
 /** What the notice's Undo does, and how Up next's Undo tells the notice it has real focus, so it stays. */
 internal data class NoticeActions(
     val onUndo: () -> Unit = {},
@@ -126,7 +124,7 @@ internal fun BoxScope.AniListNotice(
             change is NoticeChange.SavedForLater -> NeoIcons.WifiOff
             else -> NeoIcons.Passed
         }
-    val tint = if (icon == NeoIcons.WifiOff) NeoTheme.colors.textMuted else NeoTheme.colors.pink
+    val tint = if (icon == NeoIcons.WifiOff) NeoTheme.colors.textMuted else NeoTheme.colors.accentText
     NoticeCard(icon, tint, title, detail, shown.canUndo, actions, undo, NOTICE_TAG, modifier, undoFocused)
 }
 
@@ -149,14 +147,11 @@ internal fun BoxScope.NoticeCard(
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
-    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier
             .align(Alignment.BottomStart)
             .padding(start = 48.dp, bottom = 27.dp)
-            .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(colors.surfaceRaised, shape)
-            .border(1.dp, colors.line, shape)
+            .panelSurface(colors.dialog, NeoTheme.dimensions.radiusXl)
             .testTag(tag)
             .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -179,7 +174,7 @@ internal fun BoxScope.NoticeCard(
             NeoSurface(
                 actions.onUndo,
                 CircleShape,
-                NeoTheme.dimensions.focusScaleButton,
+                NeoTheme.dimensions.focusScale,
                 Modifier
                     .focusRequester(undo)
                     .onFocusChanged { actions.onUndoFocused(it.isFocused) }
@@ -197,19 +192,8 @@ internal fun BoxScope.NoticeCard(
                 Modifier
                     .semantics { selected = undoFocused }
                     .testTag(NOTICE_UNDO_TAG)
-                    .scale(if (undoFocused) NeoTheme.dimensions.focusScaleButton else 1f)
-                    .then(
-                        if (undoFocused) {
-                            Modifier.shadow(
-                                18.dp,
-                                CircleShape,
-                                ambientColor = Color.White,
-                                spotColor = Color.White.copy(alpha = UNDO_GLOW_ALPHA),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ).background(if (undoFocused) colors.focus else colors.fillTonal, CircleShape)
+                    .scale(if (undoFocused) NeoTheme.dimensions.focusScale else 1f)
+                    .background(if (undoFocused) colors.focus else colors.fillTonal, CircleShape)
                     .padding(horizontal = 16.dp, vertical = 7.dp),
             ) {
                 Text(label, style = typography.label.copy(fontSize = 14.sp), color = if (undoFocused) colors.onFocus else colors.paper)

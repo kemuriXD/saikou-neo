@@ -28,16 +28,20 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeTitle
 import ani.saikou.neo.shared.catalogue.preferred
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
+
+// From the design: the scrim covers the whole picture, darkest under the title.
+private const val SCRIM_MIDDLE = 0.5f
+private const val SCRIM_BOTTOM = 0.94f
 
 /** A wide card for one anime: its banner, or its cover cropped from the top, with the title on a scrim. */
 @Composable
@@ -67,15 +71,17 @@ internal fun HomeCard(
             )
             Box(
                 Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, colors.ink.copy(alpha = 0.9f)))),
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, colors.bgBase.copy(alpha = SCRIM_MIDDLE), colors.bgBase.copy(alpha = SCRIM_BOTTOM)),
+                        ),
+                    ),
             )
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+                    .padding(NeoTheme.dimensions.space3),
             ) {
                 Text(
                     text = card.displayTitle(),
@@ -96,7 +102,7 @@ internal fun HomeCard(
     }
 }
 
-/** A Home row's card frame: wide, and lifted with a ring and glow while focused. */
+/** A Home row's card frame: wide, and lifted with a ring and a shadow while focused. */
 @Composable
 internal fun WideCard(
     onClick: () -> Unit,
@@ -104,7 +110,7 @@ internal fun WideCard(
     content: @Composable () -> Unit,
 ) {
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusMd)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     Card(
         onClick = onClick,
         modifier = modifier.size(width = dimensions.cardWideWidth, height = dimensions.cardWideHeight),
@@ -114,7 +120,7 @@ internal fun WideCard(
             CardDefaults.border(
                 focusedBorder = Border(BorderStroke(dimensions.focusRing, NeoTheme.colors.focus), shape = shape),
             ),
-        glow = CardDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.28f), dimensions.glowFocus)),
+        glow = CardDefaults.glow(focusedGlow = focusLift()),
     ) { content() }
 }
 

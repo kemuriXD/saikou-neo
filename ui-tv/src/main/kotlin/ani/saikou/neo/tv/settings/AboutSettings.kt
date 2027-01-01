@@ -69,7 +69,8 @@ import ani.saikou.neo.shared.settings.appVersion
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.Qr
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.NeoDialogButton
+import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.panelSurface
 import ani.saikou.neo.tv.ui.remembersFocus
 import kotlinx.coroutines.launch
 
@@ -206,12 +207,12 @@ internal fun AboutLinkDialog(ui: AboutUi) {
             ui.closed = link
         }
         BackHandler(enabled = active, onBack = close)
-        Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = DIALOG_SCRIM_ALPHA)))
+        Box(Modifier.fillMaxSize().background(colors.scrim))
         Row(
             Modifier
                 .align(Alignment.Center)
                 .width(LinkDialogWidth)
-                .background(colors.surface, RoundedCornerShape(20.dp))
+                .panelSurface(colors.dialog)
                 .padding(28.dp)
                 .semantics { paneTitle = title }
                 .focusProperties { onExit = { if (active) cancelFocusChange() } }
@@ -224,7 +225,7 @@ internal fun AboutLinkDialog(ui: AboutUi) {
                 Text(title, style = PaneTitle, color = colors.paper)
                 Text(stringResource(text.scan), style = Intro, color = colors.textMuted)
                 Text(link.address, style = Intro.copy(fontWeight = FontWeight.SemiBold), color = colors.paper)
-                NeoDialogButton(
+                NeoButton(
                     stringResource(R.string.about_code_done),
                     onClick = close,
                     modifier = Modifier.padding(top = 12.dp).focusRequester(done).testTag(ABOUT_CODE_DONE_TAG),

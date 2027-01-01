@@ -150,7 +150,7 @@ class OfferedSourcesTest {
         compose.setContent {
             NeoTheme {
                 Box(Modifier.fillMaxSize()) {
-                    SidePanel("Under", 300.dp, active = true, onClose = {}, modifier = Modifier) {
+                    SidePanel("Under", active = true, onClose = {}, modifier = Modifier) {
                         NeoButton("First", onClick = {})
                         NeoButton("Second", onClick = {}, modifier = Modifier.focusRequester(chosen))
                     }
@@ -181,15 +181,15 @@ class OfferedSourcesTest {
         compose.runOnIdle { host.offer(phone, picked) }
         compose.waitForIdle()
 
-        // Up is Install from Cancel.
-        press(Key.DirectionUp)
+        // Left is Install from Cancel.
+        press(Key.DirectionLeft)
         press(Key.DirectionCenter)
         press(Key.Back)
         compose.onNodeWithText("Cancel").assertIsFocused()
         assertNotNull(host.open)
 
         settle()
-        press(Key.DirectionUp)
+        press(Key.DirectionLeft)
         compose.onNodeWithText("Install 1 source").assertIsFocused()
     }
 

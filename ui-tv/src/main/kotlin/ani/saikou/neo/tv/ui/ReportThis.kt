@@ -51,5 +51,5 @@ fun ReportThisButton(
     val text = stringResource(R.string.report_this)
     val onClick = { report.open(category, self) }
     val tagged = modifier.focusRequester(self).testTag(REPORT_THIS_TAG)
-    if (dialog) NeoDialogButton(text, onClick, tagged) else NeoButton(text, onClick, tagged)
+    if (dialog) NeoButton(text, onClick, tagged) else NeoButton(text, onClick, tagged)
 }

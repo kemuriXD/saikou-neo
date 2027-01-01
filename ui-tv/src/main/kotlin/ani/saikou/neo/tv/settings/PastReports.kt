@@ -276,7 +276,7 @@ internal fun BoxScope.PastReportNotice(
     deleted ?: return
     NoticeCard(
         NeoIcons.Passed,
-        NeoTheme.colors.pink,
+        NeoTheme.colors.accentText,
         stringResource(R.string.report_past_deleted, deleted.code),
         stringResource(R.string.report_past_deleted_detail),
         canUndo = true,

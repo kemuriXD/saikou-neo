@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
@@ -86,6 +85,7 @@ import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.focusLift
 import coil3.compose.AsyncImage
 
 internal const val SUGGESTION_TAG = "suggestion"
@@ -139,7 +139,6 @@ private const val RECENT_LINES = 2
 private val SuggestionWidth = 44.dp
 private val SuggestionHeight = 66.dp
 private val SuggestionGap = 14.dp
-private val SuggestionGlow = 20.dp
 private const val SUGGESTION_SCALE = 1.02f
 private val AfterHint = 10.dp
 private const val KEY_COLUMNS = 6
@@ -149,8 +148,6 @@ private const val KEYS = "abcdefghijklmnopqrstuvwxyz1234567890"
 
 // No results offers the first three genres; before you type, all six.
 private const val GENRES_WITHOUT_RESULTS = 3
-
-private val GlowColor = Color.White.copy(alpha = 0.3f)
 
 // A blue glow off the top right corner: an ellipse 620 by 420 dp, centred 190 dp in from the right and 50 dp down.
 private val BackdropGlow = Color(0xFF6A7FB8).copy(alpha = 0.35f)
@@ -529,8 +526,8 @@ private fun Recent(
                             pressedContainerColor = colors.focus,
                             pressedContentColor = colors.onFocus,
                         ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = dimensions.focusScaleButton),
-                    glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(GlowColor, dimensions.glowFocus)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = dimensions.focusScale),
+                    glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
                 ) {
                     Box(Modifier.fillMaxHeight().padding(horizontal = RecentPadding), contentAlignment = Alignment.Center) {
                         Text(
@@ -570,8 +567,8 @@ private fun Key(
                 pressedContainerColor = colors.focus,
                 pressedContentColor = colors.onFocus,
             ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = dimensions.focusScaleButton),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(GlowColor, dimensions.glowFocus)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = dimensions.focusScale),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(label, style = NeoTheme.typography.label.copy(fontSize = if (small) 13.sp else 15.sp, lineHeightStyle = TightLine))
@@ -614,7 +611,7 @@ private fun Suggestion(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = SUGGESTION_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(GlowColor, SuggestionGlow)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Row(
             Modifier.padding(start = 10.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
@@ -635,7 +632,7 @@ private fun Suggestion(
                 Text(
                     stringResource(R.string.search_did_you_mean),
                     style = Label.copy(fontWeight = FontWeight.Bold),
-                    color = if (focused) colors.pinkDeep else colors.pink,
+                    color = if (focused) colors.onFocus else colors.accentText,
                 )
                 Text(
                     card.displayTitle(),
@@ -669,7 +666,7 @@ private fun Genres(
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusLg)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     Column(verticalArrangement = Arrangement.spacedBy(TileGap)) {
         genres.chunked(TILE_COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
@@ -696,7 +693,7 @@ private fun Genres(
                             ClickableSurfaceDefaults.border(
                                 focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape),
                             ),
-                        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(GlowColor, dimensions.glowFocus)),
+                        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
                     ) {
                         Box(
                             Modifier

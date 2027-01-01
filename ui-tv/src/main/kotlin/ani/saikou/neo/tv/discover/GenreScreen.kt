@@ -36,12 +36,12 @@ import ani.saikou.neo.tv.home.SeeMoreScreen
 import ani.saikou.neo.tv.search.genreLabels
 import ani.saikou.neo.tv.settings.Choice
 import ani.saikou.neo.tv.settings.ChoicePanelGap
-import ani.saikou.neo.tv.settings.ChoicePanelWidth
 import ani.saikou.neo.tv.settings.PaneTitle
 import ani.saikou.neo.tv.settings.SidePanel
 import ani.saikou.neo.tv.settings.SlidingPanel
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoPill
+import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.PillText
 
 // AniList lists only a handful of shows from before this.
@@ -189,8 +189,8 @@ private fun BoxScope.FilterPanel(
     val start = remember(active) { choices.indexOfFirst { it.filter == current }.coerceAtLeast(0) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(active) { if (active) focus.requestFocus() }
-    SidePanel(title, ChoicePanelWidth, active, onClose, modifier) {
-        Text(title, style = PaneTitle, color = NeoTheme.colors.paper)
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title)
         // The years run off the screen, so only those in view are made.
         LazyColumn(
             state = rememberLazyListState(start),

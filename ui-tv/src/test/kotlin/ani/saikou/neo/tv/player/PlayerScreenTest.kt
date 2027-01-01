@@ -561,7 +561,7 @@ class PlayerScreenTest {
 
         compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
         compose.onNodeWithText("stopped at 12:04", substring = true).assertExists()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertIsFocused()
         press(Key.DirectionDown)
         compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()

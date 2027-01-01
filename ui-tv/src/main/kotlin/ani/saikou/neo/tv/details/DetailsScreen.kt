@@ -143,12 +143,12 @@ internal const val DETAILS_STREAMS_CRUMB_TAG = "details-streams-crumb"
 /** One site's rating in the facts, by the site's name, such as "IMDb". */
 internal fun ratingTag(site: String) = "details-rating-$site"
 
-// From the design: the Overview tabs rest at 352 dp, with the section peeking below the screen, and the title block sits
-// on them, its buttons 40 dp above, however tall the title is. Focus in a section lifts the page so the tabs sit 12 dp
-// under a small header.
-private val HeroGap = 40.dp
+// The Overview tabs rest at 346 dp, with the section peeking below the screen. The design's 352 dp would cut off the end of
+// the synopsis. The title block sits on them, its buttons 34 dp above, however tall the title is. Focus in a section lifts
+// the page so the tabs sit 12 dp under a small header.
+private val HeroGap = 34.dp
 private val HeroWidth = 440.dp
-private val OverviewTop = 352.dp
+private val OverviewTop = 346.dp
 private val LiftedTabsGap = 12.dp
 
 // From the design: the lifted page keeps a 40 dp header at the top, with the logo at its full height.
@@ -653,7 +653,7 @@ private fun Hero(
                 onMain?.let {
                     // Focus grows it from its middle, so room for that keeps the gap to Episodes.
                     val density = LocalDensity.current
-                    val grows = NeoTheme.dimensions.focusScaleButton - 1
+                    val grows = NeoTheme.dimensions.focusScale - 1
                     var width by remember { mutableIntStateOf(0) }
                     Box(Modifier.padding(end = with(density) { (width * grows / 2).toDp() })) {
                         NeoButton(
@@ -872,7 +872,7 @@ private fun HeadlineRating(rating: Int) {
         horizontalArrangement = Arrangement.spacedBy(NeoTheme.dimensions.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(NeoIcons.Star, contentDescription = null, tint = NeoTheme.colors.pink, modifier = Modifier.size(18.dp))
+        Icon(NeoIcons.Star, contentDescription = null, tint = NeoTheme.colors.accentText, modifier = Modifier.size(18.dp))
         // The score and "/10" differ in size, so they share a baseline rather than a bottom edge.
         Row {
             Text(
@@ -934,7 +934,7 @@ private fun SynopsisPreview(
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
-    val shape = RoundedCornerShape(dimensions.radiusLg)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val focus by animateFloatAsState(
@@ -953,7 +953,7 @@ private fun SynopsisPreview(
                     val scale = 1f + (SYNOPSIS_FOCUS_SCALE - 1f) * focus
                     scaleX = scale
                     scaleY = scale
-                }.outerGlow(Color.White.copy(alpha = 0.32f * focus), dimensions.glowFocus, dimensions.radiusLg)
+                }.outerGlow(colors.lift.copy(alpha = colors.lift.alpha * focus), dimensions.glowFocus, dimensions.radiusCard)
                 .testTag(DETAILS_SYNOPSIS_TAG),
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =

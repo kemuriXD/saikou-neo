@@ -40,6 +40,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelHeading
 import java.io.File
 import kotlin.time.Duration
 
@@ -71,7 +72,7 @@ internal fun checkStatus(check: SourceCheck): Pair<String, Pair<ImageVector, Col
     val reason = check.failed
     return when {
         check.status == CheckStatus.WAITING -> stringResource(R.string.checks_waiting) to (NeoIcons.Waiting to colors.textMuted)
-        check.status == CheckStatus.RUNNING -> stringResource(check.running) to (NeoIcons.Busy to colors.pink)
+        check.status == CheckStatus.RUNNING -> stringResource(check.running) to (NeoIcons.Busy to colors.accentText)
         reason != null -> failedText(reason) to (NeoIcons.Warning to colors.warning)
         check.status == CheckStatus.STOPPED -> stringResource(R.string.checks_stopped) to (NeoIcons.Waiting to colors.textMuted)
         else -> stringResource(R.string.checks_works, seconds(check.took)) to (NeoIcons.Passed to colors.paper)
@@ -137,10 +138,9 @@ internal fun BoxScope.CheckPanel(
     val primary = remember { FocusRequester() }
     LaunchedEffect(phase) { primary.requestFocus() }
     val title = stringResource(phase.title)
-    SidePanel(title, SourcePanelWidth, active, onClose, modifier) {
-        Text(title, style = PaneTitle, color = colors.paper)
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title)
         Column {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             Row(
                 Modifier.padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -206,7 +206,7 @@ private fun StepLine(
         when {
             outcome is StepOutcome.Failed -> NeoIcons.Warning to colors.warning
             outcome != null -> NeoIcons.Passed to colors.paper
-            running -> NeoIcons.Busy to colors.pink
+            running -> NeoIcons.Busy to colors.accentText
             else -> NeoIcons.Waiting to colors.textFaint
         }
     val detail =

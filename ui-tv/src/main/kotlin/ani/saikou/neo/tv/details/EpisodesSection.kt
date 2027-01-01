@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -86,6 +85,7 @@ import ani.saikou.neo.tv.theme.WindowScrolling
 import ani.saikou.neo.tv.ui.BlurTransformation
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoTab
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
 import ani.saikou.neo.tv.ui.remembersFocus
 import coil3.compose.AsyncImage
@@ -347,7 +347,7 @@ internal fun EpisodesSection(
                         Text(
                             text = stringResource(R.string.details_extras).uppercase(),
                             style = NeoTheme.typography.overline,
-                            color = NeoTheme.colors.pink,
+                            color = NeoTheme.colors.accentText,
                             modifier = Modifier.padding(top = dimensions.space2),
                         )
                     }
@@ -640,7 +640,7 @@ private fun RowSurface(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.width(RowWidth),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(dimensions.radiusLg)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(dimensions.radiusCard)),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = colors.surfaceScrim,
@@ -651,7 +651,7 @@ private fun RowSurface(
                 pressedContentColor = colors.onFocus,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.28f), dimensions.glowFocus)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
     ) {
         Box { content() }
     }

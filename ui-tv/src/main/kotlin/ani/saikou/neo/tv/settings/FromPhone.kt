@@ -77,9 +77,9 @@ import ani.saikou.neo.tv.signin.Title
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
-import ani.saikou.neo.tv.ui.NeoDialogButton
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelHeading
 import kotlinx.coroutines.delay
 import java.net.IDN
 import java.net.URI
@@ -185,7 +185,7 @@ private fun ColumnScope.BoardMessage(
     setup: SetupChrome?,
 ) {
     val colors = NeoTheme.colors
-    Text((eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.pink)
+    Text((eyebrow ?: stringResource(R.string.from_phone_eyebrow)).uppercase(), style = Eyebrow, color = colors.accentText)
     val (title, body) =
         when (state) {
             is FromPhoneState.CheckCode -> R.string.sign_in_check_title to R.string.from_phone_check_body
@@ -305,7 +305,7 @@ private fun BoardPanel(state: FromPhoneState) {
         }
 
         FromPhoneState.Connecting, is FromPhoneState.Picking -> {
-            Spinner(56.dp, colors.pink)
+            Spinner(56.dp, colors.accentText)
             val picking = state is FromPhoneState.Picking
             Text(
                 stringResource(if (picking) R.string.from_phone_waiting_sources else R.string.sign_in_connecting_status),
@@ -393,7 +393,6 @@ internal fun BoxScope.FromPhonePanel(
             }
         SidePanel(
             title,
-            SourcePanelWidth,
             active,
             // Back cancels before Install and closes once all are tried. While they install, it waits. It gets here past
             // the keys' filter when it's pressed before a button has focus.
@@ -402,8 +401,7 @@ internal fun BoxScope.FromPhonePanel(
             tag = FROM_PHONE_PANEL_TAG,
         ) {
             val colors = NeoTheme.colors
-            Text(title, style = PaneTitle, color = colors.paper, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(panelBody(picked, outcomes, toInstall), style = Body, color = colors.textMuted)
+            PanelHeading(title, panelBody(picked, outcomes, toInstall))
             // The list scrolls under the buttons, and Up goes through each source, so all of them can be read.
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -423,12 +421,12 @@ internal fun BoxScope.FromPhonePanel(
                     val focused = Modifier.focusRequester(first)
                     when {
                         outcomes == null && toInstall > 0 -> {
-                            NeoDialogButton(
+                            NeoButton(
                                 pluralStringResource(R.plurals.from_phone_install, toInstall, toInstall),
                                 onClick = fromPhone.onInstall,
                                 modifier = if (pairedPhone == null) focused else Modifier,
                             )
-                            NeoDialogButton(
+                            NeoButton(
                                 stringResource(R.string.sign_in_cancel),
                                 onClick = fromPhone.onClose,
                                 modifier = if (pairedPhone == null) Modifier else focused,
@@ -436,15 +434,15 @@ internal fun BoxScope.FromPhonePanel(
                         }
 
                         outcomes == null -> {
-                            NeoDialogButton(stringResource(R.string.sources_close), onClick = fromPhone.onClose, modifier = focused)
+                            NeoButton(stringResource(R.string.sources_close), onClick = fromPhone.onClose, modifier = focused)
                         }
 
                         going -> {
-                            NeoDialogButton(stringResource(R.string.from_phone_installing_button), onClick = {}, modifier = focused)
+                            NeoButton(stringResource(R.string.from_phone_installing_button), onClick = {}, modifier = focused)
                         }
 
                         else -> {
-                            NeoDialogButton(stringResource(R.string.from_phone_done), onClick = fromPhone.onClose, modifier = focused)
+                            NeoButton(stringResource(R.string.from_phone_done), onClick = fromPhone.onClose, modifier = focused)
                         }
                     }
                 }

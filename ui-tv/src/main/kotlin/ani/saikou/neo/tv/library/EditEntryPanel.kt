@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -46,6 +45,11 @@ import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoPanel
+import ani.saikou.neo.tv.ui.NeoRow
+import ani.saikou.neo.tv.ui.PanelDim
+import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import ani.saikou.neo.tv.ui.statusName
 
@@ -56,9 +60,6 @@ internal const val EDIT_STATUS_TAG = "library-edit-status"
 internal const val EDIT_SCORE_TAG = "library-edit-score"
 internal const val EDIT_PROGRESS_TAG = "library-edit-progress"
 
-private val PanelWidth = 360.dp
-private val FieldShape = RoundedCornerShape(12.dp)
-private const val SCRIM_ALPHA = 0.72f
 private const val DIMMED = 0.4f
 
 /**
@@ -86,34 +87,17 @@ internal fun EditEntryPanel(
         withFrameNanos { }
         val _ = runCatching { status.requestFocus() }
     }
-    Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = SCRIM_ALPHA)).testTag(EDIT_PANEL_TAG)) {
-        Column(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .width(PanelWidth)
-                .fillMaxHeight()
-                .background(colors.surface)
-                .padding(start = 24.dp, end = 24.dp, top = 27.dp, bottom = 24.dp)
-                .keepsArrowsIn(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
+    Box(Modifier.fillMaxSize().testTag(EDIT_PANEL_TAG)) {
+        PanelDim()
+        NeoPanel(Modifier.keepsArrowsIn(), gap = 10.dp) {
+            PanelHeading(
+                stringResource(R.string.library_edit_title),
+                stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist),
+                eyebrow =
                     draft.show.title
                         .preferred()
-                        .orEmpty()
-                        .uppercase(),
-                    style = NeoTheme.typography.overline.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                    color = colors.pink,
-                    maxLines = 1,
-                )
-                Text(stringResource(R.string.library_edit_title), style = NeoTheme.typography.titleLarge, color = colors.paper)
-                Text(
-                    stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist),
-                    style = NeoTheme.typography.caption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                    color = colors.textMuted,
-                )
-            }
+                        .orEmpty(),
+            )
             Field(
                 label = stringResource(R.string.library_edit_status),
                 value = statusName(draft.status),
@@ -149,17 +133,16 @@ internal fun EditEntryPanel(
                     color = colors.warning,
                 )
             }
-            Box(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NeoButton(
                     stringResource(R.string.library_edit_save),
                     onClick = { if (!saving) onSave() },
-                    modifier = Modifier.width(120.dp).focusRequester(save).testTag(EDIT_SAVE_TAG),
+                    modifier = Modifier.focusRequester(save).testTag(EDIT_SAVE_TAG),
                 )
                 NeoButton(
                     stringResource(R.string.library_edit_remove),
                     onClick = { if (!saving) onRemove() },
-                    modifier = Modifier.width(120.dp).testTag(EDIT_REMOVE_TAG),
+                    modifier = Modifier.testTag(EDIT_REMOVE_TAG),
                 )
             }
         }
@@ -176,11 +159,10 @@ private fun Field(
     modifier: Modifier = Modifier,
 ) {
     val colors = NeoTheme.colors
-    Surface(
+    NeoRow(
         onClick = onPress,
         modifier =
             modifier
-                .fillMaxWidth()
                 .height(52.dp)
                 .onPreviewKeyEvent {
                     val by =
@@ -192,20 +174,7 @@ private fun Field(
                     if (it.type == KeyEventType.KeyDown) onStep(by)
                     true
                 },
-        shape = ClickableSurfaceDefaults.shape(FieldShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = colors.fillTonal,
-                contentColor = colors.textMuted,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(colors.paper.copy(alpha = 0.28f), 9.dp)),
-    ) {
-        val focused = LocalContentColor.current == colors.onFocus
+    ) { focused ->
         Row(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

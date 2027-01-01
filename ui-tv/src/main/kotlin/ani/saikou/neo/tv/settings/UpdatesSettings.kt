@@ -43,6 +43,7 @@ import ani.saikou.neo.shared.update.plainNotes
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.PanelHeading
 import java.text.DateFormat
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -182,14 +183,8 @@ internal fun BoxScope.UpdateChannelPanel(
     val choices = remember { CHANNELS.associateWith { FocusRequester() } }
     LaunchedEffect(Unit) { choices[followed]?.requestFocus() }
     val title = stringResource(R.string.updates_channel)
-    SidePanel(title, ChannelPanelWidth, active, onClose, modifier) {
-        Text(title, style = PaneTitle, color = colors.paper)
-        Text(
-            stringResource(R.string.updates_channel_panel_help),
-            style = NeoTheme.typography.caption.copy(lineHeight = 19.sp),
-            color = colors.textMuted,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+    SidePanel(title, active, onClose, modifier) {
+        PanelHeading(title, stringResource(R.string.updates_channel_panel_help))
         CHANNELS.forEach { channel ->
             Choice(
                 stringResource(channelName(channel)),
@@ -211,7 +206,6 @@ internal fun BoxScope.UpdateChannelPanel(
 }
 
 private val CHANNELS = listOf(ReleaseChannel.ALPHA, ReleaseChannel.BETA)
-private val ChannelPanelWidth = 360.dp
 
 private fun channelName(channel: ReleaseChannel) =
     if (channel == ReleaseChannel.ALPHA) R.string.updates_channel_alpha else R.string.updates_channel_beta

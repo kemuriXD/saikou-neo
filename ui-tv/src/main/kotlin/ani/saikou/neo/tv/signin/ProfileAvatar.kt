@@ -23,7 +23,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 
 /**
- * The AniList profile picture in a circle. The name's first letter on pink-deep shows until it loads, or if it can't.
+ * The AniList profile picture in a circle. The name's first letter on the accent shows until it loads, or if it can't.
  * Once it loads, nothing is left behind it, so a see-through picture stays see-through.
  */
 @Composable
@@ -36,10 +36,10 @@ internal fun ProfileAvatar(
     val url = profile.avatarUrl
     var loaded by remember(url) { mutableStateOf(false) }
     Box(
-        Modifier.size(size).clip(CircleShape).then(if (loaded) Modifier else Modifier.background(colors.pinkDeep)),
+        Modifier.size(size).clip(CircleShape).then(if (loaded) Modifier else Modifier.background(colors.accentFill)),
         contentAlignment = Alignment.Center,
     ) {
-        if (!loaded) Text(profile.name.take(1).uppercase(), style = initialStyle, color = colors.paper)
+        if (!loaded) Text(profile.name.take(1).uppercase(), style = initialStyle, color = colors.onAccent)
         if (url != null) {
             AsyncImage(
                 model = url,

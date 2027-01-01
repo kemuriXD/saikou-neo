@@ -118,7 +118,6 @@ private val MarkHeight = 12.dp
 private val DotSize = 6.dp
 private val ShadowWidth = 40.dp
 private const val SCRIM_ALPHA = 0.55f
-private val FocusGlowColor = Color.White.copy(alpha = 0.32f)
 private val ShadowColor = Color.Black.copy(alpha = 0.4f)
 
 // Signed out: a soft grey circle with a person in it. Signed in, the AniList picture fills the circle.
@@ -245,11 +244,11 @@ private fun RailItem(
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
     val selected = section == Section.HOME
-    // The profile shows focus with just a white ring round the item: no fill and no glow.
+    // The profile shows focus with just a white ring round the item: no fill and no shadow.
     val profile = section.icon == null
     val focusFill = if (profile) Color.Transparent else colors.focus
     val focusContent = if (profile) colors.paper else colors.onFocus
-    val focusGlow = if (profile) Glow.None else Glow(FocusGlowColor, dimensions.glowFocus)
+    val focusGlow = if (profile) Glow.None else focusLift()
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     Box(contentAlignment = Alignment.CenterStart) {
@@ -296,7 +295,7 @@ private fun RailItem(
             glow =
                 SelectableSurfaceDefaults.glow(
                     focusedGlow = focusGlow,
-                    focusedSelectedGlow = Glow(FocusGlowColor, dimensions.glowFocus),
+                    focusedSelectedGlow = focusLift(),
                 ),
         ) {
             val icon = section.icon

@@ -204,7 +204,7 @@ class SourcesSettingsTest {
         show(SourcesState(emptyList()))
 
         press(Key.DirectionCenter)
-        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertLeftPositionInRootIsEqualTo(584.dp).assertWidthIsEqualTo(376.dp)
+        compose.onNodeWithTag(SETTINGS_PANEL_TAG).assertLeftPositionInRootIsEqualTo(572.dp).assertWidthIsEqualTo(372.dp)
         compose.onNodeWithTag(SOURCE_FIELD_TAG).assertIsFocused().performTextInput("https://example.com/source.apk")
         compose.onNodeWithText("Add").performClickByKey()
 
@@ -409,8 +409,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        // #609: Keep is on top, so Remove is below it.
-        press(Key.DirectionDown)
+        // #609: Keep comes first, so Remove is right of it.
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
         update { copy(installed = listOf(example)) }
 
@@ -424,8 +424,8 @@ class SourcesSettingsTest {
         press(Key.DirectionDown, times = 3)
         press(Key.DirectionCenter)
 
-        // #609: Keep is on top, so Remove is below it.
-        press(Key.DirectionDown)
+        // #609: Keep comes first, so Remove is right of it.
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
         update { copy(installed = emptyList()) }
 

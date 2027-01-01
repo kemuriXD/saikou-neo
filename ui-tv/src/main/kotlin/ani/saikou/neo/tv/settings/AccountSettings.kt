@@ -47,8 +47,9 @@ import ani.saikou.neo.shared.pairing.TvDiscord
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.signin.ProfileAvatar
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoConfirmButtons
-import ani.saikou.neo.tv.ui.NeoDialogButton
+import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.remembersFocus
@@ -119,7 +120,7 @@ internal fun AccountPane(
         horizontalAlignment = if (signedOut) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         if (signedOut) {
-            EmptyHeader(NeoIcons.Person, R.string.settings_account_signed_out_title, R.string.settings_account_signed_out_intro)
+            EmptyHeader(NeoIcons.Profile, R.string.settings_account_signed_out_title, R.string.settings_account_signed_out_intro)
         } else {
             Text(stringResource(R.string.settings_account_intro), style = Body, color = colors.textMuted)
         }
@@ -371,7 +372,7 @@ internal fun BoxScope.DisconnectDiscordDialog(
 }
 
 /**
- * A question in the middle of the dimmed screen, [title] then [body], with [stay] focused first and [go] under it. Focus
+ * A question in the middle of the dimmed screen, [title] then [body], with [stay] focused first and [go] beside it. Focus
  * stays in it, and Back is [stay], while it's [active].
  */
 @Composable
@@ -386,29 +387,16 @@ internal fun BoxScope.ConfirmDialog(
     tag: String,
 ) {
     BackHandler(enabled = active, onBack = onStay)
-    val colors = NeoTheme.colors
-    Box(Modifier.fillMaxSize().background(colors.scrimPlayer.copy(alpha = DIALOG_SCRIM_ALPHA)))
-    Column(
+    NeoDialog(
+        title,
         Modifier
-            .align(Alignment.Center)
             .testTag(tag)
-            .width(DialogWidth)
-            .background(colors.surface, RoundedCornerShape(20.dp))
-            .padding(24.dp)
-            .semantics { paneTitle = title }
             .focusProperties { onExit = { if (active) cancelFocusChange() } }
             .focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // A title can carry a name from another device, so it never runs past two lines.
-        Text(title, style = PaneTitle, color = colors.paper, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(body, style = Body, color = colors.textMuted)
-        NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = 6.dp))
-    }
+        body = body,
+    ) { NeoConfirmButtons(stay, onStay, go, onGo, Modifier.padding(top = NeoTheme.dimensions.space3)) }
 }
 
-// From the design: the Sign in row is 60 dp like Add a source, the account 68 dp like a source; the dialog is 420 dp.
+// From the design: the Sign in row is 60 dp like Add a source, the account 68 dp like a source.
 private val AccountRowHeight = 60.dp
 private val SignedInRowHeight = 68.dp
-private val DialogWidth = 420.dp
-internal const val DIALOG_SCRIM_ALPHA = 0.55f

@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import coil3.compose.AsyncImage
@@ -43,23 +43,22 @@ private val OverlineDrop = 8.dp
 // The font asks for more than the design's small line heights, so the lines hold to them.
 private val TightLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
 
-/** How big a [PosterCard] is: the poster, its corners and the gap down to its title. */
+/** How big a [PosterCard] is: the poster and the gap down to its title. */
 internal enum class PosterSize(
     val width: Dp,
     val height: Dp,
-    val radius: Dp,
     val titleGap: Dp,
 ) {
     /** In rows on Home and Details. */
-    Regular(124.dp, 186.dp, 8.dp, 8.dp),
+    Regular(126.dp, 189.dp, 9.dp),
 
     /** In See more's grid, where two whole rows fit with their titles. */
-    Small(108.dp, 162.dp, 10.dp, 12.dp),
+    Small(108.dp, 162.dp, 12.dp),
 }
 
 /**
  * A 2:3 poster for one anime, with its title and, under that, its format and year or a [caption] in their place. An
- * [overline], such as how it's related, goes above the title in [overlineColor], pink unless given. The title takes
+ * [overline], such as how it's related, goes above the title in [overlineColor], the accent unless given. The title takes
  * up [titleLines] lines, even when it's shorter. [modifier] goes on the focusable poster.
  */
 @Composable
@@ -69,14 +68,14 @@ internal fun PosterCard(
     modifier: Modifier = Modifier,
     caption: String? = null,
     overline: String? = null,
-    overlineColor: Color = NeoTheme.colors.pink,
+    overlineColor: Color = NeoTheme.colors.accentText,
     titleLines: Int = 1,
     size: PosterSize = PosterSize.Regular,
 ) {
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
     val small = size == PosterSize.Small
-    val shape = RoundedCornerShape(size.radius)
+    val shape = RoundedCornerShape(dimensions.radiusCard)
     var focused by remember { mutableStateOf(false) }
     // The poster pulses until its picture is in, or until it can't come.
     var loading by remember(card.coverImageUrl) { mutableStateOf(card.coverImageUrl != null) }
@@ -91,7 +90,7 @@ internal fun PosterCard(
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = dimensions.focusScale),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(dimensions.focusRing, colors.focus), shape = shape)),
-            glow = CardDefaults.glow(focusedGlow = Glow(Color.White.copy(alpha = 0.28f), dimensions.glowFocus)),
+            glow = CardDefaults.glow(focusedGlow = focusLift()),
         ) {
             AsyncImage(
                 model = card.coverImageUrl,

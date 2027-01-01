@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
@@ -91,6 +90,7 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
 import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
@@ -141,7 +141,6 @@ private const val THUMB_NUMBER_ALPHA = 0.35f
 
 // A focused row grows a little, as the design's focused slot does.
 private const val ROW_FOCUS_SCALE = 1.02f
-private val RowGlowColor = Color.White.copy(alpha = 0.28f)
 
 // The loading rows fade out down the list.
 private val LoadingAlphas = listOf(1f, 0.8f, 0.6f, 0.4f)
@@ -334,7 +333,7 @@ private fun DayTab(
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
     val typography = NeoTheme.typography
-    val focusedGlow = Glow(RowGlowColor, dimensions.glowFocus)
+    val focusedGlow = focusLift()
     val border = Border(BorderStroke(1.5.dp, colors.line), shape = DayShape)
     Surface(
         selected = selected,
@@ -489,7 +488,7 @@ private fun Slot(
         Surface(
             onClick = onOpen,
             modifier = modifier.weight(1f).height(RowHeight),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NeoTheme.dimensions.radiusLg)),
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NeoTheme.dimensions.radiusCard)),
             colors =
                 ClickableSurfaceDefaults.colors(
                     containerColor = colors.surface,
@@ -500,7 +499,7 @@ private fun Slot(
                     pressedContentColor = colors.onFocus,
                 ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-            glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(RowGlowColor, NeoTheme.dimensions.glowFocus)),
+            glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
             interactionSource = interactions,
         ) {
             Row(
@@ -525,7 +524,7 @@ private fun Slot(
                         container =
                             when {
                                 focused -> colors.onFocusTonal
-                                out -> colors.pink
+                                out -> colors.accentText
                                 else -> colors.fillTonal
                             },
                         content = if (focused || out) colors.ink else colors.paper,
@@ -690,7 +689,7 @@ private fun LoadingRows() {
                 Modifier
                     .fillMaxWidth()
                     .height(RowHeight)
-                    .placeholder(fill.copy(alpha = fill.alpha * alpha), RoundedCornerShape(dimensions.radiusLg), pulse),
+                    .placeholder(fill.copy(alpha = fill.alpha * alpha), RoundedCornerShape(dimensions.radiusCard), pulse),
             )
         }
     }

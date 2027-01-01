@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.ui
 
 import android.graphics.BlurMaskFilter
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
@@ -9,10 +10,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Glow
+import ani.saikou.neo.tv.theme.NeoTheme
+
+/** The shadow under whatever has focus. It's the only shadow on a TV screen. */
+@Composable
+internal fun focusLift() = Glow(NeoTheme.colors.lift, NeoTheme.dimensions.glowFocus)
 
 /**
- * A soft glow around a rounded box, like the design's outer shadow. TV Material's glow also shows through a transparent
- * or see-through box, which makes it look filled. A [radius] of 0, as in the light look, draws nothing.
+ * The same shadow as [focusLift] for a box that isn't a TV Material surface. TV Material's glow also shows through a transparent
+ * or see-through box, which makes it look filled. A [radius] of 0 draws nothing.
  */
 internal fun Modifier.outerGlow(
     color: Color,

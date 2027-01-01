@@ -202,7 +202,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
 
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
-        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(352.dp)
+        compose.onNodeWithTag(DETAILS_OVERVIEW_TAB_TAG).assertTopPositionInRootIsEqualTo(346.dp)
 
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertDoesNotExist()
@@ -222,7 +222,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         back()
         back()
         compose.onNodeWithTag(DETAILS_MAIN_BUTTON_TAG).assertIsFocused()
-        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(352.dp)
+        compose.onNodeWithTag(detailsTabTag(DetailsSection.WATCH_ORDER)).assertIsSelected().assertTopPositionInRootIsEqualTo(346.dp)
     }
 
     /** Details with its Watch order tab chosen, and focus on the tab. */
