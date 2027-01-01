@@ -3,13 +3,16 @@ package ani.saikou.neo.tv.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -120,50 +123,56 @@ fun YourListPanel(
         NeoPanel(Modifier.keepsArrowsIn()) {
             PanelHeading(
                 stringResource(R.string.list_title),
-                stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist),
+                stringResource(if (malConnected) R.string.list_saves_both else R.string.list_saves_anilist),
             )
-            val starts = state.status ?: ListStatuses.first()
-            ListStatuses.forEach { status ->
-                NeoOptionRow(
-                    name = statusName(status),
-                    ticked = status == state.status,
-                    onClick = { onChange(status) },
-                    modifier =
-                        Modifier
-                            .testTag(listStatusTag(status))
-                            .then(if (status == starts && onScore == null) Modifier.focusRequester(first) else Modifier),
-                )
-            }
-            val entry = state.entry
-            if (entry != null) {
-                fun edit(score: Boolean) {
-                    onScore = score
-                    // What's picked shows straight away and goes back if AniList refuses it, so nothing fails in the panel.
-                    editing =
-                        EntryEditor(
-                            entry,
-                            scope,
-                            save = {
-                                save(it)
-                                true
-                            },
-                            remove = { true },
-                        )
+            // Every row fits on a TV with the usual text size. With larger text the rows scroll.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(TightPanelGap),
+            ) {
+                val starts = state.status ?: ListStatuses.first()
+                ListStatuses.forEach { status ->
+                    NeoOptionRow(
+                        name = statusName(status),
+                        ticked = status == state.status,
+                        onClick = { onChange(status) },
+                        modifier =
+                            Modifier
+                                .testTag(listStatusTag(status))
+                                .then(if (status == starts && onScore == null) Modifier.focusRequester(first) else Modifier),
+                    )
                 }
-                PanelDivider()
-                NeoOptionRow(
-                    name = stringResource(R.string.library_edit_score),
-                    value = entry.scoreFormat.show(entry.score) ?: stringResource(R.string.library_edit_no_score),
-                    icon = NeoIcons.Star,
-                    onClick = { edit(score = true) },
-                    modifier = Modifier.testTag(LIST_SCORE_TAG).then(if (onScore == true) Modifier.focusRequester(first) else Modifier),
-                )
-                NeoOptionRow(
-                    name = stringResource(R.string.list_more),
-                    icon = NeoIcons.Settings,
-                    onClick = { edit(score = false) },
-                    modifier = Modifier.testTag(LIST_MORE_TAG).then(if (onScore == false) Modifier.focusRequester(first) else Modifier),
-                )
+                val entry = state.entry
+                if (entry != null) {
+                    fun edit(score: Boolean) {
+                        onScore = score
+                        // What's picked shows straight away and goes back if AniList refuses it, so nothing fails in the panel.
+                        editing =
+                            EntryEditor(
+                                entry,
+                                scope,
+                                save = {
+                                    save(it)
+                                    true
+                                },
+                                remove = { true },
+                            )
+                    }
+                    PanelDivider()
+                    NeoOptionRow(
+                        name = stringResource(R.string.library_edit_score),
+                        value = entry.scoreFormat.show(entry.score) ?: stringResource(R.string.library_edit_no_score),
+                        icon = NeoIcons.Star,
+                        onClick = { edit(score = true) },
+                        modifier = Modifier.testTag(LIST_SCORE_TAG).then(if (onScore == true) Modifier.focusRequester(first) else Modifier),
+                    )
+                    NeoOptionRow(
+                        name = stringResource(R.string.list_more),
+                        icon = NeoIcons.Settings,
+                        onClick = { edit(score = false) },
+                        modifier = Modifier.testTag(LIST_MORE_TAG).then(if (onScore == false) Modifier.focusRequester(first) else Modifier),
+                    )
+                }
             }
         }
     }

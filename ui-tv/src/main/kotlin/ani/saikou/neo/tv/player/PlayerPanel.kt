@@ -224,7 +224,11 @@ private fun ColumnScope.Tracks(
         }
 
         audio.size + subtitles.size <= CHOICES_TOGETHER -> {
-            Choices(listOf(ChoiceGroup(audioTitle, audio), ChoiceGroup(subtitlesTitle, subtitles)), subtitles, focuses = !fromLooks)
+            Choices(
+                listOf(ChoiceGroup(audioTitle, audio), ChoiceGroup(subtitlesTitle, subtitles)),
+                subtitles,
+                focuses = !fromLooks,
+            )
         }
 
         else -> {

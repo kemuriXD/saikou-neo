@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.account.ListButtonState
 import ani.saikou.neo.shared.account.ListStatus
@@ -54,6 +55,7 @@ import ani.saikou.neo.tv.home.loaded
 import ani.saikou.neo.tv.library.EDIT_SCORE_TAG
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LIST_BUTTON_TAG
+import ani.saikou.neo.tv.ui.LIST_MORE_TAG
 import ani.saikou.neo.tv.ui.LIST_PANEL_TAG
 import ani.saikou.neo.tv.ui.LIST_SCORE_TAG
 import ani.saikou.neo.tv.ui.listStatusTag
@@ -610,7 +612,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
 
         compose.onNodeWithTag(listStatusTag(ListStatus.PAUSED)).assertIsFocused()
-        compose.onNodeWithText("Changes save to AniList as you make them").assertExists()
+        compose.onNodeWithText("Saves to AniList").assertExists()
     }
 
     // One with no episodes out yet can still be planned: focus starts on the list button, as nothing plays.
@@ -633,6 +635,36 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         press(Key.DirectionCenter)
 
         assertEquals(listOf<ListStatus?>(ListStatus.PLANNING), changes)
+    }
+
+    // Eight rows and a line only just fit, and More options is the last of them.
+    @Test
+    fun everyRowOfTheListPanelFitsOnTheScreen() {
+        val show = LibraryShow(7, details.card.title, null, ListStatus.WATCHING, 3, 8.0, 12, true, null, null, null)
+        val watching = EditDraft(show, ScoreFormat.POINT_10)
+        compose.setContent {
+            NeoTheme {
+                DetailsScreen(
+                    DetailsState.Loaded(details),
+                    list = ListButtonState.Shown(ListStatus.WATCHING, 37, watching),
+                    malConnected = true,
+                )
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        val last = compose.onNodeWithTag(LIST_MORE_TAG)
+        // Cut off at the foot, less of it would show than there is.
+        assertEquals(
+            last.getUnclippedBoundsInRoot().height.value,
+            last.fetchSemanticsNode().boundsInRoot.height /
+                last
+                    .fetchSemanticsNode()
+                    .layoutInfo.density.density,
+            0.6f,
+        )
     }
 
     @Test
@@ -785,7 +817,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         }
         repeat(2) { press(Key.DirectionRight) }
         press(Key.DirectionCenter)
-        compose.onNodeWithText("Changes save to AniList and MyAnimeList", substring = true).assertExists()
+        compose.onNodeWithText("Saves to AniList and MyAnimeList").assertExists()
         compose.onNodeWithTag(LIST_SCORE_TAG).assert(hasText("8"))
 
         repeat(6) { press(Key.DirectionDown) }
