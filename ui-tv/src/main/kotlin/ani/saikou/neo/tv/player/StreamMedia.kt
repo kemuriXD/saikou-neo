@@ -99,13 +99,16 @@ fun Stream.mediaSource(
     subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
 ): MediaSource {
     val requests = dataSourceFactory(callFactory)
-    val factory = DefaultMediaSourceFactory(context).setDataSourceFactory(requests).setLoadErrorHandlingPolicy(MemoryAwareRetries)
     val parts = parts(edition, height, audio, subtitleLanguage)
     val (asTheyAre, others) =
         parts.video.localConfiguration
             ?.subtitleConfigurations
             .orEmpty()
             .partition { it.mimeType in READ_AS_THEY_ARE }
+    val factory =
+        DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(BrokenFilesAsEmpty(requests, others.map { it.uri }.toSet()))
+            .setLoadErrorHandlingPolicy(MemoryAwareRetries)
     val files = SingleSampleMediaSource.Factory(requests).setLoadErrorHandlingPolicy(MemoryAwareRetries)
     val sources =
         buildList {
@@ -152,7 +155,7 @@ private const val MAX_CAUSES = 10
 
 private fun Throwable.causes() = generateSequence<Throwable>(cause) { it.cause }.take(MAX_CAUSES).toList()
 
-private fun Throwable.ranOutOfMemory() = causes().any { it is OutOfMemoryError }
+internal fun Throwable.ranOutOfMemory() = causes().any { it is OutOfMemoryError }
 
 private const val HTTP_FORBIDDEN = 403
 private const val HTTP_GONE = 410
