@@ -67,4 +67,16 @@ class DetailsSectionsTest {
         assertEquals(null, DetailsState.Loaded(coming.copy(status = "RELEASING")).premiere)
         assertEquals(null, DetailsState.Loaded(coming.copy(nextEpisode = NextEpisode(2, 1_000))).premiere)
     }
+
+    // AniList can say how many episodes a show will have before it has a date for the first.
+    @Test
+    fun aShowIsntOutUntilItsFirstEpisodeIs() {
+        val coming = details().copy(status = "NOT_YET_RELEASED")
+
+        assertTrue(DetailsState.Loaded(coming).notOut)
+        assertTrue(DetailsState.Loaded(coming.copy(nextEpisode = NextEpisode(1, 1_000))).notOut)
+        assertFalse(DetailsState.Loaded(coming.copy(nextEpisode = NextEpisode(2, 1_000))).notOut)
+        assertFalse(DetailsState.Loaded(coming, saved = true).notOut)
+        assertFalse(DetailsState.Loaded(details().copy(status = "RELEASING")).notOut)
+    }
 }

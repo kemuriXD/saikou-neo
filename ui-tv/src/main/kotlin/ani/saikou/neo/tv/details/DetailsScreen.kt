@@ -60,6 +60,7 @@ import ani.saikou.neo.shared.details.episodeNews
 import ani.saikou.neo.shared.details.markFor
 import ani.saikou.neo.shared.details.nextEntry
 import ani.saikou.neo.shared.details.nextToWatch
+import ani.saikou.neo.shared.details.notOut
 import ani.saikou.neo.shared.details.premiere
 import ani.saikou.neo.shared.details.sections
 import ani.saikou.neo.shared.home.PickUp
@@ -238,7 +239,7 @@ private fun DetailsPage(
     val shownList = list as? ListButtonState.Shown
     // A show that hasn't started has nothing for the main button to play, and opens on when it does.
     val premiere = loaded?.premiere
-    val hasEpisodes = loaded != null && premiere == null && DetailsSection.EPISODES in loaded.sections
+    val hasEpisodes = loaded != null && !loaded.notOut && DetailsSection.EPISODES in loaded.sections
     // Coming back to Details, focus returns to what had it. Otherwise it starts on the main button, or on the tabs for a
     // show with no episodes yet, and returns to the synopsis when the reader closes. The page stays composed under the
     // reader, so the synopsis is listening when focus comes back. With an episode's servers open, they take it.

@@ -23,7 +23,15 @@ public val DetailsState.Loaded.sections: List<DetailsSection>
 
 /** The first episode of a show that hasn't started, when AniList knows when that airs. */
 public val DetailsState.Loaded.premiere: NextEpisode?
-    get() = details.nextEpisode?.takeIf { it.number == 1 && !saved && details.status == "NOT_YET_RELEASED" }
+    get() = details.nextEpisode?.takeIf { notOut }
+
+/**
+ * Whether nothing of the show is out yet, so there's nothing to play, even when AniList already knows how many episodes
+ * it will have. A saved copy doesn't say, as the show may have started since. Nor does one whose next episode isn't the
+ * first, as AniList's status can lag behind.
+ */
+public val DetailsState.Loaded.notOut: Boolean
+    get() = !saved && details.status == "NOT_YET_RELEASED" && (details.nextEpisode?.number ?: 1) == 1
 
 /** How long is left until an episode airs, in whole [days], [hours] and [minutes]. */
 public data class TimeLeft(
