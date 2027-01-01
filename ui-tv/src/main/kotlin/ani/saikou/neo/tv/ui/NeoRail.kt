@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,10 +133,11 @@ private val PlaceholderGap = 6.dp
  * that section and opens the sidebar, with names and the screen dimmed behind it. Selecting another section calls
  * [onSelect]. Right, Back or selecting [section] calls [onClose] to send focus back to the screen; from a page further in
  * than the section's [top] one, selecting it goes back to that page instead. Signed in, the profile shows the AniList
- * [profile]'s picture, and its name while open. When [hidden], nothing shows until it opens.
+ * [profile]'s picture, and its name while open. When [hidden], nothing shows until it opens. Its shade covers the whole Box
+ * it's in, and [modifier] goes on the sidebar itself.
  */
 @Composable
-fun NeoRail(
+fun BoxScope.NeoRail(
     section: Section,
     onSelect: (Section) -> Unit,
     onClose: () -> Unit,
@@ -156,104 +158,102 @@ fun NeoRail(
         tween(OPEN_MILLIS - LABEL_DELAY_MILLIS, LABEL_DELAY_MILLIS, dimensions.easeStandard),
     )
     val itemWidth by animateDpAsState(if (open) OpenItemWidth else ItemSize, tween(OPEN_MILLIS, easing = dimensions.easeStandard))
-    Box(Modifier.fillMaxSize()) {
-        if (opened > 0f) {
-            Box(
-                Modifier
-                    .testTag(RAIL_SCRIM_TAG)
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = opened }
-                    .background(colors.bgBase.copy(alpha = DIM_ALPHA)),
-            )
-            Box(
-                Modifier
-                    .width(ShadeWidth)
-                    .fillMaxHeight()
-                    .graphicsLayer { alpha = opened }
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to colors.bgBase,
-                            0.62f to colors.bgBase.copy(alpha = 0.97f),
-                            1f to colors.bgBase.copy(alpha = 0f),
-                        ),
-                    ),
-            )
-        }
-        if (!hidden) {
-            Box(
-                Modifier
-                    .width(RailWidth)
-                    .fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(colors.bgBase.copy(alpha = 0.82f), colors.bgBase.copy(alpha = 0f)))),
-            )
-        }
-        Column(
+    if (opened > 0f) {
+        Box(
             Modifier
-                .testTag(RAIL_TAG)
-                .width(if (open) OpenWidth else RailWidth)
+                .testTag(RAIL_SCRIM_TAG)
+                .fillMaxSize()
+                .graphicsLayer { alpha = opened }
+                .background(colors.bgBase.copy(alpha = DIM_ALPHA)),
+        )
+        Box(
+            Modifier
+                .width(ShadeWidth)
                 .fillMaxHeight()
-                // Only as wide as the sidebar: a focus group over the whole screen wouldn't be left of anything.
-                .then(modifier)
-                .graphicsLayer { alpha = if (hidden) opened else 1f }
-                .onFocusChanged { open = it.hasFocus }
-                .onPreviewKeyEvent {
-                    if (it.key != Key.DirectionRight) return@onPreviewKeyEvent false
-                    if (it.type == KeyEventType.KeyDown) onClose()
-                    true
-                }.focusProperties {
-                    onEnter = { marked.requestFocus() }
-                    // Up and Down stop at the ends.
-                    onExit = {
-                        if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
-                            cancelFocusChange()
-                        }
+                .graphicsLayer { alpha = opened }
+                .background(
+                    Brush.horizontalGradient(
+                        0f to colors.bgBase,
+                        0.62f to colors.bgBase.copy(alpha = 0.97f),
+                        1f to colors.bgBase.copy(alpha = 0f),
+                    ),
+                ),
+        )
+    }
+    if (!hidden) {
+        Box(
+            Modifier
+                .width(RailWidth)
+                .fillMaxHeight()
+                .background(Brush.horizontalGradient(listOf(colors.bgBase.copy(alpha = 0.82f), colors.bgBase.copy(alpha = 0f)))),
+        )
+    }
+    Column(
+        Modifier
+            .testTag(RAIL_TAG)
+            .width(if (open) OpenWidth else RailWidth)
+            .fillMaxHeight()
+            // Only as wide as the sidebar: a focus group over the whole screen wouldn't be left of anything.
+            .then(modifier)
+            .graphicsLayer { alpha = if (hidden) opened else 1f }
+            .onFocusChanged { open = it.hasFocus }
+            .onPreviewKeyEvent {
+                if (it.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                if (it.type == KeyEventType.KeyDown) onClose()
+                true
+            }.focusProperties {
+                onEnter = { marked.requestFocus() }
+                // Up and Down stop at the ends.
+                onExit = {
+                    if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
+                        cancelFocusChange()
                     }
-                }.focusGroup()
-                .padding(top = LogoTop, bottom = PictureBottom),
+                }
+            }.focusGroup()
+            .padding(top = LogoTop, bottom = PictureBottom),
+    ) {
+        Row(
+            Modifier.padding(start = ItemStart).height(ItemSize),
+            horizontalArrangement = Arrangement.spacedBy(NameGap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.padding(start = ItemStart).height(ItemSize),
-                horizontalArrangement = Arrangement.spacedBy(NameGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(ItemSize), contentAlignment = Alignment.Center) {
-                    Image(
-                        painterResource(R.drawable.saikou_neo_mark),
-                        contentDescription = null,
-                        modifier = Modifier.testTag(RAIL_LOGO_TAG).size(LogoSize),
-                    )
-                }
-                if (open) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        style = NeoTheme.typography.rowTitle,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.graphicsLayer { alpha = named },
-                    )
-                }
-            }
-            val item: @Composable (Section) -> Unit = {
-                val selected = it == section
-                RailItem(
-                    section = it,
-                    selected = selected,
-                    open = open,
-                    width = { itemWidth },
-                    named = { named },
-                    onClick = { if (selected && top) onClose() else onSelect(it) },
-                    account = profile.takeIf { _ -> it == Section.PROFILE },
-                    modifier = if (selected) Modifier.focusRequester(marked) else Modifier,
+            Box(Modifier.size(ItemSize), contentAlignment = Alignment.Center) {
+                Image(
+                    painterResource(R.drawable.saikou_neo_mark),
+                    contentDescription = null,
+                    modifier = Modifier.testTag(RAIL_LOGO_TAG).size(LogoSize),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
-                Section.entries.filter { it != Section.PROFILE }.forEach { item(it) }
+            if (open) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = NeoTheme.typography.rowTitle,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer { alpha = named },
+                )
             }
-            Spacer(Modifier.weight(1f))
-            item(Section.PROFILE)
         }
+        val item: @Composable (Section) -> Unit = {
+            val selected = it == section
+            RailItem(
+                section = it,
+                selected = selected,
+                open = open,
+                width = { itemWidth },
+                named = { named },
+                onClick = { if (selected && top) onClose() else onSelect(it) },
+                account = profile.takeIf { _ -> it == Section.PROFILE },
+                focus = marked.takeIf { selected },
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
+            Section.entries.filter { it != Section.PROFILE }.forEach { item(it) }
+        }
+        Spacer(Modifier.weight(1f))
+        item(Section.PROFILE)
     }
 }
 
@@ -267,7 +267,7 @@ private fun RailItem(
     named: () -> Float,
     onClick: () -> Unit,
     account: AniListProfile?,
-    modifier: Modifier,
+    focus: FocusRequester?,
 ) {
     val colors = NeoTheme.colors
     val name = account?.name ?: stringResource(section.label)
@@ -280,7 +280,7 @@ private fun RailItem(
                 Modifier
                     .padding(start = ItemStart)
                     .testTag(railTag(section))
-                    .then(modifier)
+                    .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     // Closed, only the icon shows, so TalkBack is told the name.
                     .then(if (open) Modifier else Modifier.semantics { contentDescription = name })
                     .width(width())
