@@ -1,8 +1,14 @@
 package ani.saikou.neo.shared.discover
 
+import ani.saikou.neo.shared.catalogue.AniZipClient
+import ani.saikou.neo.shared.catalogue.AniZipEngine
 import ani.saikou.neo.shared.catalogue.AnimeSeason
+import ani.saikou.neo.shared.catalogue.ArtLibrary
+import ani.saikou.neo.shared.catalogue.ArtSources
+import ani.saikou.neo.shared.catalogue.FanartTvClient
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
+import ani.saikou.neo.shared.catalogue.TmdbClient
 import ani.saikou.neo.shared.catalogue.clientFor
 import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.search.SearchGenre
@@ -11,6 +17,7 @@ import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpEngine
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -40,7 +47,38 @@ class DiscoverViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
-    private fun discoverViewModel(engine: HttpEngine = GenresEngine()) = DiscoverViewModel(clientFor(engine, main), AnimeSeason.FALL, 2026)
+    private fun discoverViewModel(
+        engine: HttpEngine = GenresEngine(),
+        aniZip: HttpEngine = AniZipEngine("mappings"),
+    ): DiscoverViewModel {
+        val client = clientFor(engine, main)
+        val sources =
+            ArtSources(
+                client,
+                AniZipClient(aniZip, main),
+                FanartTvClient(null, OfflineEngine, main),
+                TmdbClient(null, OfflineEngine, main),
+            )
+        return DiscoverViewModel(client, ArtLibrary(sources, CoroutineScope(main)), AnimeSeason.FALL, 2026)
+    }
+
+    @Test
+    fun restingOnAShowFindsItsArtAndKeepsTheRows() =
+        runTest(main) {
+            val aniZip = AniZipEngine("mappings")
+            val viewModel = discoverViewModel(aniZip = aniZip)
+            val card =
+                viewModel.state
+                    .first { it.rows[DiscoverRow.Genre(SearchGenre.ACTION)] is RowState.Loaded }
+                    .rows
+                    .let { (it.getValue(DiscoverRow.Genre(SearchGenre.ACTION)) as RowState.Loaded).items.first() }
+
+            viewModel.rest(card)
+
+            val state = viewModel.state.first { it.rested != null }
+            assertEquals(card.id, state.rested?.card?.id)
+            assertTrue(state.rows[DiscoverRow.Genre(SearchGenre.ACTION)] is RowState.Loaded)
+        }
 
     private val rows =
         listOf(

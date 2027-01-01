@@ -27,6 +27,8 @@ public enum class SearchGenre(
     ROMANCE("Romance"),
     SCI_FI("Sci-Fi"),
     SLICE_OF_LIFE("Slice of Life"),
+    MYSTERY("Mystery"),
+    MUSIC("Music"),
 }
 
 public sealed interface SearchResults {

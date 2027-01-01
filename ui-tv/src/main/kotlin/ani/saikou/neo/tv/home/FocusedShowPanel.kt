@@ -52,6 +52,7 @@ private const val PANEL_GENRES = 3
 internal fun FocusedShowPanel(
     rested: RestedShow?,
     modifier: Modifier = Modifier,
+    yearKnown: Boolean = false,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
@@ -86,7 +87,7 @@ internal fun FocusedShowPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 10.dp),
                 )
-                ShowMeta(card, Modifier.padding(top = 10.dp), short = true)
+                ShowMeta(card, Modifier.padding(top = 10.dp), short = true, yearKnown = yearKnown)
                 if (card.genres.isNotEmpty()) {
                     Text(
                         card.genres.take(PANEL_GENRES).joinToString(" · "),
@@ -118,13 +119,17 @@ private const val AMBIENT_PIXELS_HIGH = 54
 private const val AMBIENT_BLUR = 8
 private const val AMBIENT_ALPHA = 0.5f
 
-/** Behind a grid: a blurred, dark copy of the art of the show focus rests on, changing as focus moves. */
+/** Behind a grid: the [AmbientBackdrop] of the show focus rests on. */
 @Composable
-internal fun AmbientBackdrop(rested: RestedShow?) {
+internal fun AmbientBackdrop(rested: RestedShow?) = AmbientBackdrop(rememberRestedArt(rested))
+
+/** A blurred, dark copy of [picture] behind a screen, fading over when it changes. */
+@Composable
+internal fun AmbientBackdrop(picture: String?) {
     val base = NeoTheme.colors.bgBase
     val dimensions = NeoTheme.dimensions
     val context = LocalPlatformContext.current
-    val art = rememberLoaded(rememberRestedArt(rested)) { ambientRequest(context, it) }
+    val art = rememberLoaded(picture) { ambientRequest(context, it) }
     Box(Modifier.fillMaxSize().background(base)) {
         Crossfade(
             art,

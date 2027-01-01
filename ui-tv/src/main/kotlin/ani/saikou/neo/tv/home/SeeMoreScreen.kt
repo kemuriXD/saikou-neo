@@ -52,6 +52,7 @@ import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.PreloadLogo
 import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.episodesOrYear
 
 internal const val POSTER_SKELETON_TAG = "poster-skeleton"
 
@@ -65,6 +66,7 @@ private const val WIDE_COLUMNS = 3
 private const val LOAD_AHEAD = COLUMNS * 2
 
 private val TitleTop = 40.dp
+private val TitleTopOverFilters = 36.dp
 private val EyebrowTop = 76.dp
 private val FiltersTop = 84.dp
 private val GridTop = 104.dp
@@ -74,7 +76,7 @@ private val RowGap = 19.dp
 
 // The grid starts a little above its first row, so a focused card's glow fits. Rows scrolled up go out of sight there.
 private val GridRoom = 12.dp
-private val MessageTop = 150.dp
+private val MessageTop = 190.dp
 
 /** All of a Home [row] as a grid headed by the row's name: posters, or Continue watching's own cards. */
 @Composable
@@ -101,8 +103,8 @@ fun SeeMoreScreen(
  * A whole list as a grid of posters under its [title], with the show it's for as an [eyebrow] under that, if any. When
  * [wide], shows are on Continue watching's cards, with how far each got. Selecting a show calls [onOpen]. Focus nearing
  * the end calls [onLoadMore]; Try again after a failed page calls [onRetry]. [filters] sit under the title, and call
- * their keepFocus once used, so shows that load after that leave focus where it is. When nothing fits them, a button calls
- * [onClearFilters].
+ * their keepFocus once used, so shows that load after that leave focus where it is. When nothing fits them, [nothing]
+ * says so, and a button calls [onClearFilters]. While [choosing] a filter in a panel, focus stays there.
  */
 @Composable
 fun SeeMoreScreen(
@@ -117,6 +119,8 @@ fun SeeMoreScreen(
     wide: Boolean = false,
     filters: (@Composable (keepFocus: () -> Unit) -> Unit)? = null,
     onClearFilters: () -> Unit = {},
+    nothing: NothingFits? = null,
+    choosing: Boolean = false,
 ) {
     val dimensions = NeoTheme.dimensions
     val inset = dimensions.contentStart - RailWidth
@@ -150,7 +154,14 @@ fun SeeMoreScreen(
         onFilters = false
         load()
     }
-    val target = if (hasFocus || onFilters) null else focusedId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
+    val target =
+        if (hasFocus || onFilters ||
+            choosing
+        ) {
+            null
+        } else {
+            focusedId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
+        }
 
     Box(modifier.fillMaxSize()) {
         AmbientBackdrop(state.rested)
@@ -158,18 +169,21 @@ fun SeeMoreScreen(
         if (items.isEmpty() && state.more == More.Failed) {
             LoadFailed(
                 state.problem,
-                !onFilters,
+                !onFilters && !choosing,
                 { startOver(onRetry) },
                 Modifier.padding(start = dimensions.contentStart, top = MessageTop),
             )
         } else if (items.isEmpty() && state.more == More.Done && !state.filter.isEmpty) {
             NothingMatches(
-                !onFilters,
+                !onFilters && !choosing,
+                nothing,
                 { startOver(onClearFilters) },
                 Modifier.padding(start = dimensions.contentStart, top = MessageTop),
             )
         } else {
-            if (!wide) FocusedShowPanel(state.rested, Modifier.padding(start = PanelStart, top = gridTop))
+            // The year is on the filter already, so the shows have their episodes in its place.
+            val yearKnown = state.filter.year != null
+            if (!wide) FocusedShowPanel(state.rested, Modifier.padding(start = PanelStart, top = gridTop), yearKnown)
             KeylineScrolling(keyline = GridRoom) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
@@ -217,7 +231,20 @@ fun SeeMoreScreen(
                         if (watched != null) {
                             ContinueCard(card, watched, onClick = { onOpen(card.id) }, modifier = cardModifier)
                         } else {
-                            PosterCard(card = card, onClick = { onOpen(card.id) }, modifier = cardModifier)
+                            PosterCard(
+                                card = card,
+                                onClick = { onOpen(card.id) },
+                                modifier = cardModifier,
+                                caption =
+                                    if (yearKnown) {
+                                        listOfNotNull(
+                                            card.formatName(),
+                                            card.episodesOrYear(),
+                                        ).joinToString(" · ")
+                                    } else {
+                                        null
+                                    },
+                            )
                         }
                     }
                     if (items.isNotEmpty() && state.more == More.Failed) {
@@ -237,7 +264,7 @@ fun SeeMoreScreen(
             title,
             style = NeoTheme.typography.headline,
             color = NeoTheme.colors.textPrimary,
-            modifier = Modifier.padding(start = dimensions.contentStart, top = TitleTop),
+            modifier = Modifier.padding(start = dimensions.contentStart, top = if (filters != null) TitleTopOverFilters else TitleTop),
         )
         eyebrow?.let {
             Text(
@@ -310,10 +337,17 @@ private fun LoadFailed(
     }
 }
 
+/** What a list says when no shows fit its filters. */
+class NothingFits(
+    val title: String,
+    val body: String,
+)
+
 /** No shows fit the filters: says so, with a button that clears them. */
 @Composable
 private fun NothingMatches(
     takeFocus: Boolean,
+    nothing: NothingFits?,
     onClear: () -> Unit,
     modifier: Modifier,
 ) {
@@ -321,8 +355,8 @@ private fun NothingMatches(
     LaunchedEffect(Unit) { if (takeFocus) clear.requestFocus() }
     NeoMessage(
         NeoIcons.Filter,
-        stringResource(R.string.genre_nothing_matches),
-        stringResource(R.string.genre_nothing_matches_body),
+        nothing?.title ?: stringResource(R.string.genre_nothing_matches),
+        nothing?.body ?: stringResource(R.string.genre_nothing_matches_body),
         modifier,
     ) {
         NeoButton(stringResource(R.string.genre_clear_filters), onClear, Modifier.focusRequester(clear), icon = NeoIcons.Cross)

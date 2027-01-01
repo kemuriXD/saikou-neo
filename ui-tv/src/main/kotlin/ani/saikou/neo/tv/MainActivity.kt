@@ -604,7 +604,7 @@ class MainActivity :
                                 )
                             },
                             discover = { openDetails, openSeeMore ->
-                                val discover = viewModel { DiscoverViewModel(client, season(), year()) }
+                                val discover = viewModel { DiscoverViewModel(client, library, season(), year()) }
                                 val state by discover.state.collectAsStateWithLifecycle()
                                 DiscoverScreen(
                                     state,
@@ -613,6 +613,7 @@ class MainActivity :
                                     onRetry = discover::retry,
                                     onNetworkSettings = ::openNetworkSettings,
                                     onOfflineInView = discover::watchOffline,
+                                    onRest = discover::rest,
                                 )
                             },
                             schedule = { openDetails ->

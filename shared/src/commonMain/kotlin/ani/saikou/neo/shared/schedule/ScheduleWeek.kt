@@ -45,6 +45,10 @@ public data class ScheduleDay(
 public fun ScheduleDay.nowIndex(now: Instant): Int? =
     if (rows.isEmpty()) null else rows.indexOfFirst { it.airsAt > now }.takeIf { it >= 0 } ?: rows.lastIndex
 
+/** The next episode of this week to air after [now], or null when there are no more. A delayed one has no time yet. */
+public fun List<ScheduleDay>.nextEpisode(now: Instant): ScheduleRow? =
+    flatMap { it.rows }.filter { it.airsAt > now && !it.delayed }.minByOrNull { it.airsAt }
+
 /** Whether a time has come yet. */
 public sealed interface Countdown {
     public data object Out : Countdown

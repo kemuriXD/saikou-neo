@@ -173,9 +173,36 @@ internal fun rememberTurn(
     return turn
 }
 
+/** Where the art behind rows goes at the top right, and how far it's faded out from the left and toward the bottom. */
+internal class BrowseArt(
+    val size: DpSize,
+    val side: List<Pair<Float, Float>>,
+    val floor: List<Pair<Float, Float>>,
+) {
+    companion object {
+        val Home =
+            BrowseArt(
+                DpSize(BrowseArtWidth, BrowseArtHeight),
+                side = listOf(0f to 1f, 0.4f to 0.55f, 1f to 0f),
+                floor = listOf(0.3f to 0f, 0.65f to 0.72f, 1f to 1f),
+            )
+
+        // Darker, as the title and the genres are over it.
+        val Discover =
+            BrowseArt(
+                DpSize(660.dp, 371.dp),
+                side = listOf(0f to 1f, 0.5f to 0.55f, 1f to 0.1f),
+                floor = listOf(0f to 0.3f, 0.5f to 0.7f, 1f to 1f),
+            )
+    }
+}
+
 /** Behind the rows: the art of the show focus rests on, at the top right, faded into the page on the left and below. */
 @Composable
-internal fun BoxScope.BrowseBackdrop(rested: RestedShow?) {
+internal fun BoxScope.BrowseBackdrop(
+    rested: RestedShow?,
+    look: BrowseArt = BrowseArt.Home,
+) {
     val base = NeoTheme.colors.bgBase
     val dimensions = NeoTheme.dimensions
     val context = LocalPlatformContext.current
@@ -185,12 +212,11 @@ internal fun BoxScope.BrowseBackdrop(rested: RestedShow?) {
         modifier =
             Modifier
                 .align(Alignment.TopEnd)
-                .size(BrowseArtWidth, BrowseArtHeight)
+                .size(look.size)
                 .drawWithCache {
-                    val side =
-                        Brush.horizontalGradient(0f to base, 0.4f to base.copy(alpha = 0.55f), 1f to base.copy(alpha = 0f))
-                    val floor =
-                        Brush.verticalGradient(0.3f to base.copy(alpha = 0f), 0.65f to base.copy(alpha = 0.72f), 1f to base)
+                    fun List<Pair<Float, Float>>.stops() = map { (at, alpha) -> at to base.copy(alpha = alpha) }.toTypedArray()
+                    val side = Brush.horizontalGradient(*look.side.stops())
+                    val floor = Brush.verticalGradient(*look.floor.stops())
                     onDrawWithContent {
                         drawContent()
                         drawRect(side)

@@ -30,13 +30,15 @@ private val DotSize = 3.dp
 
 /**
  * A show's facts on one line, with a dot between each: its rating with a star, its format and year and, unless [short],
- * how many episodes it has and its first genre.
+ * how many episodes it has and its first genre. With [yearKnown], such as in a list of one year's shows, a short line has
+ * the episodes in place of the year.
  */
 @Composable
 internal fun ShowMeta(
     card: AnimeCard,
     modifier: Modifier = Modifier,
     short: Boolean = false,
+    yearKnown: Boolean = false,
 ) {
     val colors = NeoTheme.colors
     val style = NeoTheme.typography.label
@@ -45,7 +47,7 @@ internal fun ShowMeta(
     val facts =
         listOfNotNull(
             card.formatName(),
-            card.seasonYear?.toString(),
+            if (short && yearKnown) card.episodesOrYear() else card.seasonYear?.toString(),
             card.episodes?.takeUnless { short }?.let { pluralStringResource(R.plurals.home_episodes, it, it) },
             card.genres.firstOrNull()?.takeUnless { short },
         )
@@ -67,3 +69,8 @@ internal fun ShowMeta(
         }
     }
 }
+
+/** "12 episodes", or the year while nobody knows how many there will be. */
+@Composable
+internal fun AnimeCard.episodesOrYear(): String? =
+    episodes?.let { pluralStringResource(R.plurals.home_episodes, it, it) } ?: seasonYear?.toString()
