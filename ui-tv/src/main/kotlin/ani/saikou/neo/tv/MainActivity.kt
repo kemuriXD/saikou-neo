@@ -489,7 +489,7 @@ class MainActivity :
                                     onRecommendations = { openRecommendations(animeId) },
                                     onWatchOrderShown = details::showWatchOrder,
                                     onRecommendationsShown = details::showRecommendations,
-                                    streams = { episode, back, modifier ->
+                                    streams = { episode, back, focus ->
                                         val show = (state as? DetailsState.Loaded)?.details ?: return@DetailsScreen
                                         // Asks the sources installed when the episode is picked, with the setting then.
                                         val servers =
@@ -544,7 +544,7 @@ class MainActivity :
                                                     // The answers outlive the page, so reopening it gives a failed source another chance.
                                                     onOpen = servers::retry,
                                                 ),
-                                            focusModifier = modifier,
+                                            focus = focus,
                                             film = show.card.format == "MOVIE",
                                             played = played?.takeIf { it.first == animeId && it.second == episode }?.third,
                                             failed = failedServers[animeId to episode].orEmpty(),

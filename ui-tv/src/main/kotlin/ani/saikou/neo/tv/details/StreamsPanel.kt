@@ -81,7 +81,8 @@ private val PillGap = 8.dp
  * through [actions]. [title] names the show where a source couldn't find it, and [film] is for one with no episodes.
  *
  * Focus starts on Best available and stays in the panel. [played] is the server the player played last for this episode,
- * which takes focus once it shows. [focusModifier] goes on what the page gives focus to. Servers [failed] in the player are marked, and can still be picked (#760).
+ * which takes focus once it shows. The page gives the panel focus with [focus]. Servers [failed] in the player are marked,
+ * and can still be picked (#760).
  */
 @Composable
 internal fun StreamsPanel(
@@ -92,7 +93,7 @@ internal fun StreamsPanel(
     onEdition: (SubOrDub) -> Unit,
     onRetry: (InstalledSource) -> Unit,
     actions: StreamsActions,
-    focusModifier: Modifier = Modifier,
+    focus: FocusRequester,
     film: Boolean = false,
     played: PlayServer? = null,
     failed: Set<PlayServer> = emptySet(),
@@ -101,7 +102,7 @@ internal fun StreamsPanel(
     // Set by See why, which shows each source's reason in place of the dialog.
     var reasons by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        val inside = focusModifier.keepsArrowsIn()
+        val inside = Modifier.focusRequester(focus).keepsArrowsIn()
         when (val outcome = state.outcome.takeUnless { reasons && it == StreamsOutcome.NothingPlays }) {
             StreamsOutcome.NoSources -> {
                 NoSources(actions.onAddSource, inside)
@@ -131,7 +132,7 @@ internal fun StreamsPanel(
                         },
                     )
                     // Focus asked for by the page goes to the list, past the pills.
-                    Servers(state, episode, title, onPick, onEdition, onRetry, played, failed, focusModifier)
+                    Servers(state, episode, title, onPick, onEdition, onRetry, played, failed, focus)
                 }
             }
         }
@@ -202,7 +203,7 @@ private fun ColumnScope.Servers(
     onRetry: (InstalledSource) -> Unit,
     played: PlayServer?,
     failed: Set<PlayServer>,
-    listModifier: Modifier,
+    focus: FocusRequester,
 ) {
     val report = LocalReportThis.current
     val rows = remember(state, failed, report) { state.rows(failed, canReport = report != null) }
@@ -248,7 +249,7 @@ private fun ColumnScope.Servers(
     LazyColumn(
         state = listState,
         modifier =
-            listModifier.weight(1f, fill = false).onPreviewKeyEvent {
+            Modifier.focusRequester(focus).weight(1f, fill = false).onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown) moved = true
                 false
             },

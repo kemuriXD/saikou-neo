@@ -148,7 +148,7 @@
     <string name="details_today">Today</string>
     <string name="details_starts">Starts %1$s</string>
     <!-- The newest episode, until about when the next one airs. -->
-    <string name="details_episode_out">Episode %1$d out now</string>
+    <string name="details_episode_out" tools:ignore="PluralsCandidate">Episode %1$d out now</string>
     <string name="details_episode_then">Episode %1$d: %2$s</string>
     <string name="details_finished">Finished</string>
     <plurals name="details_all_out">
