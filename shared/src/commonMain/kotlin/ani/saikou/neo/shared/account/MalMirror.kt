@@ -89,6 +89,8 @@ public data class MalPending(
     val changes: List<MalChange>,
     /** When the first of [changes] was made, in seconds since 1970, so the oldest go first. 0 for one kept by an earlier version. */
     val madeAt: Long = 0,
+    /** AniList said the show isn't private since the last of [changes] was made, so they can go (ADR 0107). */
+    val checked: Boolean = true,
 ) {
     public constructor(animeId: Int, malId: Int?, userId: Long, change: MalChange) : this(animeId, malId, userId, listOf(change))
 }
@@ -205,13 +207,14 @@ public class MalMirror(
         change: MalChange,
         noticed: Boolean,
     ) {
-        changed(animeId, listOf(change), noticed)
+        changed(animeId, listOf(change), noticed, checked = true)
     }
 
     override fun changed(
         animeId: Int,
         changes: List<MalChange>,
         noticed: Boolean,
+        checked: Boolean,
     ) {
         // MyAnimeList never gets the score (ADR 0082).
         val added = changes.filter { it !is MalChange.Scored }
@@ -224,13 +227,48 @@ public class MalMirror(
             if (malId == null && animeId in notOnMal) return@locked
             val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId }
             val changes = added.fold(waiting?.changes.orEmpty()) { list, change -> list.then(change) }
-            val pending = MalPending(animeId, malId ?: waiting?.malId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
+            val pending =
+                MalPending(
+                    animeId,
+                    malId ?: waiting?.malId,
+                    userId,
+                    changes,
+                    waiting?.madeAt?.takeIf { it > 0 } ?: now(),
+                    checked && waiting?.checked != false,
+                )
             // Watching an earlier episode again adds nothing to a later one still waiting.
             if (changes != waiting?.changes) {
                 queue.put(pending)
                 if (noticed) undos[animeId] = Undo.Waiting(pending, replaced = waiting)
+            } else if (pending.checked != waiting.checked) {
+                queue.put(pending)
             }
             schedule.poke()
+        }
+    }
+
+    /**
+     * Once AniList says [animeId] isn't private, the changes waiting to hear that can go. For a private show they're
+     * dropped, with any Undo that would write to MyAnimeList, and what's already there is left alone (ADR 0107).
+     */
+    override fun listed(
+        animeId: Int,
+        private: Boolean,
+    ) {
+        locked {
+            if (private) undos.remove(animeId)
+            val userId = access.userId() ?: return@locked
+            val waiting = queue.all().firstOrNull { it.animeId == animeId && it.userId == userId } ?: return@locked
+            if (private) {
+                queue.remove(animeId)
+            } else if (!waiting.checked) {
+                val checked = waiting.copy(checked = true)
+                queue.put(checked)
+                (undos[animeId] as? Undo.Waiting)
+                    ?.takeIf { it.pending == waiting }
+                    ?.let { undos[animeId] = it.copy(pending = checked) }
+                schedule.poke()
+            }
         }
     }
 
@@ -349,7 +387,8 @@ public class MalMirror(
         val asked =
             inCalls<Pair<MalSignedIn, Int?>?>(null) {
                 access.signedIn(refresh = false)?.let { signedIn ->
-                    signedIn to queue.all().sortedBy { it.madeAt }.firstNotNullOfOrNull { it.malId ?: ids.malId(it.animeId) }
+                    val order = queue.all().filter { it.checked }.sortedBy { it.madeAt }
+                    signedIn to order.firstNotNullOfOrNull { it.malId ?: ids.malId(it.animeId) }
                 }
             } ?: return false
         val (signedIn, malId) = asked
@@ -423,7 +462,8 @@ public class MalMirror(
                 settled(pending, sent = null)
                 continue
             }
-            if (pending.animeId in skipped) continue
+            // One AniList may yet call private waits for it.
+            if (pending.animeId in skipped || !pending.checked) continue
             // A show whose ID AniList hasn't given yet waits for it.
             val malId = pending.malId ?: ids.malId(pending.animeId) ?: continue
             return Pick.Show(signedIn, pending, malId, more = order.size > 1)

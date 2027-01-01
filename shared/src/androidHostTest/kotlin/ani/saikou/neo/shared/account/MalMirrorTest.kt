@@ -196,6 +196,93 @@ class MalMirrorTest {
         }
 
     @Test
+    fun anUncheckedChangeWaitsUntilAniListSaysTheShowIsntPrivate() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, listOf(MalChange.Watched(4)), noticed = false, checked = false)
+            mirror.flush()
+            runCurrent()
+
+            assertTrue(client.tokens.isEmpty())
+            assertEquals(1, queue.items.size)
+
+            mirror.listed(101, private = false)
+            runCurrent()
+
+            assertEquals(listOf(21 to ProgressUpdate(4, null, null)), client.saved)
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aPrivateShowsChangesAreDroppedAndItsCopyIsLeftAlone() =
+        runTest {
+            val client = FakeMal()
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, listOf(MalChange.Removed), noticed = true, checked = false)
+            mirror.listed(101, private = true)
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.tokens.isEmpty())
+            assertTrue(queue.items.isEmpty())
+        }
+
+    // It was made while the show was public, and MyAnimeList was down.
+    @Test
+    fun aChangeStillWaitingIsDroppedOnceTheShowIsPrivate() =
+        runTest {
+            val client = FakeMal(failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+            mirror.changed(101, MalChange.Watched(4))
+            runCurrent()
+            client.failWith = null
+
+            mirror.listed(101, private = true)
+            mirror.flush()
+            runCurrent()
+
+            assertTrue(client.saved.isEmpty())
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
+    fun aChangeSentBeforeTheShowWasPrivateIsntPutBack() =
+        runTest {
+            val client = FakeMal()
+            val mirror = mirror(client)
+            mirror.changed(101, listOf(MalChange.Watched(4)), noticed = true)
+            runCurrent()
+            client.entry = ShowEntry(12, ListEntry(ListStatus.WATCHING, 4, hasStartDate = true))
+
+            mirror.listed(101, private = true)
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(client.restored.isEmpty())
+        }
+
+    @Test
+    fun undoStillTakesOutAChangeThatWasCheckedWhileItWaited() =
+        runTest {
+            val client = FakeMal(failWith = AniListError.Network("offline"))
+            val queue = MemoryQueue()
+            val mirror = mirror(client, queue)
+
+            mirror.changed(101, listOf(MalChange.Watched(4)), noticed = true, checked = false)
+            mirror.listed(101, private = false)
+            mirror.undo(101)
+            runCurrent()
+
+            assertTrue(queue.items.isEmpty())
+        }
+
+    @Test
     fun anEpisodeMyAnimeListIsAlreadyPastIsNotSent() =
         runTest {
             val client = FakeMal(ShowEntry(12, ListEntry(ListStatus.WATCHING, 5, hasStartDate = true)))

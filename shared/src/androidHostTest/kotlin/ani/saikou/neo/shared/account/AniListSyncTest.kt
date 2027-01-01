@@ -211,6 +211,26 @@ class AniListSyncTest {
             if (noticed) this.noticed += animeId
         }
 
+        // In the order they came, with each change.
+        val said = mutableListOf<String>()
+
+        override fun changed(
+            animeId: Int,
+            changes: List<MalChange>,
+            noticed: Boolean,
+            checked: Boolean,
+        ) {
+            said += if (checked) "changed" else "unchecked"
+            super.changed(animeId, changes, noticed, checked)
+        }
+
+        override fun listed(
+            animeId: Int,
+            private: Boolean,
+        ) {
+            said += if (private) "private" else "public"
+        }
+
         override fun flush() {
             flushes++
         }
@@ -233,6 +253,47 @@ class AniListSyncTest {
             runCurrent()
 
             assertEquals(listOf<Pair<Int, MalChange>>(101 to MalChange.Watched(4)), mirror.changed)
+        }
+
+    // The change waits for what AniList says about the show when it's asked to save it.
+    @Test
+    fun theMirrorHearsWhetherTheShowIsPrivateAfterEachChange() =
+        runTest {
+            for (private in listOf(false, true)) {
+                val mirror = RecordingMirror()
+                val show = onMal.copy(entry = onMal.entry?.copy(private = private))
+
+                sync(FakeClient(show), MemoryQueue(), mirror = mirror).watching(101, 4)
+                runCurrent()
+
+                assertEquals(listOf("unchecked", if (private) "private" else "public"), mirror.said)
+            }
+        }
+
+    @Test
+    fun whileAniListCantBeReachedWhatItLastSaidAboutTheShowCounts() =
+        runTest {
+            val mirror = RecordingMirror()
+            val client = FakeClient(onMal)
+            val sync = sync(client, MemoryQueue(), mirror = mirror)
+            sync.entry(101)
+            client.failWith = AniListError.Network("offline")
+
+            sync.watching(101, 4)
+            runCurrent()
+
+            assertEquals(listOf("public", "unchecked", "public"), mirror.said)
+        }
+
+    @Test
+    fun aShowAniListWasNeverAskedAboutStaysUncheckedWhileItCantBeReached() =
+        runTest {
+            val mirror = RecordingMirror()
+
+            sync(FakeClient(failWith = AniListError.Network("offline")), MemoryQueue(), mirror = mirror).watching(101, 4)
+            runCurrent()
+
+            assertEquals(listOf("unchecked"), mirror.said)
         }
 
     @Test

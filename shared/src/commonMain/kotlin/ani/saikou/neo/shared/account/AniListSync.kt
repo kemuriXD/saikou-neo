@@ -186,14 +186,24 @@ public interface ListMirror {
         noticed: Boolean = false,
     )
 
-    /** The TV made [changes] to [animeId] as one, so they're kept as one too. */
+    /**
+     * The TV made [changes] to [animeId] as one, so they're kept as one too. Not [checked] when AniList hasn't said yet
+     * whether the show is private, so they wait for [listed] (ADR 0107).
+     */
     public fun changed(
         animeId: Int,
         changes: List<MalChange>,
         noticed: Boolean,
+        checked: Boolean = true,
     ) {
         changes.forEach { changed(animeId, it, noticed) }
     }
+
+    /** AniList says whether the user's entry for [animeId] is [private]. What waits for a private show is dropped. */
+    public fun listed(
+        animeId: Int,
+        private: Boolean,
+    )
 
     /** Sends what's waiting. */
     public fun flush()
@@ -399,6 +409,7 @@ public class AniListSync(
                 is AniListResult.Failure -> if (read.error.retry == Retry.Later) known.value[animeId] else null
             } ?: return null
         mirror?.learned(animeId, show.malId)
+        mirror?.listed(animeId, show.private)
         return OnYourList(signedIn.profile.id, withWaiting(show, animeId, signedIn.profile.id))
     }
 
@@ -563,10 +574,9 @@ public class AniListSync(
         val signedIn = account() ?: return false
         if (forUser != null && signedIn.profile.id != forUser) return false
         if (settings().privateMode) return false
-        val kept = enqueue(animeId, signedIn.profile.id, changes, spec) ?: return false
-        // MyAnimeList gets it whether or not AniList does, except the score, which it never gets (ADR 0082).
-        val mirrored = changes.filter { it !is MalChange.Scored && it !is MalChange.Restored }
-        if (mirrored.isNotEmpty()) mirror?.changed(animeId, mirrored, noticed)
+        val kept = enqueue(animeId, signedIn.profile.id, changes, spec, noticed) ?: return false
+        // Nothing will ask AniList soon, so what it last said about the show being private counts (ADR 0107).
+        if (schedule.holding || signedIn.token.expiresAtEpochSeconds <= now()) sayListed(animeId)
         kept.sayNow?.let {
             AppLog.i(TAG, "A list change is kept for later while AniList can't be reached")
             savedForLater(it)
@@ -590,6 +600,7 @@ public class AniListSync(
         userId: Int,
         added: List<MalChange>,
         spec: ToldSpec?,
+        noticed: Boolean = false,
     ): Kept? =
         queueLock.withLock {
             if (account()?.profile?.id != userId) return@withLock null
@@ -598,6 +609,10 @@ public class AniListSync(
             val pending = AniListPending(animeId, userId, changes, waiting?.madeAt?.takeIf { it > 0 } ?: now())
             // Watching an earlier episode again adds nothing to a later one still waiting.
             if (changes != waiting?.changes) queue.put(pending)
+            // MyAnimeList gets it whether or not AniList does, except the score, which it never gets (ADR 0082). It's told
+            // before a try can take the change, so the try's answer about the show being private always comes after.
+            val mirrored = added.filter { it !is MalChange.Scored && it !is MalChange.Restored }
+            if (mirrored.isNotEmpty()) mirror?.changed(animeId, mirrored, noticed, checked = false)
             // The same episode again, from an earlier try, is still this change saved for later (#504).
             val fresh = waiting?.changes != changes || changes.lastOrNull() == added.last()
             val said = Told(pending, waiting, spec ?: return@withLock Kept(pending, null)).takeIf { fresh }
@@ -614,6 +629,11 @@ public class AniListSync(
         val entry = withWaiting(show, pending.animeId, pending.userId).entry
         yourList?.forget()
         changed.tryEmit(ListChange(pending.animeId, entry?.status, pending.userId, entry?.progress))
+    }
+
+    // Tells the mirror what AniList last said about [animeId] being private, if it was asked since the app started.
+    private fun sayListed(animeId: Int) {
+        known.value[animeId]?.let { mirror?.listed(animeId, it.private) }
     }
 
     private fun remember(
@@ -853,11 +873,18 @@ public class AniListSync(
         budget?.await()
         val show =
             when (val read = reported(client.showEntry(token, pending.animeId))) {
-                is AniListResult.Success -> read.value
-                is AniListResult.Failure -> return read.error
+                is AniListResult.Success -> {
+                    read.value
+                }
+
+                is AniListResult.Failure -> {
+                    sayListed(pending.animeId)
+                    return read.error
+                }
             }
         remember(pending.animeId, show)
         mirror?.learned(pending.animeId, show.malId)
+        mirror?.listed(pending.animeId, show.private)
         val changes = pending.changes
         // A removal or an Undo takes the entry back to a known place first, and what came after starts from there.
         val reset = changes.indexOfLast { it == MalChange.Removed || it is MalChange.Restored }
@@ -1009,6 +1036,9 @@ public class AniListSync(
                 }
             }.await()
 }
+
+// A show that isn't on the list has nothing private about it.
+private val ShowEntry.private: Boolean get() = entry?.private == true
 
 // How a try says what happened to a change: the show's [title] in case AniList can't be read, whether an episode watched
 // or marked made it ([byEpisode]), whether the player did ([fromWatching]), and what a refusal says.
