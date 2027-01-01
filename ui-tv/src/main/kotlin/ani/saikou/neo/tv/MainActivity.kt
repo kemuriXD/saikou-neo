@@ -580,8 +580,10 @@ class MainActivity :
                                 )
                             },
                             search = { openDetails, openGenre ->
-                                val search = viewModel { SearchViewModel(client, KitsuClient(), app.recentSearches) }
+                                val search = viewModel { SearchViewModel(client, KitsuClient(), app.recentSearches, library::art) }
                                 val state by search.state.collectAsStateWithLifecycle()
+                                val nothingTyped = state.query.isEmpty()
+                                LaunchedEffect(nothingTyped) { if (nothingTyped) search.showStart() }
                                 SearchScreen(
                                     state,
                                     onType = search::type,

@@ -161,3 +161,9 @@ public enum class AnimeSeason {
         }
     }
 }
+
+/** What's [popular] right now, and a picture for each genre that has one, by AniList's name for the genre. */
+public data class SearchStart(
+    val popular: List<AnimeCard>,
+    val genrePictures: Map<String, String>,
+)

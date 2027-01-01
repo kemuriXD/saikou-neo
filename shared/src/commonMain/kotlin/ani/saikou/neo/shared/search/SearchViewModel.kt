@@ -8,7 +8,11 @@ import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.KitsuClient
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.SearchFilter
+import ani.saikou.neo.shared.catalogue.ShowArt
+import ani.saikou.neo.shared.catalogue.art
 import ani.saikou.neo.shared.catalogue.problem
+import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.shared.home.RestedShow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +62,12 @@ public data class SearchState(
     val filter: SearchFilter = SearchFilter.ALL,
     /** The last searches a result was opened from, newest first. */
     val recent: List<String> = emptyList(),
+    /** The first show found, with its art once that's looked up. */
+    val best: RestedShow? = null,
+    /** What's popular right now, for before you type. Empty until it's in. */
+    val popular: List<AnimeCard> = emptyList(),
+    /** A picture for each genre that has one. */
+    val genreArt: Map<SearchGenre, String> = emptyMap(),
 )
 
 // Long enough to wait out a run of key presses on a remote.
@@ -66,19 +76,42 @@ private const val RESULTS = 24
 
 /**
  * Search as you type: AniList is asked once typing pauses. When it finds nothing, [kitsu], which forgives typos, says
- * which show was meant. A search a result is opened from goes into [recent].
+ * which show was meant. A search a result is opened from goes into [recent]. [art] finds the best match's picture and
+ * logo.
  */
 public class SearchViewModel(
     private val client: AniListClient,
     private val kitsu: KitsuClient,
     private val recent: RecentSearches,
+    private val art: suspend (AnimeCard) -> ShowArt? = { null },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SearchState())
     public val state: StateFlow<SearchState> = mutableState.asStateFlow()
     private var search: Job? = null
+    private var start: Job? = null
+    private var bestArt: Job? = null
 
     init {
         viewModelScope.launch { recent.searches.collect { searches -> mutableState.update { it.copy(recent = searches) } } }
+    }
+
+    /** Call when Search shows with nothing typed, to get what it shows then. It's only asked for until it's in. */
+    public fun showStart() {
+        if (start?.isActive == true || state.value.popular.isNotEmpty()) return
+        start =
+            viewModelScope.launch {
+                val found = (client.searchStart() as? AniListResult.Success)?.value ?: return@launch
+                mutableState.update { state ->
+                    state.copy(
+                        popular = found.popular,
+                        genreArt =
+                            SearchGenre.entries
+                                .mapNotNull { genre ->
+                                    found.genrePictures[genre.aniListName]?.let { genre to it }
+                                }.toMap(),
+                    )
+                }
+            }
     }
 
     /** Call when a result is opened, so the search that found it is kept with the recent ones. */
@@ -166,6 +199,23 @@ public class SearchViewModel(
                 val suggestion =
                     if (items.isEmpty() && state.value.filter == SearchFilter.ALL) kitsu.aniListId(text)?.let { client.card(it) } else null
                 mutableState.update { it.copy(results = SearchResults.Found(text, items, suggestion)) }
+                items.firstOrNull()?.let(::showBest)
+            }
+    }
+
+    private fun showBest(card: AnimeCard) {
+        if (state.value.best
+                ?.card
+                ?.id == card.id
+        ) {
+            return
+        }
+        mutableState.update { it.copy(best = RestedShow(card)) }
+        bestArt?.cancel()
+        bestArt =
+            viewModelScope.launch {
+                val found = art(card)
+                mutableState.update { it.copy(best = RestedShow(card, found?.logo ?: Logo.None, found?.backdrop ?: card.art)) }
             }
     }
 }

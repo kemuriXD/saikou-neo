@@ -138,7 +138,11 @@ private class ScreenPlace {
         returning = true
         val rect = focused
         focused = null
-        if (rect == null || node?.focusAt(rect) != true) otherwise()
+        if (rect == null || node?.focusAt(rect) != true) {
+            otherwise()
+            // The place isn't found while the sidebar's focused item lies over it, so it's tried again with focus off that.
+            if (rect != null) node?.focusAt(rect)
+        }
         returning = false
     }
 }

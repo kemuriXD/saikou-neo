@@ -1,0 +1,96 @@
+{
+  "data": {
+    "popular": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 154587,
+          "title": {
+            "romaji": "Sousou no Frieren",
+            "english": "Frieren: Beyond Journey’s End",
+            "native": "葬送のフリーレン"
+          },
+          "coverImage": {
+            "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg",
+            "color": "#bbf1a1"
+          },
+          "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-ivXNJ23SM1xB.jpg",
+          "format": "TV",
+          "episodes": 28,
+          "averageScore": 91,
+          "season": "FALL",
+          "seasonYear": 2023
+        }
+      ]
+    },
+    "action": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 1,
+          "bannerImage": "https://example.com/1.jpg"
+        },
+        {
+          "__typename": "Media",
+          "id": 2,
+          "bannerImage": null
+        }
+      ]
+    },
+    "comedy": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 1,
+          "bannerImage": "https://example.com/1.jpg"
+        },
+        {
+          "__typename": "Media",
+          "id": 2,
+          "bannerImage": null
+        },
+        {
+          "__typename": "Media",
+          "id": 3,
+          "bannerImage": "https://example.com/3.jpg"
+        }
+      ]
+    },
+    "fantasy": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 4,
+          "bannerImage": "https://example.com/4.jpg"
+        }
+      ]
+    },
+    "romance": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 5,
+          "bannerImage": "https://example.com/5.jpg"
+        }
+      ]
+    },
+    "sciFi": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 6,
+          "bannerImage": "https://example.com/6.jpg"
+        }
+      ]
+    },
+    "music": {
+      "media": [
+        {
+          "__typename": "Media",
+          "id": 2,
+          "bannerImage": null
+        }
+      ]
+    }
+  }
+}

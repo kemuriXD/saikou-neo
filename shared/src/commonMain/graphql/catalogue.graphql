@@ -242,3 +242,47 @@ query AnimeOnList($ids: [Int]!) {
     }
   }
 }
+
+# What Search shows before you type: what's popular right now, and a few well-known shows of each genre for its picture.
+query SearchStart($perPage: Int!, $statusNot: MediaStatus) {
+  popular: Page(perPage: $perPage) {
+    media(type: ANIME, isAdult: false, sort: [TRENDING_DESC], status_not: $statusNot) {
+      ...AnimeCardFields
+    }
+  }
+  action: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Action") {
+      ...GenrePictureFields
+    }
+  }
+  comedy: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Comedy") {
+      ...GenrePictureFields
+    }
+  }
+  fantasy: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Fantasy") {
+      ...GenrePictureFields
+    }
+  }
+  romance: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Romance") {
+      ...GenrePictureFields
+    }
+  }
+  sciFi: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Sci-Fi") {
+      ...GenrePictureFields
+    }
+  }
+  music: Page(perPage: 6) {
+    media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC], genre: "Music") {
+      ...GenrePictureFields
+    }
+  }
+}
+
+fragment GenrePictureFields on Media {
+  id
+  bannerImage
+}
