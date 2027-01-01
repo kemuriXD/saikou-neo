@@ -3,6 +3,7 @@ package ani.saikou.neo.tv.player
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.media3.common.C
@@ -46,12 +47,19 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val MB = 1024L * 1024
 
-/** An endless recording at [BYTES_PER_SECOND], which runs the app out of memory once [fullAfter] bytes have loaded. */
+/**
+ * An endless recording at [BYTES_PER_SECOND], which runs the app out of memory once [fullAfter] bytes have loaded. Only
+ * about the first megabyte loads until [restAfter] opens.
+ */
 private class Recording(
     private val fullAfter: Long = Long.MAX_VALUE,
+    private val restAfter: CountDownLatch? = null,
 ) : MediaResponse {
     private val header = wavHeader()
     private var loaded = 0L
@@ -64,6 +72,7 @@ private class Recording(
         length: Int,
     ): Int {
         if (loaded >= fullAfter) throw OutOfMemoryError("Full")
+        if (loaded >= MB) restAfter?.await(30, TimeUnit.SECONDS)
         val count =
             if (loaded < header.size) {
                 minOf(
@@ -280,14 +289,20 @@ class PlayerBufferTest {
     @Test
     fun theVideoPlaysOnWhenItsSubtitlesWontLoad() {
         SubtitleFormat.entries.forEach { format ->
-            var asked = 0
+            val asked = AtomicInteger()
+            val askedOnce = CountDownLatch(1)
             val player =
-                load(Recording(), 32 * MB, "", format) {
-                    asked++
+                load(Recording(restAfter = askedOnce), 128 * MB, "", format) {
+                    asked.incrementAndGet()
+                    askedOnce.countDown()
                     throw SourceException.LinkExpired()
                 }
             player.play()
-            waitFor { player.playbackState == Player.STATE_READY && asked > 0 }
+            val from = SystemClock.elapsedRealtime()
+            waitFor { player.playbackState == Player.STATE_READY }
+            val took = SystemClock.elapsedRealtime() - from
+            // Every try at a broken SRT file once held the video up for 15 seconds (#862).
+            assertTrue("$format started after $took ms", took < 5_000)
 
             // Long enough for every try at the file.
             repeat(200) {
@@ -295,8 +310,35 @@ class PlayerBufferTest {
                 Thread.sleep(1)
             }
 
-            assertEquals("$format", Player.STATE_READY, player.playbackState)
+            // The playback state can't be checked, as sound plays at once here and can empty the player.
+            assertTrue("$format was asked for $asked times", asked.get() in 1..3)
+            assertTrue("$format stopped it loading ahead", player.bufferedPosition > player.currentPosition)
             assertEquals("$format", null, error)
+            player.release()
+        }
+    }
+
+    @Test
+    fun aSubtitleFileThatFailsOnceIsAskedForAgain() {
+        val files =
+            mapOf(
+                SubtitleFormat.Vtt to "WEBVTT\n\n00:00.000 --> 10:00.000\nHere\n",
+                SubtitleFormat.Srt to "1\n00:00:00,000 --> 00:10:00,000\nHere\n",
+            )
+
+        files.forEach { (format, file) ->
+            val asked = AtomicInteger()
+            val player =
+                load(Recording(), 128 * MB, file, format) {
+                    if (asked.getAndIncrement() ==
+                        0
+                    ) {
+                        throw IOException("Connection reset")
+                    }
+                }
+            player.play()
+
+            waitFor { player.currentCues.cues.map { "${it.text}" } == listOf("Here") }
             player.release()
         }
     }
