@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.library.LibraryChoice
 import ani.saikou.neo.shared.library.LibraryFilter
 import ani.saikou.neo.shared.library.LibraryList
@@ -460,4 +461,31 @@ class SettingsStoreTest {
                     ),
             )
     }
+
+    @Test
+    fun browsingSettingsStartAsHomeWasAndKeepTheirChoice() =
+        runBlocking {
+            val defaults = Settings()
+            assertEquals(SpotlightChoice.CHANGES, defaults.spotlight)
+            assertEquals(HomeRow.entries.toSet(), defaults.homeRows)
+            assertEquals(StartScreen.HOME, defaults.openOn)
+            assertEquals(true, defaults.titleArtwork)
+            assertEquals(false, defaults.moveLess)
+            val (first, scope) = store()
+            assertEquals(defaults, first.settings.first())
+            val chosen =
+                defaults.copy(
+                    spotlight = SpotlightChoice.STILL,
+                    homeRows = setOf(HomeRow.TRENDING),
+                    openOn = StartScreen.YOUR_LIST,
+                    titleArtwork = false,
+                    moveLess = true,
+                )
+            first.update { chosen }
+            scope.coroutineContext.job.cancelAndJoin()
+
+            val (second, _) = store()
+
+            assertEquals(chosen, second.settings.first())
+        }
 }

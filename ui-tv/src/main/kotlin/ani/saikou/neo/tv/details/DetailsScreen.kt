@@ -3,6 +3,7 @@ package ani.saikou.neo.tv.details
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,6 +73,7 @@ import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.AmbientBackdrop
 import ani.saikou.neo.tv.home.displayTitle
+import ani.saikou.neo.tv.theme.LocalLook
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
 import ani.saikou.neo.tv.ui.LocalReportThis
@@ -294,7 +296,8 @@ private fun DetailsPage(
     val sectionRoom = (screenHeight - LiftedTabsTop - TabsAboveSection).coerceAtLeast(0.dp)
     val raised by animateFloatAsState(
         targetValue = if (lifted) 1f else 0f,
-        animationSpec = tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
+        animationSpec =
+            if (LocalLook.current.moveLess) snap() else tween(dimensions.durationBackdropMillis, easing = dimensions.easeStandard),
         label = "lift",
     )
     Box(modifier.fillMaxSize().background(NeoTheme.colors.bgBase)) {

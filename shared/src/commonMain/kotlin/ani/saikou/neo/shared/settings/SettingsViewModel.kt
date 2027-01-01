@@ -32,6 +32,10 @@ public enum class Setting(
     SUBTITLE_LANGUAGE(SubtitleLanguage.entries),
     QUALITY(QualityDefault.entries),
     CRASH_REPORTS(OffOn),
+    SPOTLIGHT(SpotlightChoice.entries),
+    OPEN_ON(StartScreen.entries),
+    TITLE_ARTWORK(OffOn),
+    MOVE_LESS(OffOn),
 }
 
 /** The value [setting] has now, one of its [Setting.choices]. */
@@ -55,6 +59,10 @@ public operator fun Settings.get(setting: Setting): Any =
         Setting.SUBTITLE_LANGUAGE -> subtitleLanguage
         Setting.QUALITY -> quality
         Setting.CRASH_REPORTS -> crashReports
+        Setting.SPOTLIGHT -> spotlight
+        Setting.OPEN_ON -> openOn
+        Setting.TITLE_ARTWORK -> titleArtwork
+        Setting.MOVE_LESS -> moveLess
     }
 
 internal fun Settings.with(
@@ -80,6 +88,10 @@ internal fun Settings.with(
         Setting.SUBTITLE_LANGUAGE -> copy(subtitleLanguage = value as SubtitleLanguage)
         Setting.QUALITY -> copy(quality = value as QualityDefault)
         Setting.CRASH_REPORTS -> copy(crashReports = value as Boolean)
+        Setting.SPOTLIGHT -> copy(spotlight = value as SpotlightChoice)
+        Setting.OPEN_ON -> copy(openOn = value as StartScreen)
+        Setting.TITLE_ARTWORK -> copy(titleArtwork = value as Boolean)
+        Setting.MOVE_LESS -> copy(moveLess = value as Boolean)
     }
 
 /** The Settings screen's state: the saved settings, or null until they're read. */
@@ -97,7 +109,7 @@ public class SettingsViewModel(
         viewModelScope.launch { store.update { it.with(setting, value) } }
     }
 
-    /** Ticks [item] of [list] when [on], else unticks it, and saves it. The last format stays ticked. */
+    /** Ticks [item] of [list] when [on], else unticks it, and saves it. The last format or Home row stays ticked. */
     public fun tick(
         list: TickList,
         item: Any,

@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.settings
 
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -100,5 +101,15 @@ class TickListTest {
         assertEquals(false, settings[Setting.SHORT_EPISODES])
         assertEquals(listOf(false, true), Setting.CHINESE_ANIMATION.choices)
         assertEquals(listOf(false, true), Setting.SHORT_EPISODES.choices)
+    }
+
+    @Test
+    fun theLastHomeRowStaysTicked() {
+        val onlyTrending = Settings(homeRows = setOf(HomeRow.TRENDING))
+
+        assertEquals(true, onlyTrending.isLastTick(TickList.HOME_ROWS, HomeRow.TRENDING))
+        assertEquals(onlyTrending, onlyTrending.withTick(TickList.HOME_ROWS, HomeRow.TRENDING, false))
+        val two = onlyTrending.withTick(TickList.HOME_ROWS, HomeRow.POPULAR, true)
+        assertEquals(setOf<Any>(HomeRow.TRENDING, HomeRow.POPULAR), two.ticked(TickList.HOME_ROWS))
     }
 }

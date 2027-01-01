@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.tv.theme.LocalLook
 import ani.saikou.neo.tv.theme.NeoTheme
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -64,6 +65,8 @@ internal fun ShowTitle(
     box: DpSize = LogoBox,
     text: @Composable () -> Unit,
 ) {
+    // With Title artwork off in Settings, every title is in words.
+    val logo = if (LocalLook.current.titleArtwork) logo else Logo.None
     var failed by remember(logo) { mutableStateOf(false) }
     // The size it's drawn at, once it has loaded.
     var drawn by remember(logo) { mutableStateOf<DpSize?>(null) }
@@ -113,8 +116,9 @@ internal fun ShowTitle(
 @Composable
 internal fun PreloadLogo(logo: Logo.Image?) {
     val context = LocalPlatformContext.current
-    LaunchedEffect(logo) {
-        logo?.let { SingletonImageLoader.get(context).enqueue(logoRequest(context, it.url)) }
+    val wanted = LocalLook.current.titleArtwork
+    LaunchedEffect(logo, wanted) {
+        logo?.takeIf { wanted }?.let { SingletonImageLoader.get(context).enqueue(logoRequest(context, it.url)) }
     }
 }
 

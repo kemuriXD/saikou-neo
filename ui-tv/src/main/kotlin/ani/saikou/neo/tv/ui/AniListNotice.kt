@@ -59,6 +59,7 @@ import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.theme.unlessMovingLess
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import android.view.KeyEvent as AndroidKeyEvent
@@ -352,7 +353,8 @@ internal fun <T : Any> NoticeDrop(
     // What to draw while it goes.
     var last by remember { mutableStateOf(shown) }
     if (shown != null && shown != last) last = shown
-    val drop = with(LocalDensity.current) { DROP.roundToPx() }
+    val distance = DROP.unlessMovingLess()
+    val drop = with(LocalDensity.current) { distance.roundToPx() }
     AnimatedVisibility(
         visible = shown != null,
         enter =

@@ -1,6 +1,7 @@
 package ani.saikou.neo.shared.settings
 
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.playback.SkipChoice
 
 /** What the viewer chose in Settings. A new install starts with these defaults. */
@@ -39,7 +40,23 @@ public data class Settings(
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
     /** The quality an episode starts at. */
     val quality: QualityDefault = QualityDefault.BEST,
+    /** What the featured shows at the top of Home do. */
+    val spotlight: SpotlightChoice = SpotlightChoice.CHANGES,
+    /** The rows Home lists. At least one stays on. */
+    val homeRows: Set<HomeRow> = HomeRow.entries.toSet(),
+    /** The screen the app opens on. */
+    val openOn: StartScreen = StartScreen.HOME,
+    /** Shows a show's logo as its title, where it has one, rather than the title in words. */
+    val titleArtwork: Boolean = true,
+    /** Leaves out the slow zoom on artwork and the larger slides. */
+    val moveLess: Boolean = false,
 )
+
+/** The spotlight moves on by itself, stays on a show until the viewer moves it, or isn't there. */
+public enum class SpotlightChoice { CHANGES, STILL, OFF }
+
+/** The screens the app can open on. Back from any but Home goes to Home. */
+public enum class StartScreen { HOME, DISCOVER, SCHEDULE, YOUR_LIST }
 
 /** Up next asks after this many [episodes] in a row with no button pressed, or never. */
 public enum class StillWatching(

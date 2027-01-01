@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import ani.saikou.neo.shared.account.ShowAnswers
 import ani.saikou.neo.shared.catalogue.ShowFormat
+import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.library.LibraryChoice
 import ani.saikou.neo.shared.library.LibraryChoices
 import ani.saikou.neo.shared.sources.UpdateCheckTimes
@@ -48,6 +49,13 @@ private val AudioKey = stringPreferencesKey("default_audio")
 private val SubtitlesKey = stringPreferencesKey("default_subtitles")
 private val SubtitleLanguageKey = stringPreferencesKey("subtitle_language")
 private val QualityKey = stringPreferencesKey("default_quality")
+private val SpotlightKey = stringPreferencesKey("home_spotlight")
+
+// The rows turned off, so a row added in a later version starts out on.
+private val HiddenHomeRows = stringSetPreferencesKey("home_rows_hidden")
+private val OpenOnKey = stringPreferencesKey("open_on")
+private val TitleArtwork = booleanPreferencesKey("title_artwork")
+private val MoveLess = booleanPreferencesKey("move_less")
 private val LibraryListKey = stringPreferencesKey("library_list")
 private val LibraryFilterKey = stringPreferencesKey("library_filter")
 private val LibrarySortKey = stringPreferencesKey("library_sort")
@@ -96,6 +104,11 @@ public class SettingsStore private constructor(
             saved[SubtitlesKey] = changed.subtitles.name
             saved[SubtitleLanguageKey] = changed.subtitleLanguage.name
             saved[QualityKey] = changed.quality.name
+            saved[SpotlightKey] = changed.spotlight.name
+            saved[HiddenHomeRows] = (HomeRow.entries - changed.homeRows).map { it.name }.toSet()
+            saved[OpenOnKey] = changed.openOn.name
+            saved[TitleArtwork] = changed.titleArtwork
+            saved[MoveLess] = changed.moveLess
         }
     }
 
@@ -209,6 +222,16 @@ private fun Preferences.toSettings(): Settings {
         subtitles = read(SubtitlesKey, defaults.subtitles),
         subtitleLanguage = read(SubtitleLanguageKey, defaults.subtitleLanguage),
         quality = read(QualityKey, defaults.quality),
+        spotlight = read(SpotlightKey, defaults.spotlight),
+        // At least one row stays on, so none left means the default.
+        homeRows =
+            this[HiddenHomeRows]
+                ?.let { hidden -> HomeRow.entries.filter { it.name !in hidden }.toSet() }
+                ?.takeIf { it.isNotEmpty() }
+                ?: defaults.homeRows,
+        openOn = read(OpenOnKey, defaults.openOn),
+        titleArtwork = this[TitleArtwork] ?: defaults.titleArtwork,
+        moveLess = this[MoveLess] ?: defaults.moveLess,
     )
 }
 

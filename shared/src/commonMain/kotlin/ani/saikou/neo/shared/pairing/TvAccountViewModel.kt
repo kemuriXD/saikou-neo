@@ -37,6 +37,11 @@ public class TvAccountViewModel(
     private val mutableProfile = MutableStateFlow<AniListProfile?>(null)
     public val profile: StateFlow<AniListProfile?> = mutableProfile.asStateFlow()
 
+    private val mutableRead = MutableStateFlow(false)
+
+    /** True once the account has been read, so a null [profile] means nobody is signed in. */
+    public val read: StateFlow<Boolean> = mutableRead.asStateFlow()
+
     private val mutableMalUser = MutableStateFlow<String?>(null)
 
     /** The MyAnimeList user name, or null when MyAnimeList isn't connected. */
@@ -63,6 +68,7 @@ public class TvAccountViewModel(
         reading =
             viewModelScope.launch {
                 mutableProfile.value = withContext(io) { store.readAccount() }?.profile
+                mutableRead.value = true
                 readMal()
             }
         // Someone signing in again settles what the last check found.

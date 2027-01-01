@@ -205,6 +205,26 @@
     <string name="rating_rotten_tomatoes" translatable="false">Rotten Tomatoes</string>
     <!-- Settings -->
     <string name="settings_browsing">Browsing</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_shows">Shows and episodes</string>
+    <string name="settings_spotlight">Spotlight</string>
+    <string name="settings_spotlight_help">The big artwork at the top of Home. It can change every few seconds, or stay on one show until you move it</string>
+    <string name="settings_spotlight_panel_help">What the top of Home does</string>
+    <string name="settings_spotlight_changes">Changes by itself</string>
+    <string name="settings_spotlight_changes_help">Every 8 seconds</string>
+    <string name="settings_spotlight_still">Stays still</string>
+    <string name="settings_spotlight_still_help">Until you press Right</string>
+    <string name="settings_spotlight_off_help">Home starts with your rows</string>
+    <string name="settings_home_rows">Rows on Home</string>
+    <string name="settings_home_rows_help">Leave out the rows you never use</string>
+    <string name="settings_home_rows_panel_help">Tick the rows to show</string>
+    <string name="settings_open_on">Open the app on</string>
+    <string name="settings_open_on_help">The screen you see first. Back from it goes to Home</string>
+    <string name="settings_open_on_list">Your list</string>
+    <string name="settings_title_artwork">Title artwork</string>
+    <string name="settings_title_artwork_help">Shows a show’s own logo as its title. Turn it off to read every title in plain words</string>
+    <string name="settings_move_less">Move less</string>
+    <string name="settings_move_less_help">Keeps the artwork still and turns off large movements</string>
     <string name="settings_schedule">Schedule</string>
     <string name="settings_releases">Releases</string>
     <string name="settings_releases_help">Sub always shows. Add raw episodes or dubs</string>
