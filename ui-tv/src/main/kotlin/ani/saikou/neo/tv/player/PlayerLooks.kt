@@ -54,10 +54,12 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.settings.AudioDefault
 import ani.saikou.neo.shared.settings.BuiltInLook
 import ani.saikou.neo.shared.settings.LookId
 import ani.saikou.neo.shared.settings.Placement
 import ani.saikou.neo.shared.settings.PlayerSubtitles
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.SubtitlePosition
 import ani.saikou.neo.shared.settings.SubtitleSettings
 import ani.saikou.neo.shared.settings.drawingFor
@@ -85,10 +87,12 @@ internal data class LookActions(
     val useMyLook: (Boolean) -> Unit = {},
 )
 
-/** The subtitles for the player: how they're set now, and what changes them. */
+/** The subtitles for the player: how they're set now, and what changes them. With the languages set in Settings. */
 internal data class Looks(
     val subtitles: PlayerSubtitles = SubtitleSettings().let { PlayerSubtitles(it, it.pickFor(0), null, false, false, it.drawingFor(0)) },
     val actions: LookActions = LookActions(),
+    val audioLanguage: AudioDefault = AudioDefault.SERVER,
+    val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.SERVER,
 )
 
 // From the design.

@@ -34,6 +34,8 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import ani.saikou.neo.shared.pairing.PairedPhoneRow
+import ani.saikou.neo.shared.pairing.PairedPhonesState
 import ani.saikou.neo.shared.settings.Settings
 import ani.saikou.neo.shared.sources.AddError
 import ani.saikou.neo.shared.sources.Adding
@@ -622,5 +624,61 @@ class SourcesSettingsTest {
         press(Key.DirectionDown)
         assertIsFocused()
         press(Key.DirectionCenter)
+    }
+
+    /** Settings opened from an episode with no source to play it, where [by] was picked. What was asked for, in order. */
+    private fun openToAdd(
+        by: AddBy,
+        sources: SourcesState = SourcesState(emptyList()),
+        phones: PairedPhones = PairedPhones(),
+    ): List<String> {
+        val asked = mutableListOf<String>()
+        val adding = mutableStateOf<AddBy?>(by)
+        state.value = sources
+        compose.setContent {
+            NeoTheme {
+                SettingsScreen(
+                    Settings(),
+                    onChoose = { _, _ -> },
+                    sources = state.value,
+                    sourceActions =
+                        SourceActions(
+                            onFromPhone = { asked += "code" },
+                            adding = adding.value,
+                            onAdding = {
+                                asked += "started"
+                                adding.value = null
+                            },
+                        ),
+                    start = SettingsCategory.SOURCES,
+                    phones = phones,
+                )
+            }
+        }
+        compose.waitForIdle()
+        return asked
+    }
+
+    @Test
+    fun typeALinkOnAnEpisodeOpensTheLinkField() {
+        assertEquals(listOf("started"), openToAdd(AddBy.LINK))
+
+        compose.onNodeWithTag(SOURCE_FIELD_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun addFromPhoneOnAnEpisodeShowsTheCode() {
+        assertEquals(listOf("code", "started"), openToAdd(AddBy.PHONE))
+    }
+
+    @Test
+    fun addFromPhoneWaitsForThePairedPhonesToBeRead() {
+        assertEquals(emptyList<String>(), openToAdd(AddBy.PHONE, phones = PairedPhones(PairedPhonesState(phones = null))))
+    }
+
+    @Test
+    fun addFromPhoneWithAPhonePairedWaitsForItWithoutACode() {
+        val phones = PairedPhones(PairedPhonesState(phones = listOf(PairedPhoneRow("1", "Phone", 1_700_000_000))))
+        assertEquals(listOf("started"), openToAdd(AddBy.PHONE, phones = phones))
     }
 }

@@ -63,6 +63,7 @@ import ani.saikou.neo.shared.playback.SegmentKind
 import ani.saikou.neo.shared.playback.ServerEdition
 import ani.saikou.neo.shared.playback.SkipOffer
 import ani.saikou.neo.shared.playback.UpNextEpisode
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.theme.NeoTheme
 import org.junit.Assert.assertEquals
@@ -151,7 +152,10 @@ class PlayerControlsTest {
     private val playback = FakePlayback()
     private val controls = ControlsViewModel()
 
-    private fun show(segments: List<Segment> = emptyList()) {
+    private fun show(
+        segments: List<Segment> = emptyList(),
+        looks: Looks = Looks(),
+    ) {
         compose.setContent {
             NeoTheme {
                 PlayerScreen(
@@ -161,6 +165,7 @@ class PlayerControlsTest {
                     playback,
                     controls,
                     video = {},
+                    looks = looks,
                 )
             }
         }
@@ -1185,5 +1190,31 @@ class PlayerControlsTest {
         val panel = compose.onNodeWithTag(PLAYER_PANEL_TAG).captureToImage().toPixelMap()
         val colour = panel[panel.width / 2, panel.height - 4]
         assertTrue("The panel is $colour", colour.luminance() < 0.05f)
+    }
+
+    // #866: a long list starts with the language set in Settings, and Off under it.
+    @Test
+    fun aLongListStartsWithYourLanguage() {
+        manySubtitles()
+        playback.subtitles = playback.subtitles + TrackOption(40, 0, "anglais", selected = false, language = "en-US")
+        show(looks = Looks(subtitleLanguage = SubtitleLanguage.ENGLISH))
+        press(Key.Menu)
+        repeat(11) { press(Key.DirectionUp) }
+
+        compose.onNodeWithText("All languages").assertExists()
+        compose.onNodeWithText("Off").assertIsFocused()
+        press(Key.DirectionUp)
+        compose.onNodeWithText("anglais").assertIsFocused()
+        compose.onNodeWithText("Your languages").assertExists()
+    }
+
+    @Test
+    fun withNoneInYourLanguageTheListStaysAsItWas() {
+        manySubtitles()
+        show(looks = Looks(subtitleLanguage = SubtitleLanguage.ENGLISH))
+        press(Key.Menu)
+
+        compose.onNodeWithText("Your languages").assertDoesNotExist()
+        compose.onNodeWithText("Language 10").assertIsFocused()
     }
 }

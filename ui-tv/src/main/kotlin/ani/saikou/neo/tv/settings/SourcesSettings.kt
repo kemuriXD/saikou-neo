@@ -128,7 +128,13 @@ class SourceActions(
     val onCheckUpdates: () -> Unit = {},
     val onUpdate: (id: String) -> Unit = {},
     val onUpdateAll: () -> Unit = {},
+    // How a source is to be added as Settings opens, picked on an episode with none to play it, and when that has started.
+    val adding: AddBy? = null,
+    val onAdding: () -> Unit = {},
 )
+
+/** The two ways to add a source: from a phone, or by typing its link. */
+enum class AddBy { PHONE, LINK }
 
 /** What Sources opens: how to add one, typing a link, what can be done with one, or asking before one is removed. */
 internal sealed interface SourcePanel {
@@ -185,6 +191,17 @@ internal class SourcesUi {
     ) {
         panel = null
         if (paired) waiting = true else actions.onFromPhone()
+    }
+
+    /** Starts adding a source [by] one of the two ways, as its button does. With [any] already added, both are under Add a source. */
+    fun add(
+        by: AddBy,
+        any: Boolean,
+        paired: Boolean,
+        actions: SourceActions,
+    ) {
+        addedFrom = if (by == AddBy.LINK && !any) typeLink else addSource
+        if (by == AddBy.LINK) panel = SourcePanel.Add else fromPhone(paired, actions)
     }
 
     fun row(id: String) = rows.getOrPut(id) { FocusRequester() }
@@ -292,7 +309,12 @@ internal fun SourcesPane(
         ui.focusCheck = null
     }
     val installed = state.installed ?: return
-    LaunchedEffect(Unit) { if (ui.toAdd) ui.addSource.requestFocus() }
+    LaunchedEffect(Unit) {
+        if (!ui.toAdd) return@LaunchedEffect
+        // Adding a source rests while checks run.
+        if (going) ui.toAdd = false
+        (if (going) ui.checkAll else ui.addSource).requestFocus()
+    }
     // Focus moves at once, so it never falls back to the categories, and again once a removed source has gone.
     LaunchedEffect(ui.focusNext, installed) {
         val next = ui.focusNext ?: return@LaunchedEffect

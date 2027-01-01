@@ -74,6 +74,7 @@ import java.util.TimeZone
 
 internal const val PLAYER_STARTING_TAG = "player-starting"
 internal const val PLAYER_STOPPED_TAG = "player-stopped"
+internal const val PLAYER_BACK_TO_SHOW_TAG = "player-back-to-show"
 internal const val PLAYER_CHOOSE_TAG = "player-choose"
 internal const val PLAYER_TRY_NEXT_TAG = "player-try-next"
 internal const val PLAYER_TRY_AGAIN_TAG = "player-try-again"
@@ -91,6 +92,8 @@ internal data class PlayerActions(
     val onTryNext: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
     val onChooseAnother: () -> Unit = {},
+    // To the show itself, when no other server is left to try.
+    val onBackToShow: () -> Unit = {},
     val onQuality: (height: Int, positionMs: Long) -> Unit = { _, _ -> },
     val onAudio: (audio: Int, positionMs: Long) -> Unit = { _, _ -> },
     val onServer: (PlayServer, positionMs: Long) -> Unit = { _, _ -> },
@@ -403,8 +406,9 @@ private fun BoxScope.Stopped(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    val why = failReasonText(phase.reason, request.show.card.displayTitle())
     val next = phase.next
+    val reason = failReasonText(phase.reason, request.show.card.displayTitle())
+    val why = if (next == null && phase.reason != FailReason.Offline) stringResource(R.string.player_no_other_server, reason) else reason
     NeoDialog(
         title =
             if (phase.reason == FailReason.Offline) {
@@ -442,12 +446,21 @@ private fun BoxScope.Stopped(
                 )
             }
             if (!again) tryAgain()
-            NeoButton(
-                stringResource(R.string.player_choose_another),
-                actions.onChooseAnother,
-                Modifier.testTag(PLAYER_CHOOSE_TAG),
-                NeoIcons.Server,
-            )
+            if (next != null) {
+                NeoButton(
+                    stringResource(R.string.player_choose_another),
+                    actions.onChooseAnother,
+                    Modifier.testTag(PLAYER_CHOOSE_TAG),
+                    NeoIcons.Server,
+                )
+            } else {
+                NeoButton(
+                    stringResource(R.string.player_back_to_show),
+                    actions.onBackToShow,
+                    Modifier.testTag(PLAYER_BACK_TO_SHOW_TAG),
+                    NeoIcons.Back,
+                )
+            }
             ReportThisButton(ReportCategory.PLAYBACK)
         }
         val serverName = shownServerName(server.server.name, server.source.name)

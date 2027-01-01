@@ -80,7 +80,9 @@ import ani.saikou.neo.shared.playback.formatSpeed
 import ani.saikou.neo.shared.playback.formatSubtitleDelay
 import ani.saikou.neo.shared.playback.nextSubtitleDelay
 import ani.saikou.neo.shared.playback.shownServerName
+import ani.saikou.neo.shared.settings.AudioDefault
 import ani.saikou.neo.shared.settings.LookRow
+import ani.saikou.neo.shared.settings.SubtitleLanguage
 import ani.saikou.neo.shared.settings.lookRow
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.details.editionName
@@ -140,8 +142,12 @@ private class Choice(
     val name: String,
     val picked: Boolean,
     val help: String? = null,
+    // In the language set in Settings, so it's listed first.
+    val yours: Boolean = false,
     val pick: () -> Unit,
 )
+
+private const val SUBTITLES_OFF = "subtitles-off"
 
 /** Choices under a [title], such as a source's servers. */
 private class ChoiceGroup(
@@ -203,10 +209,12 @@ private fun ColumnScope.Tracks(
     // Audio served apart from the video is the source's to list. The player only knows the one playing.
     val apart =
         answered.audio.mapIndexed { index, name ->
-            Choice("audio-$index", name, index == state.pickedAudio) { actions.onAudio(index, playback.positionMs) }
+            Choice("audio-$index", name, index == state.pickedAudio, yours = looks.audioLanguage.pick(listOf(name)) != null) {
+                actions.onAudio(index, playback.positionMs)
+            }
         }
-    val audio = apart.ifEmpty { playback.audioChoices() }
-    val subtitles = playback.subtitleChoices()
+    val audio = apart.ifEmpty { playback.audioChoices(looks.audioLanguage) }
+    val subtitles = playback.subtitleChoices(looks.subtitleLanguage)
     var half by rememberSaveable { mutableStateOf(PanelHalf.Subtitles) }
     // Back from the looks, focus goes to their row. A list turned to after that takes focus as usual.
     var turned by remember { mutableStateOf(false) }
@@ -243,7 +251,7 @@ private fun ColumnScope.Tracks(
             ) { focuses ->
                 key(half) {
                     Choices(
-                        listOf(ChoiceGroup(null, shown)),
+                        byLanguage(shown),
                         shown,
                         focuses = if (turned) focuses else !fromLooks,
                         modifier = Modifier.turns(half, turn),
@@ -288,7 +296,7 @@ private fun ColumnScope.Tracks(
 }
 
 @Composable
-private fun Playback.audioChoices(): List<Choice> {
+private fun Playback.audioChoices(language: AudioDefault): List<Choice> {
     val tracks = audio
     return tracks.mapIndexed { index, track ->
         // A stream's only audio is its own, so it says that rather than a number (#720).
@@ -298,22 +306,43 @@ private fun Playback.audioChoices(): List<Choice> {
             } else {
                 stringResource(R.string.player_panel_audio_track, index + 1)
             }
-        Choice("audio-$index", track.label ?: unnamed, track.selected) { selectTrack(track) }
+        Choice(
+            "audio-$index",
+            track.label ?: unnamed,
+            track.selected,
+            yours =
+                language.pick(listOfNotNull(track.label, track.language)) != null,
+        ) {
+            selectTrack(track)
+        }
     }
 }
 
 @Composable
-private fun Playback.subtitleChoices(): List<Choice> {
+private fun Playback.subtitleChoices(language: SubtitleLanguage): List<Choice> {
     val tracks = subtitles
-    val off = Choice("subtitles-off", stringResource(R.string.player_panel_off), tracks.none { it.selected }, pick = ::subtitlesOff)
+    val off = Choice(SUBTITLES_OFF, stringResource(R.string.player_panel_off), tracks.none { it.selected }, pick = ::subtitlesOff)
     return listOf(off) +
         tracks.mapIndexed { index, track ->
             Choice(
                 "subtitles-$index",
                 track.label ?: stringResource(R.string.player_panel_track, index + 1),
                 track.selected,
+                yours = language.matches(track.language, track.label.orEmpty()),
             ) { selectTrack(track) }
         }
+}
+
+/** A long list of tracks: the language set in Settings first, with Off under it, then the rest. With none in it, as the stream has them. */
+@Composable
+private fun byLanguage(choices: List<Choice>): List<ChoiceGroup> {
+    val (yours, others) = choices.partition { it.yours }
+    if (yours.isEmpty()) return listOf(ChoiceGroup(null, choices))
+    val (off, rest) = others.partition { it.key == SUBTITLES_OFF }
+    return listOf(
+        ChoiceGroup(stringResource(R.string.player_panel_your_languages), yours + off),
+        ChoiceGroup(stringResource(R.string.player_panel_all_languages), rest),
+    ).filter { it.choices.isNotEmpty() }
 }
 
 /** The heights the stream has, then every server listed for the episode under its source. Focus starts on what plays. */

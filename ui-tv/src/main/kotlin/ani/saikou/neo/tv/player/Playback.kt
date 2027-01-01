@@ -68,6 +68,8 @@ internal data class TrackOption(
     val track: Int,
     val label: String?,
     val selected: Boolean,
+    // A code such as "pt-BR", when the stream gives one. Names can be in the TV's own language.
+    val language: String? = null,
 )
 
 /** The tracks of [type] this device can play. The same name twice, such as a language at two bitrates, is one choice. */
@@ -77,7 +79,7 @@ internal fun Tracks.options(type: Int): List<TrackOption> {
         groups.flatMapIndexed { index, group ->
             if (group.type != type) return@flatMapIndexed emptyList()
             (0 until group.length).filter { group.isTrackSupported(it) && !group.getTrackFormat(it).isCaptionGuess() }.map {
-                TrackOption(index, it, group.getTrackFormat(it).name(), group.isTrackSelected(it))
+                TrackOption(index, it, group.getTrackFormat(it).name(), group.isTrackSelected(it), group.getTrackFormat(it).language)
             }
         }
     val named =

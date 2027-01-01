@@ -714,8 +714,7 @@
     <string name="streams_wont_start">This source wouldn’t start</string>
     <string name="streams_link_expired">The link stopped working</string>
     <string name="streams_no_sources_title">Add a source to watch</string>
-    <string name="streams_no_sources_body">Saikou Neo doesn’t come with video sources. Add one from your phone or type its link, and this episode plays here.</string>
-    <string name="streams_add_source">Add a source</string>
+    <string name="streams_no_sources_body">This show can’t play yet because this TV has no sources. A source is a small add-on that finds the video. Send one from your phone, or type its link here.</string>
     <string name="streams_wont_play" tools:ignore="PluralsCandidate">Episode %1$d won’t play right now</string>
     <string name="streams_wont_play_film">This film won’t play right now</string>
     <plurals name="streams_nothing_plays">
@@ -739,6 +738,9 @@
     <string name="player_stopped_at">%1$s. Your place at %2$s is saved.</string>
     <string name="player_try_server">Try %1$s</string>
     <string name="player_choose_another">Choose a server</string>
+    <!-- After why the episode stopped. A full stop follows. -->
+    <string name="player_no_other_server">%1$s. No other server has it right now</string>
+    <string name="player_back_to_show">Back to the show</string>
     <string name="player_try_again">Try again</string>
     <string name="player_server_edition">%1$s, %2$s</string>
     <string name="player_footer">%1$s · %2$s</string>
@@ -797,6 +799,8 @@
     <string name="player_panel_server">Server</string>
     <!-- List titles in the side panel, with how many rows each has. -->
     <string name="player_panel_audio">Audio</string>
+    <string name="player_panel_your_languages">Your languages</string>
+    <string name="player_panel_all_languages">All languages</string>
     <string name="player_panel_subtitles">Subtitles</string>
     <string name="player_panel_count">%1$s · %2$d</string>
     <string name="player_panel_count_text">%1$s · %2$s</string>
@@ -1118,28 +1122,28 @@
     <string name="about_credits_help">Where information, artwork and ratings come from</string>
     <!-- The full list is in CREDITS.md. TMDB sets the wording of its notice. -->
     <string name="credits_intro">Saikou Neo gets its information, artwork and ratings from these services. None of them make or endorse the app.</string>
-    <string name="credits_information">Anime information</string>
-    <string-array name="credits_information">
-        <item>AniList: titles, episodes, scores and seasons</item>
-        <item>AniZip: episode titles, dates and stills</item>
-        <item>MyAnimeList, through Tenrai: filler and recaps</item>
-        <item>Powered by AnimeSchedule.net: air times</item>
-        <item>Chiaki: watch order</item>
-    </string-array>
-    <string name="credits_ratings">Ratings</string>
-    <string-array name="credits_ratings">
-        <item>AniList, and MyAnimeList through Tenrai</item>
-        <item>IMDb and Rotten Tomatoes, through OMDb (licensed CC BY-NC 4.0)</item>
-    </string-array>
-    <string name="credits_artwork">Artwork</string>
+    <string name="credits_anilist" translatable="false">AniList</string>
+    <string name="credits_anilist_about">Shows, lists, scores and artwork</string>
+    <string name="credits_mal" translatable="false">MyAnimeList</string>
+    <string name="credits_mal_about">Scores, filler and recaps, through Tenrai</string>
+    <string name="credits_anizip" translatable="false">AniZip</string>
+    <string name="credits_anizip_about">Episode titles, dates and stills, with fan art from TheTVDB</string>
+    <string name="credits_schedule" translatable="false">AnimeSchedule.net</string>
+    <string name="credits_schedule_about">Release times. Powered by AnimeSchedule.net.</string>
+    <string name="credits_aniskip" translatable="false">AniSkip</string>
+    <string name="credits_aniskip_about">Opening and ending times</string>
+    <string name="credits_chiaki" translatable="false">Chiaki</string>
+    <string name="credits_chiaki_about">Watch order</string>
     <string name="credits_tmdb" translatable="false">TMDB</string>
-    <string name="credits_tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
-    <string-array name="credits_artwork">
-        <item>TMDB and fanart.tv: title logos and backgrounds</item>
-        <item>TheTVDB, through AniZip: fan art and stills</item>
-    </string-array>
-    <string name="credits_code">Code</string>
-    <string name="credits_dartotsu">Dartotsu: Discord sign-in and status, used with permission</string>
+    <string name="credits_tmdb_about">Title artwork. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="credits_fanart" translatable="false">fanart.tv</string>
+    <string name="credits_fanart_about">Title logos and backgrounds</string>
+    <string name="credits_omdb" translatable="false">OMDb</string>
+    <string name="credits_omdb_about">IMDb and Rotten Tomatoes ratings, licensed CC BY-NC 4.0</string>
+    <string name="credits_dartotsu" translatable="false">Dartotsu</string>
+    <string name="credits_dartotsu_about">Discord sign-in and status, used with permission</string>
+    <string name="credits_licences">Open source licences</string>
+    <string name="credits_licences_about">In the app’s code on GitHub</string>
 
     <!-- Settings > Updates (#78). %1$s is a version such as 0.2.0 Alpha. -->
     <string name="settings_updates">Updates</string>

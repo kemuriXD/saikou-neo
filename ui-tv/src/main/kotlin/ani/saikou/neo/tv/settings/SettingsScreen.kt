@@ -323,6 +323,14 @@ private fun SettingsPage(
     val phonesUi = remember { PhonesUi() }
     val aboutUi = remember { AboutUi() }
     val paired = !phones.state?.phones.isNullOrEmpty()
+    // A way to add a source picked before Settings opened starts once the sources and paired phones are read.
+    val readToAdd = sources.installed != null && (phones.state == null || phones.state.phones != null)
+    LaunchedEffect(readToAdd) {
+        val by = sourceActions.adding
+        if (!readToAdd || by == null) return@LaunchedEffect
+        sourcesUi.add(by, any = !sources.installed.isNullOrEmpty(), paired, sourceActions)
+        sourceActions.onAdding()
+    }
     LaunchedEffect(Unit) { focus.restoreOr { if (!sourcesUi.toAdd) categories.getValue(shown).requestFocus() } }
     LaunchedEffect(closed) {
         closed?.let { rows.getValue(it).requestFocus() }
