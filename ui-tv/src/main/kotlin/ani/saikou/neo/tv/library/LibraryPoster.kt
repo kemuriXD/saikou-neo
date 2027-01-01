@@ -26,6 +26,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -80,15 +81,15 @@ internal fun LibraryPoster(
                 if (show.newEpisode) {
                     Text(
                         pluralStringResource(R.plurals.library_new, show.newEpisodes, show.newEpisodes),
-                        style = typography.captionStrong,
-                        color = colors.onAccent,
+                        style = typography.captionStrong.copy(fontSize = 14.sp),
+                        color = colors.textPrimary,
                         maxLines = 1,
                         modifier =
                             Modifier
                                 .align(Alignment.TopStart)
                                 .padding(8.dp)
-                                .background(colors.accentFill, RoundedCornerShape(dimensions.radiusSm))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                .background(colors.bgBase, RoundedCornerShape(7.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }

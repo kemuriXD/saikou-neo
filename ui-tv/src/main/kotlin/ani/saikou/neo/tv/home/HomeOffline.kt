@@ -28,6 +28,7 @@ import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.ReportThisButton
+import ani.saikou.neo.tv.ui.popularArt
 
 private val MessageTop = 150.dp
 
@@ -49,6 +50,7 @@ internal fun HomeOffline(
         onDispose { onInView(false) }
     }
     Box(modifier.fillMaxSize()) {
+        AmbientBackdrop(popularArt())
         NeoMessage(
             NeoIcons.WifiOff,
             stringResource(R.string.home_offline_title),

@@ -448,7 +448,7 @@ private fun BoxScope.Stopped(
                 Modifier.testTag(PLAYER_CHOOSE_TAG),
                 NeoIcons.Server,
             )
-            ReportThisButton(ReportCategory.PLAYBACK, dialog = true)
+            ReportThisButton(ReportCategory.PLAYBACK)
         }
         val serverName = shownServerName(server.server.name, server.source.name)
         val code = phase.httpCode

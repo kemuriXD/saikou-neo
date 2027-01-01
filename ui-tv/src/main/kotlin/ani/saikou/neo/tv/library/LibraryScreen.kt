@@ -74,6 +74,7 @@ import ani.saikou.neo.tv.ui.NeoPill
 import ani.saikou.neo.tv.ui.PanelDivider
 import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.PillText
+import ani.saikou.neo.tv.ui.popularArt
 import java.text.NumberFormat
 
 /** What Library can ask for. */
@@ -173,7 +174,7 @@ fun LibraryScreen(
     }
 
     Box(modifier.fillMaxSize().background(NeoTheme.colors.bgBase)) {
-        BrowseBackdrop(ready?.profile?.bannerUrl, BrowseArt.Discover)
+        BrowseBackdrop(if (content is LibraryContent.Failed) popularArt() else ready?.profile?.bannerUrl, BrowseArt.Discover)
         Header(account.copy(avatarUrl = ready?.profile?.avatarUrl ?: account.avatarUrl), content)
         if (ready != null) {
             OrderButton(

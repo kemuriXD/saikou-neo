@@ -279,7 +279,7 @@ private fun SignedOut(
         NeoButton(
             stringResource(R.string.settings_account_sign_in),
             onClick = onSignIn,
-            icon = NeoIcons.Phone,
+            icon = NeoIcons.Qr,
             modifier =
                 Modifier
                     .padding(top = 6.dp)
@@ -391,7 +391,7 @@ private fun BoxScope.ServicePanel(
                 onSignIn,
                 firstWhenFine.testTag(SIGN_IN_ENTRY_TAG),
                 help = stringResource(R.string.settings_account_sign_in_help),
-                icon = NeoIcons.Phone,
+                icon = NeoIcons.Qr,
             )
             NeoOptionRow(
                 stringResource(R.string.settings_account_sign_out),

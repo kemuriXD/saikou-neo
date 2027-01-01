@@ -54,9 +54,11 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.AmbientBackdrop
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.popularArt
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -108,7 +110,8 @@ internal fun CodeBoard(
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
-    Box(Modifier.fillMaxSize().background(colors.bgBase)) {
+    Box(Modifier.fillMaxSize()) {
+        AmbientBackdrop(popularArt())
         Column(Modifier.padding(start = BoardStart, top = BoardTop).width(StepsWidth)) {
             Text(title, style = typography.display, color = colors.textPrimary)
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -165,7 +168,8 @@ internal fun StatusBoard(
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
-    Box(Modifier.fillMaxSize().background(colors.bgBase), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AmbientBackdrop(popularArt())
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             above()
             Text(

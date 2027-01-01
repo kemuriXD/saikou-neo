@@ -53,6 +53,7 @@ import ani.saikou.neo.tv.ui.PreloadLogo
 import ani.saikou.neo.tv.ui.RailWidth
 import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.episodesOrYear
+import ani.saikou.neo.tv.ui.popularArt
 
 internal const val POSTER_SKELETON_TAG = "poster-skeleton"
 
@@ -164,7 +165,8 @@ fun SeeMoreScreen(
         }
 
     Box(modifier.fillMaxSize()) {
-        AmbientBackdrop(state.rested)
+        val noShows = items.isEmpty() && state.more != More.Loading
+        AmbientBackdrop(rememberRestedArt(state.rested) ?: if (noShows) popularArt() else null)
         PreloadLogo(state.rested?.logo as? Logo.Image)
         if (items.isEmpty() && state.more == More.Failed) {
             LoadFailed(

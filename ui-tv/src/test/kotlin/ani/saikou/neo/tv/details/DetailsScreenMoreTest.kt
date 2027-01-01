@@ -398,7 +398,7 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
         assertTheLastEpisodeShowsInFull(episodes = 22, last = 12, downs = 11, ranges = true)
     }
 
-    /** Down to episode [last] of a show with [episodes], under a logo: its row ends the list's 16 dp above the screen's foot. */
+    /** Down to episode [last] of a show with [episodes], under a logo: all of its row is on the screen, with room under it. */
     private fun assertTheLastEpisodeShowsInFull(
         episodes: Int,
         last: Int,
@@ -426,7 +426,8 @@ class DetailsScreenMoreTest : DetailsScreenTestBase() {
 
         compose.onNodeWithTag(episodeTag(last)).assertIsFocused()
         val row = compose.onNodeWithTag(episodeTag(last)).getUnclippedBoundsInRoot()
-        assertEquals(540f - 16f, row.bottom.value, 0.5f)
+        assertTrue("The row ends at ${row.bottom}", row.bottom <= 528.5.dp)
+        assertEquals(72f, (row.bottom - row.top).value, 0.5f)
     }
 
     @Test

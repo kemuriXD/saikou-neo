@@ -97,6 +97,7 @@ import ani.saikou.neo.shared.sources.SourceCheck
 import ani.saikou.neo.shared.sources.SourcesState
 import ani.saikou.neo.shared.sources.UpdatesState
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.AmbientBackdrop
 import ani.saikou.neo.tv.player.lookName
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
@@ -110,6 +111,7 @@ import ani.saikou.neo.tv.ui.PanelDim
 import ani.saikou.neo.tv.ui.PanelHeading
 import ani.saikou.neo.tv.ui.PanelWidth
 import ani.saikou.neo.tv.ui.RememberFocus
+import ani.saikou.neo.tv.ui.popularArt
 import ani.saikou.neo.tv.ui.remembersFocus
 
 internal const val SETTINGS_PANEL_TAG = "settings-panel"
@@ -332,7 +334,8 @@ private fun SettingsPage(
     }
     // While a deleted past report's Undo shows focused, its keys come first, as with the AniList notice.
     val pastNoticeKeys = remember { NoticeKeys() }
-    Box(Modifier.fillMaxSize().background(colors.bgBase).onPreviewKeyEvent(pastNoticeKeys::onKey)) {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent(pastNoticeKeys::onKey)) {
+        AmbientBackdrop(popularArt())
         Text(
             stringResource(R.string.section_settings),
             style = NeoTheme.typography.display.copy(fontSize = 34.sp, lineHeight = 42.sp),

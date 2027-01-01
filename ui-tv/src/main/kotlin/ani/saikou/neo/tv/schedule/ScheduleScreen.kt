@@ -94,6 +94,7 @@ import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
 import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.placeholder
+import ani.saikou.neo.tv.ui.popularArt
 import ani.saikou.neo.tv.ui.rememberPulse
 import ani.saikou.neo.tv.ui.remembersFocus
 import coil3.compose.AsyncImage
@@ -215,7 +216,9 @@ fun ScheduleScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        AmbientBackdrop(behind)
+        // With no episodes to show, there's no show to take the art from.
+        val nothing = state != ScheduleState.Loading && day?.rows.isNullOrEmpty()
+        AmbientBackdrop(behind ?: if (nothing) popularArt() else null)
         Column(Modifier.fillMaxSize()) {
             Header(state, days, actions)
             when (state) {
