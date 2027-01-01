@@ -183,7 +183,7 @@ class SetupScreenTest {
     }
 
     @Test
-    fun okAloneGoesFromTheWelcomeOn() {
+    fun theWelcomeSetsUpSignsInOrSkips() {
         state.value = state.value.copy(step = SetupStep.WELCOME)
         show()
         compose.onNodeWithText("Watch anime on your TV").assertExists()

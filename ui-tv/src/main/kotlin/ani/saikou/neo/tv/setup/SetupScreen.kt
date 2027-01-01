@@ -107,7 +107,7 @@ class SetupActions(
 
 /**
  * First-run setup (#707, #840), over the whole screen: the welcome, How you watch, Add a source and All set, each with its
- * usual choice focused so OK alone reaches Home. Sign in on the welcome opens Your list, which shows the account once
+ * first button focused. Sign in on the welcome opens Your list, which shows the account once
  * signed in, or else [signIn]. Add a source has [addSource] over it, with the panels it opens, and nothing under that
  * while [boardOpen], the board a phone sends to. The message stays while [addingSource], so sources installing one at a
  * time all install. Focus stays in setup, and Back goes back a screen.
