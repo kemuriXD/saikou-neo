@@ -144,6 +144,11 @@ class ListOutageTest {
             changed += animeId to change
         }
 
+        override fun listed(
+            animeId: Int,
+            private: Boolean,
+        ) = Unit
+
         override fun flush() = Unit
 
         override fun undo(animeId: Int) = Unit

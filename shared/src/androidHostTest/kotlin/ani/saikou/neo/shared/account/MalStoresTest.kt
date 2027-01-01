@@ -85,6 +85,7 @@ class MalStoresTest {
                 listOf(
                     MalPending(100, 20, 7, listOf(MalChange.Watched(5), MalChange.Status(ListStatus.PAUSED))),
                     MalPending(101, null, 7, MalChange.Watched(2)),
+                    MalPending(102, 22, 7, listOf(MalChange.Watched(3)), madeAt = 9, checked = false),
                 )
             val first = MalQueueStore.at(path, firstScope)
             pending.forEach { first.put(it) }
