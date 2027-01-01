@@ -99,7 +99,12 @@ fun ClosedUnexpectedlyDialog(
                             }
 
                             PhoneHandOff.NoPhone, null -> {
-                                NeoButton(stringResource(R.string.report_pair_phone), onClick = onPairPhone, modifier = firstButton)
+                                NeoButton(
+                                    stringResource(R.string.report_pair_phone),
+                                    onClick = onPairPhone,
+                                    modifier = firstButton,
+                                    icon = NeoIcons.Qr,
+                                )
                                 NeoButton(stringResource(R.string.closed_unexpectedly_done), onClick = onClose)
                             }
 

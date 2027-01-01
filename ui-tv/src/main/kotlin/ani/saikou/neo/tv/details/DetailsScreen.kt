@@ -70,6 +70,7 @@ import ani.saikou.neo.shared.home.PickUp
 import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.shared.report.ReportCategory
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.AmbientBackdrop
 import ani.saikou.neo.tv.home.displayTitle
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.FocusMemory
@@ -83,6 +84,7 @@ import ani.saikou.neo.tv.ui.SavedSign
 import ani.saikou.neo.tv.ui.StatusChipEnd
 import ani.saikou.neo.tv.ui.StatusChipTop
 import ani.saikou.neo.tv.ui.YourListPanel
+import ani.saikou.neo.tv.ui.popularArt
 
 internal const val DETAILS_STORY_TAG = "details-story"
 internal const val DETAILS_META_TAG = "details-meta"
@@ -433,6 +435,7 @@ private fun DetailsPage(
             }
 
             is DetailsState.Failed -> {
+                AmbientBackdrop(popularArt())
                 LoadFailed(state.offline, onRetry, onFailedInView, margin.fillMaxHeight().wrapContentHeight())
             }
         }
@@ -561,6 +564,7 @@ private fun LoadFailed(
         body = stringResource(if (offline) R.string.details_offline else R.string.details_failed_body),
         note = if (offline) stringResource(R.string.details_offline_retrying) else null,
         modifier = modifier,
+        tint = NeoTheme.colors.warning,
     ) {
         NeoButton(
             stringResource(R.string.try_again),

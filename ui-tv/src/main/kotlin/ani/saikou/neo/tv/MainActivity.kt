@@ -71,6 +71,7 @@ import ani.saikou.neo.shared.home.ContinueWatchingViewModel
 import ani.saikou.neo.shared.home.HomeRow
 import ani.saikou.neo.shared.home.HomeViewModel
 import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.shared.home.PopularArtViewModel
 import ani.saikou.neo.shared.home.SeeMoreViewModel
 import ani.saikou.neo.shared.library.LibraryViewModel
 import ani.saikou.neo.shared.pairing.PairedPhoneHandOffs
@@ -174,6 +175,8 @@ import ani.saikou.neo.tv.ui.ClosedUnexpectedlyDialog
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.NoticeKeys
 import ani.saikou.neo.tv.ui.NoticeOverScreens
+import ani.saikou.neo.tv.ui.PopularArt
+import ani.saikou.neo.tv.ui.PopularArtHost
 import ani.saikou.neo.tv.ui.ReportThis
 import ani.saikou.neo.tv.ui.ReportThisHost
 import ani.saikou.neo.tv.ui.Section
@@ -190,7 +193,8 @@ import ani.saikou.neo.shared.settings.Settings as NeoSettings
 
 class MainActivity :
     ComponentActivity(),
-    ReportThisHost {
+    ReportThisHost,
+    PopularArtHost {
     private val app get() = application as NeoApp
 
     // Report this on an error screen (#559), in builds that can send reports: the screen as it is, then Report a bug
@@ -226,6 +230,10 @@ class MainActivity :
     private val library by lazy {
         ArtLibrary(client, aniZip, FanartTvClient(BuildConfig.FANART_TV_API_KEY), TmdbClient(BuildConfig.TMDB_API_KEY))
     }
+    private val popularArtSource by viewModels<PopularArtViewModel> {
+        viewModelFactory { initializer { PopularArtViewModel(client, library) } }
+    }
+    override val popularArt by lazy { PopularArt(popularArtSource.picture, popularArtSource::load) }
     private val mal by lazy { MalClient() }
     private val raters by lazy { Raters(mal, OmdbClient(BuildConfig.OMDB_API_KEY)) }
     private val heldKeys =

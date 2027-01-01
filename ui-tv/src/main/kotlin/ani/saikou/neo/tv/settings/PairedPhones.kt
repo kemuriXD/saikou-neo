@@ -136,7 +136,7 @@ internal fun PairedPhonesPane(
         NeoButton(
             stringResource(R.string.report_pair_phone),
             onClick = phones.onPairPhone,
-            icon = NeoIcons.Add,
+            icon = NeoIcons.Qr,
             modifier = toCategory.testTag(PHONES_PAIR_TAG).focusRequester(ui.pair),
         )
     }
@@ -194,5 +194,6 @@ internal fun BoxScope.RemovePhoneDialog(
         onGo = onRemove,
         tag = PHONE_REMOVE_DIALOG_TAG,
         icon = NeoIcons.Phone,
+        goIcon = NeoIcons.Remove,
     )
 }

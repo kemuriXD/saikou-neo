@@ -523,7 +523,12 @@ private fun BoxScope.ResultDialog(
                 }
 
                 phone == PhoneHandOff.NoPhone -> {
-                    NeoButton(stringResource(R.string.report_pair_phone), onClick = report.onPairPhone, modifier = firstButton)
+                    NeoButton(
+                        stringResource(R.string.report_pair_phone),
+                        onClick = report.onPairPhone,
+                        modifier = firstButton,
+                        icon = NeoIcons.Qr,
+                    )
                 }
 
                 phone == PhoneHandOff.Ready || phone == PhoneHandOff.Handing -> {

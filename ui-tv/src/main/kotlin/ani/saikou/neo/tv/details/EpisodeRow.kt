@@ -26,6 +26,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -55,7 +56,7 @@ internal const val EPISODE_PREVIEW_TAG = "episode-preview"
 
 // From the design: a 72 dp row with its still 7 dp in, and the larger one 338 dp wide.
 internal val EpisodeRowWidth = 430.dp
-private val RowHeight = 72.dp
+internal val EpisodeRowHeight = 72.dp
 private val RowPadding = 7.dp
 private val RowPaddingEnd = 14.dp
 private val RowGap = 14.dp
@@ -66,7 +67,8 @@ private val TickSize = 18.dp
 private val ProgressHeight = 4.dp
 private val ExtraHeight = 48.dp
 private val PreviewWidth = 338.dp
-private val PreviewHeight = 190.dp
+internal val PreviewHeight = 190.dp
+internal val ShortPreviewHeight = 160.dp
 private val PreviewCorner = 18.dp
 private const val SUMMARY_LINES = 5
 
@@ -108,7 +110,7 @@ internal fun EpisodeRow(
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     Row(
-        Modifier.height(RowHeight).padding(start = RowPadding, end = RowPaddingEnd),
+        Modifier.height(EpisodeRowHeight).padding(start = RowPadding, end = RowPaddingEnd),
         horizontalArrangement = Arrangement.spacedBy(RowGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -189,12 +191,13 @@ internal fun EpisodePreview(
     upcoming: Boolean,
     hidden: Boolean,
     hint: Boolean,
+    pictureHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     Column(modifier.width(PreviewWidth).testTag(EPISODE_PREVIEW_TAG), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(PreviewWidth, PreviewHeight).clip(RoundedCornerShape(PreviewCorner))) { Still(episode, backdrop, hidden) }
+        Box(Modifier.size(PreviewWidth, pictureHeight).clip(RoundedCornerShape(PreviewCorner))) { Still(episode, backdrop, hidden) }
         val date =
             episode.airDate?.short()?.let {
                 when {
@@ -223,7 +226,15 @@ internal fun EpisodePreview(
             )
         }
         episode.synopsis?.takeUnless { hidden }?.let {
-            Text(it, style = typography.body, color = colors.textSecondary, maxLines = SUMMARY_LINES, overflow = TextOverflow.Ellipsis)
+            // As many whole lines as fit over the hint.
+            Text(
+                it,
+                style = typography.body,
+                color = colors.textSecondary,
+                maxLines = SUMMARY_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
         if (hint) MarkHint(after = stringResource(R.string.details_hold_hint_after))
     }

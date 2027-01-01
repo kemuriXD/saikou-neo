@@ -10,10 +10,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.SpotlightBackdrop
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NeoMessage
+import ani.saikou.neo.tv.ui.popularArt
 
 // From the design (Figma "TV · Your list", "signed out").
 private val MessageTop = 126.dp
@@ -26,6 +28,7 @@ private val MessageTop = 126.dp
 fun ProfileSignedOutScreen(onSignIn: () -> Unit) {
     val signIn = remember { FocusRequester() }
     LaunchedEffect(Unit) { signIn.requestFocus() }
+    SpotlightBackdrop(popularArt(), moving = false)
     NeoMessage(
         NeoIcons.Profile,
         stringResource(R.string.profile_signed_out_title),
@@ -38,7 +41,7 @@ fun ProfileSignedOutScreen(onSignIn: () -> Unit) {
             stringResource(R.string.profile_signed_out_sign_in),
             onClick = onSignIn,
             modifier = Modifier.focusRequester(signIn),
-            icon = NeoIcons.Phone,
+            icon = NeoIcons.Qr,
         )
     }
 }

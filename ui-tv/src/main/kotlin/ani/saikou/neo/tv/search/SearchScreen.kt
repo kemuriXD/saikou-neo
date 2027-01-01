@@ -94,6 +94,7 @@ import ani.saikou.neo.tv.ui.ShowMeta
 import ani.saikou.neo.tv.ui.ShowTitle
 import ani.saikou.neo.tv.ui.focusLift
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
+import ani.saikou.neo.tv.ui.popularArt
 import ani.saikou.neo.tv.ui.remembersFocus
 import coil3.compose.AsyncImage
 
@@ -241,7 +242,7 @@ fun SearchScreen(
             keyboard.take(event, inField, onType, onDelete, searchFromField)
         },
     ) {
-        AmbientBackdrop(best?.backdrop)
+        AmbientBackdrop(best?.backdrop ?: popularArt())
         SearchKeys(
             first = keys,
             up = field,

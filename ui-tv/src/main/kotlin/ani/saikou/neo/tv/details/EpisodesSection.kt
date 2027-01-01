@@ -2,6 +2,7 @@ package ani.saikou.neo.tv.details
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -238,71 +239,77 @@ internal fun EpisodesSection(
         ) {
             // Room above and below so a focused row's shadow isn't cut off. Focus keeps that room in sight, so the first
             // and last rows rest as far from the list's edges as the others do.
-            WindowScrolling(leading = ListRoom, trailing = ListRoom) {
-                LazyColumn(
-                    state = listState,
-                    modifier =
-                        Modifier
-                            .width(EpisodeRowWidth)
-                            .fadeAbove(listState, ListRoom)
-                            .testTag(EPISODE_LIST_TAG)
-                            .focusRequester(listFocus)
-                            .focusProperties {
-                                onEnter = {
-                                    val across =
-                                        requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down
-                                    when {
-                                        // Down from the tabs. The pills are between, but reach so far to the right that
-                                        // the list counts as nearer.
-                                        hasPills && !inside && requestedFocusDirection == FocusDirection.Down -> {
-                                            pills[range.coerceIn(pills.indices)].requestFocus()
-                                        }
+            BoxWithConstraints(Modifier.width(EpisodeRowWidth)) {
+                // What's left under the last whole row that fits. Kept free there, the list opens and stops with a whole
+                // row at the top. Extras are another height.
+                val spare = (maxHeight - ListRoom + RowGap).value % (EpisodeRowHeight + RowGap).value
+                val below = if (list.extras.isEmpty() && constraints.hasBoundedHeight) spare.dp else ListRoom
+                WindowScrolling(leading = ListRoom, trailing = below) {
+                    LazyColumn(
+                        state = listState,
+                        modifier =
+                            Modifier
+                                .width(EpisodeRowWidth)
+                                .fadeAbove(listState, ListRoom)
+                                .testTag(EPISODE_LIST_TAG)
+                                .focusRequester(listFocus)
+                                .focusProperties {
+                                    onEnter = {
+                                        val across =
+                                            requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down
+                                        when {
+                                            // Down from the tabs. The pills are between, but reach so far to the right that
+                                            // the list counts as nearer.
+                                            hasPills && !inside && requestedFocusDirection == FocusDirection.Down -> {
+                                                pills[range.coerceIn(pills.indices)].requestFocus()
+                                            }
 
-                                        across && listState.isVisible(nextIndex) -> {
-                                            nextFocus.requestFocus()
+                                            across && listState.isVisible(nextIndex) -> {
+                                                nextFocus.requestFocus()
+                                            }
                                         }
                                     }
-                                }
-                            },
-                    verticalArrangement = Arrangement.spacedBy(RowGap),
-                    contentPadding = PaddingValues(vertical = ListRoom),
-                ) {
-                    items(shown, key = { it.number }) { episode ->
-                        val menu = onMenu?.let { open -> { open(episode) } }
-                        EpisodeRow(
-                            episode = episode,
-                            film = list.film,
-                            backdrop = backdrop,
-                            mark = mark(episode),
-                            line = list.line(episode, mark(episode), times),
-                            hidden = hideSpoilers && mark(episode) == null,
-                            onClick = { onPick(episode) },
-                            onLongClick = menu,
-                            modifier =
-                                Modifier
-                                    .opensMenu(menu)
-                                    .then(if (episode.number == next) Modifier.focusRequester(nextFocus) else Modifier)
-                                    .then(
-                                        if (episode.number == picked && pickedFocus != null) {
-                                            Modifier.focusRequester(pickedFocus)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ).remembersFocus(episodeTag(episode.number))
-                                    .onFocusChanged { if (it.isFocused) focused = episode.number }
-                                    .testTag(episodeTag(episode.number)),
-                        )
-                    }
-                    if (list.extras.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.details_extras),
-                                style = NeoTheme.typography.rowTitle,
-                                color = NeoTheme.colors.textPrimary,
-                                modifier = Modifier.padding(top = dimensions.space3, bottom = dimensions.space1),
+                                },
+                        verticalArrangement = Arrangement.spacedBy(RowGap),
+                        contentPadding = PaddingValues(top = ListRoom, bottom = below),
+                    ) {
+                        items(shown, key = { it.number }) { episode ->
+                            val menu = onMenu?.let { open -> { open(episode) } }
+                            EpisodeRow(
+                                episode = episode,
+                                film = list.film,
+                                backdrop = backdrop,
+                                mark = mark(episode),
+                                line = list.line(episode, mark(episode), times),
+                                hidden = hideSpoilers && mark(episode) == null,
+                                onClick = { onPick(episode) },
+                                onLongClick = menu,
+                                modifier =
+                                    Modifier
+                                        .opensMenu(menu)
+                                        .then(if (episode.number == next) Modifier.focusRequester(nextFocus) else Modifier)
+                                        .then(
+                                            if (episode.number == picked && pickedFocus != null) {
+                                                Modifier.focusRequester(pickedFocus)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ).remembersFocus(episodeTag(episode.number))
+                                        .onFocusChanged { if (it.isFocused) focused = episode.number }
+                                        .testTag(episodeTag(episode.number)),
                             )
                         }
-                        items(list.extras) { ExtraRow(it) }
+                        if (list.extras.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.details_extras),
+                                    style = NeoTheme.typography.rowTitle,
+                                    color = NeoTheme.colors.textPrimary,
+                                    modifier = Modifier.padding(top = dimensions.space3, bottom = dimensions.space1),
+                                )
+                            }
+                            items(list.extras) { ExtraRow(it) }
+                        }
                     }
                 }
             }
@@ -317,7 +324,9 @@ internal fun EpisodesSection(
                     upcoming = list.isUpcoming(preview.number),
                     hidden = hideSpoilers && mark(preview) == null,
                     hint = onMenu != null,
-                    modifier = Modifier.padding(top = ListRoom),
+                    // Shorter under the pills, so there's room for the summary.
+                    pictureHeight = if (hasPills) ShortPreviewHeight else PreviewHeight,
+                    modifier = Modifier.padding(vertical = ListRoom),
                 )
             }
         }

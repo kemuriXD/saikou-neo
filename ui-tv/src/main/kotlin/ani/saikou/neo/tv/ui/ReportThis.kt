@@ -38,18 +38,16 @@ const val REPORT_THIS_TAG = "report-this"
 
 /**
  * Report this, the last button on every error screen. It opens Report a bug with [category] picked and the error screen
- * as the screenshot. [dialog] makes it a dialog button, as in the player's.
+ * as the screenshot.
  */
 @Composable
 fun ReportThisButton(
     category: ReportCategory,
     modifier: Modifier = Modifier,
-    dialog: Boolean = false,
 ) {
     val report = LocalReportThis.current ?: return
     val self = remember { FocusRequester() }
     val text = stringResource(R.string.report_this)
     val onClick = { report.open(category, self) }
-    val tagged = modifier.focusRequester(self).testTag(REPORT_THIS_TAG)
-    if (dialog) NeoButton(text, onClick, tagged) else NeoButton(text, onClick, tagged)
+    NeoButton(text, onClick, modifier.focusRequester(self).testTag(REPORT_THIS_TAG), NeoIcons.Report)
 }

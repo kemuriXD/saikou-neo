@@ -59,6 +59,8 @@ import ani.saikou.neo.shared.setup.SetupState
 import ani.saikou.neo.shared.setup.SetupStep
 import ani.saikou.neo.shared.sources.InstalledSource
 import ani.saikou.neo.tv.R
+import ani.saikou.neo.tv.home.AmbientBackdrop
+import ani.saikou.neo.tv.home.SpotlightBackdrop
 import ani.saikou.neo.tv.settings.NavRow
 import ani.saikou.neo.tv.settings.RowTitle
 import ani.saikou.neo.tv.settings.SourceBadge
@@ -67,6 +69,7 @@ import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoButtonRow
 import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.popularArt
 import java.io.File
 
 internal const val SETUP_TAG = "setup"
@@ -235,6 +238,7 @@ private fun Message(
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val first = rememberFirstFocus(step)
+    SpotlightBackdrop(popularArt(), moving = false)
     Image(
         painterResource(R.drawable.saikou_neo_mark),
         contentDescription = null,
@@ -266,6 +270,7 @@ private fun Rows(
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
     val first = rememberFirstFocus(shown)
+    AmbientBackdrop(popularArt())
     Column(Modifier.padding(start = ContentStart, top = RowsTop).width(RowWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = typography.display, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(body, style = typography.bodyLarge, color = colors.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
