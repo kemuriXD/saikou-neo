@@ -83,7 +83,7 @@ If you use ADB, `adb install` with the APK works on either device.
 
 ## Status
 
-Saikou Neo is in beta. Beta 0.9.0 is out, and the updates after it add the
+Saikou Neo is in beta. Beta 0.9.1 is out, and the updates after it add the
 remaining features, a design refresh and casting from the phone. Stable 1.0.0
 comes after those. Follow the work on the
 [project board](https://github.com/users/kemuriXD/projects/2) or in the
@@ -124,7 +124,7 @@ What it can do today:
 | [v0.7.0 Discord](https://github.com/kemuriXD/saikou-neo/milestone/22) | What you're watching as your Discord status, set up from your phone | Done |
 | [v0.8.0 Setup and extensions](https://github.com/kemuriXD/saikou-neo/milestone/25) | A first-run setup, and a template and docs for building extensions | Done |
 | [v0.9.0 Beta](https://github.com/kemuriXD/saikou-neo/milestone/24) | Fixes only. Ended with the first beta, 0.9.0 | Done |
-| [v0.9.1 Features](https://github.com/kemuriXD/saikou-neo/milestone/26) | More ways to set up the Discord status, better genre rows in Discover, renaming TVs from the phone, and About pages | ![v0.9.1 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/26?label=) |
+| [v0.9.1 Features](https://github.com/kemuriXD/saikou-neo/milestone/26) | More ways to set up the Discord status, better genre rows in Discover, renaming TVs from the phone, and About pages | Done |
 | [v0.9.2 Design + Build](https://github.com/kemuriXD/saikou-neo/milestone/27) | A design refresh for the TV and the phone | ![v0.9.2 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/27?label=) |
 | [v0.9.3 Cast to TV](https://github.com/kemuriXD/saikou-neo/milestone/28) | Browse on the phone, send a show or episode to the TV, and control playback from the phone | ![v0.9.3 progress](https://img.shields.io/github/milestones/progress/kemuriXD/saikou-neo/28?label=) |
 | [v1.0.0 Stable](https://github.com/kemuriXD/saikou-neo/milestone/13) | The first stable release, 1.0.0, once the beta has nothing left blocking it | Not yet |
