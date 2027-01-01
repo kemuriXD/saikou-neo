@@ -160,6 +160,9 @@ private val BackdropDown = 50.dp
 private val TightLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
 private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
+// The genres with a tile. Discover has two more.
+private val tileGenres = SearchGenre.entries - SearchGenre.MYSTERY - SearchGenre.MUSIC
+
 internal val genreLabels =
     mapOf(
         SearchGenre.ACTION to R.string.genre_action,
@@ -168,6 +171,8 @@ internal val genreLabels =
         SearchGenre.ROMANCE to R.string.genre_romance,
         SearchGenre.SCI_FI to R.string.genre_sci_fi,
         SearchGenre.SLICE_OF_LIFE to R.string.genre_slice_of_life,
+        SearchGenre.MYSTERY to R.string.genre_mystery,
+        SearchGenre.MUSIC to R.string.genre_music,
     )
 
 private val filterLabels =
@@ -221,8 +226,8 @@ fun SearchScreen(
         }
     val genres =
         when {
-            results == SearchResults.Idle -> SearchGenre.entries
-            results is SearchResults.Found && results.items.isEmpty() -> SearchGenre.entries.take(GENRES_WITHOUT_RESULTS)
+            results == SearchResults.Idle -> tileGenres
+            results is SearchResults.Found && results.items.isEmpty() -> tileGenres.take(GENRES_WITHOUT_RESULTS)
             else -> emptyList()
         }
     val returnToGenre = focusedGenre.takeIf { !hasFocus && it in genres }

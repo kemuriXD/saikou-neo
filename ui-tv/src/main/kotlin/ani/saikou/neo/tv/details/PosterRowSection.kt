@@ -4,7 +4,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -16,6 +15,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -23,6 +23,7 @@ import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.home.PosterCard
 import ani.saikou.neo.tv.theme.NeoTheme
+import ani.saikou.neo.tv.theme.showsWhole
 import ani.saikou.neo.tv.ui.NeoButton
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.outToTheScreenEdge
@@ -39,7 +40,8 @@ private const val SEE_MORE = -1
 /**
  * A row of posters, as on See more, ending in a [seeMore] button when there are more to see. Selecting a poster calls
  * [onOpen]. Coming back from what it opened, focus returns to that poster or See more. A screen with several rows
- * gives each its own [focusKey], so focus returns to the right one.
+ * gives each its own [focusKey], so focus returns to the right one. [onRest] gets the show
+ * focus is on.
  */
 @Composable
 internal fun PosterRowSection(
@@ -50,6 +52,7 @@ internal fun PosterRowSection(
     focusKey: String = "poster",
     // How far left of the first poster the row runs. Beside the sidebar it stops there, so nothing shows under it.
     inset: Dp = NeoTheme.dimensions.gridMargin,
+    onRest: (card: AnimeCard) -> Unit = {},
 ) {
     val dimensions = NeoTheme.dimensions
     val requesters = remember(cards) { cards.associate { it.id to FocusRequester() } }
@@ -73,7 +76,7 @@ internal fun PosterRowSection(
                 end = dimensions.gridMargin,
                 bottom = dimensions.space4,
             ),
-        horizontalArrangement = Arrangement.spacedBy(dimensions.gridGutter),
+        horizontalArrangement = Arrangement.spacedBy(dimensions.cardPosterGap),
     ) {
         items(cards, key = { it.id }) { card ->
             PosterCard(
@@ -83,13 +86,14 @@ internal fun PosterRowSection(
                     Modifier
                         .focusRequester(requesters.getValue(card.id))
                         .remembersFocus("$focusKey-${card.id}")
+                        .onFocusChanged { if (it.isFocused) onRest(card) }
                         .testTag(detailsPosterTag(card.id)),
             )
         }
         if (seeMore != null) {
             item(key = SEE_MORE) {
                 // Level with the middle of the posters, as at the end of a Home row.
-                Box(Modifier.height(dimensions.cardPosterHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(dimensions.cardPosterHeight).showsWhole(), contentAlignment = Alignment.Center) {
                     NeoButton(
                         text = stringResource(R.string.home_see_more),
                         onClick = seeMore,

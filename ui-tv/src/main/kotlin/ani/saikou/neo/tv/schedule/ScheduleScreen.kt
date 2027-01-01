@@ -1,7 +1,6 @@
 package ani.saikou.neo.tv.schedule
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,9 +46,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,12 +57,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.Icon
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -79,14 +79,16 @@ import ani.saikou.neo.shared.schedule.ScheduleFilter
 import ani.saikou.neo.shared.schedule.ScheduleRow
 import ani.saikou.neo.shared.schedule.ScheduleState
 import ani.saikou.neo.shared.schedule.ScheduleZone
+import ani.saikou.neo.shared.schedule.nextEpisode
 import ani.saikou.neo.shared.schedule.nowIndex
 import ani.saikou.neo.shared.schedule.status
 import ani.saikou.neo.tv.R
-import ani.saikou.neo.tv.settings.ScreenTitle
+import ani.saikou.neo.tv.home.AmbientBackdrop
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.theme.WindowScrolling
 import ani.saikou.neo.tv.ui.NeoButton
-import ani.saikou.neo.tv.ui.NeoButtonRow
+import ani.saikou.neo.tv.ui.NeoIcons
+import ani.saikou.neo.tv.ui.NeoMessage
 import ani.saikou.neo.tv.ui.NeoTab
 import ani.saikou.neo.tv.ui.RememberFocus
 import ani.saikou.neo.tv.ui.ReportThisButton
@@ -103,6 +105,7 @@ import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+internal const val SCHEDULE_NOW_TAG = "schedule-now"
 internal const val SCHEDULE_LOADING_TAG = "schedule-loading"
 
 internal fun dayTag(index: Int) = "schedule-day-$index"
@@ -111,36 +114,44 @@ internal fun filterTag(filter: ScheduleFilter) = "schedule-filter-${filter.name}
 
 internal fun rowTag(row: ScheduleRow) = "schedule-row-${row.route}-${row.episodeNumber}-${row.release}"
 
-// From the design: the header is the title row, then 14 dp down the day tabs, 92 by 72 dp and 8 dp apart. The rows
-// start 27 dp under them, 66 dp tall and 8 dp apart, after a 56 dp column for the time.
-private val HeaderGap = 14.dp
-private val DayWidth = 92.dp
-private val DayHeight = 72.dp
+// From the design: the title and the toggle, the days, then the rows.
+private val TitleTop = 36.dp
+private val ToggleTop = 34.dp
+private val ToggleHeight = 34.dp
+private val TogglePadding = 16.dp
+private val ToggleGap = 4.dp
+private val DaysTop = 88.dp
+private val DayWidth = 107.dp
+private val DayHeight = 64.dp
 private val DayGap = 8.dp
-private val DayShape = RoundedCornerShape(14.dp)
-private val DayLine = 3.dp
-private val ToggleHeight = 32.dp
-private val TogglePadding = 14.dp
-private val ToggleGap = 8.dp
-private val RowsTop = 27.dp
-private val MessageTop = 51.dp
+private val RowsGap = 24.dp
+private val MessageGap = 44.dp
 private val RowGap = 8.dp
-private val RowHeight = 66.dp
-private val TimeWidth = 56.dp
-private val TimeWidth12Hour = 76.dp
-private val SlotGap = 16.dp
-private val ThumbWidth = 104.dp
-private val ThumbHeight = 58.dp
-private val MessageWidth = 520.dp
+private val RowHeight = 79.dp
+
+// The next episode still fits on the screen under this many that have aired and the line for the time it is.
+private const val AIRED_ROWS_THAT_FIT = 2
+private val RowStart = 10.dp
+private val TimeWidth = 68.dp
+private val TimeWidth12Hour = 88.dp
+private val SlotGap = 18.dp
+private val ThumbWidth = 112.dp
+private val ThumbHeight = 63.dp
+private val ThumbRadius = 10.dp
+private val PillHeight = 31.dp
+private val NowHeight = 38.dp
 private val ToastBottom = 32.dp
 
 // The episode number sits in the thumbnail's lower right, cut off by its edges.
-private val ThumbNumberX = 42.dp
-private val ThumbNumberY = 24.dp
+private val ThumbNumberX = 50.dp
+private val ThumbNumberY = 29.dp
 private const val THUMB_NUMBER_ALPHA = 0.35f
 
 // A focused row grows a little, as the design's focused slot does.
 private const val ROW_FOCUS_SCALE = 1.02f
+
+// How long focus rests on an episode before its art is behind the screen.
+private const val ART_REST_MILLIS = 250L
 
 // The loading rows fade out down the list.
 private val LoadingAlphas = listOf(1f, 0.8f, 0.6f, 0.4f)
@@ -160,7 +171,8 @@ data class ScheduleActions(
 
 /**
  * Schedule: this week's episodes by day and air time, in the TV's time zone (ADR 0041). Moving along the days picks
- * each. Today opens on the next episode to air, so Up goes back through earlier ones and Down on to later ones.
+ * each. A line marks the time it is between what has aired today and what hasn't.
+ * Today opens on the next episode to air, so Up goes back through earlier ones and Down on to later ones.
  * Signed in, a toggle switches between your list and all shows. Selecting a row asks for its Details, and
  * [cantOpen] says when a show can't be opened. "Out now" and "in 2h" follow [clock], checked every minute.
  */
@@ -192,7 +204,18 @@ fun ScheduleScreen(
         if (ready != null) focus.restoreOr { if (startsAtNow) nowRow.requestFocus() else days[ready.selectedDay].requestFocus() }
     }
 
-    Box(modifier.fillMaxSize().background(colors.ink)) {
+    // The art behind is the episode's that focus rests on, or the day's first one.
+    var focused by remember { mutableStateOf<ScheduleRow?>(null) }
+    val day = ready?.let { it.days[it.selectedDay] }
+    val art = (focused?.takeIf { day != null && it in day.rows } ?: day?.rows?.firstOrNull { it.imageUrl != null })?.imageUrl
+    var behind by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(art) {
+        delay(ART_REST_MILLIS)
+        if (art != null) behind = art
+    }
+
+    Box(modifier.fillMaxSize()) {
+        AmbientBackdrop(behind)
         Column(Modifier.fillMaxSize()) {
             Header(state, days, actions)
             when (state) {
@@ -201,7 +224,7 @@ fun ScheduleScreen(
                 }
 
                 ScheduleState.NoToken -> {
-                    Message(stringResource(R.string.schedule_no_token), stringResource(R.string.schedule_no_token_body)) {
+                    Message(NeoIcons.Warning, stringResource(R.string.schedule_no_token), stringResource(R.string.schedule_no_token_body)) {
                         val report = remember { FocusRequester() }
                         // Builds that can't send reports have no button here.
                         LaunchedEffect(Unit) { val _ = runCatching { report.requestFocus() } }
@@ -210,16 +233,25 @@ fun ScheduleScreen(
                 }
 
                 is ScheduleState.Failed -> {
-                    Message(stringResource(R.string.schedule_failed), stringResource(failedBody(state.problem))) {
+                    Message(
+                        if (state.problem == LoadProblem.NO_NETWORK) NeoIcons.WifiOff else NeoIcons.Warning,
+                        stringResource(R.string.schedule_failed),
+                        stringResource(failedBody(state.problem)),
+                    ) {
                         val retry = remember { FocusRequester() }
                         LaunchedEffect(Unit) { retry.requestFocus() }
-                        NeoButton(stringResource(R.string.schedule_try_again), actions.onRetry, Modifier.focusRequester(retry))
+                        NeoButton(
+                            stringResource(R.string.schedule_try_again),
+                            actions.onRetry,
+                            Modifier.focusRequester(retry),
+                            icon = NeoIcons.Reset,
+                        )
                         ReportThisButton(ReportCategory.OTHER)
                     }
                 }
 
                 is ScheduleState.Ready -> {
-                    Day(state, now, zone, nowRow, actions)
+                    Day(state, now, zone, nowRow, actions) { focused = it }
                 }
             }
         }
@@ -236,24 +268,37 @@ private fun Header(
     val colors = NeoTheme.colors
     val dimensions = NeoTheme.dimensions
     val ready = state as? ScheduleState.Ready
-    Column(
-        Modifier.padding(start = dimensions.contentStart, end = dimensions.safeX, top = dimensions.safeY),
-        verticalArrangement = Arrangement.spacedBy(HeaderGap),
-    ) {
-        Row(Modifier.fillMaxWidth().height(ToggleHeight), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.schedule_title), style = ScreenTitle, color = colors.paper, modifier = Modifier.weight(1f))
-            val signedOut = ready != null && ready.filter == null
-            Text(
-                stringResource(if (signedOut) R.string.schedule_zone_signed_out else R.string.schedule_zone),
-                style = NeoTheme.typography.caption,
-                color = colors.textMuted,
-                maxLines = 1,
-            )
-            ready?.filter?.let { Toggle(it, actions.onFilter) }
+    // As tall without the days, so a message is in the same place.
+    Box(Modifier.fillMaxWidth().height(DaysTop + DayHeight).padding(start = dimensions.contentStart, end = dimensions.safeX)) {
+        Text(
+            stringResource(R.string.schedule_title),
+            style = NeoTheme.typography.headline,
+            color = colors.textPrimary,
+            modifier = Modifier.padding(top = TitleTop),
+        )
+        if (ready != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(top = ToggleTop).height(ToggleHeight + ToggleGap * 2),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                val filter = ready.filter
+                if (filter != null) {
+                    Toggle(filter, actions.onFilter)
+                } else {
+                    Text(
+                        stringResource(R.string.schedule_zone_signed_out),
+                        style = NeoTheme.typography.caption,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
-        when {
-            ready != null -> DayTabs(ready, days, actions.onSelectDay)
-            state == ScheduleState.Loading -> LoadingDays()
+        Box(Modifier.padding(top = DaysTop)) {
+            when {
+                ready != null -> DayTabs(ready, days, actions.onSelectDay)
+                state == ScheduleState.Loading -> LoadingDays()
+            }
         }
     }
 }
@@ -267,7 +312,8 @@ private fun Toggle(
     val chips = remember { ScheduleFilter.entries.associateWith { FocusRequester() } }
     Row(
         Modifier
-            .padding(start = NeoTheme.dimensions.space4)
+            .background(NeoTheme.colors.glassLow, CircleShape)
+            .padding(ToggleGap)
             .focusProperties {
                 onEnter = {
                     if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
@@ -286,7 +332,7 @@ private fun Toggle(
                 modifier = Modifier.testTag(filterTag(filter)).focusRequester(chips.getValue(filter)),
                 height = ToggleHeight,
                 padding = TogglePadding,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
             )
         }
     }
@@ -335,28 +381,29 @@ private fun DayTab(
     val dimensions = NeoTheme.dimensions
     val typography = NeoTheme.typography
     val focusedGlow = focusLift()
-    val border = Border(BorderStroke(1.5.dp, colors.line), shape = DayShape)
+    val shape = RoundedCornerShape(dimensions.radiusLg)
+    val rest = if (today) colors.glassMid else colors.glassLow
+    var focused by remember { mutableStateOf(false) }
     Surface(
         selected = selected,
         onClick = onSelect,
-        modifier = modifier.size(DayWidth, DayHeight),
-        shape = SelectableSurfaceDefaults.shape(DayShape),
+        modifier = modifier.size(DayWidth, DayHeight).onFocusChanged { focused = it.isFocused },
+        shape = SelectableSurfaceDefaults.shape(shape),
         colors =
             SelectableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = colors.textMuted,
-                focusedContainerColor = colors.focus,
-                focusedContentColor = colors.onFocus,
-                pressedContainerColor = colors.focus,
-                pressedContentColor = colors.onFocus,
-                selectedContainerColor = colors.fillTonal,
-                selectedContentColor = colors.paper,
-                focusedSelectedContainerColor = colors.focus,
-                focusedSelectedContentColor = colors.onFocus,
-                pressedSelectedContainerColor = colors.focus,
-                pressedSelectedContentColor = colors.onFocus,
+                containerColor = rest,
+                contentColor = colors.textPrimary,
+                focusedContainerColor = colors.focusFill,
+                focusedContentColor = colors.focusText,
+                pressedContainerColor = colors.focusFill,
+                pressedContentColor = colors.focusText,
+                selectedContainerColor = if (today) rest else colors.glassHigh,
+                selectedContentColor = colors.textPrimary,
+                focusedSelectedContainerColor = colors.focusFill,
+                focusedSelectedContentColor = colors.focusText,
+                pressedSelectedContainerColor = colors.focusFill,
+                pressedSelectedContentColor = colors.focusText,
             ),
-        border = SelectableSurfaceDefaults.border(border = border, focusedBorder = Border.None, selectedBorder = Border.None),
         scale = SelectableSurfaceDefaults.scale(focusedScale = dimensions.focusScale, focusedSelectedScale = dimensions.focusScale),
         glow = SelectableSurfaceDefaults.glow(focusedGlow = focusedGlow, focusedSelectedGlow = focusedGlow),
     ) {
@@ -365,25 +412,27 @@ private fun DayTab(
             verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (today) stringResource(R.string.schedule_today) else day.date.format("EEE"),
+                    style = typography.captionStrong,
+                    color =
+                        when {
+                            focused -> colors.focusText
+                            today -> colors.accentText
+                            else -> colors.textSecondary
+                        },
+                )
+                Text(day.date.day.toString(), style = typography.labelLarge)
+            }
             Text(
-                if (today) stringResource(R.string.schedule_today) else day.date.format("EEE"),
-                style = typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                color = LocalContentColor.current.copy(alpha = 0.8f),
-            )
-            Text(day.date.day.toString(), style = typography.rowTitle.copy(fontSize = 20.sp))
-            Text(
-                pluralStringResource(R.plurals.schedule_day_episodes, day.rows.size, day.rows.size),
-                style = typography.caption.copy(fontSize = 11.sp, lineHeight = 14.sp),
-            )
-        }
-        if (selected) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .wrapContentSize(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(DayLine)
-                    .background(colors.pink),
+                if (day.rows.isEmpty()) {
+                    stringResource(R.string.schedule_day_none)
+                } else {
+                    pluralStringResource(R.plurals.schedule_day_episodes, day.rows.size, day.rows.size)
+                },
+                style = typography.caption,
+                color = if (focused) colors.focusTextMuted else colors.textTertiary,
             )
         }
     }
@@ -397,6 +446,7 @@ private fun Day(
     zone: ScheduleZone,
     nowRow: FocusRequester,
     actions: ScheduleActions,
+    onFocused: (ScheduleRow) -> Unit,
 ) {
     val dimensions = NeoTheme.dimensions
     val day = state.days[state.selectedDay]
@@ -405,44 +455,94 @@ private fun Day(
         val weekday = day.date.format("EEEE")
         if (state.filter == ScheduleFilter.YOUR_LIST) {
             Message(
+                NeoIcons.Schedule,
                 if (today) {
                     stringResource(R.string.schedule_nothing_yours_today)
                 } else {
                     stringResource(R.string.schedule_nothing_yours_on, weekday)
                 },
-                stringResource(R.string.schedule_nothing_yours_body),
-            ) { NeoButton(stringResource(R.string.schedule_see_all), { actions.onFilter(ScheduleFilter.ALL_SHOWS) }) }
+                nextOne(state, now, zone) ?: stringResource(R.string.schedule_nothing_yours_body),
+            ) {
+                NeoButton(
+                    stringResource(R.string.schedule_see_all),
+                    { actions.onFilter(ScheduleFilter.ALL_SHOWS) },
+                    icon = NeoIcons.Episodes,
+                )
+            }
         } else {
             Message(
+                NeoIcons.Schedule,
                 if (today) stringResource(R.string.schedule_nothing_today) else stringResource(R.string.schedule_nothing_on, weekday),
                 stringResource(R.string.schedule_nothing_body),
             )
         }
         return
     }
-    // Today starts at the time it is; another day starts at the top. Each day keeps its own place.
+    // Today starts at the time it is, or at the top while that shows both; another day starts at the top. Each day keeps its own place.
     val start = if (state.selectedDay == state.today) day.nowIndex(now) else null
-    val list = key(state.selectedDay) { rememberLazyListState(initialFirstVisibleItemIndex = start ?: 0) }
+    // Where the line for the time it is goes: before the first episode still to air, or after them all.
+    val line = start?.let { if (day.rows[it].airsAt > now) it else it + 1 }
+    val firstRow = start?.takeIf { it > AIRED_ROWS_THAT_FIT } ?: 0
+    val list = key(state.selectedDay) { rememberLazyListState(initialFirstVisibleItemIndex = firstRow) }
     // A focused row stops below the gap under the day tabs, and rows scrolled up into that gap fade out.
-    WindowScrolling(leading = RowsTop, trailing = dimensions.safeY) {
+    WindowScrolling(leading = RowsGap, trailing = dimensions.safeY) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().fadeAtTheTop(RowsTop) { list.canScrollBackward },
+            modifier = Modifier.fillMaxSize().fadeAtTheTop(RowsGap) { list.canScrollBackward },
             state = list,
             contentPadding =
-                PaddingValues(start = dimensions.contentStart, end = dimensions.safeX, top = RowsTop, bottom = dimensions.safeY),
+                PaddingValues(start = dimensions.contentStart, end = dimensions.safeX, top = RowsGap, bottom = dimensions.safeY),
             verticalArrangement = Arrangement.spacedBy(RowGap),
         ) {
-            itemsIndexed(day.rows, key = { _, row -> rowTag(row) }) { index, row ->
-                val modifier = Modifier.testTag(rowTag(row)).remembersFocus(rowTag(row))
-                Slot(
-                    row,
-                    now,
-                    zone,
-                    onOpen = { actions.onOpen(row) },
-                    modifier = if (index == start) modifier.focusRequester(nowRow) else modifier,
-                )
+            day.rows.forEachIndexed { index, row ->
+                if (index == line) item(key = SCHEDULE_NOW_TAG) { NowLine(now) }
+                item(key = rowTag(row)) {
+                    val modifier =
+                        Modifier
+                            .testTag(rowTag(row))
+                            .remembersFocus(rowTag(row))
+                            .onFocusChanged { if (it.isFocused) onFocused(row) }
+                    Slot(
+                        row,
+                        now,
+                        zone,
+                        onOpen = { actions.onOpen(row) },
+                        modifier = if (index == start) modifier.focusRequester(nowRow) else modifier,
+                    )
+                }
             }
+            if (line == day.rows.size) item(key = SCHEDULE_NOW_TAG) { NowLine(now) }
         }
+    }
+}
+
+/** "Your next one is Kaiju No. 8, today at 14:00.", or null when nothing on your list is still to air this week. */
+@Composable
+private fun nextOne(
+    state: ScheduleState.Ready,
+    now: Instant,
+    zone: ScheduleZone,
+): String? {
+    val next = remember(state.days, now) { state.days.nextEpisode(now) } ?: return null
+    val day = next.status(now, zone).release ?: return null
+    return stringResource(R.string.schedule_next, next.title, airsWhen(day), next.airsAt.time(LocalContext.current))
+}
+
+/** The time it is, with a line across the list. */
+@Composable
+private fun NowLine(now: Instant) {
+    val colors = NeoTheme.colors
+    Row(
+        Modifier.fillMaxWidth().height(NowHeight).testTag(SCHEDULE_NOW_TAG),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.schedule_now, now.time(LocalContext.current)),
+            style = NeoTheme.typography.captionStrong,
+            color = colors.accentText,
+            maxLines = 1,
+        )
+        Box(Modifier.weight(1f).height(2.dp).background(colors.accentFill, CircleShape))
     }
 }
 
@@ -461,7 +561,7 @@ private fun Modifier.fadeAtTheTop(
         }
     }
 
-/** One episode: its time, then a row with its art, title, status and when it's out. */
+/** One episode: its time, its art and title, which releases there are and when it's out. */
 @Composable
 private fun Slot(
     row: ScheduleRow,
@@ -474,65 +574,104 @@ private fun Slot(
     val typography = NeoTheme.typography
     val context = LocalContext.current
     val status = row.status(now, zone)
-    val out = status.outNow
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val twentyFourHour = DateFormat.is24HourFormat(context)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SlotGap)) {
-        Text(
-            row.airsAt.time(context),
-            style = typography.label.copy(fontWeight = FontWeight.SemiBold),
-            color = if (out && !focused) colors.textFaint else colors.paper,
-            maxLines = 1,
-            modifier = Modifier.width(if (twentyFourHour) TimeWidth else TimeWidth12Hour),
-        )
-        Surface(
-            onClick = onOpen,
-            modifier = modifier.weight(1f).height(RowHeight),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NeoTheme.dimensions.radiusCard)),
-            colors =
-                ClickableSurfaceDefaults.colors(
-                    containerColor = colors.surface,
-                    contentColor = colors.paper,
-                    focusedContainerColor = colors.focus,
-                    focusedContentColor = colors.onFocus,
-                    pressedContainerColor = colors.focus,
-                    pressedContentColor = colors.onFocus,
-                ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
-            glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
-            interactionSource = interactions,
-        ) {
-            Row(
-                Modifier.fillMaxSize().padding(start = 4.dp, end = SlotGap),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SlotGap),
-            ) {
-                Thumb(row)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(row.title, style = typography.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+    val muted = if (focused) colors.focusTextMuted else colors.textTertiary
+    Surface(
+        onClick = onOpen,
+        modifier = modifier.fillMaxWidth().height(RowHeight),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NeoTheme.dimensions.radiusLg)),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = colors.glassLow,
+                contentColor = colors.textPrimary,
+                focusedContainerColor = colors.focusFill,
+                focusedContentColor = colors.focusText,
+                pressedContainerColor = colors.focusFill,
+                pressedContentColor = colors.focusText,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = ROW_FOCUS_SCALE),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = focusLift()),
+        interactionSource = interactions,
+    ) {
+        Row(Modifier.fillMaxSize().padding(start = RowStart, end = SlotGap), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                row.airsAt.time(context),
+                style = typography.labelLarge,
+                color = if (focused) colors.focusText else colors.textSecondary,
+                maxLines = 1,
+                modifier = Modifier.width(if (DateFormat.is24HourFormat(context)) TimeWidth else TimeWidth12Hour),
+            )
+            Thumb(row)
+            Column(Modifier.weight(1f).padding(horizontal = SlotGap), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(row.title, style = typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                row.episodeNumber?.let {
                     Text(
-                        statusLine(row, status),
+                        stringResource(R.string.schedule_episode, it),
                         style = typography.caption,
-                        color = LocalContentColor.current.copy(alpha = 0.72f),
+                        color = if (focused) colors.focusTextMuted else colors.textSecondary,
                         maxLines = 1,
                     )
                 }
-                // The time column and the day picked already say when, so only Out now and Delayed get a pill.
-                if (out || row.delayed) {
-                    Chip(
-                        stringResource(if (out) R.string.schedule_out_now else R.string.schedule_delayed),
-                        container =
-                            when {
-                                focused -> colors.onFocusTonal
-                                out -> colors.accentText
-                                else -> colors.fillTonal
-                            },
-                        content = if (focused || out) colors.ink else colors.paper,
-                    )
-                }
+            }
+            Text(releases(row, status), style = typography.caption, color = muted, maxLines = 1)
+            WhenPill(status, focused, Modifier.padding(start = SlotGap))
+        }
+    }
+}
+
+/** "Out now", "in 4 h 40 min" or "Delayed". Nothing for an episode more than a day away, as the day picked says when. */
+@Composable
+private fun WhenPill(
+    status: RowStatus,
+    focused: Boolean,
+    modifier: Modifier,
+) {
+    val colors = NeoTheme.colors
+    val left = status.left
+    val text =
+        when {
+            status.delayed -> {
+                stringResource(R.string.schedule_delayed)
+            }
+
+            status.outNow -> {
+                stringResource(R.string.schedule_out_now)
+            }
+
+            left == null -> {
+                return
+            }
+
+            left.inWholeHours > 0 -> {
+                stringResource(
+                    R.string.schedule_in_hours,
+                    left.inWholeHours.toInt(),
+                    (left.inWholeMinutes % 60).toInt(),
+                )
+            }
+
+            else -> {
+                stringResource(R.string.schedule_in_minutes, left.inWholeMinutes.toInt().coerceAtLeast(1))
             }
         }
+    Row(
+        modifier
+            .height(PillHeight)
+            .background(if (focused) colors.focusSoft else colors.glassMid, CircleShape)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (status.outNow) {
+            Icon(
+                NeoIcons.Play,
+                contentDescription = null,
+                tint = if (focused) colors.focusText else colors.accentText,
+                modifier = Modifier.size(12.dp),
+            )
+        }
+        Text(text, style = NeoTheme.typography.captionStrong, maxLines = 1)
     }
 }
 
@@ -540,7 +679,7 @@ private fun Slot(
 @Composable
 private fun Thumb(row: ScheduleRow) {
     val colors = NeoTheme.colors
-    Box(Modifier.size(ThumbWidth, ThumbHeight).clip(RoundedCornerShape(NeoTheme.dimensions.radiusSm)).background(colors.surfaceRaised)) {
+    Box(Modifier.size(ThumbWidth, ThumbHeight).clip(RoundedCornerShape(ThumbRadius)).background(colors.bgHigh)) {
         row.imageUrl?.let {
             AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
@@ -549,7 +688,7 @@ private fun Thumb(row: ScheduleRow) {
             Text(
                 "%02d".format(it),
                 style = NeoTheme.typography.display.copy(fontSize = 48.sp, lineHeight = 48.sp, letterSpacing = 0.sp),
-                color = colors.paper.copy(alpha = THUMB_NUMBER_ALPHA),
+                color = colors.textPrimary.copy(alpha = THUMB_NUMBER_ALPHA),
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.offset(ThumbNumberX, ThumbNumberY).wrapContentSize(Alignment.TopStart, unbounded = true),
@@ -558,24 +697,9 @@ private fun Thumb(row: ScheduleRow) {
     }
 }
 
+/** Which releases there are: "Sub", "Sub and Dub" when they come together, or "Sub, Dub Friday". */
 @Composable
-private fun Chip(
-    text: String,
-    container: Color,
-    content: Color,
-) {
-    Text(
-        text,
-        style = NeoTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold),
-        color = content,
-        maxLines = 1,
-        modifier = Modifier.background(container, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
-    )
-}
-
-/** "Episode 10 · Sub out now, dub Friday", "Episode 5 · Sub and dub today · in 2h 44m" or "Episode 4 · Sub · in 2h 14m". */
-@Composable
-private fun statusLine(
+private fun releases(
     row: ScheduleRow,
     status: RowStatus,
 ): String {
@@ -587,36 +711,13 @@ private fun statusLine(
                 AirType.DUB -> R.string.schedule_dub
             },
         )
-    val dub = status.dub
-    val main = status.release
-    val kind =
-        when {
-            dub == null -> release
-
-            // Delayed, so there's no day for the episode itself.
-            main == null -> stringResource(R.string.schedule_dub_later, release, airsWhen(dub))
-
-            main == AirsWhen.OutNow && dub == AirsWhen.OutNow -> stringResource(R.string.schedule_out_dub_out, release)
-
-            main != AirsWhen.OutNow && status.sameDay -> stringResource(R.string.schedule_both_on, release, airsWhen(dub))
-
-            else -> stringResource(R.string.schedule_split, release, airsWhen(main), airsWhen(dub))
-        }
-    val parts =
-        listOfNotNull(
-            row.episodeNumber?.let { stringResource(R.string.schedule_episode, it) },
-            kind,
-            status.left?.let {
-                if (it.inWholeHours > 0) {
-                    stringResource(R.string.schedule_in_hours, it.inWholeHours.toInt(), (it.inWholeMinutes % 60).toInt())
-                } else {
-                    stringResource(R.string.schedule_in_minutes, it.inWholeMinutes.toInt().coerceAtLeast(1))
-                }
-            },
-            stringResource(R.string.schedule_delayed).takeIf { row.delayed },
-        )
-    val resources = LocalResources.current
-    return parts.reduce { joined, part -> resources.getString(R.string.schedule_status, joined, part) }
+    val dub = status.dub ?: return release
+    val together = status.sameDay || (status.outNow && dub == AirsWhen.OutNow)
+    return if (together) {
+        stringResource(R.string.schedule_and_dub, release)
+    } else {
+        stringResource(R.string.schedule_dub_on, release, airsWhen(dub))
+    }
 }
 
 /** "out now", "today", "tomorrow" or a weekday, such as "Friday". */
@@ -629,22 +730,23 @@ private fun airsWhen(at: AirsWhen): String =
         is AirsWhen.On -> at.at.format("EEEE")
     }
 
-/** A title, a line under it and any buttons, where the rows would be. */
+/** What there is in place of the rows: [NeoMessage] with any buttons, where the rows would be. */
 @Composable
 private fun Message(
+    icon: ImageVector,
     title: String,
     body: String,
-    buttons: (@Composable () -> Unit)? = null,
+    buttons: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = NeoTheme.colors
-    Column(
-        Modifier.padding(start = NeoTheme.dimensions.contentStart, top = MessageTop).width(MessageWidth),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(title, style = ScreenTitle, color = colors.paper)
-        Text(body, style = NeoTheme.typography.bodyLarge, color = colors.textMuted)
-        buttons?.let { NeoButtonRow(Modifier.padding(top = 12.dp)) { it() } }
-    }
+    NeoMessage(
+        icon,
+        title,
+        body,
+        Modifier.padding(start = NeoTheme.dimensions.contentStart, top = MessageGap),
+        tint = if (icon == NeoIcons.Schedule) colors.textPrimary else colors.warning,
+        actions = buttons ?: {},
+    )
 }
 
 private fun failedBody(problem: LoadProblem) =
@@ -659,7 +761,15 @@ private fun failedBody(problem: LoadProblem) =
 private fun LoadingDays() {
     val pulse = rememberPulse()
     Row(horizontalArrangement = Arrangement.spacedBy(DayGap)) {
-        repeat(7) { Box(Modifier.size(DayWidth, DayHeight).placeholder(NeoTheme.colors.surfaceRaised, DayShape, pulse)) }
+        repeat(7) {
+            Box(
+                Modifier
+                    .size(
+                        DayWidth,
+                        DayHeight,
+                    ).placeholder(NeoTheme.colors.bgHigh, RoundedCornerShape(NeoTheme.dimensions.radiusLg), pulse),
+            )
+        }
     }
 }
 
@@ -667,12 +777,12 @@ private fun LoadingDays() {
 @Composable
 private fun LoadingRows() {
     val dimensions = NeoTheme.dimensions
-    val fill = NeoTheme.colors.fillTonal
+    val fill = NeoTheme.colors.glassMid
     val pulse = rememberPulse()
     Column(
         Modifier
             .testTag(SCHEDULE_LOADING_TAG)
-            .padding(start = dimensions.contentStart + TimeWidth + SlotGap, end = dimensions.safeX, top = RowsTop),
+            .padding(start = dimensions.contentStart, end = dimensions.safeX, top = RowsGap),
         verticalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         LoadingAlphas.forEach { alpha ->
@@ -680,7 +790,7 @@ private fun LoadingRows() {
                 Modifier
                     .fillMaxWidth()
                     .height(RowHeight)
-                    .placeholder(fill.copy(alpha = fill.alpha * alpha), RoundedCornerShape(dimensions.radiusCard), pulse),
+                    .placeholder(fill.copy(alpha = fill.alpha * alpha), RoundedCornerShape(dimensions.radiusLg), pulse),
             )
         }
     }
@@ -701,12 +811,12 @@ private fun Toast(
     Text(
         stringResource(if (cantOpen.tryAgain) R.string.schedule_cant_open_retry else R.string.schedule_cant_open),
         style = NeoTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-        color = colors.ink,
+        color = colors.focusText,
         modifier =
             modifier
                 .padding(bottom = ToastBottom)
                 .shadow(24.dp, CircleShape)
-                .background(colors.paper, CircleShape)
+                .background(colors.textPrimary, CircleShape)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
     )

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -101,6 +103,21 @@ class GenreScreenTest {
         press(Key.DirectionUp)
 
         compose.onNode(isFocused() and (hasText("Any season") or hasText("Any year") or hasText("Any format"))).assertExists()
+    }
+
+    // The year is on its pill already.
+    @Test
+    fun withAYearPickedTheShowsHaveTheirEpisodesInItsPlace() {
+        state =
+            SeeMoreState(
+                shows.map { it.copy(format = "TV", episodes = 12, seasonYear = 2026) },
+                More.Done,
+                filter = GenreFilter(year = 2026),
+            )
+        show()
+
+        compose.onAllNodesWithText("TV · 12 episodes").onFirst().assertExists()
+        compose.onNodeWithText("TV · 2026").assertDoesNotExist()
     }
 
     @Test
@@ -220,10 +237,58 @@ class GenreScreenTest {
     }
 
     @Test
+    fun theListFollowsTheChoiceFocusRestsOn() {
+        show()
+        toPill()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+
+        assertEquals(listOf(GenreFilter(season = AnimeSeason.WINTER)), filters)
+        // The shows coming in leave focus in the panel.
+        state = state.copy(items = shows, more = More.Done)
+        compose.waitForIdle()
+        assertFocusOn("Winter")
+        press(Key.DirectionCenter)
+        assertEquals(1, filters.size)
+    }
+
+    @Test
+    fun backPutsBackTheFilterAfterLookingAtAnother() {
+        show()
+        toPill()
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(listOf(GenreFilter(season = AnimeSeason.WINTER), GenreFilter.NONE), filters)
+        assertFocusOn("Any season")
+    }
+
+    @Test
+    fun nothingMatchingNamesTheSeasonAndYear() {
+        show(SeeMoreState(emptyList(), More.Done, filter = GenreFilter(AnimeSeason.FALL, 1974)))
+
+        compose.onNodeWithText("No romance shows from Fall 1974").assertExists()
+    }
+
+    @Test
+    fun nothingMatchingAFormatSaysSoOfTheFilters() {
+        show(SeeMoreState(emptyList(), More.Done, filter = GenreFilter(year = 1974, format = ShowFormat.TV)))
+
+        compose.onNodeWithText("No romance shows fit these filters").assertExists()
+    }
+
+    @Test
     fun nothingMatchingOffersToClearTheFilters() {
         show(SeeMoreState(emptyList(), More.Done, filter = GenreFilter(year = 1974)))
 
-        compose.onNodeWithText("Nothing matches").assertExists()
+        compose.onNodeWithText("No romance shows from 1974").assertExists()
         assertFocusOn("Clear filters")
         press(Key.DirectionCenter)
         assertEquals(listOf(GenreFilter.NONE), filters)

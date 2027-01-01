@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -60,16 +61,63 @@ class DiscoverScreenTest {
     private val opened = mutableListOf<Int>()
     private val seenMore = mutableListOf<DiscoverRow>()
 
+    private val rested = mutableListOf<Int?>()
+
     private fun show(state: DiscoverState = loaded) {
-        compose.setContent { NeoTheme { DiscoverScreen(state, onOpen = { opened += it }, onSeeMore = { seenMore += it }) } }
+        compose.setContent {
+            NeoTheme {
+                DiscoverScreen(state, onOpen = { opened += it }, onSeeMore = { seenMore += it }, onRest = { rested += it?.id })
+            }
+        }
+    }
+
+    /** A row's heading. The genre along the top with the same name is a button. */
+    private fun heading(text: String) = compose.onNode(hasText(text) and !hasClickAction())
+
+    private fun press(key: Key) {
+        compose.onRoot().performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun everyGenreIsAlongTheTopAndOpensItsPage() {
+        show()
+        SearchGenre.entries.forEach { compose.onNodeWithTag(genreChipTag(it)).assertExists() }
+
+        press(Key.DirectionUp)
+        compose.onNodeWithTag(genreChipTag(SearchGenre.ACTION)).assertIsFocused()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        compose.runOnIdle { assertEquals(listOf<DiscoverRow>(DiscoverRow.Genre(SearchGenre.entries[1])), seenMore) }
+    }
+
+    @Test
+    fun focusReturnsToTheGenreItLeftFrom() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NeoTheme { DiscoverScreen(loaded) } }
+        press(Key.DirectionUp)
+        press(Key.DirectionRight)
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithTag(genreChipTag(SearchGenre.entries[1])).assertIsFocused()
+    }
+
+    @Test
+    fun theShowFocusRestsOnIsReported() {
+        show()
+        press(Key.DirectionRight)
+
+        compose.runOnIdle { assertEquals(listOf<Int?>(0, 1), rested.distinct()) }
     }
 
     @Test
     fun eachRowIsHeadedByItsTheme() {
         show()
 
-        compose.onNodeWithText("Fall 2026").assertExists()
-        compose.onNodeWithText("Action").assertExists()
+        heading("Popular right now").assertExists()
+        heading("Action").assertExists()
     }
 
     @Test
@@ -95,29 +143,29 @@ class DiscoverScreenTest {
 
     @Test
     fun aRowWithNoShowsOfItsOwnIsLeftOut() {
-        show(DiscoverState(loaded.rows + (action to RowState.Loaded(emptyList()))))
+        show(DiscoverState(rows = loaded.rows + (action to RowState.Loaded(emptyList()))))
 
-        compose.onNodeWithText("Romance").assertExists()
-        compose.onNodeWithText("Action").assertDoesNotExist()
+        heading("Romance").assertExists()
+        heading("Action").assertDoesNotExist()
     }
 
-    // The first row's heading starts 80 dp down, and the others come up to the same place.
+    // The first row's heading starts 144 dp down, and the others come up to the same place.
     @Test
     fun aRowMovedToRestsWhereTheFirstOneStarted() {
         show()
-        compose.onNodeWithText("Fall 2026").assertTopPositionInRootIsEqualTo(80.dp)
+        heading("Popular right now").assertTopPositionInRootIsEqualTo(144.dp)
 
         compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         compose.waitForIdle()
-        compose.onNodeWithText("Action").assertTopPositionInRootIsEqualTo(80.dp)
+        heading("Action").assertTopPositionInRootIsEqualTo(144.dp)
 
         repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) } }
         compose.waitForIdle()
-        compose.onNodeWithText("Action").assertTopPositionInRootIsEqualTo(80.dp)
+        heading("Action").assertTopPositionInRootIsEqualTo(144.dp)
     }
 
     @Test
-    fun rowsScrolledAwayDoNotShowBehindTheTitle() {
+    fun rowsScrolledAwayDoNotShowBehindTheTitleAndGenres() {
         show()
         val before = titleBand()
 
@@ -127,10 +175,10 @@ class DiscoverScreenTest {
         assertEquals(before, titleBand())
     }
 
-    /** What's drawn across the screen from the top to just under the title. */
+    /** What's drawn across the screen from the top to just under the genres. */
     private fun titleBand(): List<Color> {
         val pixels = compose.onRoot().captureToImage().toPixelMap()
-        val bottom = with(compose.density) { 70.dp.roundToPx() }
+        val bottom = with(compose.density) { 130.dp.roundToPx() }
         return (0 until bottom step 2).flatMap { y -> (0 until pixels.width step 2).map { x -> pixels[x, y] } }
     }
 
@@ -181,7 +229,7 @@ class DiscoverScreenTest {
     fun aLoadingRowPulsesInItsPlace() {
         show(loaded.copy(rows = loaded.rows + (season to RowState.Loading)))
 
-        compose.onNodeWithText("Fall 2026").assertExists()
+        heading("Popular right now").assertExists()
         compose.onNodeWithTag(DISCOVER_SKELETON_TAG).assertExists()
         // Focus starts on the first row that has loaded.
         compose.onNodeWithTag(detailsPosterTag(100)).assertIsFocused()
@@ -191,7 +239,7 @@ class DiscoverScreenTest {
     fun aRowThatFailedIsLeftOut() {
         show(loaded.copy(rows = loaded.rows + (action to RowState.Failed)))
 
-        compose.onNodeWithText("Action").assertDoesNotExist()
+        heading("Action").assertDoesNotExist()
         assertTrue(compose.onAllNodesWithTag(detailsPosterTag(100)).fetchSemanticsNodes().isEmpty())
     }
 

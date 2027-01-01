@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -134,10 +136,10 @@ class ScheduleScreenTest {
     fun theWeekShowsEachDayWithItsEpisodeCountAndTodayPicked() {
         show()
 
-        compose.onNodeWithText("Airing this week").assertExists()
+        compose.onNodeWithText("This week").assertExists()
         compose.onNodeWithText("Mon").assertExists()
-        compose.onNodeWithTag(dayTag(2)).assertTextEquals("Today", "28", "4 eps")
-        compose.onNodeWithTag(dayTag(1)).assertTextEquals("Tue", "27", "1 ep")
+        compose.onNodeWithTag(dayTag(2)).assertTextEquals("Today", "28", "4 episodes")
+        compose.onNodeWithTag(dayTag(1)).assertTextEquals("Tue", "27", "1 episode")
     }
 
     // It's 15:16, so today opens on Dandadan at 17:30, just after Kaiju No. 8 at 12:00.
@@ -150,6 +152,14 @@ class ScheduleScreenTest {
         compose.onNodeWithTag(rowTag(kaiju)).assertIsFocused()
         press(Key.DirectionUp)
         compose.onNodeWithTag(dayTag(2)).assertIsFocused()
+    }
+
+    // Dandadan fits under what has aired, so that stays in full above it.
+    @Test
+    fun todayOpensAtTheTopWhileTheNextEpisodeFits() {
+        show()
+
+        compose.onNodeWithTag(rowTag(kaiju)).assertTopPositionInRootIsEqualTo(176.dp)
     }
 
     @Test
@@ -219,14 +229,14 @@ class ScheduleScreenTest {
 
         val tabs = compose.onNodeWithTag(dayTag(0)).getUnclippedBoundsInRoot()
         val top = compose.onNodeWithTag(rowTag(row("r4-0", "Show 0", monday + 4.days))).getUnclippedBoundsInRoot().top
-        assertEquals(27f, (top - tabs.bottom).value, 1f)
+        assertEquals(24f, (top - tabs.bottom).value, 1f)
     }
 
-    // The rows' 27 dp gap under the day tabs, where the fade is, stays clear of a focused row.
+    // The rows' 24 dp gap under the day tabs, where the fade is, stays clear of a focused row.
     private fun assertClearOfTheTabs(row: String) {
         val tabs = compose.onNodeWithTag(dayTag(0)).getUnclippedBoundsInRoot()
         val top = compose.onNodeWithTag(row).getUnclippedBoundsInRoot().top
-        assertTrue("${top - tabs.bottom} under the tabs", (top - tabs.bottom).value >= 26f)
+        assertTrue("${top - tabs.bottom} under the tabs", (top - tabs.bottom).value >= 23f)
     }
 
     // Robolectric doesn't always redraw the window on its own, and then the capture is stale.
@@ -261,10 +271,40 @@ class ScheduleScreenTest {
         show()
 
         compose.onNodeWithText("Out now").assertExists()
-        compose.onNodeWithText("Episode 10 · Sub out now, dub Friday").assertExists()
-        compose.onNodeWithText("Episode 4 · Sub · in 2h 14m").assertExists()
-        compose.onNodeWithText("Episode 8 · Dub · in 7h 44m").assertExists()
+        row(kaiju).assertTextContains("Episode 10").assertTextContains("Sub, Dub Friday")
+        row(dandadan).assertTextContains("Sub").assertTextContains("in 2 h 14 min")
+        row(solo).assertTextContains("Dub").assertTextContains("in 7 h 44 min")
         compose.onNodeWithText("Delayed").assertExists()
+    }
+
+    private fun row(row: ScheduleRow) = compose.onNodeWithTag(rowTag(row))
+
+    // It's 15:16: Kaiju No. 8 was at 12:00 and Dandadan is at 17:30.
+    @Test
+    fun aLineMarksTheTimeBetweenWhatHasAiredAndWhatHasnt() {
+        show()
+
+        compose.onNodeWithText("Now, 15:16").assertExists()
+        val line = compose.onNodeWithTag(SCHEDULE_NOW_TAG).getUnclippedBoundsInRoot()
+        assertTrue(line.bottom <= row(dandadan).getUnclippedBoundsInRoot().top)
+        press(Key.DirectionUp)
+        val moved = compose.onNodeWithTag(SCHEDULE_NOW_TAG).getUnclippedBoundsInRoot()
+        assertTrue(row(kaiju).getUnclippedBoundsInRoot().bottom <= moved.top)
+    }
+
+    @Test
+    fun theLineComesLastOnceTodayHasAired() {
+        show(week(today = listOf(kaiju)))
+
+        val line = compose.onNodeWithTag(SCHEDULE_NOW_TAG).getUnclippedBoundsInRoot()
+        assertTrue(row(kaiju).getUnclippedBoundsInRoot().bottom <= line.top)
+    }
+
+    @Test
+    fun anotherDayHasNoLine() {
+        show(week(selected = 4))
+
+        compose.onNodeWithTag(SCHEDULE_NOW_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -282,9 +322,9 @@ class ScheduleScreenTest {
         val later = row("later", "Later Show", monday + 2.days + 20.hours, episode = 7, dubAt = monday + 4.days + 10.hours)
         show(week(today = listOf(today, tomorrow, later)))
 
-        compose.onNodeWithText("Episode 5 · Sub and dub today · in 2h 44m").assertExists()
-        compose.onNodeWithText("Episode 6 · Sub today, dub tomorrow · in 3h 44m").assertExists()
-        compose.onNodeWithText("Episode 7 · Sub today, dub Friday · in 4h 44m").assertExists()
+        row(today).assertTextContains("Sub and Dub")
+        row(tomorrow).assertTextContains("Sub, Dub tomorrow")
+        row(later).assertTextContains("Sub, Dub Friday")
     }
 
     @Test
@@ -294,7 +334,7 @@ class ScheduleScreenTest {
 
         compose.onNodeWithText("Delayed").assertExists()
         compose.onNodeWithText("Out now").assertDoesNotExist()
-        compose.onNodeWithText("Episode 2 · Sub · Delayed").assertExists()
+        compose.onNodeWithTag(rowTag(late)).assertTextContains("Episode 2").assertTextContains("Sub")
     }
 
     @Test
@@ -344,6 +384,8 @@ class ScheduleScreenTest {
         show(week(today = emptyList()))
 
         compose.onNodeWithText("Nothing from your list today").assertExists()
+        // Thursday's first is at midnight.
+        compose.onNodeWithText("Your next one is Show 0, tomorrow at 00:00.").assertExists()
         compose.onNodeWithText("See all shows").assertExists()
         compose.onRoot().performKeyInput {
             pressKey(Key.DirectionDown)
@@ -365,7 +407,7 @@ class ScheduleScreenTest {
     fun whenItFailsTryAgainLoadsItAgain() {
         show(ScheduleState.Failed(LoadProblem.NO_NETWORK))
 
-        compose.onNodeWithText("Schedule couldn’t load").assertExists()
+        compose.onNodeWithText("The schedule didn’t load").assertExists()
         compose.onNodeWithText("Check the TV’s connection, then try again.").assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1, retried) }

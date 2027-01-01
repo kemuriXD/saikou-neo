@@ -7,9 +7,12 @@ import ani.saikou.neo.shared.catalogue.AniListError
 import ani.saikou.neo.shared.catalogue.AniListResult
 import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.AnimeSeason
+import ani.saikou.neo.shared.catalogue.ArtLibrary
 import ani.saikou.neo.shared.catalogue.GenreOrder
 import ani.saikou.neo.shared.catalogue.map
 import ani.saikou.neo.shared.home.RETRY_EVERY
+import ani.saikou.neo.shared.home.RestedShow
+import ani.saikou.neo.shared.home.Resting
 import ani.saikou.neo.shared.home.RowState
 import ani.saikou.neo.shared.search.SearchGenre
 import kotlinx.coroutines.Job
@@ -46,16 +49,19 @@ public data class DiscoverState(
     val rows: Map<DiscoverRow, RowState>,
     /** True when every row failed because AniList couldn't be reached. */
     val offline: Boolean = false,
+    /** The show focus rests on. */
+    val rested: RestedShow? = null,
 )
 
 /**
  * Loads Discover's rows from AniList: [season] of [year], then a few genres. No show is in two rows: each leaves out the
  * ones already shown, so a row waits for those above it, and cards on screen stay where they are. As on Home, a row that
  * fails is left out, and when they all fail for the network Discover is offline and tries again every 30 seconds while
- * that's on screen.
+ * that's on screen. The show focus rests on gets its art from [library].
  */
 public class DiscoverViewModel(
     private val client: AniListClient,
+    library: ArtLibrary,
     season: AnimeSeason,
     year: Int,
 ) : ViewModel() {
@@ -68,6 +74,8 @@ public class DiscoverViewModel(
     private var offlineInView = false
     private var retrying: Job? = null
 
+    private val resting = Resting(viewModelScope, library) { rested -> mutableState.update { it.copy(rested = rested) } }
+
     init {
         rows.forEach(::load)
     }
@@ -78,6 +86,11 @@ public class DiscoverViewModel(
         if (failed.isEmpty()) return
         mutableState.update { state -> state.copy(rows = state.rows + failed.associateWith { RowState.Loading }) }
         failed.forEach(::load)
+    }
+
+    /** Focus is on [card], or off the shows. */
+    public fun rest(card: AnimeCard?) {
+        resting.on(card)
     }
 
     /** Call with true while the offline screen is shown, and false once it isn't, so Discover only tries again while seen. */
@@ -114,11 +127,12 @@ public class DiscoverViewModel(
     ): DiscoverState {
         if (answer is AniListResult.Success) {
             val shown = rows.values.filterIsInstance<RowState.Loaded>().flatMapTo(HashSet()) { it.items.map(AnimeCard::id) }
-            return DiscoverState(rows + (row to RowState.Loaded(answer.value.filter { it.id !in shown }.take(ROW_SHOWS))))
+            val items = answer.value.filter { it.id !in shown }.take(ROW_SHOWS)
+            return copy(rows = rows + (row to RowState.Loaded(items)), offline = false)
         }
         val next = rows + (row to RowState.Failed)
         val network = (answer as AniListResult.Failure).error is AniListError.Network
-        return DiscoverState(next, offline = offline || (network && next.values.all { it == RowState.Failed }))
+        return copy(rows = next, offline = offline || (network && next.values.all { it == RowState.Failed }))
     }
 
     /** Starts the 30 second timer over, if Discover is offline and that's on screen. */

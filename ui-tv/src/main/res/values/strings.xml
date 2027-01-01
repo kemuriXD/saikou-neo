@@ -595,18 +595,31 @@
     <string name="genre_romance">Romance</string>
     <string name="genre_sci_fi">Sci-Fi</string>
     <string name="genre_slice_of_life">Slice of Life</string>
+    <string name="genre_mystery">Mystery</string>
+    <string name="genre_music">Music</string>
+    <string name="discover_popular">Popular right now</string>
+    <string name="genre_updates">The list updates as you move</string>
     <string name="genre_season">Season</string>
     <string name="genre_any_season">Any season</string>
     <string name="genre_winter">Winter</string>
     <string name="genre_spring">Spring</string>
     <string name="genre_summer">Summer</string>
     <string name="genre_fall">Fall</string>
+    <string name="genre_winter_months">January to March</string>
+    <string name="genre_spring_months">April to June</string>
+    <string name="genre_summer_months">July to September</string>
+    <string name="genre_fall_months">October to December</string>
     <string name="genre_year">Year</string>
     <string name="genre_any_year">Any year</string>
     <string name="genre_format">Format</string>
     <string name="genre_any_format">Any format</string>
     <string name="genre_nothing_matches">Nothing matches</string>
     <string name="genre_nothing_matches_body">No shows in this genre fit your filters.</string>
+    <!-- "No fantasy shows from Fall 1974" -->
+    <string name="genre_nothing_from">No %1$s shows from %2$s</string>
+    <string name="genre_nothing_from_body">Try another year, or clear the filters to see every %1$s show.</string>
+    <string name="genre_nothing_fits">No %1$s shows fit these filters</string>
+    <string name="genre_nothing_fits_body">Change a filter, or clear them all to see every %1$s show.</string>
     <string name="genre_clear_filters">Clear filters</string>
     <!-- The streams for an episode, from the installed sources. -->
     <string name="streams_episode">E%1$d</string>
@@ -922,44 +935,42 @@
     <string name="subs_thick">Thick</string>
     <string name="subs_chosen">%1$s, chosen</string>
     <!-- Schedule (#192) -->
-    <string name="schedule_title">Airing this week</string>
-    <string name="schedule_zone">Times in your time zone</string>
+    <string name="schedule_title">This week</string>
     <string name="schedule_zone_signed_out">Times in your time zone · Sign in from your phone to see just your list</string>
     <string name="schedule_your_list">Your list</string>
     <string name="schedule_all_shows">All shows</string>
     <string name="schedule_today">Today</string>
     <plurals name="schedule_day_episodes">
-        <item quantity="one">%d ep</item>
-        <item quantity="other">%d eps</item>
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
     </plurals>
+    <string name="schedule_day_none">None</string>
+    <!-- The line between what has aired today and what hasn't. -->
+    <string name="schedule_now">Now, %1$s</string>
     <string name="schedule_episode">Episode %1$d</string>
     <string name="schedule_sub">Sub</string>
     <string name="schedule_raw">Raw</string>
     <string name="schedule_dub">Dub</string>
-    <!-- %1$s is Sub or Raw. %2$s and %3$s are when each comes: out now, today, tomorrow or a weekday, such as
-         "Sub out now, dub Friday" or "Sub today, dub tomorrow". -->
-    <string name="schedule_split">%1$s %2$s, dub %3$s</string>
-    <!-- Both on the same day, such as "Sub and dub today". -->
-    <string name="schedule_both_on">%1$s and dub %2$s</string>
-    <string name="schedule_out_dub_out">%1$s and dub out now</string>
-    <!-- A delayed episode whose dub has a day, such as "Sub, dub Friday". -->
-    <string name="schedule_dub_later">%1$s, dub %2$s</string>
+    <!-- A sub, or a raw, and the dub come together: "Sub and Dub" -->
+    <string name="schedule_and_dub">%1$s and Dub</string>
+    <!-- The dub comes another time: "Sub, Dub Friday" -->
+    <string name="schedule_dub_on">%1$s, Dub %2$s</string>
     <string name="schedule_airs_out_now">out now</string>
     <string name="schedule_airs_today">today</string>
     <string name="schedule_airs_tomorrow">tomorrow</string>
-    <string name="schedule_in_hours">in %1$dh %2$dm</string>
-    <string name="schedule_in_minutes">in %1$dm</string>
+    <string name="schedule_in_hours">in %1$d h %2$d min</string>
+    <string name="schedule_in_minutes">in %1$d min</string>
     <string name="schedule_out_now">Out now</string>
     <string name="schedule_delayed">Delayed</string>
-    <string name="schedule_status">%1$s · %2$s</string>
     <string name="schedule_nothing_yours_today">Nothing from your list today</string>
     <string name="schedule_nothing_yours_on">Nothing from your list on %1$s</string>
     <string name="schedule_nothing_yours_body">Your Watching and Planning shows air on other days this week.</string>
+    <string name="schedule_next">Your next one is %1$s, %2$s at %3$s.</string>
     <string name="schedule_nothing_today">Nothing airing today</string>
     <string name="schedule_nothing_on">Nothing airing on %1$s</string>
     <string name="schedule_nothing_body">No new episodes are listed for this day.</string>
     <string name="schedule_see_all">See all shows</string>
-    <string name="schedule_failed">Schedule couldn’t load</string>
+    <string name="schedule_failed">The schedule didn’t load</string>
     <string name="schedule_failed_network">Check the TV’s connection, then try again.</string>
     <string name="schedule_failed_busy">AnimeSchedule.net is busy. Try again in a minute.</string>
     <string name="schedule_failed_other">Something went wrong reading the schedule. Try again in a bit.</string>
