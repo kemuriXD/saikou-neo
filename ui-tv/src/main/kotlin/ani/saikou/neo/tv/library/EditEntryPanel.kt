@@ -3,11 +3,14 @@ package ani.saikou.neo.tv.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +37,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import ani.saikou.neo.shared.account.EntryDate
+import ani.saikou.neo.shared.account.ListDate
 import ani.saikou.neo.shared.catalogue.preferred
+import ani.saikou.neo.shared.library.DatePart
 import ani.saikou.neo.shared.library.EditDraft
 import ani.saikou.neo.shared.library.EntryEditor
+import ani.saikou.neo.shared.library.moved
 import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.ListStatuses
@@ -47,14 +54,18 @@ import ani.saikou.neo.tv.ui.NeoRow
 import ani.saikou.neo.tv.ui.PanelDim
 import ani.saikou.neo.tv.ui.PanelDivider
 import ani.saikou.neo.tv.ui.PanelHeading
+import ani.saikou.neo.tv.ui.ThinLine
+import ani.saikou.neo.tv.ui.TightPanelGap
 import ani.saikou.neo.tv.ui.keepsArrowsIn
 import ani.saikou.neo.tv.ui.listStatusTag
+import ani.saikou.neo.tv.ui.monthName
+import ani.saikou.neo.tv.ui.shown
 import ani.saikou.neo.tv.ui.statusName
 
 /**
  * The side panel for changing a show's entry (ADR 0106). Changes save themselves, so there's no Save: [editor] sends them
- * once they've been left alone, and at once when the panel closes or the TV leaves the app. OK on List opens the lists;
- * left and right change the episodes watched and the score. [onOpen] opens the show's Details, where the panel isn't
+ * once they've been left alone, and at once when the panel closes or the TV leaves the app. OK on List opens the lists, and
+ * on a date its day, month and year; left and right change a number. [onOpen] opens the show's Details, where the panel isn't
  * already over them, and [onRemoved] is called once the show is off your list.
  */
 @Composable
@@ -68,14 +79,16 @@ internal fun EditEntryPanel(
 ) {
     val draft by editor.draft.collectAsStateWithLifecycle()
     val failed by editor.failed.collectAsStateWithLifecycle()
-    var choosingList by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(EditPage.ENTRY) }
     val list = remember { FocusRequester() }
+    val started = remember { FocusRequester() }
+    val finished = remember { FocusRequester() }
     val score = remember { FocusRequester() }
     var start by remember { mutableStateOf(if (startOnScore) score else list) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.flush() }
     BackHandler {
-        if (choosingList) {
-            choosingList = false
+        if (page != EditPage.ENTRY) {
+            page = EditPage.ENTRY
         } else {
             // Once it has said that saving failed, Back gives the change up.
             if (!failed) editor.flush()
@@ -83,7 +96,7 @@ internal fun EditEntryPanel(
         }
     }
     // The panel is on screen a frame later, and a focus request before that finds nothing.
-    LaunchedEffect(choosingList) {
+    LaunchedEffect(page) {
         withFrameNanos { }
         val _ = runCatching { start.requestFocus() }
     }
@@ -94,7 +107,7 @@ internal fun EditEntryPanel(
     Box(Modifier.fillMaxSize().testTag(EDIT_PANEL_TAG)) {
         PanelDim()
         NeoPanel(Modifier.keepsArrowsIn()) {
-            if (choosingList) {
+            if (page == EditPage.LIST) {
                 PanelHeading(stringResource(R.string.library_edit_list), eyebrow = title)
                 ListStatuses.forEach { status ->
                     NeoOptionRow(
@@ -102,7 +115,7 @@ internal fun EditEntryPanel(
                         ticked = status == draft.status,
                         onClick = {
                             editor.edit(draft.copy(status = status))
-                            choosingList = false
+                            page = EditPage.ENTRY
                         },
                         modifier =
                             Modifier
@@ -112,64 +125,179 @@ internal fun EditEntryPanel(
                 }
                 return@NeoPanel
             }
-            PanelHeading(title, stringResource(if (malConnected) R.string.library_edit_saves_both else R.string.library_edit_saves_anilist))
-            NeoOptionRow(
-                name = stringResource(R.string.library_edit_list),
-                value = statusName(draft.status),
-                icon = NeoIcons.Library,
-                onClick = {
-                    start = list
-                    choosingList = true
-                },
-                modifier = Modifier.focusRequester(list).testTag(EDIT_STATUS_TAG),
-            )
-            Stepper(
-                name = stringResource(R.string.library_edit_progress),
-                value = progressText(draft),
-                icon = NeoIcons.Episodes,
-                onStep = { editor.edit(draft.progressMoved(it)) },
-                modifier = Modifier.testTag(EDIT_PROGRESS_TAG),
-            )
-            Stepper(
-                name = stringResource(R.string.library_edit_score),
-                value = scoreText(draft),
-                icon = NeoIcons.Star,
-                onStep = { editor.edit(draft.scoreMoved(it)) },
-                modifier = Modifier.focusRequester(score).testTag(EDIT_SCORE_TAG),
-            )
-            if (failed) {
-                NeoOptionRow(
-                    name = stringResource(R.string.try_again),
-                    help = stringResource(R.string.library_edit_failed),
-                    icon = NeoIcons.Warning,
-                    // The row goes as soon as it's pressed, so focus moves off it first.
-                    onClick = {
-                        list.requestFocus()
-                        editor.retry()
+            val details = draft.details
+            if (page == EditPage.STARTED || page == EditPage.FINISHED) {
+                val starting = page == EditPage.STARTED
+                PanelHeading(
+                    stringResource(if (starting) R.string.library_edit_started else R.string.library_edit_finished),
+                    eyebrow = title,
+                )
+                DateRows(
+                    if (starting) details.started else details.finished,
+                    editor.today(),
+                    onPick = {
+                        editor.edit(draft.copy(details = if (starting) details.copy(started = it) else details.copy(finished = it)))
                     },
-                    modifier = Modifier.testTag(EDIT_RETRY_TAG),
+                    first = if (starting) started else finished,
+                )
+                return@NeoPanel
+            }
+            val saves =
+                when {
+                    !malConnected -> R.string.library_edit_saves_anilist
+                    details.private -> R.string.library_edit_saves_private
+                    else -> R.string.library_edit_saves_both
+                }
+            PanelHeading(title, stringResource(saves))
+            // Every row fits on a TV with the usual text size. With larger text, or one more to try again, they scroll.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(TightPanelGap),
+            ) {
+                NeoOptionRow(
+                    name = stringResource(R.string.library_edit_list),
+                    value = statusName(draft.status),
+                    icon = NeoIcons.Library,
+                    onClick = {
+                        start = list
+                        page = EditPage.LIST
+                    },
+                    minHeight = EntryRowHeight,
+                    modifier = Modifier.focusRequester(list).testTag(EDIT_STATUS_TAG),
+                )
+                Stepper(
+                    name = stringResource(R.string.library_edit_progress),
+                    value = progressText(draft),
+                    icon = NeoIcons.Episodes,
+                    onStep = { editor.edit(draft.progressMoved(it)) },
+                    modifier = Modifier.testTag(EDIT_PROGRESS_TAG),
+                )
+                Stepper(
+                    name = stringResource(R.string.library_edit_score),
+                    value = scoreText(draft),
+                    icon = NeoIcons.Star,
+                    onStep = { editor.edit(draft.scoreMoved(it)) },
+                    modifier = Modifier.focusRequester(score).testTag(EDIT_SCORE_TAG),
+                )
+                NeoOptionRow(
+                    name = stringResource(R.string.library_edit_started),
+                    value = details.started?.shown() ?: stringResource(R.string.library_edit_not_yet),
+                    icon = NeoIcons.Schedule,
+                    onClick = {
+                        start = started
+                        page = EditPage.STARTED
+                    },
+                    minHeight = EntryRowHeight,
+                    modifier = Modifier.focusRequester(started).testTag(EDIT_STARTED_TAG),
+                )
+                NeoOptionRow(
+                    name = stringResource(R.string.library_edit_finished),
+                    value = details.finished?.shown() ?: stringResource(R.string.library_edit_not_yet),
+                    icon = NeoIcons.Schedule,
+                    onClick = {
+                        start = finished
+                        page = EditPage.FINISHED
+                    },
+                    minHeight = EntryRowHeight,
+                    modifier = Modifier.focusRequester(finished).testTag(EDIT_FINISHED_TAG),
+                )
+                Stepper(
+                    name = stringResource(R.string.library_edit_rewatches),
+                    value = details.rewatches.toString(),
+                    icon = NeoIcons.Reset,
+                    onStep = { editor.edit(draft.rewatchesMoved(it)) },
+                    modifier = Modifier.testTag(EDIT_REWATCHES_TAG),
+                )
+                NeoOptionRow(
+                    name = stringResource(R.string.library_edit_private),
+                    value = stringResource(if (details.private) R.string.settings_on else R.string.settings_off),
+                    icon = NeoIcons.Lock,
+                    onClick = { editor.edit(draft.copy(details = details.copy(private = !details.private))) },
+                    minHeight = EntryRowHeight,
+                    modifier = Modifier.testTag(EDIT_PRIVATE_TAG),
+                )
+                if (failed) {
+                    NeoOptionRow(
+                        name = stringResource(R.string.try_again),
+                        help = stringResource(R.string.library_edit_failed),
+                        icon = NeoIcons.Warning,
+                        // The row goes as soon as it's pressed, so focus moves off it first.
+                        onClick = {
+                            list.requestFocus()
+                            editor.retry()
+                        },
+                        modifier = Modifier.testTag(EDIT_RETRY_TAG),
+                    )
+                }
+                ThinLine()
+                onOpen?.let { open ->
+                    NeoOptionRow(
+                        name = stringResource(R.string.library_edit_open),
+                        icon = NeoIcons.Info,
+                        onClick = {
+                            editor.flush()
+                            open()
+                        },
+                        minHeight = EntryRowHeight,
+                        modifier = Modifier.testTag(EDIT_OPEN_TAG),
+                    )
+                }
+                NeoOptionRow(
+                    name = stringResource(R.string.library_edit_remove),
+                    icon = NeoIcons.Remove,
+                    onClick = { editor.remove(onRemoved) },
+                    minHeight = EntryRowHeight,
+                    modifier = Modifier.testTag(EDIT_REMOVE_TAG),
                 )
             }
-            PanelDivider()
-            onOpen?.let { open ->
-                NeoOptionRow(
-                    name = stringResource(R.string.library_edit_open),
-                    icon = NeoIcons.Info,
-                    onClick = {
-                        editor.flush()
-                        open()
-                    },
-                    modifier = Modifier.testTag(EDIT_OPEN_TAG),
-                )
-            }
-            NeoOptionRow(
-                name = stringResource(R.string.library_edit_remove),
-                icon = NeoIcons.Remove,
-                onClick = { editor.remove(onRemoved) },
-                modifier = Modifier.testTag(EDIT_REMOVE_TAG),
-            )
         }
     }
+}
+
+private enum class EditPage { ENTRY, LIST, STARTED, FINISHED }
+
+/** The rows that set a [date], with [first] on the one focus starts at. No date has the day, month and year empty. */
+@Composable
+private fun DateRows(
+    date: EntryDate?,
+    today: ListDate,
+    onPick: (EntryDate?) -> Unit,
+    first: FocusRequester,
+) {
+    val none = stringResource(R.string.library_edit_no_part)
+    val move = { part: DatePart -> { by: Int -> onPick(date.moved(part, by, today)) } }
+    Stepper(
+        name = stringResource(R.string.library_edit_day),
+        value = date?.day?.toString() ?: none,
+        onStep = move(DatePart.DAY),
+        modifier = Modifier.focusRequester(first).testTag(EDIT_DAY_TAG),
+    )
+    Stepper(
+        name = stringResource(R.string.library_edit_month),
+        value = date?.takeIf { it.month != null }?.monthName() ?: none,
+        onStep = move(DatePart.MONTH),
+        modifier = Modifier.testTag(EDIT_MONTH_TAG),
+    )
+    Stepper(
+        name = stringResource(R.string.library_edit_year),
+        value = date?.year?.toString() ?: none,
+        onStep = move(DatePart.YEAR),
+        modifier = Modifier.testTag(EDIT_YEAR_TAG),
+    )
+    PanelDivider()
+    val now = EntryDate(today.year, today.month, today.day)
+    NeoOptionRow(
+        name = stringResource(R.string.library_edit_today),
+        ticked = date == now,
+        onClick = { onPick(now) },
+        modifier = Modifier.testTag(EDIT_TODAY_TAG),
+    )
+    NeoOptionRow(
+        name = stringResource(R.string.library_edit_no_date),
+        ticked = date == null,
+        onClick = { onPick(null) },
+        modifier = Modifier.testTag(EDIT_NO_DATE_TAG),
+    )
 }
 
 /** A row whose value left and right change by one, with arrows round it while it has focus. */
@@ -177,9 +305,9 @@ internal fun EditEntryPanel(
 private fun Stepper(
     name: String,
     value: String,
-    icon: ImageVector,
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
@@ -198,11 +326,11 @@ private fun Stepper(
             },
     ) { focused ->
         Row(
-            Modifier.heightIn(min = StepperHeight).padding(horizontal = StepperPadding),
+            Modifier.heightIn(min = EntryRowHeight).padding(horizontal = StepperPadding),
             horizontalArrangement = Arrangement.spacedBy(StepperPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(20.dp)) }
             Text(name, style = typography.label, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (focused) Icon(NeoIcons.ChevronLeft, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -232,7 +360,18 @@ internal const val EDIT_OPEN_TAG = "library-edit-open"
 internal const val EDIT_STATUS_TAG = "library-edit-status"
 internal const val EDIT_SCORE_TAG = "library-edit-score"
 internal const val EDIT_PROGRESS_TAG = "library-edit-progress"
+internal const val EDIT_STARTED_TAG = "library-edit-started"
+internal const val EDIT_FINISHED_TAG = "library-edit-finished"
+internal const val EDIT_REWATCHES_TAG = "library-edit-rewatches"
+internal const val EDIT_PRIVATE_TAG = "library-edit-private"
+internal const val EDIT_DAY_TAG = "library-edit-day"
+internal const val EDIT_MONTH_TAG = "library-edit-month"
+internal const val EDIT_YEAR_TAG = "library-edit-year"
+internal const val EDIT_TODAY_TAG = "library-edit-today"
+internal const val EDIT_NO_DATE_TAG = "library-edit-no-date"
 
-// As tall and as far in as the option rows beside it.
-private val StepperHeight = 42.dp
+// From the design, lower than other panels' rows so that all of them fit.
+private val EntryRowHeight = 38.dp
+
+// As far in as the option rows beside it.
 private val StepperPadding = 14.dp

@@ -110,10 +110,12 @@ internal fun NeoOptionRow(
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
+    // A row lower than usual has less room above and below its text.
+    val paddingY = (OptionPaddingY - (OptionHeight - minHeight) / 2).coerceIn(0.dp, OptionPaddingY)
     NeoRow(onClick, if (ticked == null) modifier else modifier.semantics { selected = ticked }) { focused ->
         val muted = if (focused) colors.focusTextMuted else colors.textSecondary
         Row(
-            Modifier.heightIn(min = minHeight).padding(horizontal = OptionPaddingX, vertical = OptionPaddingY),
+            Modifier.heightIn(min = minHeight).padding(horizontal = OptionPaddingX, vertical = paddingY),
             horizontalArrangement = Arrangement.spacedBy(OptionGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
