@@ -14,8 +14,10 @@ import ani.saikou.neo.shared.catalogue.anilist.AnimeRelationsQuery
 import ani.saikou.neo.shared.catalogue.anilist.AnimeSynopsesQuery
 import ani.saikou.neo.shared.catalogue.anilist.BrowseAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.SearchAnimeQuery
+import ani.saikou.neo.shared.catalogue.anilist.SearchStartQuery
 import ani.saikou.neo.shared.catalogue.anilist.StudioAnimeQuery
 import ani.saikou.neo.shared.catalogue.anilist.fragment.AnimeCardFields
+import ani.saikou.neo.shared.catalogue.anilist.fragment.GenrePictureFields
 import ani.saikou.neo.shared.catalogue.anilist.type.CharacterRole
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaFormat
 import ani.saikou.neo.shared.catalogue.anilist.type.MediaListStatus
@@ -152,6 +154,29 @@ public class AniListClient internal constructor(
                     hasNextPage = result.pageInfo?.hasNextPage == true,
                 )
             }
+        }
+
+    /** What Search shows before you type. It's kept, so it's there while AniList can't answer. */
+    public suspend fun searchStart(perPage: Int = DEFAULT_PER_PAGE): AniListResult<SearchStart> =
+        fetch(SearchStartQuery(perPage = perPage, statusNot = statusNot()), keep = true) { data ->
+            SearchStart(
+                popular =
+                    data.popular
+                        ?.media
+                        .orEmpty()
+                        .mapNotNull { it?.animeCardFields?.toCard() },
+                genrePictures =
+                    onePictureEach(
+                        mapOf(
+                            "Action" to data.action?.media?.map { it?.genrePictureFields },
+                            "Comedy" to data.comedy?.media?.map { it?.genrePictureFields },
+                            "Fantasy" to data.fantasy?.media?.map { it?.genrePictureFields },
+                            "Romance" to data.romance?.media?.map { it?.genrePictureFields },
+                            "Sci-Fi" to data.sciFi?.media?.map { it?.genrePictureFields },
+                            "Music" to data.music?.media?.map { it?.genrePictureFields },
+                        ),
+                    ),
+            )
         }
 
     /**
@@ -598,3 +623,17 @@ private fun <D : Query.Data> Query<D>.parseSaved(json: String): D? {
 
 private fun AnimeCardsQuery.Medium.toAiredCard(): AiredCard =
     AiredCard(animeCardFields.toCard(), airedEpisodes(animeCardFields.episodes, nextAiringEpisode?.episode))
+
+/** The banner of the first of each genre's shows that has one and isn't another genre's picture already. */
+private fun onePictureEach(shows: Map<String, List<GenrePictureFields?>?>): Map<String, String> {
+    val taken = mutableSetOf<Int>()
+    return buildMap {
+        shows.forEach { (genre, media) ->
+            val (id, picture) =
+                media.orEmpty().firstNotNullOfOrNull { show -> show?.bannerImage?.takeIf { show.id !in taken }?.let { show.id to it } }
+                    ?: return@forEach
+            taken += id
+            put(genre, picture)
+        }
+    }
+}

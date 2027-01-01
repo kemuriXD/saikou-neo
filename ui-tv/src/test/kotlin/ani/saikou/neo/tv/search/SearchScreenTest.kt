@@ -1,6 +1,9 @@
 package ani.saikou.neo.tv.search
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.annotation.OptIn
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +27,20 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.SearchFilter
+import ani.saikou.neo.shared.home.Logo
+import ani.saikou.neo.shared.home.RestedShow
 import ani.saikou.neo.shared.search.SearchGenre
 import ani.saikou.neo.shared.search.SearchResults
 import ani.saikou.neo.shared.search.SearchState
+import ani.saikou.neo.tv.details.detailsPosterTag
 import ani.saikou.neo.tv.home.card
-import ani.saikou.neo.tv.home.posterTag
 import ani.saikou.neo.tv.theme.NeoTheme
 import ani.saikou.neo.tv.ui.LocalReportThis
 import ani.saikou.neo.tv.ui.REPORT_THIS_TAG
 import ani.saikou.neo.tv.ui.ReportThis
+import ani.saikou.neo.tv.ui.fakeImages
+import ani.saikou.neo.tv.ui.forgetFakeImages
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,6 +55,9 @@ import org.robolectric.annotation.Config
 class SearchScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @After
+    fun forgetImages() = forgetFakeImages()
 
     private val found = SearchState("fri", SearchResults.Found("fri", List(8) { card(it) }))
     private val typed = mutableListOf<String>()
@@ -93,55 +104,64 @@ class SearchScreenTest {
         compose.waitForIdle()
     }
 
-    // The keyboard and results are centred together: 240 dp of keys, 32 dp apart from 560 dp of results.
     @Test
-    fun theKeyboardSitsLeftOfTheResults() {
+    fun theKeysSitLeftOfWhatTheyFind() {
         show(found)
 
-        // "Search anime" is a heading like the results', so the field lines up with the first row of results.
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(35.dp)
+        compose.onNodeWithTag(keyTag('a')).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(95.dp)
+        compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertLeftPositionInRootIsEqualTo(414.dp).assertTopPositionInRootIsEqualTo(45.dp)
         compose
-            .onNodeWithText("Search anime")
-            .assertLeftPositionInRootIsEqualTo(112.dp)
-            .assertTopPositionInRootIsEqualTo(27.dp)
-            .assertHeightIsEqualTo(28.dp)
-        compose.onNodeWithTag(keyTag('a')).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(127.dp)
-        compose.onNodeWithText("Results for “fri”").assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(27.dp)
-        // The chips sit under the heading, the posters under them.
-        compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(69.dp)
-        compose.onNodeWithTag(posterTag(0)).assertLeftPositionInRootIsEqualTo(372.dp).assertTopPositionInRootIsEqualTo(119.dp)
-        // Four posters a row, spread over the width.
-        compose.onNodeWithTag(posterTag(3)).assertLeftPositionInRootIsEqualTo(786.dp)
+            .onNodeWithTag(BEST_MATCH_TAG)
+            .assertLeftPositionInRootIsEqualTo(414.dp)
+            .assertTopPositionInRootIsEqualTo(93.dp)
+            .assertHeightIsEqualTo(160.dp)
+        // The rest are in a row under it.
+        compose.onNodeWithTag(detailsPosterTag(1)).assertLeftPositionInRootIsEqualTo(414.dp)
+        compose.onNodeWithTag(detailsPosterTag(0)).assertDoesNotExist()
     }
 
-    // A focused poster grows, rings and glows, so the results leave room for it on every side.
     @Test
-    fun resultsLeaveRoomForAFocusedPoster() {
+    fun theLastKeysEndInsideTheSafeArea() {
         show(found)
 
-        compose.onNodeWithTag(RESULTS_TAG).assertLeftPositionInRootIsEqualTo(358.dp).assertTopPositionInRootIsEqualTo(105.dp)
+        val bottom = compose.onNodeWithText("Clear").getUnclippedBoundsInRoot().bottom
+        assertTrue("The last keys end at $bottom", bottom <= 513.dp)
     }
 
-    // Rows scrolled up fade out under the chips, and the focused row rests below the fade.
     @Test
-    fun aScrolledRowRestsBelowTheFade() {
-        show(SearchState("fri", SearchResults.Found("fri", List(24) { card(it) })))
+    fun theOtherResultsAreOneDown() {
+        show(found)
 
         press(Key.DirectionRight, times = 6)
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
         press(Key.DirectionDown)
+        compose.onNodeWithTag(detailsPosterTag(1)).assertIsFocused()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
 
-        compose.onNodeWithTag(posterTag(4)).assertIsFocused().assertTopPositionInRootIsEqualTo(127.dp)
+        assertEquals(listOf(2), opened)
     }
 
     @Test
-    fun theLastRowEndsAboveTheSafeArea() {
-        show(SearchState("fri", SearchResults.Found("fri", List(24) { card(it) })))
+    fun oneResultNeedsNoRow() {
+        show(SearchState("fri", SearchResults.Found("fri", listOf(card(0)))))
 
-        press(Key.DirectionRight, times = 6)
-        press(Key.DirectionDown, times = 5)
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertExists()
+        compose.onNodeWithText("More results").assertDoesNotExist()
+    }
 
-        compose.onNodeWithTag(posterTag(20)).assertIsFocused()
-        val bottom = compose.onNodeWithTag(posterTag(20)).getUnclippedBoundsInRoot().bottom
-        assertTrue("Last row ends at $bottom", bottom <= 513.dp)
+    // The art is for the show it was looked up for, so a newer best match doesn't borrow it.
+    @Test
+    fun theBestMatchShowsItsOwnLogoOnly() {
+        fakeImages(compose.activity, 800, 190)
+        val art = RestedShow(card(0), Logo.Image("logo"), "backdrop")
+        var best by mutableStateOf(card(0))
+        show { SearchState("fri", SearchResults.Found("fri", listOf(best)), best = art) }
+        compose.onNodeWithTag(BEST_MATCH_LOGO_TAG, useUnmergedTree = true).assertExists()
+
+        best = card(5)
+        compose.onNodeWithTag(BEST_MATCH_LOGO_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -155,7 +175,7 @@ class SearchScreenTest {
         compose.onNodeWithTag(keyTag('f')).assertIsFocused()
 
         press(Key.DirectionRight)
-        compose.onNodeWithTag(posterTag(0)).assertIsFocused()
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
     }
 
     @Test
@@ -165,10 +185,37 @@ class SearchScreenTest {
         compose.onNodeWithTag(keyTag('a')).assertIsFocused()
         press(Key.DirectionRight, times = 5)
         press(Key.DirectionCenter)
-        press(Key.DirectionDown, times = 6)
+        press(Key.DirectionDown, times = 8)
         press(Key.DirectionCenter)
 
         assertEquals(listOf("f", "clear"), typed)
+    }
+
+    @Test
+    fun accentsAndSymbolsTakeThePlaceOfTheLetters() {
+        show()
+
+        press(Key.DirectionDown, times = 7)
+        compose.onNodeWithTag(keySetTag(KeySet.LETTERS)).assertIsFocused().assertIsSelected()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        // The key keeps focus, so going back to the letters is one press away.
+        compose.onNodeWithTag(keySetTag(KeySet.ACCENTS)).assertIsFocused().assertIsSelected()
+        compose.onNodeWithTag(keyTag('a')).assertDoesNotExist()
+        compose.onNodeWithTag(keyTag('\u00e9')).assertExists()
+        compose.onNodeWithTag(keyTag('1')).assertExists()
+
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag(keyTag('&')).assertExists()
+    }
+
+    @Test
+    fun everyKeyOfASetIsDifferent() {
+        KeySet.entries.forEach { set ->
+            assertEquals(set.name, 30, set.keys.length)
+            assertEquals(set.name, 30, set.keys.toSet().size)
+        }
     }
 
     @Test
@@ -183,7 +230,7 @@ class SearchScreenTest {
         show(found)
 
         press(Key.DirectionRight, times = 6)
-        compose.onNodeWithTag(posterTag(0)).assertIsFocused()
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals(listOf(0), opened)
@@ -241,28 +288,40 @@ class SearchScreenTest {
         // Not a spelling mistake, so no spelling hint and no genres.
         compose.onNodeWithText("Nothing for “frieren” in Movies").assertExists()
         compose.onNodeWithText("Choose All to see every result.").assertExists()
-        compose.onNodeWithText("Or try a genre").assertDoesNotExist()
+        compose.onNodeWithText("Or browse a genre").assertDoesNotExist()
     }
 
     @Test
     fun beforeTypingGenresGiveSomewhereToStart() {
         show()
 
-        compose.onNodeWithText("Slice of Life").assertExists()
-        // The top keys sit level with the second row of tiles.
+        compose.onNodeWithText("Browse a genre").assertExists()
         press(Key.DirectionRight, times = 6)
-        press(Key.DirectionUp)
+        compose.onNodeWithTag(genreTag(SearchGenre.ACTION)).assertIsFocused()
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
 
-        assertEquals(listOf(SearchGenre.ACTION), genres)
+        assertEquals(listOf(SearchGenre.COMEDY), genres)
+    }
+
+    @Test
+    fun whatsPopularIsUnderTheGenres() {
+        show(SearchState(popular = List(8) { card(it) }))
+
+        press(Key.DirectionRight, times = 6)
+        press(Key.DirectionDown, times = 2)
+        compose.onNodeWithTag(detailsPosterTag(0)).assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(0), opened)
     }
 
     @Test
     fun noResultsSaysSoAndOffersGenres() {
         show(SearchState("sakamota dyas", SearchResults.Found("sakamota dyas", emptyList())))
 
-        compose.onNodeWithText("Nothing called “sakamota dyas”").assertTopPositionInRootIsEqualTo(27.dp)
-        compose.onNodeWithText("Or try a genre").assertExists()
+        compose.onNodeWithText("Nothing called “sakamota dyas”").assertTopPositionInRootIsEqualTo(45.dp)
+        compose.onNodeWithText("Or browse a genre").assertExists()
         compose.onNodeWithText("Comedy").assertExists()
         compose.onNodeWithTag(filterTag(SearchFilter.ALL)).assertDoesNotExist()
     }
@@ -272,8 +331,6 @@ class SearchScreenTest {
         show(SearchState("sakamota dyas", SearchResults.Found("sakamota dyas", emptyList(), suggestion = card(7))))
 
         compose.onNodeWithText("Did you mean").assertExists()
-        // Under the heading and the hint, each the design's height, 14 dp apart.
-        compose.onNodeWithTag(SUGGESTION_TAG).assertTopPositionInRootIsEqualTo(105.dp)
         press(Key.DirectionRight, times = 6)
         compose.onNodeWithTag(SUGGESTION_TAG).assertIsFocused()
         press(Key.DirectionCenter)
@@ -311,14 +368,6 @@ class SearchScreenTest {
         compose.onNodeWithTag(REPORT_THIS_TAG).assertExists()
     }
 
-    // Results for the last query stay while the next one loads, under what's typed now.
-    @Test
-    fun theHeadingNamesWhatsTyped() {
-        show(SearchState("frie", SearchResults.Found("fri", List(8) { card(it) })))
-
-        compose.onNodeWithText("Results for “frie”").assertExists()
-    }
-
     @Test
     fun eachProblemHasItsOwnMessage() {
         var problem by mutableStateOf(LoadProblem.NO_NETWORK)
@@ -350,35 +399,13 @@ class SearchScreenTest {
         compose.onNodeWithText("Try again").assertIsFocused()
     }
 
-    // Under the keys: a label, then the searches as chips, the newest first.
     @Test
-    fun recentSearchesShowUnderTheKeyboard() {
+    fun recentSearchesComeFirst() {
         show(SearchState(recent = listOf("frieren", "one piece")))
 
-        compose
-            .onNodeWithText("Recent searches")
-            .assertLeftPositionInRootIsEqualTo(112.dp)
-            .assertTopPositionInRootIsEqualTo(417.dp)
-            .assertHeightIsEqualTo(18.dp)
-        compose.onNodeWithTag(recentTag(0)).assertLeftPositionInRootIsEqualTo(112.dp).assertTopPositionInRootIsEqualTo(441.dp)
-        compose.onNodeWithText("frieren").assertExists()
-        compose.onNodeWithText("one piece").assertExists()
-    }
-
-    @Test
-    fun withNoRecentSearchesThereIsNoLabel() {
-        show()
-
-        compose.onNodeWithText("Recent searches").assertDoesNotExist()
-    }
-
-    // Down from any key under them lands on the newest search, not the one nearest.
-    @Test
-    fun downFromTheKeysChoosesARecentSearch() {
-        show(SearchState(recent = listOf("frieren", "one piece")))
-
-        press(Key.DirectionRight, times = 5)
-        press(Key.DirectionDown, times = 7)
+        compose.onNodeWithText("Recent").assertLeftPositionInRootIsEqualTo(414.dp).assertTopPositionInRootIsEqualTo(45.dp)
+        compose.onNodeWithTag(recentTag(0)).assertLeftPositionInRootIsEqualTo(414.dp)
+        press(Key.DirectionRight, times = 6)
         compose.onNodeWithTag(recentTag(0)).assertIsFocused()
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
@@ -386,17 +413,57 @@ class SearchScreenTest {
         assertEquals(listOf("one piece"), recentChosen)
     }
 
-    // Long searches wrap onto a second line at most; the rest wait off screen rather than below the safe area.
+    // The pill goes once it's pressed, so focus waits on the keys and then goes to what the search found.
     @Test
-    fun recentSearchesEndAboveTheSafeArea() {
+    fun aRecentSearchLeadsToItsBestMatch() {
+        var state by mutableStateOf(SearchState(recent = listOf("fri")))
+        show { state }
+        press(Key.DirectionRight, times = 6)
+        press(Key.DirectionCenter)
+
+        state = SearchState("fri", SearchResults.Loading)
+        compose.waitForIdle()
+        compose.onNodeWithTag(keyTag('a')).assertIsFocused()
+        state = found
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BEST_MATCH_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun usingTheRemoteMeanwhileKeepsFocusWhereItIs() {
+        var state by mutableStateOf(SearchState(recent = listOf("fri")))
+        show { state }
+        press(Key.DirectionRight, times = 6)
+        press(Key.DirectionCenter)
+        state = SearchState("fri", SearchResults.Loading)
+        press(Key.DirectionRight)
+
+        state = found
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(keyTag('b')).assertIsFocused()
+    }
+
+    @Test
+    fun withNoRecentSearchesThereIsNoLabel() {
+        show()
+
+        compose.onNodeWithText("Recent").assertDoesNotExist()
+    }
+
+    // As many as fit on one line; the older ones are left out.
+    @Test
+    fun recentSearchesStayOnOneLine() {
         show(SearchState(recent = fiveRecent))
 
-        val safeBottom = with(compose.density) { 513.dp.toPx() }
+        val top = compose.onNodeWithTag(recentTag(0)).getUnclippedBoundsInRoot().top
         fiveRecent.indices.forEach { index ->
             compose.onAllNodesWithTag(recentTag(index)).fetchSemanticsNodes().forEach { node ->
-                assertTrue("Recent search $index ends at ${node.boundsInRoot.bottom}", node.boundsInRoot.bottom <= safeBottom)
+                val bounds = node.boundsInRoot
+                assertEquals(with(compose.density) { top.toPx() }, bounds.top, 1f)
+                assertTrue("Recent search $index ends at ${bounds.right}", bounds.right <= with(compose.density) { 912.dp.toPx() })
             }
         }
-        compose.onNodeWithTag(recentTag(0)).assertExists()
     }
 }

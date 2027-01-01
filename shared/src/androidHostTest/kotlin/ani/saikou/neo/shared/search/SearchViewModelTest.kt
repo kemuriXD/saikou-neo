@@ -1,14 +1,18 @@
 package ani.saikou.neo.shared.search
 
+import ani.saikou.neo.shared.catalogue.AnimeCard
 import ani.saikou.neo.shared.catalogue.KitsuClient
 import ani.saikou.neo.shared.catalogue.LoadProblem
 import ani.saikou.neo.shared.catalogue.OfflineEngine
 import ani.saikou.neo.shared.catalogue.QueryEngine
 import ani.saikou.neo.shared.catalogue.RecordedEngine
 import ani.saikou.neo.shared.catalogue.SearchFilter
+import ani.saikou.neo.shared.catalogue.ShowArt
 import ani.saikou.neo.shared.catalogue.SilentEngine
 import ani.saikou.neo.shared.catalogue.SiteEngine
+import ani.saikou.neo.shared.catalogue.art
 import ani.saikou.neo.shared.catalogue.clientFor
+import ani.saikou.neo.shared.home.Logo
 import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
 import com.apollographql.apollo.network.http.HttpEngine
@@ -49,7 +53,8 @@ class SearchViewModelTest {
         engine: HttpEngine = RecordedEngine("search"),
         kitsu: String = "none",
         recent: RecentSearches = FakeRecentSearches(),
-    ) = SearchViewModel(clientFor(engine, main), KitsuClient(SiteEngine("kitsu") { kitsu }, main), recent)
+        art: suspend (AnimeCard) -> ShowArt? = { null },
+    ) = SearchViewModel(clientFor(engine, main), KitsuClient(SiteEngine("kitsu") { kitsu }, main), recent, art)
 
     // AniList finds nothing for the text, then has the card for the id Kitsu suggests.
     private fun typoEngine() = QueryEngine("search-none", mapOf("\"operationName\":\"AnimeCard\"" to "search"))
@@ -455,6 +460,94 @@ class SearchViewModelTest {
             assertTrue("\"search\":\"frie\"" in engine.requestBodies.single())
             advanceUntilIdle()
             assertEquals("frie", assertIs<SearchResults.Found>(viewModel.state.value.results).query)
+        }
+
+    @Test
+    fun beforeYouTypeThereIsWhatsPopularAndAPictureForEachGenre() =
+        runTest(main) {
+            val engine = RecordedEngine("search-start")
+            val viewModel = search(engine)
+
+            viewModel.showStart()
+            viewModel.showStart()
+            advanceUntilIdle()
+            viewModel.showStart()
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(listOf(154587), state.popular.map { it.id })
+            // The second genre's most popular show is the first's too, so it takes the next one with a picture.
+            assertEquals("https://example.com/1.jpg", state.genreArt[SearchGenre.ACTION])
+            assertEquals("https://example.com/3.jpg", state.genreArt[SearchGenre.COMEDY])
+            assertEquals(null, state.genreArt[SearchGenre.MUSIC])
+            assertEquals(1, engine.requestBodies.size)
+        }
+
+    @Test
+    fun whatsPopularIsAskedForAgainAfterFailing() =
+        runTest(main) {
+            val engine = RecordedEngine("rate-limited", status = 429)
+            val viewModel = search(engine)
+            viewModel.showStart()
+            advanceUntilIdle()
+            val asked = engine.requestBodies.size
+
+            viewModel.showStart()
+            advanceUntilIdle()
+
+            assertTrue(
+                viewModel.state.value.popular
+                    .isEmpty(),
+            )
+            assertTrue(engine.requestBodies.size > asked)
+        }
+
+    @Test
+    fun theBestMatchGetsItsArt() =
+        runTest(main) {
+            val viewModel = search(art = { ShowArt("backdrop-${it.id}", Logo.Image("logo-${it.id}")) })
+
+            viewModel.typeEach("fri")
+            advanceUntilIdle()
+
+            val best = viewModel.state.value.best
+            assertEquals(154587, best?.card?.id)
+            assertEquals("backdrop-154587", best?.backdrop)
+            assertEquals(Logo.Image("logo-154587"), best?.logo)
+        }
+
+    @Test
+    fun aBestMatchWithoutArtShowsItsOwnPicture() =
+        runTest(main) {
+            val viewModel = search()
+
+            viewModel.typeEach("fri")
+            advanceUntilIdle()
+
+            val best = viewModel.state.value.best
+            assertEquals(Logo.None, best?.logo)
+            assertEquals(best?.card?.art, best?.backdrop)
+        }
+
+    // Typing on often leaves the best match as it was, and its art is already there.
+    @Test
+    fun theSameBestMatchKeepsItsArt() =
+        runTest(main) {
+            var asked = 0
+            val viewModel =
+                search(
+                    art = {
+                        asked++
+                        null
+                    },
+                )
+            viewModel.typeEach("fri")
+            advanceUntilIdle()
+
+            viewModel.type('e')
+            advanceUntilIdle()
+
+            assertEquals(1, asked)
         }
 }
 
