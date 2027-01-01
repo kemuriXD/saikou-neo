@@ -433,6 +433,7 @@ public class DetailsViewModel(
                 resume = true,
                 // Only the show's last server plays, as before (#760).
                 triesNext = false,
+                logo = loaded.logo,
             ),
         )
     }

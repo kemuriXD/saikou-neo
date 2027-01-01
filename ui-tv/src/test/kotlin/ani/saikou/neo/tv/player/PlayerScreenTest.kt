@@ -1,6 +1,7 @@
 package ani.saikou.neo.tv.player
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
@@ -107,7 +108,7 @@ class PlayerScreenTest {
 
     private fun press(key: Key) = compose.onRoot().performKeyInput { pressKey(key) }
 
-    // ADR 0053: an episode waiting on an answer asks before the player goes, with Update AniList focused first.
+    // ADR 0053: an episode waiting on an answer asks before the player goes, with Always focused first.
     @Test
     fun backWithAnEpisodeHeldAsksWhetherToUpdateAniList() {
         val answers = mutableListOf<Boolean?>()
@@ -133,22 +134,39 @@ class PlayerScreenTest {
         compose.onNodeWithTag(ASK_ANILIST_TAG).assertIsDisplayed()
         // #482: Settings can't change one show's answer, only Update AniList for every show.
         compose.onNodeWithText("To stop asking for every show, change Update AniList in Settings › Account.").assertExists()
-        compose.onNodeWithText("DEATH NOTE").assertExists()
+        compose.onNodeWithText("Keep your list up to date?").assertExists()
         compose
             .onNodeWithText(
-                "You finished episode 7. Should finishing episodes here move your progress for this show? This TV remembers your answer.",
+                "You finished episode 7. We can mark episodes of Death Note as watched on AniList when you finish them here.",
             ).assertExists()
         compose.onNodeWithTag(ASK_ANILIST_UPDATE_TAG).assertIsFocused()
         assertEquals(false, playback.playing)
 
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(ASK_ANILIST_LATER_TAG).assertIsFocused()
+        press(Key.DirectionRight)
         compose.onNodeWithTag(ASK_ANILIST_NOT_TAG).assertIsFocused()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithTag(ASK_ANILIST_NOT_TAG).assertIsFocused()
         press(Key.DirectionCenter)
         back()
 
         assertEquals(listOf(false, null), answers)
+    }
+
+    // Asking later sends nothing for now, as Back does.
+    @Test
+    fun askMeLaterAnswersNothing() {
+        val answers = mutableListOf<Boolean?>()
+        state.value = state.value.copy(phase = PlayerPhase.Playing(answered), askAniList = 7)
+        compose.setContent {
+            NeoTheme { PlayerScreen(state.value, request, PlayerActions(onAnswer = { answers += it }), playback, controls, video = {}) }
+        }
+        compose.waitForIdle()
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf<Boolean?>(null), answers)
     }
 
     // #481: Back leaves the same way with nothing held, so the app can go back to the servers of the episode playing.
@@ -205,7 +223,7 @@ class PlayerScreenTest {
             fromWatching = true,
         )
 
-    // ADR 0056: the AniList notice shows bottom left of Up next. Focus stays on Play, and Down reaches Undo.
+    // ADR 0056: the AniList notice shows bottom right of Up next. Focus stays on Play, and Down reaches Undo.
     @Test
     fun upNextShowsTheAniListNoticeAndDownReachesUndo() {
         notice.value = ShownNotice(watched)
@@ -261,17 +279,16 @@ class PlayerScreenTest {
         compose.onNodeWithTag(UP_NEXT_PLAY_TAG).assertIsFocused()
     }
 
-    // #77: Up next shows the next episode beside the shrunk video, with Play focused and counting down.
+    // #77: Up next shows the next episode under the shrunk video, with Play focused and counting down.
     @Test
     fun upNextOffersTheNextEpisodeWithPlayFocused() {
         showUpNext(UpNext(secondsLeft = 8))
 
         compose.onNodeWithTag(UP_NEXT_TAG).assertIsDisplayed()
-        compose.onNodeWithText("UP NEXT").assertExists()
-        compose.onNodeWithText("E8 · The Cleanup Crew").assertExists()
+        compose.onNodeWithText("Up next in 8").assertExists()
+        compose.onNodeWithText("The Cleanup Crew").assertExists()
         compose.onNodeWithText("A delivery job turns out to be a trap.").assertExists()
-        compose.onNodeWithText("E7 plays on here").assertExists()
-        compose.onNodeWithText("8").assertExists()
+        compose.onNodeWithText("Episode 8").assertExists()
         compose.onNodeWithTag(UP_NEXT_PLAY_TAG).assertIsFocused()
 
         press(Key.DirectionCenter)
@@ -339,8 +356,8 @@ class PlayerScreenTest {
     fun afterARunUpNextAsksIfYoureStillWatching() {
         showUpNext(UpNext(secondsLeft = null, stillWatching = 2))
 
-        compose.onNodeWithText("STILL WATCHING?").assertExists()
-        compose.onNodeWithText("2 episodes have played in a row. E8 waits until you press Play.").assertExists()
+        compose.onNodeWithText("Still watching?").assertExists()
+        compose.onNodeWithText("2 episodes have played in a row. Episode 8 waits until you keep watching.").assertExists()
         compose.onNodeWithText("A delivery job turns out to be a trap.").assertDoesNotExist()
         compose.onNodeWithText("Watch credits").assertDoesNotExist()
         compose.onNodeWithTag(UP_NEXT_PLAY_TAG).assertIsFocused()
@@ -361,7 +378,7 @@ class PlayerScreenTest {
 
         compose.onNodeWithTag(UP_NEXT_TAG).assertExists()
         compose.onNodeWithTag(ASK_ANILIST_UPDATE_TAG).assertIsFocused()
-        compose.onNodeWithText("8").assertDoesNotExist()
+        compose.onNodeWithText("Up next").assertExists()
     }
 
     private fun back() {
@@ -370,15 +387,13 @@ class PlayerScreenTest {
     }
 
     @Test
-    fun startingSaysWhereItFoundTheServerAndWhoItsAsking() {
+    fun startingSaysWhichServerItsAsking() {
         show()
 
-        compose.onNodeWithText("DEATH NOTE").assertExists()
-        compose.onNodeWithText("E7 · Rebirth").assertExists()
-        compose.onNodeWithText("Found on Demo source · 2 servers").assertExists()
+        compose.onNodeWithText("Death Note").assertExists()
+        compose.onNodeWithText("Episode 7 · Rebirth").assertExists()
         compose.onNodeWithText("Asking Server 1").assertExists()
-        compose.onNodeWithText("If Server 1 fails before the video starts, the next server is tried once.").assertExists()
-        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
+        compose.onNodeWithTag(PLAYER_STARTING_TAG).assertIsFocused()
     }
 
     @Test
@@ -386,34 +401,15 @@ class PlayerScreenTest {
         state.value = state.value.copy(phase = PlayerPhase.Starting(answered))
         show()
 
-        compose.onNodeWithText("Server 1 answered · 1080p Sub").assertExists()
-        compose.onNodeWithText("Buffering").assertExists()
-    }
-
-    // With Quality set lower than the best, the line names the height that will play.
-    @Test
-    fun theAnswerNamesTheQualityThatWillPlay() {
-        state.value = state.value.copy(phase = PlayerPhase.Starting(answered), pickedHeight = 480)
-        show()
-
-        compose.onNodeWithText("Server 1 answered · 480p Sub").assertExists()
+        compose.onNodeWithText("Starting the video").assertExists()
     }
 
     @Test
-    fun theNoteGoesOnceTheNextServerWontBeTried() {
-        state.value = state.value.copy(willTryNext = false)
+    fun tryingAnotherServerSaysTheFirstDidntPlay() {
+        state.value = state.value.copy(server = two, failed = setOf(one))
         show()
 
-        compose.onNodeWithText("If Server 1 fails before the video starts, the next server is tried once.").assertDoesNotExist()
-    }
-
-    @Test
-    fun chooseAnotherServerGoesBack() {
-        show()
-
-        press(Key.DirectionCenter)
-
-        assertEquals(listOf("choose"), pressed)
+        compose.onNodeWithText("That didn’t play. Trying Server 2").assertExists()
     }
 
     @Test
@@ -438,13 +434,13 @@ class PlayerScreenTest {
         state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.SourceDown, 503, 724_000, two))
         show()
 
-        compose.onNodeWithText("Server 1 stopped answering").assertExists()
-        compose.onNodeWithText("The site isn’t working right now. E7 stopped at 12:04.").assertExists()
+        compose.onNodeWithText("This episode stopped playing").assertExists()
+        compose.onNodeWithText("The site isn’t working right now. Your place at 12:04 is saved.").assertExists()
         compose.onNodeWithText("Demo source · Server 1 · error 503").assertExists()
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertIsFocused()
         compose.onNodeWithText("Try Server 2").assertExists()
-        compose.onNodeWithText("Choose another server").assertExists()
-        compose.onNodeWithText("Try Server 1 again").assertExists()
+        compose.onNodeWithText("Choose a server").assertExists()
+        compose.onNodeWithText("Try again").assertExists()
     }
 
     @Test
@@ -453,9 +449,9 @@ class PlayerScreenTest {
         show()
 
         compose.onNodeWithText("You’re offline").assertExists()
-        compose.onNodeWithText("This TV isn’t online. Check its Wi-Fi or cable. E7 stopped at 12:04.").assertExists()
-        compose.onNodeWithText("Server 1 stopped answering").assertDoesNotExist()
-        compose.onNodeWithText("Try Server 1 again").assertExists()
+        compose.onNodeWithText("This TV isn’t online. Check its Wi-Fi or cable. Your place at 12:04 is saved.").assertExists()
+        compose.onNodeWithText("This episode stopped playing").assertDoesNotExist()
+        compose.onNodeWithText("Try again").assertExists()
     }
 
     @Test
@@ -464,23 +460,23 @@ class PlayerScreenTest {
         show()
 
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
-        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
         press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
+        press(Key.DirectionCenter)
 
-        assertEquals(listOf("next", "choose", "again"), pressed)
+        assertEquals(listOf("next", "again", "choose"), pressed)
     }
 
     @Test
-    fun withoutANextServerChooseAnotherComesFirst() {
+    fun withoutANextServerTryAgainComesFirst() {
         state.value = state.value.copy(phase = PlayerPhase.Stopped(FailReason.NoAnswer, null, null, null))
         show()
 
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertDoesNotExist()
-        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
+        compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
         compose.onNodeWithText("Didn’t answer in 25 s.").assertExists()
         compose.onNodeWithText("Demo source · Server 1").assertExists()
     }
@@ -501,11 +497,10 @@ class PlayerScreenTest {
         show(request.copy(progress = WatchProgress(7, 12.minutes + 4.seconds, 24.minutes, null)))
 
         compose.onNodeWithTag(PLAYER_RESUME_TAG).assertExists()
-        compose.onNodeWithText("E7 · Rebirth").assertExists()
-        compose.onNodeWithText("You stopped at 12:04").assertExists()
-        compose.onNodeWithText("Start from the beginning").assertExists()
+        compose.onNodeWithText("You stopped partway through episode 7.").assertExists()
+        compose.onNodeWithText("Start over").assertExists()
         compose.onNodeWithTag(PLAYER_RESUME_FROM_TAG).assertIsFocused()
-        compose.onNodeWithText("Resume from 12:04").assertExists()
+        compose.onNodeWithText("Pick up at 12:04?").assertExists()
     }
 
     @Test
@@ -514,23 +509,19 @@ class PlayerScreenTest {
         show()
 
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_START_OVER_TAG).assertIsFocused()
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
-        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
-        press(Key.DirectionCenter)
 
-        assertEquals(listOf("resume", "start over", "choose"), pressed)
+        assertEquals(listOf("resume", "start over"), pressed)
     }
 
     @Test
-    fun aResumedStartSaysWhereItStartsAndCanStillChooseAnotherServer() {
+    fun aResumedStartSaysWhereItStarts() {
         state.value = state.value.copy(startAtMs = 724_000, stoppedAtMs = 724_000)
         show()
 
         compose.onNodeWithText("Starts at 12:04, where you stopped.").assertExists()
-        compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
     }
 
     @Test
@@ -548,10 +539,10 @@ class PlayerScreenTest {
         show()
 
         compose.onNodeWithTag(PLAYER_TRY_AGAIN_TAG).assertIsFocused()
-        compose.onNodeWithText("stopped at 12:04", substring = true).assertExists()
+        compose.onNodeWithText("Your place at 12:04 is saved", substring = true).assertExists()
         press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_TRY_NEXT_TAG).assertIsFocused()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithTag(PLAYER_CHOOSE_TAG).assertIsFocused()
     }
 }

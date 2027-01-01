@@ -7,6 +7,7 @@ import ani.saikou.neo.shared.catalogue.AnimeDetails
 import ani.saikou.neo.shared.catalogue.art
 import ani.saikou.neo.shared.crash.CrashContext
 import ani.saikou.neo.shared.details.EpisodeList
+import ani.saikou.neo.shared.home.Logo
 import ani.saikou.neo.shared.home.WatchHistory
 import ani.saikou.neo.shared.home.WatchProgress
 import ani.saikou.neo.shared.log.AppLog
@@ -94,6 +95,7 @@ public data class PlayRequest(
     val findServer: Boolean = false,
     val resume: Boolean = false,
     val triesNext: Boolean = true,
+    val logo: Logo = Logo.None,
 ) {
     /** The artwork behind the player while it starts: the one Details showed, or else the show's banner or cover. */
     val art: String? get() = backdrop ?: show.card.art
@@ -107,6 +109,7 @@ public fun ServersState.playRequest(
     episode: Int,
     episodeTitle: String?,
     backdrop: String? = null,
+    logo: Logo = Logo.None,
 ): PlayRequest {
     val listed =
         sources.flatMap { entry ->
@@ -115,8 +118,12 @@ public fun ServersState.playRequest(
         }
     val picked = listed.indexOfFirst { it.source == source && it.server == server }
     // One no longer listed is still played, ahead of the rest.
-    if (picked < 0) return PlayRequest(show, episode, episodeTitle, listOf(PlayServer(source, server, 1)) + listed, 0, backdrop)
-    return PlayRequest(show, episode, episodeTitle, listed, picked, backdrop)
+    if (picked <
+        0
+    ) {
+        return PlayRequest(show, episode, episodeTitle, listOf(PlayServer(source, server, 1)) + listed, 0, backdrop, logo = logo)
+    }
+    return PlayRequest(show, episode, episodeTitle, listed, picked, backdrop, logo = logo)
 }
 
 /** Why the player stopped, as it tells the ViewModel. */

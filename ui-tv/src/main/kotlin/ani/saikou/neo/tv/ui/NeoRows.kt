@@ -50,6 +50,7 @@ internal fun NeoRow(
     corner: Dp = NeoTheme.dimensions.radiusCard,
     focusedScale: Float = 1f,
     onLongClick: (() -> Unit)? = null,
+    fill: Color = NeoTheme.colors.row,
     content: @Composable (focused: Boolean) -> Unit,
 ) {
     val colors = NeoTheme.colors
@@ -60,7 +61,7 @@ internal fun NeoRow(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(corner)),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = colors.row,
+                containerColor = fill,
                 contentColor = colors.textPrimary,
                 focusedContainerColor = colors.focusFill,
                 focusedContentColor = colors.focusText,
@@ -102,7 +103,10 @@ internal fun NeoOptionRow(
                 help?.let { Text(it, style = typography.caption, color = muted) }
             }
             value?.let { Text(it, style = typography.label, color = muted, maxLines = 1) }
-            if (ticked == true) Icon(NeoIcons.Tick, contentDescription = null, modifier = Modifier.size(RowIcon))
+            if (ticked == true) {
+                val tint = if (focused) colors.focusText else colors.accentText
+                Icon(NeoIcons.Tick, contentDescription = null, tint = tint, modifier = Modifier.size(RowIcon))
+            }
         }
     }
 }

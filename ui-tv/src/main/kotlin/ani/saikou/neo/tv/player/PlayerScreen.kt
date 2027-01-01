@@ -1,16 +1,16 @@
 package ani.saikou.neo.tv.player
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,28 +25,25 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import ani.saikou.neo.extension.api.Server
 import ani.saikou.neo.extension.api.Stream
 import ani.saikou.neo.shared.account.ShownNotice
 import ani.saikou.neo.shared.home.daysSince
@@ -57,7 +54,6 @@ import ani.saikou.neo.shared.playback.PlayServer
 import ani.saikou.neo.shared.playback.PlayerError
 import ani.saikou.neo.shared.playback.PlayerPhase
 import ani.saikou.neo.shared.playback.PlayerState
-import ani.saikou.neo.shared.playback.SegmentKind
 import ani.saikou.neo.shared.playback.formatPlaybackTime
 import ani.saikou.neo.shared.playback.shownServerName
 import ani.saikou.neo.shared.playback.upNextAtMs
@@ -66,18 +62,13 @@ import ani.saikou.neo.tv.R
 import ani.saikou.neo.tv.details.editionName
 import ani.saikou.neo.tv.details.failReasonText
 import ani.saikou.neo.tv.home.displayTitle
-import ani.saikou.neo.tv.home.parseColour
 import ani.saikou.neo.tv.theme.NeoTheme
-import ani.saikou.neo.tv.ui.BlurTransformation
 import ani.saikou.neo.tv.ui.NeoButton
+import ani.saikou.neo.tv.ui.NeoDialog
 import ani.saikou.neo.tv.ui.NeoDialogButtons
 import ani.saikou.neo.tv.ui.NeoIcons
 import ani.saikou.neo.tv.ui.NoticeActions
 import ani.saikou.neo.tv.ui.ReportThisButton
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.transformations
 import kotlinx.coroutines.delay
 import java.util.TimeZone
 
@@ -120,39 +111,20 @@ internal data class PlayerActions(
 )
 
 // From the design.
-private val StartingLeft = 58.dp
-private val StartingTop = 128.dp
-private val StartingWidth = 470.dp
-private val GhostLeft = 30.dp
-private val GhostTop = 40.dp
-private val StoppedWidth = 420.dp
-private val StoppedPadding = 28.dp
-private val StoppedRadius = 20.dp
-private val StepMark = 20.dp
-private const val GHOST_ALPHA = 0.07f
-private const val BACKDROP_ALPHA = 0.6f
-private const val STOPPED_SCRIM = 0.6f
-private const val STARTING_SCRIM_LEFT = 0.85f
-private const val STARTING_SCRIM_RIGHT = 0.5f
-private const val STOPPED_FILL = 0.96f
-private const val BODY_ALPHA = 0.8f
-private val ResumeWidth = 440.dp
-private val ResumePadding = 24.dp
-private val ResumeRadius = 22.dp
-private val ResumeStillHeight = 160.dp
-private val ResumeStillRadius = 14.dp
-private const val RESUME_SCRIM = 0.85f
-private const val SUBTITLE_ALPHA = 0.72f
+private val StartingTitle = DpSize(390.dp, 76.dp)
+private val StartingWidth = 600.dp
+private val StartingBarWidth = 220.dp
+private val StartingBarHeight = 4.dp
+private val StoppedWidth = 620.dp
+private const val PICTURE_SCRIM = 0.55f
+private const val BAR_TRACK_ALPHA = 0.25f
+private const val ASKING_PROGRESS = 0.4f
+private const val ANSWERED_PROGRESS = 0.8f
 private const val UP_NEXT_CHECK_MS = 500L
 private const val SKIP_CHECK_MS = 500L
 
-// The art is blurred at this size and stretched to fill the screen, which stays soft and costs little.
-private const val BACKDROP_WIDTH = 320
-private const val BACKDROP_HEIGHT = 180
-private const val BACKDROP_BLUR = 3
-
 /**
- * The player for [request]: the video full screen, with the show's blurred art and what's happening while it starts,
+ * The player for [request]: the video full screen, with the show's picture and what's happening while it starts,
  * and a dialog when the server stops answering. Once it plays, the remote's [controls] work [playback]. [video] draws
  * the player, with subtitles kept above the given window line while the controls are open, and [looks] are the
  * subtitle looks the side panel offers.
@@ -188,13 +160,17 @@ internal fun PlayerScreen(
             .background(scrim)
             .onKeyEvent { mediaKey(it, upNext != null && next != null, playback, controls, actions.onNext) },
     ) {
+        // Still watching asks over the whole video, as nothing counts down.
+        val shrinks = upNext != null && next != null && upNext.stillWatching == null
+        if (shrinks) UpNextPicture(request, next)
         // One place for the video, so shrinking it for Up next keeps the same player view.
         Box(
-            if (upNext == null) {
+            if (!shrinks) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier
-                    .padding(start = UpNextVideoLeft, top = UpNextVideoTop)
+                    .align(Alignment.TopEnd)
+                    .padding(end = UpNextVideoRight, top = UpNextVideoTop)
                     .size(UpNextVideoWidth, UpNextVideoHeight)
                     .clip(RoundedCornerShape(UpNextVideoRadius))
             },
@@ -203,22 +179,19 @@ internal fun PlayerScreen(
         }
         when (val phase = state.phase) {
             is PlayerPhase.Resume -> {
-                Backdrop(request, SolidColor(scrim.copy(alpha = RESUME_SCRIM)))
+                PlayerPicture(request.art)
                 Resume(phase, request, actions)
             }
 
             is PlayerPhase.Starting -> {
                 if (!phase.quiet) {
-                    Backdrop(
-                        request,
-                        Brush.horizontalGradient(listOf(scrim.copy(alpha = STARTING_SCRIM_LEFT), scrim.copy(alpha = STARTING_SCRIM_RIGHT))),
-                    )
-                    Starting(state, phase, request, actions.onChooseAnother)
+                    PlayerPicture(request.art, SolidColor(scrim.copy(alpha = PICTURE_SCRIM)))
+                    Starting(state, phase, request)
                 }
             }
 
             is PlayerPhase.Stopped -> {
-                Backdrop(request, SolidColor(scrim.copy(alpha = STOPPED_SCRIM)))
+                PlayerPicture(request.art)
                 Stopped(state.server, phase, request, actions)
             }
 
@@ -226,10 +199,8 @@ internal fun PlayerScreen(
                 if (upNext != null && next != null) {
                     LaunchedEffect(Unit) { controls.hide() }
                     UpNextScreen(
-                        request,
                         next,
                         upNext,
-                        endingPlaying(state, playback),
                         actions.onNext,
                         actions.onWatchCredits,
                         actions.onLeave,
@@ -312,93 +283,53 @@ private fun WatchForSkip(
     }
 }
 
-/** Whether the ending is what's playing, as far as the episode's parts are known. */
-private fun endingPlaying(
-    state: PlayerState<Stream>,
-    playback: Playback,
-) = state.segments.any { it.kind == SegmentKind.Ending && playback.positionMs in it.startMs until it.endMs }
-
-/** The show's art, blurred, under [scrim]. */
-@Composable
-private fun BoxScope.Backdrop(
-    request: PlayRequest,
-    scrim: Brush,
-) {
-    val art = request.art
-    if (art != null) {
-        val context = LocalPlatformContext.current
-        AsyncImage(
-            model =
-                remember(art) {
-                    ImageRequest
-                        .Builder(context)
-                        .data(art)
-                        // Its own key, or Coil hands back the sharp copy Details already loaded.
-                        .memoryCacheKey("$art#backdrop")
-                        .size(BACKDROP_WIDTH, BACKDROP_HEIGHT)
-                        .transformations(BlurTransformation(BACKDROP_BLUR))
-                        .build()
-                },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize().alpha(BACKDROP_ALPHA),
-        )
-    }
-    Box(Modifier.matchParentSize().background(scrim))
-}
-
+/** The show's logo, the episode and how far starting has got: asking the server, then loading its video. */
 @Composable
 private fun BoxScope.Starting(
     state: PlayerState<Stream>,
     phase: PlayerPhase.Starting<Stream>,
     request: PlayRequest,
-    onChooseAnother: () -> Unit,
 ) {
     val colors = NeoTheme.colors
     val typography = NeoTheme.typography
-    val choose = remember { FocusRequester() }
-    LaunchedEffect(Unit) { choose.requestFocus() }
-    val server = state.server
-    Text(
-        request.episode.toString().padStart(2, '0'),
-        style = typography.display.copy(fontSize = 300.sp, lineHeight = 300.sp, letterSpacing = (-14).sp),
-        color = colors.paper.copy(alpha = GHOST_ALPHA),
-        modifier = Modifier.padding(start = GhostLeft, top = GhostTop),
-    )
+    // Nothing here to press. Focus stays on the screen for the remote's keys, and Back leaves for another server.
+    val self = remember { FocusRequester() }
+    LaunchedEffect(Unit) { self.requestFocus() }
+    val answered = phase.answered != null
     Column(
-        Modifier.padding(start = StartingLeft, top = StartingTop).width(StartingWidth).testTag(PLAYER_STARTING_TAG),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier
+            .align(Alignment.Center)
+            .width(StartingWidth)
+            .focusRequester(self)
+            .focusable()
+            .testTag(PLAYER_STARTING_TAG),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        PlayerTitle(request, StartingTitle, typography.display, TextAlign.Center)
         Text(
-            request.show.card
-                .displayTitle()
-                .uppercase(),
-            style = typography.overline.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
-            color = parseColour(request.show.card.coverColor) ?: colors.pink,
+            episodeTitle(request),
+            style = typography.bodyLarge,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Text(episodeTitle(request), style = typography.headline.copy(fontSize = 34.sp, lineHeight = 40.sp), color = colors.paper)
-        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Step(done = true, pluralStringResource(R.plurals.player_found, server.sourceServers, server.source.name, server.sourceServers))
-            val answered = phase.answered
-            if (answered == null) {
-                Step(done = false, stringResource(R.string.player_asking, server.server.name))
-            } else {
-                Step(
-                    done = true,
-                    stringResource(
-                        R.string.player_answered,
-                        server.server.name,
-                        state.height(answered),
-                        editionName(server.server.edition),
-                    ),
-                )
-                Step(done = false, stringResource(R.string.player_buffering))
-            }
-        }
-        NeoButton(
-            stringResource(R.string.player_choose_another),
-            onChooseAnother,
-            Modifier.padding(top = 14.dp).focusRequester(choose).testTag(PLAYER_CHOOSE_TAG),
+        val progress by animateFloatAsState(if (answered) ANSWERED_PROGRESS else ASKING_PROGRESS, label = "starting")
+        Box(
+            Modifier
+                .size(StartingBarWidth, StartingBarHeight)
+                .clip(CircleShape)
+                .background(colors.textPrimary.copy(alpha = BAR_TRACK_ALPHA)),
+        ) { Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(colors.accentFill, CircleShape)) }
+        val name = state.server.server.name
+        Text(
+            when {
+                answered -> stringResource(R.string.player_buffering)
+                state.failed.isNotEmpty() -> stringResource(R.string.player_trying_instead, name)
+                else -> stringResource(R.string.player_asking, name)
+            },
+            style = typography.caption,
+            color = colors.textTertiary,
         )
         // Where it stopped, as the resume question and the stop notice say, and a resume that rewinds says so (#768).
         if (state.stoppedAtMs > 0) {
@@ -408,116 +339,58 @@ private fun BoxScope.Starting(
                     formatPlaybackTime(state.stoppedAtMs),
                 ),
                 style = typography.caption,
-                color = colors.textFaint,
-                modifier = Modifier.padding(top = 6.dp).testTag(PLAYER_STARTS_AT_TAG),
-            )
-        }
-        if (state.willTryNext) {
-            Text(
-                stringResource(R.string.player_auto_next, server.server.name),
-                style = typography.caption,
-                color = colors.textFaint,
-                modifier = Modifier.padding(top = if (state.stoppedAtMs > 0) 0.dp else 6.dp),
+                color = colors.textTertiary,
+                modifier = Modifier.testTag(PLAYER_STARTS_AT_TAG),
             )
         }
     }
 }
 
-/** Asks whether to carry on from where this TV stopped, start over, or go back for another server. Resume has focus. */
+/** Asks whether to carry on from where this TV stopped or start over. Resume has focus. */
 @Composable
 private fun BoxScope.Resume(
     phase: PlayerPhase.Resume,
     request: PlayRequest,
     actions: PlayerActions,
 ) {
-    val colors = NeoTheme.colors
-    val typography = NeoTheme.typography
     val resume = remember { FocusRequester() }
     LaunchedEffect(Unit) { resume.requestFocus() }
-    val at = formatPlaybackTime(phase.atMs)
-    Column(
-        Modifier
-            .align(Alignment.Center)
-            .width(ResumeWidth)
-            .background(colors.surface, RoundedCornerShape(ResumeRadius))
-            .padding(ResumePadding)
-            .testTag(PLAYER_RESUME_TAG),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    NeoDialog(
+        title = stringResource(R.string.player_resume_title, formatPlaybackTime(phase.atMs)),
+        modifier = Modifier.testTag(PLAYER_RESUME_TAG),
+        body = stoppedWhen(request.episode, request.progress?.savedAt),
+        icon = NeoIcons.Play,
     ) {
-        val still = request.progress?.still ?: request.art
-        if (still != null) {
-            AsyncImage(
-                model = still,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(ResumeStillHeight)
-                        .clip(RoundedCornerShape(ResumeStillRadius))
-                        .background(colors.surfaceRaised),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(episodeTitle(request), style = typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp), color = colors.paper)
-            Text(
-                stoppedWhen(at, request.progress?.savedAt),
-                style = typography.body,
-                color = colors.paper.copy(alpha = SUBTITLE_ALPHA),
-            )
-        }
-        NeoDialogButtons(Modifier.padding(top = 4.dp)) {
+        NeoDialogButtons(Modifier.padding(top = 10.dp)) {
             NeoButton(
-                stringResource(R.string.player_resume_from, at),
+                stringResource(R.string.player_resume),
                 actions.onResume,
                 Modifier.focusRequester(resume).testTag(PLAYER_RESUME_FROM_TAG),
-                icon = NeoIcons.Play,
+                NeoIcons.Play,
             )
             NeoButton(
                 stringResource(R.string.player_start_over),
                 actions.onStartOver,
                 Modifier.testTag(PLAYER_START_OVER_TAG),
+                NeoIcons.Reset,
             )
-            NeoButton(stringResource(R.string.player_choose_another), actions.onChooseAnother, Modifier.testTag(PLAYER_CHOOSE_TAG))
         }
     }
 }
 
-/** "You stopped at 12:04, 2 days ago", or without the day when the time it was saved isn't known. */
+/** "You stopped partway through episode 7 yesterday", or without the day when the time it was saved isn't known. */
 @Composable
 private fun stoppedWhen(
-    at: String,
+    episode: Int,
     savedAt: Long?,
 ): String {
-    savedAt ?: return stringResource(R.string.player_resume_stopped, at)
+    savedAt ?: return stringResource(R.string.player_resume_stopped, episode)
     val nowMs = System.currentTimeMillis()
     val days = daysSince(savedAt, nowMs / 1000, TimeZone.getDefault().getOffset(nowMs) / 1000).coerceAtLeast(0)
     return when (days) {
-        0 -> stringResource(R.string.player_resume_today, at)
-        1 -> stringResource(R.string.player_resume_yesterday, at)
-        else -> pluralStringResource(R.plurals.player_resume_days_ago, days, at, days)
-    }
-}
-
-/** One line of what's happening: ticked when [done], or a still ring while it waits. Nothing spins, as on the splash. */
-@Composable
-private fun Step(
-    done: Boolean,
-    text: String,
-) {
-    val colors = NeoTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (done) {
-            Box(Modifier.size(StepMark).background(colors.done, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(NeoIcons.Tick, contentDescription = null, tint = colors.ink, modifier = Modifier.size(12.dp))
-            }
-        } else {
-            val ring = colors.paper
-            Canvas(Modifier.size(StepMark).padding(2.dp)) {
-                drawArc(ring, startAngle = 0f, sweepAngle = 270f, useCenter = false, style = Stroke(width = 2.5.dp.toPx()))
-            }
-        }
-        Text(text, style = NeoTheme.typography.body, color = colors.paper)
+        0 -> stringResource(R.string.player_resume_today, episode)
+        1 -> stringResource(R.string.player_resume_yesterday, episode)
+        else -> pluralStringResource(R.plurals.player_resume_days_ago, days, episode, days)
     }
 }
 
@@ -528,69 +401,52 @@ private fun BoxScope.Stopped(
     request: PlayRequest,
     actions: PlayerActions,
 ) {
-    val colors = NeoTheme.colors
-    val typography = NeoTheme.typography
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    val title = request.show.card.displayTitle()
-    val why = failReasonText(phase.reason, title)
+    val why = failReasonText(phase.reason, request.show.card.displayTitle())
     val next = phase.next
-    Column(
-        Modifier
-            .align(Alignment.Center)
-            .width(StoppedWidth)
-            .background(colors.ink.copy(alpha = STOPPED_FILL), RoundedCornerShape(StoppedRadius))
-            .padding(StoppedPadding)
-            .testTag(PLAYER_STOPPED_TAG),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(NeoIcons.Warning, contentDescription = null, tint = colors.warning, modifier = Modifier.size(28.dp))
-        Text(
+    NeoDialog(
+        title =
             if (phase.reason == FailReason.Offline) {
                 stringResource(R.string.home_offline_title)
             } else {
-                stringResource(R.string.player_stopped_title, server.server.name)
+                stringResource(R.string.player_stopped_title)
             },
-            style = typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
-            color = colors.paper,
-        )
-        Text(
-            phase.atMs?.let {
-                stringResource(
-                    R.string.player_stopped_at,
-                    why,
-                    stringResource(R.string.streams_episode, request.episode),
-                    formatPlaybackTime(it),
-                )
-            }
+        modifier = Modifier.testTag(PLAYER_STOPPED_TAG),
+        body =
+            phase.atMs?.let { stringResource(R.string.player_stopped_at, why, formatPlaybackTime(it)) }
                 ?: stringResource(R.string.player_stopped_why, why),
-            style = typography.body.copy(lineHeight = 22.sp),
-            color = colors.paper.copy(alpha = BODY_ALPHA),
-        )
+        icon = NeoIcons.Warning,
+        iconTint = NeoTheme.colors.warning,
+        width = StoppedWidth,
+    ) {
         // A fresh link from the same server usually works, so an expired one offers that first.
         val again = phase.reason == FailReason.LinkExpired
         val tryAgain: @Composable () -> Unit = {
             NeoButton(
-                stringResource(R.string.player_try_again, server.server.name),
+                stringResource(R.string.player_try_again),
                 actions.onTryAgain,
-                (if (again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_TRY_AGAIN_TAG),
+                (if (again || next == null) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_TRY_AGAIN_TAG),
+                NeoIcons.Reset,
             )
         }
-        NeoDialogButtons(Modifier.padding(top = 8.dp)) {
+        NeoDialogButtons(Modifier.padding(top = 10.dp)) {
             if (again) tryAgain()
             if (next != null) {
                 NeoButton(
                     stringResource(R.string.player_try_server, serverName(next, server)),
                     actions.onTryNext,
                     (if (!again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_TRY_NEXT_TAG),
+                    NeoIcons.Play,
                 )
             }
+            if (!again) tryAgain()
             NeoButton(
                 stringResource(R.string.player_choose_another),
                 actions.onChooseAnother,
-                (if (next == null && !again) Modifier.focusRequester(first) else Modifier).testTag(PLAYER_CHOOSE_TAG),
+                Modifier.testTag(PLAYER_CHOOSE_TAG),
+                NeoIcons.Server,
             )
-            if (!again) tryAgain()
             ReportThisButton(ReportCategory.PLAYBACK, dialog = true)
         }
         val serverName = shownServerName(server.server.name, server.source.name)
@@ -602,16 +458,18 @@ private fun BoxScope.Stopped(
                 code != null -> stringResource(R.string.player_footer_code, server.source.name, serverName, code)
                 else -> stringResource(R.string.player_footer, server.source.name, serverName)
             },
-            style = typography.caption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-            color = colors.textFaint,
+            style = NeoTheme.typography.caption,
+            color = NeoTheme.colors.textTertiary,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
 
 @Composable
 internal fun episodeTitle(request: PlayRequest) =
-    request.episodeTitle?.let { stringResource(R.string.streams_episode_titled, request.episode, it) }
-        ?: stringResource(R.string.streams_episode, request.episode)
+    stringResource(R.string.details_episode_number, request.episode).let { number ->
+        request.episodeTitle?.let { "$number · $it" } ?: number
+    }
 
 /** [server]'s name, with its edition when [other] has the same name, as a source's Sub and Dub servers can. */
 @Composable

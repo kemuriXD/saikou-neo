@@ -53,8 +53,6 @@
     <string name="home_offline_body">Check the TV’s Wi-Fi or cable. Your place in every show is saved, so nothing is lost.</string>
     <string name="home_offline_settings">Network settings</string>
     <string name="home_offline_retrying">Trying again in 30 seconds</string>
-    <!-- A large faint word behind the message, for decoration. -->
-
     <!-- AniList’s formats, as shown in card details such as "TV · 2026 · 12 episodes". -->
     <string name="home_format_tv">TV</string>
     <string name="home_format_tv_short">TV short</string>
@@ -379,9 +377,10 @@
     <!-- Home and Details while they show a saved or backup copy of AniList’s catalogue, because it isn’t answering (#319, #670). -->
     <string name="saved_copy">Backup copy</string>
     <string name="saved_copy_detail">AniList isn’t answering</string>
-    <string name="player_ask_anilist_title">Update AniList as you watch?</string>
-    <string name="player_ask_anilist_body">You finished episode %1$d. Should finishing episodes here move your progress for this show? This TV remembers your answer.</string>
-    <string name="player_ask_anilist_update">Update AniList</string>
+    <string name="player_ask_anilist_title">Keep your list up to date?</string>
+    <string name="player_ask_anilist_body">You finished episode %1$d. We can mark episodes of %2$s as watched on AniList when you finish them here.</string>
+    <string name="player_ask_anilist_update">Always</string>
+    <string name="player_ask_anilist_later">Ask me later</string>
     <string name="player_ask_anilist_not">Not for this show</string>
     <string name="player_ask_anilist_note">To stop asking for every show, change Update AniList in Settings › Account.</string>
 
@@ -667,8 +666,6 @@
     <!-- On a server that stopped answering in the player this session. It can still be picked. -->
     <string name="streams_failed">Didn’t play</string>
     <string name="server_default">Default server</string>
-    <string name="streams_episode">E%1$d</string>
-    <string name="streams_episode_titled">E%1$d · %2$s</string>
     <string name="streams_title" tools:ignore="PluralsCandidate">Play episode %1$d from</string>
     <string name="streams_title_film">Play the film from</string>
     <string name="streams_order">In the order of your sources</string>
@@ -715,106 +712,87 @@
     <string name="streams_missing_title">No %1$s yet for episode %2$d</string>
     <string name="streams_missing_body">Your sources only have %1$s for this one. You can change Sub or dub in Settings\u00A0>\u00A0Playback.</string>
     <!-- The player, starting and when a server stops (#241). -->
-    <plurals name="player_found">
-        <item quantity="one">Found on %1$s · %2$d server</item>
-        <item quantity="other">Found on %1$s · %2$d servers</item>
-    </plurals>
     <string name="player_asking">Asking %1$s</string>
-    <string name="player_answered">%1$s answered · %2$dp %3$s</string>
-    <string name="player_buffering">Buffering</string>
-    <string name="player_auto_next">If %1$s fails before the video starts, the next server is tried once.</string>
-    <string name="player_stopped_title">%1$s stopped answering</string>
+    <string name="player_trying_instead">That didn’t play. Trying %1$s</string>
+    <string name="player_buffering">Starting the video</string>
+    <string name="player_stopped_title">This episode stopped playing</string>
     <string name="player_stopped_why">%1$s.</string>
-    <string name="player_stopped_at">%1$s. %2$s stopped at %3$s.</string>
+    <string name="player_stopped_at">%1$s. Your place at %2$s is saved.</string>
     <string name="player_try_server">Try %1$s</string>
-    <string name="player_choose_another">Choose another server</string>
-    <string name="player_try_again">Try %1$s again</string>
+    <string name="player_choose_another">Choose a server</string>
+    <string name="player_try_again">Try again</string>
     <string name="player_server_edition">%1$s, %2$s</string>
     <string name="player_footer">%1$s · %2$s</string>
     <string name="player_footer_code">%1$s · %2$s · error %3$d</string>
     <string name="player_footer_source_code">%1$s · error %2$d</string>
+    <string name="player_resume_title">Pick up at %1$s?</string>
+    <string name="player_resume">Resume</string>
     <!-- Resuming where this TV stopped (#115). -->
-    <string name="player_resume_from">Resume from %1$s</string>
-    <string name="player_start_over">Start from the beginning</string>
-    <string name="player_resume_stopped">You stopped at %1$s</string>
-    <string name="player_resume_today">You stopped at %1$s, today</string>
-    <string name="player_resume_yesterday">You stopped at %1$s, yesterday</string>
+    <string name="player_start_over">Start over</string>
+    <string name="player_resume_stopped">You stopped partway through episode %1$d.</string>
+    <string name="player_resume_today" tools:ignore="PluralsCandidate">You stopped partway through episode %1$d today.</string>
+    <string name="player_resume_yesterday" tools:ignore="PluralsCandidate">You stopped partway through episode %1$d yesterday.</string>
     <plurals name="player_resume_days_ago">
-        <item quantity="one">You stopped at %1$s, %2$d day ago</item>
-        <item quantity="other">You stopped at %1$s, %2$d days ago</item>
+        <item quantity="one">You stopped partway through episode %1$d %2$d day ago.</item>
+        <item quantity="other">You stopped partway through episode %1$d %2$d days ago.</item>
     </plurals>
     <string name="player_starts_at">Starts at %1$s, where you stopped.</string>
     <!-- Resuming rewinds a little, as set in Settings, so it starts just before where you stopped. -->
     <string name="player_starts_before">Starts a few seconds before %1$s, where you stopped.</string>
+    <string name="player_left">%1$s left</string>
     <!-- The controls over the video: source · server · quality · edition. -->
-    <string name="player_stream_line">%1$s · %2$s · %3$dp · %4$s</string>
-    <string name="player_stream_line_source">%1$s · %2$dp · %3$s</string>
-    <string name="player_time">%1$s / %2$s</string>
-    <string name="player_time_part">%1$s / %2$s · %3$s</string>
-    <string name="player_ends">Ends %1$s</string>
     <string name="player_paused">Paused</string>
-    <string name="player_paused_time">%1$s of %2$s · %3$d min left · ends %4$s if you carry on</string>
-    <string name="player_carry_on">Any button to carry on</string>
-    <string name="player_part_episode">Episode</string>
-    <string name="player_part_recap">Recap</string>
-    <string name="player_part_opening">Opening</string>
-    <string name="player_part_ending">Ending</string>
-    <string name="player_part_preview">Preview</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
+    <string name="player_back_ten">Back 10 seconds</string>
+    <string name="player_forward_ten">Forward 10 seconds</string>
     <string name="player_position">Position</string>
     <string name="player_episodes">Episodes</string>
     <string name="player_episode_playing">Playing now</string>
     <string name="player_audio_subtitles">Audio and subtitles</string>
     <string name="player_quality">%1$dp</string>
     <string name="player_speed">%1$s×</string>
-    <string name="player_next">Next</string>
+    <string name="player_speed_normal">Normal</string>
+    <string name="player_next">Next episode</string>
     <string name="player_up_next">Up next</string>
-    <string name="player_play_episode">Play E%1$d</string>
+    <string name="player_up_next_in">Up next in %1$d</string>
+    <string name="player_play_now">Play now</string>
+    <string name="player_keep_watching">Keep watching</string>
     <string name="player_watch_credits">Watch credits</string>
     <string name="player_skip_opening">Skip opening</string>
     <string name="player_skip_ending">Skip ending</string>
-    <plurals name="player_skip_hint">
-        <item quantity="one">Press OK · leaves in %1$d s</item>
-        <item quantity="other">Press OK · leaves in %1$d s</item>
-    </plurals>
     <string name="player_still_watching">Still watching?</string>
     <plurals name="player_still_watching_run">
-        <item quantity="one">%1$d episode has played in a row. E%2$d waits until you press Play.</item>
-        <item quantity="other">%1$d episodes have played in a row. E%2$d waits until you press Play.</item>
+        <item quantity="one">%1$d episode has played in a row. Episode %2$d waits until you keep watching.</item>
+        <item quantity="other">%1$d episodes have played in a row. Episode %2$d waits until you keep watching.</item>
     </plurals>
-    <string name="player_stop">Stop</string>
+    <string name="player_stop">Stop here</string>
     <!-- Under the shrunk video while Up next shows. -->
-    <string name="player_plays_on_here" tools:ignore="PluralsCandidate">E%1$d plays on here</string>
-    <string name="player_ending_plays_on_here" tools:ignore="PluralsCandidate">Ending · E%1$d plays on here</string>
     <string name="player_panel_quality">Quality</string>
-    <string name="player_panel_server_tab">Server</string>
+    <string name="player_panel_quality_server">Quality and server</string>
+    <string name="player_panel_quality_about">Changes without losing your place</string>
     <string name="player_panel_speed">Speed</string>
+    <string name="player_panel_speed_about">Back to normal on the next episode</string>
+    <string name="player_panel_tracks_about">Changes as you pick</string>
     <!-- A server in the side panel: source · server · edition. -->
-    <string name="player_panel_server">%1$s · %2$s · %3$s</string>
-    <!-- A server in the side panel that stopped answering this session. It can still be picked. -->
-    <string name="player_panel_server_failed">%1$s · Didn’t play</string>
+    <string name="player_panel_server">Server</string>
     <!-- List titles in the side panel, with how many rows each has. -->
-    <string name="player_panel_audio">Audio · %1$d</string>
-    <string name="player_panel_subtitles">Subtitles · %1$d</string>
+    <string name="player_panel_audio">Audio</string>
+    <string name="player_panel_subtitles">Subtitles</string>
+    <string name="player_panel_count">%1$s · %2$d</string>
+    <string name="player_panel_count_text">%1$s · %2$s</string>
     <string name="player_panel_off">Off</string>
     <!-- A track with no name or language, by its place in the list. -->
     <string name="player_panel_track">Track %1$d</string>
     <!-- An audio track with no name or language: the stream’s only one, or one of several by its place in the list. -->
     <string name="player_panel_original_audio">Original audio</string>
     <string name="player_panel_audio_track">Audio %1$d</string>
-    <plurals name="player_panel_more">
-        <item quantity="one">%1$d more below</item>
-        <item quantity="other">%1$d more below</item>
-    </plurals>
     <string name="player_panel_timing">Subtitle timing</string>
-    <string name="player_panel_timing_hint">Left moves subtitles earlier and Right later. OK goes back to 0.</string>
-    <string name="player_panel_hint">The video keeps playing. Left and Right move between tabs. Back closes.</string>
     <!-- The subtitle look row under the tracks, and the looks it opens. -->
     <string name="player_look">Subtitle look</string>
+    <string name="player_look_about">The subtitles on the left change as you move</string>
     <string name="player_look_off">Turn on subtitles to style them</string>
     <string name="player_look_burned">These subtitles are part of the video</string>
-    <string name="player_timing_burned">Subtitles in the video can’t be moved</string>
     <string name="player_look_size">Size</string>
     <!-- A subtitle size, such as 115%. -->
     <string name="player_look_percent">%1$d%%</string>
@@ -825,16 +803,11 @@
     <string name="player_look_in_use">In use</string>
     <string name="player_look_styled">This track has its own styling, including signs. It keeps its look. Your size still applies.</string>
     <string name="player_look_mine">Use my look on this track</string>
+    <string name="player_look_on">On</string>
     <string name="player_look_mine_help">Turning it on puts every line in your look and position, signs too. Only this track changes.</string>
     <string name="player_look_sample">Subtitles will look like this</string>
     <string name="player_look_sample_label">Sample</string>
     <!-- Keys on the video while the looks are open: the key in bold, then what it does. -->
-    <string name="player_key_left_right">Left and Right</string>
-    <string name="player_look_use">use %1$s</string>
-    <string name="player_look_keep">keep %1$s</string>
-    <string name="player_look_close">close</string>
-    <string name="player_look_change_size">change the size</string>
-    <string name="player_look_move">move the subtitles</string>
     <string name="subtitle_look_classic">Classic</string>
     <string name="subtitle_look_soft_shadow">Soft shadow</string>
     <string name="subtitle_look_boxed">Boxed</string>
@@ -844,14 +817,6 @@
     <string name="subtitle_look_mine">My look %1$d</string>
     <!-- Quick presses of Left or Right, added up, such as −20 s or +10 s. -->
     <string name="player_nudge">%1$s%2$d s</string>
-    <string name="player_scrub_jump">· %1$s</string>
-    <!-- Hints while scrubbing: the key in bold, then what it does. -->
-    <string name="player_key_ok">OK</string>
-    <string name="player_hint_jump">jump here</string>
-    <string name="player_key_back">Back</string>
-    <string name="player_hint_stay">stay at %1$s</string>
-    <string name="player_key_hold">Hold</string>
-    <string name="player_hint_faster">scrub faster</string>
     <!-- Settings > Subtitles. -->
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_subtitles_intro">Set up subtitles before you press play.</string>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,13 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import ani.saikou.neo.shared.playback.SKIP_OFFER_SECONDS
@@ -41,13 +36,12 @@ import ani.saikou.neo.tv.ui.outerGlow
 internal const val PLAYER_SKIP_TAG = "player-skip"
 
 // From the design.
-private val SkipHeight = 48.dp
+private val SkipHeight = 44.dp
+private val SkipBottom = 43.dp
 private val SkipPadding = 22.dp
 private val SkipIcon = 18.dp
 private val SkipShape = RoundedCornerShape(50)
 private val TimeLeftFill = Color(0x1A11121C)
-private const val HINT_ALPHA = 0.85f
-private const val HINT_SHADOW_ALPHA = 0.6f
 
 /**
  * Skip opening or Skip ending, bottom right over the video, drawn as focused: OK presses it. The darker fill is the time
@@ -63,20 +57,18 @@ internal fun BoxScope.SkipButton(offer: SkipOffer) {
         tween(durationMillis = 1000, easing = LinearEasing),
         label = "skip time left",
     )
-    Column(
+    Box(
         Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = dimensions.safeX, bottom = 48.dp)
+            .padding(end = dimensions.safeX, bottom = SkipBottom)
             .testTag(PLAYER_SKIP_TAG),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.End,
     ) {
         Box(
             Modifier
                 .outerGlow(colors.lift, dimensions.glowFocus, SkipHeight / 2)
                 .height(SkipHeight)
                 .clip(SkipShape)
-                .background(colors.paper),
+                .background(colors.focusFill),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(Modifier.matchParentSize()) {
@@ -87,23 +79,13 @@ internal fun BoxScope.SkipButton(offer: SkipOffer) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(NeoIcons.Skip, contentDescription = null, tint = colors.focusText, modifier = Modifier.size(SkipIcon))
                 Text(
                     stringResource(if (offer.kind == SegmentKind.Ending) R.string.player_skip_ending else R.string.player_skip_opening),
                     style = NeoTheme.typography.labelLarge,
-                    color = colors.ink,
+                    color = colors.focusText,
                 )
-                Icon(NeoIcons.Skip, contentDescription = null, tint = colors.ink, modifier = Modifier.size(SkipIcon))
             }
         }
-        Text(
-            pluralStringResource(R.plurals.player_skip_hint, offer.secondsLeft, offer.secondsLeft),
-            style =
-                NeoTheme.typography.caption.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    shadow = Shadow(Color.Black.copy(alpha = HINT_SHADOW_ALPHA), blurRadius = 6f),
-                ),
-            color = colors.paper.copy(alpha = HINT_ALPHA),
-        )
     }
 }

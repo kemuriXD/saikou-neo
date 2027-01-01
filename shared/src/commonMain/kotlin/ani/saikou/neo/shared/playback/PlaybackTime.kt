@@ -1,7 +1,6 @@
 package ani.saikou.neo.shared.playback
 
 import kotlin.math.abs
-import kotlin.math.ceil
 
 /**
  * Formats a playback position as `m:ss`, or `h:mm:ss` from one hour.
@@ -18,30 +17,6 @@ public fun formatPlaybackTime(positionMs: Long): String {
         "$minutes:$seconds"
     }
 }
-
-/** Formats a scrub's jump with its sign, such as `−5:00` or `+0:30`. */
-public fun formatJump(jumpMs: Long): String = (if (jumpMs < 0) "\u2212" else "+") + formatPlaybackTime(abs(jumpMs))
-
-/** When an episode [durationMs] long ends if it plays on from [positionMs] at [nowMs] and [speed], or null if its length is unknown. */
-public fun endsAtMs(
-    nowMs: Long,
-    positionMs: Long,
-    durationMs: Long,
-    speed: Float = 1f,
-): Long? = if (durationMs <= 0) null else nowMs + ((durationMs - positionMs).coerceAtLeast(0) / speed).toLong()
-
-/** Whole minutes left of an episode [durationMs] long from [positionMs] at [speed], rounded up, or null if its length is unknown. */
-public fun minutesLeft(
-    positionMs: Long,
-    durationMs: Long,
-    speed: Float = 1f,
-): Int? {
-    if (durationMs <= 0) return null
-    val leftMs = (durationMs - positionMs).coerceAtLeast(0) / speed
-    return ceil(leftMs / MINUTE_MS).toInt().coerceAtLeast(1)
-}
-
-private const val MINUTE_MS = 60_000.0
 
 private const val SUBTITLE_STEP_MS = 100
 private const val SUBTITLE_MAX_MS = 60_000
